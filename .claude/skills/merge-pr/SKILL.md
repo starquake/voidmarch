@@ -37,8 +37,9 @@ the workflow leaves auto-merge off for an actions bump. **A Dependabot PR
 that Claude pushed onto merges only through here**: Claude turns its
 auto-merge off before the push (`work-the-board`), and the workflow turns it
 off on any push not by Dependabot as a backstop. Before merging one here,
-check `autoMergeRequest` is still null. A direct bump in `/tools` gets no
-auto-merge:
+check `autoMergeRequest` is still null; if it isn't, turn it off again
+(`gh pr merge <n> --disable-auto`) and don't merge until it reads null. A
+direct bump in `/tools` gets no auto-merge:
 Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, which
 makes it sensitive (the Makefile is @starquake's, decision 9), and merges it
 here once they approve.

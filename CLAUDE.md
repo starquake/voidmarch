@@ -241,12 +241,12 @@ answer given in chat is written back into the issue body before acting on it.
   that Claude pushed onto merges only through `merge-pr`**, after a separate
   review recorded in its body. **Before pushing to one, Claude turns its
   auto-merge off** (`gh pr merge <n> --disable-auto`), checks that
-  `autoMergeRequest` is now null, pushes, and checks again; the workflow also
-  turns it off on any push not by Dependabot, as a backstop. A direct bump in
-  `/tools` gets no auto-merge: Claude
-  mirrors its version into the Makefile's `GOLANGCI_VERSION`, and since the
-  Makefile is @starquake's (decision 9) it merges through `merge-pr` once
-  they approve.
+  `autoMergeRequest` is now null, pushes, and checks again. If it isn't null
+  after the push, Claude turns it off again, and doesn't merge until it reads
+  null. The workflow also turns it off on any push not by Dependabot, as a
+  backstop. A direct bump in `/tools` gets no auto-merge: Claude mirrors its
+  version into the Makefile's `GOLANGCI_VERSION`, and since the Makefile is
+  @starquake's (decision 9) it merges through `merge-pr` once they approve.
 - **The gate is `make check`** (lint, the TypeScript check, lint and tests,
   bundle drift, the build, the Go tests with coverage), plus `make test-e2e`
   for anything touching the client, on every commit. The ruleset lives as code
