@@ -12,7 +12,11 @@ on:
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+    # triggering_actor too: a re-run by anyone else keeps github.actor.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor == 'dependabot[bot]' &&
+      github.triggering_actor == 'dependabot[bot]'
     permissions:
       contents: write
       pull-requests: write
@@ -31,9 +35,11 @@ jobs:
         if: >-
           steps.meta.outputs.package-ecosystem != 'github_actions' &&
           (steps.meta.outputs.directory != '/tools' || !startsWith(steps.meta.outputs.dependency-type, 'direct'))
-        run: gh pr merge --auto --squash "$PR_URL"
+        # Pinned to the head this run checked: gh sends it as expectedHeadOid.
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # A push by anyone but Dependabot hasn't had merge-pr's checks, so it takes
