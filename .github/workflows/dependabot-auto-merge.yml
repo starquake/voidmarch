@@ -57,12 +57,22 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # A failed read fails the job, so it shows red rather than skipping.
+      # Auto-merge stays on whenever this does nothing, so a failed read still
+      # tries the disable, and only a state still on or unreadable fails the job.
       - name: Disable auto-merge
         run: |
-          state="$(gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty')" || exit 1
-          if [ -n "$state" ]; then
-            gh pr merge --disable-auto "$PR_URL"
+          state() { gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty'; }
+          if s="$(state)" && [ -z "$s" ]; then
+            exit 0
+          fi
+          gh pr merge --disable-auto "$PR_URL" || true
+          if ! s="$(state)"; then
+            echo "error: can't read whether auto-merge is on" >&2
+            exit 1
+          fi
+          if [ -n "$s" ]; then
+            echo "error: auto-merge is still on" >&2
+            exit 1
           fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
