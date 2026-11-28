@@ -221,8 +221,10 @@ answer given in chat is written back into the issue body before acting on it.
   auto-merge, and GitHub squash-merges each once the required checks pass.
   Its merge starts no workflows, so the same workflow then dispatches CI on
   `main`, which publishes `:edge`, and when it passes Deploy for development.
-  Claude never approves one. It keeps them mergeable: one left behind `main`
-  is rebased locally and force-pushed, and a `frontend/` bump that fails only
+  Claude never approves one. It keeps them mergeable: one that only fell
+  behind `main` gets a `@dependabot rebase` comment, so Dependabot stays the
+  pusher and auto-merge carries on with no review round. Claude pushes to one
+  itself only for what Dependabot can't do: a `frontend/` bump that fails only
   on bundle drift gets the rebuilt bundle committed onto its branch, and one
   that changes `THIRD-PARTY.md` gets `make third-party` committed the same
   way. A bump of `@playwright/test` gets the E2E job's image tag (`ci.yml`,

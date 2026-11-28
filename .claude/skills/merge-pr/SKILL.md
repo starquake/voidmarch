@@ -165,9 +165,10 @@ If the scope changed since the PR was opened, fix the title with
 
 ## Step 4: rebase if behind
 
-The ruleset is strict, so a branch behind `main` does not merge. If
-`mergeStateStatus` is `BEHIND`/`DIRTY` or `mergeable` is `CONFLICTING`, rebase
-locally:
+The ruleset is strict, so a branch behind `main` does not merge. A
+Dependabot PR that only fell behind gets a `@dependabot rebase` comment
+instead, so Dependabot stays the pusher. Otherwise, if `mergeStateStatus` is
+`BEHIND`/`DIRTY` or `mergeable` is `CONFLICTING`, rebase locally:
 
 ```bash
 gh pr view <n> --json mergeable,mergeStateStatus
