@@ -234,8 +234,11 @@ answer given in chat is written back into the issue body before acting on it.
   `GITHUB_TOKEN` after the workflow stopped waiting, and run no CI on `main`.
   The workflow leaves auto-merge off for an actions bump. **A Dependabot PR
   that Claude pushed onto merges only through `merge-pr`**, after a separate
-  review recorded in its body: the workflow turns auto-merge off on any push
-  not by Dependabot. A direct bump in `/tools` gets no auto-merge: Claude
+  review recorded in its body. **Before pushing to one, Claude turns its
+  auto-merge off** (`gh pr merge <n> --disable-auto`), checks that
+  `autoMergeRequest` is now null, pushes, and checks again; the workflow also
+  turns it off on any push not by Dependabot, as a backstop. A direct bump in
+  `/tools` gets no auto-merge: Claude
   mirrors its version into the Makefile's `GOLANGCI_VERSION`, and since the
   Makefile is @starquake's (decision 9) it merges through `merge-pr` once
   they approve.

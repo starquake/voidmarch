@@ -34,9 +34,11 @@ checks pass. Never approve one. One that touches `.github/` waits for
 it, never auto-merge: merged as `GITHUB_TOKEN` after
 `dispatch-after-merge.sh` stopped waiting, it would run no CI on `main`. So
 the workflow leaves auto-merge off for an actions bump. **A Dependabot PR
-that Claude pushed onto merges only through here**: the workflow turns its
-auto-merge off on any push not by Dependabot (a rebase, a rebuilt bundle,
-`ci.yml`'s Playwright image tag). A direct bump in `/tools` gets no auto-merge:
+that Claude pushed onto merges only through here**: Claude turns its
+auto-merge off before the push (`work-the-board`), and the workflow turns it
+off on any push not by Dependabot as a backstop. Before merging one here,
+check `autoMergeRequest` is still null. A direct bump in `/tools` gets no
+auto-merge:
 Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, which
 makes it sensitive (the Makefile is @starquake's, decision 9), and merges it
 here once they approve.

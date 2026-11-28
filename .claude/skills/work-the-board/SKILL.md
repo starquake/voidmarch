@@ -70,13 +70,16 @@ found and let the maintainer confirm the shape first.
 - **Never approve a Dependabot PR.**
   `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for
   Dependabot's own pushes, and GitHub squash-merges them once the required
-  checks pass. One you pushed onto loses its auto-merge (the workflow turns
-  it off) and merges only through `merge-pr`, after a separate review
-  recorded in its body. One that touches `.github/` (an actions bump, or the
-  Playwright image tag you moved) also waits for @starquake's approval as code
-  owner. A direct bump in `/tools` gets no auto-merge; once you mirror its pin
-  into the Makefile it waits for @starquake's approval too, then merges
-  through `merge-pr`. Your part is keeping them mergeable (see the table).
+  checks pass. **Before you push to one, turn its auto-merge off yourself**
+  (`gh pr merge <n> --disable-auto`), check `gh pr view <n> --json
+  autoMergeRequest` reads null, push, and check again; the workflow turns it
+  off too, as a backstop. From then on it merges only through `merge-pr`,
+  after a separate review recorded in its body. One that touches `.github/`
+  (an actions bump, or the Playwright image tag you moved) also waits for
+  @starquake's approval as code owner. A direct bump in `/tools` gets no
+  auto-merge; once you mirror its pin into the Makefile it waits for
+  @starquake's approval too, then merges through `merge-pr`. Your part is
+  keeping them mergeable (see the table).
 - **Build only what's authorised**: a card the maintainer moved to `Build`, a
   `go` / `approved` comment on a `Your sign-off` ticket, or a **bug** or
   **tweak** small enough to need no plan. Never build a `Your input` or
@@ -194,7 +197,7 @@ and a direct maintainer request, and they are named as exceptions.
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a Backlog issue, reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash) | `merge-pr` |
-| Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Any push of yours turns its auto-merge off (the workflow does it), so from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; the Makefile is @starquake's, so it then waits for their approval and merges through `merge-pr`. Behind `main`: rebase it locally and `--force-with-lease` (which re-signs its commits), never `update-branch`. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. Your push dismisses an approval @starquake gave, so a sensitive one waits for them again. No auto-merge on one that should have it: say so in the report | rework |
+| Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; the Makefile is @starquake's, so it then waits for their approval and merges through `merge-pr`. Behind `main`: rebase it locally and `--force-with-lease` (which re-signs its commits), never `update-branch`. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. Your push dismisses an approval @starquake gave, so a sensitive one waits for them again. No auto-merge on one that should have it: say so in the report | rework |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: at most one build per pass, and ZERO is a valid pass.**
