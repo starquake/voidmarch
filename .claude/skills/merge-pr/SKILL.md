@@ -43,13 +43,15 @@ Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, which
 makes it sensitive (the Makefile is @starquake's, decision 9), and merges it
 here once they approve.
 
-**A Dependabot PR that comes here needs a separate agent's review like any
-other**: nothing in a commit's metadata proves Dependabot made it (a writer
-can make a commit with `dependabot[bot]` as author, and GitHub then signs it
-as `web-flow`). Record the review in the PR's body: add a `## Found in
-review` heading with the `Reviewed at <full sha>` line under it. Dependabot
-rewrites its body only when it pushes a new head, which needs a new review
-anyway. Keeping them mergeable is `work-the-board`'s.
+**A Dependabot PR that comes here takes Step 1's gate like any other**: a
+sensitive one needs @starquake's approval of its head, and any other a
+separate agent's review. Nothing in a commit's metadata proves Dependabot
+made it (a writer can make a commit with `dependabot[bot]` as author, and
+GitHub then signs it as `web-flow`), so its commits earn no shortcut. Record
+the review in the PR's body: add a `## Found in review` heading with the
+`Reviewed at <full sha>` line under it. Dependabot rewrites its body only
+when it pushes a new head, which needs a new review anyway. Keeping them
+mergeable is `work-the-board`'s.
 
 **Anything that becomes permanent at merge is verified AT merge**: a push
 dismisses an approval, CI can go stale on a push, and the title can be
