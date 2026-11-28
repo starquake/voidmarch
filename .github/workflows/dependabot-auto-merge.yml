@@ -51,9 +51,10 @@ jobs:
       github.event.action == 'synchronize' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor != 'dependabot[bot]'
-    # Anyone with write access to pull requests can turn auto-merge off; nothing
-    # is checked out or merged.
+    # The same as turning auto-merge on: nobody has shown that turning it off
+    # needs less. Nothing is checked out or merged.
     permissions:
+      contents: write
       pull-requests: write
     steps:
       # A failed read fails the job, so it shows red rather than skipping.
