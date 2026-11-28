@@ -108,5 +108,7 @@ jobs:
         run: .github/scripts/dispatch-after-merge.sh "$PR"
 
 # Auto-merge does not bring a branch up to date, and the ruleset requires it:
-# a PR that main has moved past is rebased locally and force-pushed, which
-# keeps its commits signed.
+# a PR that main has moved past, with no commit of Claude's on it, gets a
+# "@dependabot rebase" comment, so Dependabot stays the pusher and auto-merge
+# keeps working. One Claude already pushed to is rebased locally instead and
+# goes through merge-pr.
