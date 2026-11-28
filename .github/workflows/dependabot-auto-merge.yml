@@ -51,14 +51,16 @@ jobs:
       github.event.action == 'synchronize' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor != 'dependabot[bot]'
-    # The same as turning it on takes; nothing is checked out.
+    # Anyone with write access to pull requests can turn auto-merge off; nothing
+    # is checked out or merged.
     permissions:
-      contents: write
       pull-requests: write
     steps:
+      # A failed read fails the job, so it shows red rather than skipping.
       - name: Disable auto-merge
         run: |
-          if [ -n "$(gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty')" ]; then
+          state="$(gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty')" || exit 1
+          if [ -n "$state" ]; then
             gh pr merge --disable-auto "$PR_URL"
           fi
         env:
