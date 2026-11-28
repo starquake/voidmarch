@@ -681,12 +681,12 @@ want "rebased with a binary and a path with spaces" 0 "^reviewed: $reviewed cove
 setup
 rebuilt_after_review 'printf "\002\002\002" > "$seed/sim.wasm"'
 run
-want "binary rebuilt after the review" 1 "^hold: $head_sha is not $reviewed .*modes, paths or binary files"
+want "binary rebuilt after the review" 1 "^hold: $head_sha is not $reviewed .*tree is not the reviewed work replayed"
 
 setup
 rebuilt_after_review 'chmod +x "$seed/run me.sh"'
 run
-want "mode changed after the review" 1 "^hold: $head_sha is not $reviewed .*modes, paths or binary files"
+want "mode changed after the review" 1 "^hold: $head_sha is not $reviewed .*tree is not the reviewed work replayed"
 
 setup
 rebuilt_after_review 'rm "$seed/run me.sh"; echo "echo hi" > "$seed/run.sh"; sg add -A'
@@ -732,7 +732,61 @@ sg commit -q -a --amend --no-edit
 push_pr
 pr "$(reviewed_body "$reviewed")"
 run
-want "rebased over text, binary rebuilt" 1 "^hold: $head_sha is not $reviewed .*binary files"
+want "rebased over text, binary rebuilt" 1 "^hold: $head_sha is not $reviewed .*tree is not the reviewed work replayed"
+
+# three_blocks FILE: three identical blocks, so a line added after one of them
+# makes the same patch, line numbers aside, as after another.
+three_blocks() {
+  printf 'func a() {\n\tsetup()\n\trun()\n}\n\n' > "$1"
+  printf 'func a() {\n\tsetup()\n\trun()\n}\n\n' >> "$1"
+  printf 'func a() {\n\tsetup()\n\trun()\n}\n' >> "$1"
+}
+
+setup
+gitrepos
+three_blocks "$seed/auth.go"
+sg add auth.go
+sg commit -q -m "Add the blocks"
+sg push -q origin main
+sg checkout -q -b feature
+awk 'NR == 2 { print; print "\tcheckAuth()"; next } { print }' "$seed/auth.go" > "$seed/auth.tmp"
+mv "$seed/auth.tmp" "$seed/auth.go"
+sg commit -q -a -m "Check auth in the first block"
+push_pr
+reviewed="$head_sha"
+three_blocks "$seed/auth.go"
+awk 'NR == 7 { print; print "\tcheckAuth()"; next } { print }' "$seed/auth.go" > "$seed/auth.tmp"
+mv "$seed/auth.tmp" "$seed/auth.go"
+sg commit -q -a --amend --no-edit
+push_pr
+pr "$(reviewed_body "$reviewed")"
+run
+want "a line moved to an identical spot" 1 "^hold: $head_sha is not $reviewed .*tree is not the reviewed work replayed"
+
+setup
+gitrepos
+seq 1 10 > "$seed/notes.txt"
+sg add notes.txt
+sg commit -q -m "Add notes"
+sg push -q origin main
+sg checkout -q -b feature
+sed -i.bak 's/^5$/five/' "$seed/notes.txt" && rm "$seed/notes.txt.bak"
+sg commit -q -a -m "Spell out 5"
+push_pr
+reviewed="$head_sha"
+sg checkout -q main
+sed -i.bak 's/^5$/FIVE/' "$seed/notes.txt" && rm "$seed/notes.txt.bak"
+sg commit -q -a -m "Shout 5"
+sg push -q origin main
+sg checkout -q feature
+sg rebase -q main > /dev/null 2>&1
+sed -i.bak 's/^<<<<<<<.*$//; s/^=======$//; s/^>>>>>>>.*$//; s/^FIVE$//' "$seed/notes.txt" && rm "$seed/notes.txt.bak"
+sg add notes.txt
+GIT_EDITOR=true sg rebase --continue > /dev/null 2>&1
+push_pr
+pr "$(reviewed_body "$reviewed")"
+run
+want "a rebase with a conflict resolved by hand" 1 "^hold: $head_sha is not $reviewed .*doesn't replay cleanly"
 
 # Dependabot's PRs need a recorded review like any other: nothing in a
 # commit's metadata proves Dependabot made it.

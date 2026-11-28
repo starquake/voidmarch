@@ -189,11 +189,11 @@ if [[ "$is_sensitive" -eq 1 ]]; then
   verdict
 fi
 
-# A rebase changes the commits but not their patches. Each side of the
-# range-diff runs from where that commit leaves the base branch. Sets $why
-# when it fails.
+# A squash merge lands only the final tree, so the review covers the head when
+# the reviewed work, replayed on the head's base, gives the head's tree. Sets
+# $why when it doesn't.
 covers_head() {
-  local reviewed="$1" old_base new_base diff
+  local reviewed="$1" old_base new_base tree
   why=""
   [[ "$reviewed" == "$head" ]] && return 0
   why="could not fetch or compare the commits"
@@ -203,46 +203,16 @@ covers_head() {
     git fetch --quiet origin "$reviewed" 2> /dev/null || return 1
   old_base="$(git merge-base "origin/$base" "$reviewed" 2> /dev/null)" || return 1
   new_base="$(git merge-base "origin/$base" "$head" 2> /dev/null)" || return 1
-  # range-diff skips merge commits, so a merge could add code unseen.
   if [[ -n "$(git rev-list --merges "$old_base..$reviewed" 2> /dev/null)$(git rev-list --merges "$new_base..$head" 2> /dev/null)" ]]; then
-    why="a merge commit, which range-diff can't compare"
+    why="a merge commit on the branch"
     return 1
   fi
   why="no commits to compare"
   [[ -n "$(git rev-list "$old_base..$reviewed" 2> /dev/null)" ]] || return 1
-  why="could not compare the commits"
-  diff="$(git range-diff --no-color "$old_base..$reviewed" "$new_base..$head" 2> /dev/null)" || return 1
-  [[ -n "$diff" ]] || return 1
-  why="a commit's patch changed, or a commit was added or dropped"
-  grep -Ev '^ *[0-9]+: +[0-9a-f]+ = +[0-9]+: +[0-9a-f]+( |$)' <<< "$diff" | grep -q . && return 1
-  why="a pair of commits differs in its modes, paths or binary files"
-  local old new
-  while read -r _ old _ _ new _; do
-    pair_matches "$old" "$new" || return 1
-  done <<< "$diff"
-}
-
-# pair_matches OLD NEW: range-diff calls any two binary changes the same and
-# misses a mode, so both commits must touch the same paths with the same modes
-# and statuses, and leave each binary file with the same blob. A text file's
-# blob may differ, when main changed it too: range-diff compared its patch.
-pair_matches() {
-  local a b
-  a="$(shape "$1")" && b="$(shape "$2")" && [[ -n "$a" && "$a" == "$b" ]] || return 1
-  a="$(binary_blobs "$1")" && b="$(binary_blobs "$2")" && [[ "$a" == "$b" ]]
-}
-shape() {
-  git diff-tree -r --raw --no-abbrev --no-renames --no-commit-id "$1" 2> /dev/null |
-    sed -E 's/^(:[0-7]+ [0-7]+) [0-9a-f]+ [0-9a-f]+ /\1 /'
-}
-binary_blobs() {
-  local rec path
-  git diff --numstat --no-renames -z "$1^" "$1" > "$tmp/numstat" 2> /dev/null || return 1
-  while IFS= read -r -d '' rec; do
-    [[ "$rec" == $'-\t-\t'* ]] || continue
-    path="${rec#$'-\t-\t'}"
-    printf '%s %s\n' "$path" "$(git rev-parse -q --verify "$1:$path" 2> /dev/null || echo deleted)"
-  done < "$tmp/numstat"
+  why="the reviewed work doesn't replay cleanly on the new base"
+  tree="$(git merge-tree --write-tree --merge-base="$old_base" "$new_base" "$reviewed" 2> /dev/null)" || return 1
+  why="the head's tree is not the reviewed work replayed on its base"
+  [[ "${tree%%$'\n'*}" == "$(git rev-parse "$head^{tree}" 2> /dev/null)" ]]
 }
 
 # Every PR that isn't sensitive needs a recorded review, Dependabot's too: a
