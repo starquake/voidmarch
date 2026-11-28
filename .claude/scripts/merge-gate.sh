@@ -203,6 +203,8 @@ covers_head() {
     git fetch --quiet origin "$reviewed" 2> /dev/null || return 1
   old_base="$(git merge-base "origin/$base" "$reviewed" 2> /dev/null)" || return 1
   new_base="$(git merge-base "origin/$base" "$head" 2> /dev/null)" || return 1
+  # The tree check below would see a merge's code too; this is caution, since a
+  # linear branch is easier to review.
   if [[ -n "$(git rev-list --merges "$old_base..$reviewed" 2> /dev/null)$(git rev-list --merges "$new_base..$head" 2> /dev/null)" ]]; then
     why="a merge commit on the branch"
     return 1
