@@ -15,6 +15,7 @@ jobs:
     # triggering_actor too: a re-run by anyone else keeps github.actor.
     if: >-
       github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]' &&
       github.triggering_actor == 'dependabot[bot]'
     permissions:
