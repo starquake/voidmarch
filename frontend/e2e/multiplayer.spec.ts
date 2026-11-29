@@ -108,13 +108,14 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
     await expect
       .poll(async () => {
         const s = await state(mo);
-        if (s.squadronScreen) {
-          await mo.locator('#squadron-start').click();
-        }
 
-        return s.squadron;
-      }, { message: 'Mo starts a squadron' })
-      .not.toBe('');
+        return s.squadronScreen || s.squadron !== '';
+      })
+      .toBe(true);
+    if ((await state(mo)).squadronScreen) {
+      await mo.locator('#squadron-start').click();
+    }
+    await expect.poll(async () => (await state(mo)).squadron, { message: 'Mo starts a squadron' }).not.toBe('');
 
     // Off center, he slides past her instead of pushing (#377), so he aims at her center on every look.
     const aimAtHer = async (now: { dx: number; dy: number; distance: number }): Promise<number> => {
