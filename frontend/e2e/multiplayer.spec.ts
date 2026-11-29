@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, registerPlayer, signIn, test, type Controls } from './fixtures.ts';
+import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 
 import type { DebugState } from '../src/debug.ts';
 import { wrapAngle } from '../src/sim/math.ts';
@@ -20,10 +20,10 @@ const state = (page: Page): Promise<DebugState> =>
  * the pixels. Otherwise a slow runner drops to a few fps, and the sim, which
  * catches up at most a few ticks a frame, runs in slow motion (#22).
  */
-async function player(browser: Browser, baseURL: string, name: string, query = '', controls: Controls = 'ship'): Promise<Page> {
+async function player(browser: Browser, baseURL: string, name: string, query = ''): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: VIEWPORT });
   const token = await registerPlayer(context.request, name);
-  await signIn(context, token, controls);
+  await signIn(context, token);
   const page = await context.newPage();
   await page.goto(`/${query}`);
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
