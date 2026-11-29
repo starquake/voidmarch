@@ -35,8 +35,9 @@ maintainer's.
     to Build — …"*, move it to `Build`, and hand it to `build-slice`. No spec.
   - **No design question left, but work that wants a plan**: move it to
     `Plan` and write the plan (zx-sidekick#27). No spec.
-  - **A small decision**: a short spec with its answer block; the plan is a few
-    lines in the same body once it's answered.
+  - **A small decision**: a short spec. A clear call is decided there; an open
+    one gets its answer block. The plan is a few lines in the same body once
+    nothing is open.
   - **A feature**: the full route below.
 
   The maintainer overrides by dragging the card back.
