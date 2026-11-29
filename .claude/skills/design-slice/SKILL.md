@@ -72,8 +72,9 @@ maintainer's.
 - **Goal**: what ships, plus the one-line reason.
 - **Decisions**: numbered, each with its why. A question you have one
   recommended answer for is yours to decide: write it here with its reason,
-  marked as your call (*decided by Claude, #382: …*), so the maintainer can
-  see it and drag the card back if they disagree.
+  marked as your call (*decided by Claude: <reason>*). The build usually
+  starts in the same pass, so the maintainer sees these calls in the Step 4
+  Next-steps comment and in the PR, not by catching the card first.
 - **Open questions**: only what is genuinely open: the options are close, the
   answer turns on the maintainer's taste or priorities, or the call is theirs
   by nature (their accounts, their machine, security settings, the merge
