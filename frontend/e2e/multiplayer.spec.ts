@@ -118,21 +118,29 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
       }, { message: 'Mo starts a squadron' })
       .not.toBe('');
 
-    // Mo aims at her center: off center, he slides past her instead of
-    // pushing (#377). His ship sits mid-screen, so the mouse's offset from
-    // there is his aim; far out, the camera's lag hardly turns it.
-    const start = await apart();
-    const [toX, toY] = [-start.dx / start.distance, -start.dy / start.distance];
-    const reach = 0.9 * Math.min(VIEWPORT.width / 2 / Math.abs(toX), VIEWPORT.height / 2 / Math.abs(toY));
-    await mo.mouse.move(VIEWPORT.width / 2 + toX * reach, VIEWPORT.height / 2 + toY * reach);
-    const aim = Math.atan2(toY, toX);
+    // Off center, he slides past her instead of pushing (#377), so he aims at her center on every look.
+    const aimAtHer = async (now: { dx: number; dy: number; distance: number }): Promise<number> => {
+      const [toX, toY] = [-now.dx / now.distance, -now.dy / now.distance];
+      const reach = 0.9 * Math.min(VIEWPORT.width / 2 / Math.abs(toX), VIEWPORT.height / 2 / Math.abs(toY));
+      await mo.mouse.move(VIEWPORT.width / 2 + toX * reach, VIEWPORT.height / 2 + toY * reach);
+
+      return Math.atan2(toY, toX);
+    };
+    const aim = await aimAtHer(await apart());
     await expect
       .poll(async () => Math.abs(wrapAngle((await state(mo)).ship.angle - aim)), { message: 'Mo aims at her' })
       .toBeLessThan(0.02);
 
     // He backs away along that line, then flies straight into her.
     await mo.keyboard.down('s');
-    await expect.poll(async () => (await apart()).distance).toBeGreaterThan(80);
+    await expect
+      .poll(async () => {
+        const now = await apart();
+        await aimAtHer(now);
+
+        return now.distance;
+      })
+      .toBeGreaterThan(80);
     await mo.keyboard.up('s');
     await mo.keyboard.down('w');
     // He never flies through her: the ships stay out of each other while he pushes.
@@ -140,6 +148,7 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
     const track = async (): Promise<{ distance: number; rams: number }> => {
       const now = await apart();
       closest = Math.min(closest, now.distance);
+      await aimAtHer(now);
 
       return now;
     };
