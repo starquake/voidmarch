@@ -63,7 +63,8 @@ found and let the maintainer confirm the shape first.
   and its build with no `Your sign-off` round. A genuinely open choice, or one
   that is the maintainer's by nature (their accounts, their machine, security
   settings, the merge rules), goes TO the maintainer (`Your input`) with an
-  answer block. A mockup of new UI waits for their OK in `Your sign-off`.
+  answer block. A mockup of visual work waits for their OK in
+  `Your sign-off`.
   When unsure which kind a question is, ask.
 - **Never approve a PR.** A PR that touches no sensitive path doesn't wait
   for @starquake: merge it once the separate agent's review is done, CI is
@@ -200,8 +201,8 @@ and a direct maintainer request, and they are named as exceptions.
 | **bug** in `Build` | reproduce → root-cause → **green PR** | debug → PR |
 | `Spec` | **choose the route first** (see Routing): a bug or tweak needing no plan → comment the route → `Build`; no design question left → `Plan`; otherwise draft the spec, decide each clear call into *Decisions* with its reason, and put the genuinely open ones in an answer block → `Your input` (or `Plan` if nothing is open) | `design-slice` |
 | `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan` | `design-slice` |
-| `Plan` | write the plan → `Build` and build it (#382). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Build`. New UI? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup`, `build-slice` |
-| `Your sign-off` | **stop**: a mockup of new UI waits for the maintainer's OK (and so does a plan parked here before #382, until they move it). UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → build | `build-slice` |
+| `Plan` | write the plan → `Build` and build it (#382). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Build`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup`, `build-slice` |
+| `Your sign-off` | **stop**: a mockup waits for the maintainer's OK (and so does a plan parked here before #382, until they move it). UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → build | `build-slice` |
 | `Build` | build the slice → green PR → the separate agent's review → merge it if it touches no sensitive path and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a Backlog issue, reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
@@ -234,7 +235,7 @@ and a direct maintainer request, and they are named as exceptions.
    puts it in**, not all in `Backlog` (zx-sidekick#27): open questions →
    `Your input` with the answer block posted; a settled spec, with a plan or
    without → `Plan`, noting in the comment where a plan names the other
-   project's code (#382); a mockup of new UI → `Your sign-off`; a parent with
+   project's code (#382); a mockup → `Your sign-off`; a parent with
    sub-issues → `Backlog`, with no `needs:` label, since its sub-issues carry
    the routes. Leave out tickets about the other project's own history or
    internals, and list them in the report instead.

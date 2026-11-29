@@ -17,7 +17,8 @@ record, and the maintainer may never read chat. The rule that matters most:
 #382). A question you have one recommended answer for is decided by you and
 recorded in *Decisions* with its reason; the plan then goes on to its build
 with no `Your sign-off` round. A genuinely open choice goes to `Your input`,
-and a mockup of new UI waits for the maintainer's OK in `Your sign-off`. Past
+and a mockup (any looks-driven change) waits for the maintainer's OK in
+`Your sign-off`. Past
 either gate, only the maintainer's OK (the card dragged on, or a `go` /
 `approved` comment) moves it.
 
@@ -132,11 +133,11 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
 
 ## Step 4: build, or stop at a gate
 
-- **Every design call clear, and no new UI?** Set `Build`, post a Next-steps
+- **Every design call clear, and no mockup?** Set `Build`, post a Next-steps
   comment saying which calls you decided, and hand the ticket to
   `build-slice` (within `work-the-board`'s build cap). No `Your sign-off`
   round (#382).
-- **A mockup of new UI?** Set `Your sign-off`, post a Next-steps comment
+- **A mockup?** Set `Your sign-off`, post a Next-steps comment
   (*Next: OK the mockup: drag the card to `Build` or comment `go`*), and **end
   there**. The build starts only on the maintainer's go.
 - **An open choice turned up while planning?** Put it in an answer block and

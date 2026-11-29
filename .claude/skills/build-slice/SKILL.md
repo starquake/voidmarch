@@ -18,7 +18,7 @@ You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
 `Build`, or gave a `go` / `approved` comment at `Your sign-off`; or
 `design-slice` wrote the plan with every design call clear, decided in
-*Decisions* with its reason, and no mockup of new UI waiting (#382); or it is
+*Decisions* with its reason, and no mockup waiting (#382); or it is
 a bug or tweak small enough to need no plan. A ticket with an open question
 (`Your input`) or a mockup waiting (`Your sign-off`) is not authorised: stop
 and route to `design-slice`. Up to three builds run at once, each in its own

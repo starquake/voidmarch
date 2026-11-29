@@ -273,8 +273,8 @@ answer given in chat is written back into the issue body before acting on it.
   **If a state says "your", it is the maintainer's gate** and work stops;
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
-  BEFORE a build, for a mockup of new UI; a spec or plan whose design calls
-  were all clear skips it (#382). `Your review` comes AFTER it, and only for
+  BEFORE a build, for a mockup; a spec or plan whose design calls were all
+  clear skips it (#382). `Your review` comes AFTER it, and only for
   a PR that touches a sensitive path (awaiting @starquake's approving review)
   or carries an open question (a judgement call waiting for their reply). Any other PR doesn't wait for @starquake: a pass merges it
   once it is reviewed and green. Cards move both ways and stages can be
@@ -286,7 +286,7 @@ answer given in chat is written back into the issue body before acting on it.
   plan and builds it, with no `Your sign-off` round. A genuinely open choice,
   or one that is the maintainer's by nature (their accounts, their machine,
   security settings, the merge rules), goes to `Your input` with an answer
-  block. A mockup of new UI still waits for the maintainer's OK in
+  block. A mockup of visual work still waits for the maintainer's OK in
   `Your sign-off`. When unsure which kind a question is, ask.
 - **Approval** at a gate is the maintainer dragging the card on, or a
   `go` / `approved` comment. Never build past `Your input` or `Your sign-off`
@@ -332,7 +332,7 @@ answer given in chat is written back into the issue body before acting on it.
   any lane, `Backlog` included (#228).
 - **A ticket ported from a sibling repository goes in the lane its content puts
   it in**: open questions to `Your input`, a settled spec to `Plan` (where a
-  plan it brings is checked against this repository), a mockup of new UI to
+  plan it brings is checked against this repository), a mockup to
   `Your sign-off`, a parent to `Backlog` with no label.
 - **The body is the living spec; the comments are append-only history.** When
   a question is answered it moves into _Decisions_ and is deleted from _Open
