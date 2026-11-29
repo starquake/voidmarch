@@ -80,6 +80,9 @@ func WithEnemyAt(x, y float64) HubOption {
 // SendQueue exposes sendQueue for tests.
 const SendQueue = sendQueue
 
+// FactionRing exposes factionRing for tests.
+var FactionRing = factionRing
+
 // SimEnemyKind exposes simEnemyKind for tests.
 var SimEnemyKind = simEnemyKind
 

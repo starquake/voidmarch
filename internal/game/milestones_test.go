@@ -112,26 +112,60 @@ func TestMilestones_ClearingARingsWakingSectorLogsItThenTheWake(t *testing.T) {
 	}
 }
 
-func TestMilestones_ASectorPastTheWakingCountLogsNothing(t *testing.T) {
-	t.Parallel()
+// clearedE4 clears E4, a ring-1 sector with a garrison of 2, a minute
+// after the hub starts with opts, and returns the milestones logged.
+func clearedE4(t *testing.T, opts ...HubOption) []string {
+	t.Helper()
 
 	logs := &syncBuffer{}
 	m := &world.Map{Name: "test", Garrisons: map[string]int{"E4": 2}, NoEvents: true}
-	hub, tick, _ := milestoneHub(
-		t,
-		logs,
-		WithEveryEnemy(),
-		WithMap(m),
-		WithClearedSectors(ringOneBesideE4(sim.DreadnoughtWakesAt)),
-	)
+	opts = append([]HubOption{WithEveryEnemy(), WithMap(m)}, opts...)
+	hub, tick, clock := milestoneHub(t, logs, opts...)
 	a, _ := join(t, hub, "a")
+	clock.advance(time.Minute)
 	snap, _ := latest(t, a, tick, 1, enterX, enterY)
 	killAll(a, snap)
 	must(latest(t, a, tick, 2, enterX, enterY))
 
-	got := milestoneLines(logs)
-	if len(got) != 1 || !strings.Contains(got[0], "milestone=dreadnought_woke ") {
-		t.Errorf("milestones logged = %q, want only the Dreadnought waking", got)
+	return milestoneLines(logs)
+}
+
+func TestMilestones_ClearingASectorLogsNothingWhenNoDreadnoughtMayWake(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		opts []HubOption
+	}{
+		{
+			name: "a ring past the waking count, its Dreadnought down",
+			opts: []HubOption{
+				WithOpenRings(2),
+				WithClearedSectors(ringOneBesideE4(sim.DreadnoughtWakesAt)),
+			},
+		},
+		{
+			name: "a ring back at the waking count, its Dreadnought awake",
+			opts: []HubOption{
+				WithClearedSectors(ringOneBesideE4(sim.DreadnoughtWakesAt)),
+				WithWokenThenLost(ringOneBesideE4(1)[0]),
+			},
+		},
+		{
+			name: "a won season",
+			opts: []HubOption{
+				WithClearedSectors(ringOneBesideE4(sim.DreadnoughtWakesAt - 1)),
+				WithSeason(serverStart.Add(-time.Hour), serverStart),
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := clearedE4(t, tc.opts...); len(got) != 0 {
+				t.Errorf("milestones logged = %q, want none", got)
+			}
+		})
 	}
 }
 
@@ -146,42 +180,34 @@ func TestMilestones_TheClockCountsFromTheSeasonAndTheLaterStart(t *testing.T) {
 		{
 			name:    "a season older than the server, as after a restart",
 			started: serverStart.Add(-26 * time.Hour),
-			want:    "since_season_start=26h5m0s since_previous=5m0s previous=server_start",
+			want:    "since_season_start=26h1m0s since_previous=1m0s previous=server_start",
 		},
 		{
 			name:    "a season younger than the server",
-			started: serverStart.Add(2 * time.Minute),
-			want:    "since_season_start=3m0s since_previous=3m0s previous=season_start",
+			started: serverStart.Add(20 * time.Second),
+			want:    "since_season_start=40s since_previous=40s previous=season_start",
 		},
 		{
 			name: "no season known",
-			want: "since_season_start=5m0s since_previous=5m0s previous=server_start",
+			want: "since_season_start=1m0s since_previous=1m0s previous=server_start",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			logs := &syncBuffer{}
-			hub, tick, clock := milestoneHub(
+			got := clearedE4(
 				t,
-				logs,
-				WithClearedSectors(ringOne(sim.DreadnoughtWakesAt)),
+				WithClearedSectors(ringOneBesideE4(sim.DreadnoughtWakesAt-1)),
 				WithSeason(tc.started, time.Time{}),
-				NoEvents,
 			)
-			a, _ := join(t, hub, "a")
-			clock.advance(5 * time.Minute)
-			must(latest(t, a, tick, 1, 0, 0))
-
-			got := milestoneLines(logs)
-			if len(got) != 1 || !strings.HasSuffix(got[0], " "+tc.want) {
-				t.Errorf("milestones logged = %q, want one ending %q", got, tc.want)
+			if len(got) == 0 || !strings.HasSuffix(got[0], " "+tc.want) {
+				t.Errorf("milestones logged = %q, want the first ending %q", got, tc.want)
 			}
 		})
 	}
 }
 
-func TestMilestones_ADreadnoughtsFallLogsItsRing(t *testing.T) {
+func TestMilestones_ADreadnoughtAwakeAtTheStartLogsOnlyItsFall(t *testing.T) {
 	t.Parallel()
 
 	logs := &syncBuffer{}
@@ -190,23 +216,23 @@ func TestMilestones_ADreadnoughtsFallLogsItsRing(t *testing.T) {
 		logs,
 		WithClearedSectors(ringOne(sim.DreadnoughtWakesAt)),
 		WithDreadnought(sim.Klaed, 0.0005),
-		WithSeason(serverStart, time.Time{}),
+		WithSeason(serverStart.Add(-time.Hour), time.Time{}),
 		WithPoolStart(3),
 		NoEvents,
 	)
 	a, _ := join(t, hub, "a")
 	d := dreadnoughtIn(must(latest(t, a, tick, 1, 0, 0)))
+	if d == nil {
+		t.Fatal("no Dreadnought with 4 of ring 1 cleared at the start")
+	}
 	clock.advance(7 * time.Minute)
 	felled(t, a, tick, d)
 	must(latest(t, a, tick, 2, 0, 0))
 
 	want := []string{
-		`msg="season milestone" milestone=dreadnought_woke ring=1 faction=klaed ` +
-			`players_online=1 companions=0 since_season_start=0s ` +
-			`since_previous=0s previous=server_start`,
 		`msg="season milestone" milestone=dreadnought_down ring=1 faction=klaed ` +
-			`players_online=1 companions=0 since_season_start=7m0s ` +
-			`since_previous=7m0s previous=dreadnought_woke`,
+			`players_online=1 companions=0 since_season_start=1h7m0s ` +
+			`since_previous=7m0s previous=server_start`,
 	}
 	if got := milestoneLines(logs); !slices.Equal(got, want) {
 		t.Errorf("milestones logged = %q, want %q", got, want)
@@ -229,23 +255,40 @@ func TestMilestones_TheFinalesFallLogsTheWin(t *testing.T) {
 	)
 	a, _ := join(t, hub, "a")
 	d := dreadnoughtIn(must(latest(t, a, tick, 1, 0, 0)))
+	if d == nil {
+		t.Fatal("no finale with 4 of each ring cleared at the start")
+	}
 	clock.advance(30 * time.Minute)
 	felled(t, a, tick, d)
 	clock.advance(time.Minute)
 	must(latest(t, a, tick, 5, 0, 0))
 
 	want := []string{
-		`msg="season milestone" milestone=dreadnought_woke ring=3 faction=nautolan ` +
-			`players_online=1 companions=0 since_season_start=1h0m0s ` +
-			`since_previous=0s previous=server_start`,
 		`msg="season milestone" milestone=dreadnought_down ring=3 faction=nautolan ` +
 			`players_online=1 companions=0 since_season_start=1h30m0s ` +
-			`since_previous=30m0s previous=dreadnought_woke`,
+			`since_previous=30m0s previous=server_start`,
 		`msg="season milestone" milestone=season_won ring=3 faction=nautolan ` +
 			`players_online=1 companions=0 since_season_start=1h30m0s ` +
 			`since_previous=0s previous=dreadnought_down`,
 	}
 	if got := milestoneLines(logs); !slices.Equal(got, want) {
 		t.Errorf("milestones logged = %q, want %q", got, want)
+	}
+}
+
+func TestFactionRing_IsTheRingEachFactionHolds(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		faction sim.EnemyFaction
+		want    int
+	}{
+		{sim.Klaed, 1},
+		{sim.Nairan, 2},
+		{sim.Nautolan, 3},
+	} {
+		if got := FactionRing(tc.faction); got != tc.want {
+			t.Errorf("FactionRing(%s) = %d, want %d", tc.faction, got, tc.want)
+		}
 	}
 }

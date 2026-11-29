@@ -198,7 +198,7 @@ func (h *Hub) wakeDreadnought() {
 	e.hp = e.dread.hp()
 	h.enemies[e.id] = e
 	h.dreadnoughtID = e.id
-	h.logMilestone(milestoneDreadnoughtWoke, inside)
+	h.logDreadnoughtWoke(inside)
 	if ring > inside {
 		h.frontier.Opened = map[sim.Sector]bool{s: true}
 		h.broadcastFrontier()
