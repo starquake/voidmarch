@@ -105,16 +105,17 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
       .toBeGreaterThanOrEqual(SHIPS_TOUCH - 1);
 
     expect((await state(mo)).controlMode).toBe('ship');
-    // The join screen covers the canvas, which then never sees the mouse.
+    // His own squadron leaves other specs' squadrons alone, and the join
+    // screen covers the canvas, which then never sees the mouse.
     await expect
       .poll(async () => {
         const s = await state(mo);
         if (s.squadronScreen) {
-          await mo.keyboard.press('Enter');
+          await mo.locator('#squadron-start').click();
         }
 
         return s.squadron;
-      }, { message: 'Mo picks a squadron' })
+      }, { message: 'Mo starts a squadron' })
       .not.toBe('');
 
     // Mo aims at her center: off center, he slides past her instead of
