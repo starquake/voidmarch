@@ -12,7 +12,12 @@ on:
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+    # triggering_actor too: a re-run by anyone else keeps github.actor.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      github.triggering_actor == 'dependabot[bot]'
     permissions:
       contents: write
       pull-requests: write
@@ -23,11 +28,53 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # A direct bump in /tools must be mirrored into the Makefile's
-      # GOLANGCI_VERSION by hand, so it is left for a person.
+      # Left for Claude to merge: an actions bump waits for a code owner, and
+      # merged as GITHUB_TOKEN after dispatch-after-merge.sh stops waiting it
+      # would run no CI on main; a direct bump in /tools must be mirrored into
+      # the Makefile's GOLANGCI_VERSION by hand.
       - name: Enable auto-merge
-        if: steps.meta.outputs.directory != '/tools' || !startsWith(steps.meta.outputs.dependency-type, 'direct')
-        run: gh pr merge --auto --squash "$PR_URL"
+        if: >-
+          steps.meta.outputs.package-ecosystem != 'github_actions' &&
+          (steps.meta.outputs.directory != '/tools' || !startsWith(steps.meta.outputs.dependency-type, 'direct'))
+        # Pinned to the head this run checked: gh sends it as expectedHeadOid.
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A push by anyone but Dependabot hasn't had merge-pr's checks, so it takes
+  # the PR out of auto-merge and leaves the merge to merge-pr.
+  stop-auto-merge:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'synchronize' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'
+    # The same as turning auto-merge on: nobody has shown that turning it off
+    # needs less. Nothing is checked out or merged.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Auto-merge stays on whenever this does nothing, so a failed read still
+      # tries the disable, and only a state still on or unreadable fails the job.
+      - name: Disable auto-merge
+        run: |
+          state() { gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty'; }
+          if s="$(state)" && [ -z "$s" ]; then
+            exit 0
+          fi
+          gh pr merge --disable-auto "$PR_URL" || true
+          if ! s="$(state)"; then
+            echo "error: can't read whether auto-merge is on" >&2
+            exit 1
+          fi
+          if [ -n "$s" ]; then
+            echo "error: auto-merge is still on" >&2
+            exit 1
+          fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,5 +108,7 @@ jobs:
         run: .github/scripts/dispatch-after-merge.sh "$PR"
 
 # Auto-merge does not bring a branch up to date, and the ruleset requires it:
-# a PR that main has moved past is rebased locally and force-pushed, which
-# keeps its commits signed.
+# a PR that main has moved past, with no commit of Claude's on it, gets a
+# "@dependabot rebase" comment, so Dependabot stays the pusher and auto-merge
+# keeps working. One Claude already pushed to is rebased locally instead and
+# goes through merge-pr.
