@@ -2,19 +2,24 @@
 name: design-slice
 description: >
   Use whenever a Voidmarch ticket needs its spec or plan: "let's design X",
-  "spec out #NN", "pick up #NN" when #NN has no approved plan yet, or a ticket
+  "spec out #NN", "pick up #NN" when #NN has no plan yet, or a ticket
   sitting in `Spec` or `Plan` on the board. Runs the design-first workflow: the
-  spec and plan are written IN the GitHub issue (spec template), decisions are
-  settled with the maintainer there through a copy-paste answer block, and
-  building only starts after the maintainer's explicit OK. Trigger even if the
-  user doesn't say "skill".
+  spec and plan are written IN the GitHub issue (spec template), clear design
+  calls are decided and recorded there, open ones are settled with the
+  maintainer through a copy-paste answer block, and the plan goes on to its
+  build unless a question or a mockup is waiting. Trigger even if the user
+  doesn't say "skill".
 ---
 
 You design a change **in its GitHub issue**: the issue is the single design
-record, and the maintainer may never read chat. The one rule that matters
-most: **never auto-proceed from plan to implementation.** The maintainer's OK
-(the card dragged to `Build`, or a `go` / `approved` comment) is the build
-signal, and it must be explicit.
+record, and the maintainer may never read chat. The rule that matters most:
+**decide a clear design call, ask an open one** (@starquake, 2026-11-28,
+#382). A question you have one recommended answer for is decided by you and
+recorded in *Decisions* with its reason; the plan then goes on to its build
+with no `Your sign-off` round. A genuinely open choice goes to `Your input`,
+and a mockup of new UI waits for the maintainer's OK in `Your sign-off`. Past
+either gate, only the maintainer's OK (the card dragged on, or a `go` /
+`approved` comment) moves it.
 
 Move the card at each pause with `.claude/scripts/board.sh state <n> "<state>"`.
 `Spec` and `Plan` are yours; `Your input` and `Your sign-off` are the
@@ -63,8 +68,14 @@ maintainer's.
 ## Step 2: the spec
 
 - **Goal**: what ships, plus the one-line reason.
-- **Decisions**: numbered, each with its why. Anything unsettled is a question
-  TO the maintainer. Never decide design direction yourself.
+- **Decisions**: numbered, each with its why. A question you have one
+  recommended answer for is yours to decide: write it here with its reason,
+  marked as your call (*decided by Claude, #382: …*), so the maintainer can
+  see it and drag the card back if they disagree.
+- **Open questions**: only what is genuinely open: the options are close, the
+  answer turns on the maintainer's taste or priorities, or the call is theirs
+  by nature (their accounts, their machine, security settings, the merge
+  rules). When unsure which kind a question is, ask.
 - **Art constraint**: name the Foozle "Void" pack sprites the change uses
   (pack and file), and any recolor or tint. Only mechanics and items that exist
   in those packs are allowed; recolor and tint are the only changes. A change
@@ -102,8 +113,8 @@ maintainer's.
   screenshot is part of the spec OK.
 - **Hand off**: posting the block moves the ticket to `Your input` and adds
   the `question` label in the same step. Nothing open? Skip straight to the
-  plan. A card in a lane carries no `needs:` label; drop one if it still has
-  it.
+  plan, and ask nothing. A card in a lane carries no `needs:` label; drop one
+  if it still has it.
 - **The `question` label** follows the answer block, in any lane: it goes on
   with the block and comes off in the same step as the last answer moves into
   *Decisions*, answered on GitHub or in chat alike (#228).
@@ -119,8 +130,14 @@ plus `make test-e2e` for anything touching the client); failing tests first
 where practical; the last task updates `README.md` / `CLAUDE.md` /
 `docs/design.md` if anything they say changed.
 
-## Step 4: STOP
+## Step 4: build, or stop at a gate
 
-Set `Your sign-off`, post a Next-steps comment (*Next: drag the card to `Build`
-or comment `go`*), and **end there**. The build belongs to `build-slice` and
-starts only on the maintainer's go.
+- **Every design call clear, and no new UI?** Set `Build`, post a Next-steps
+  comment saying which calls you decided, and hand the ticket to
+  `build-slice` (within `work-the-board`'s build cap). No `Your sign-off`
+  round (#382).
+- **A mockup of new UI?** Set `Your sign-off`, post a Next-steps comment
+  (*Next: OK the mockup: drag the card to `Build` or comment `go`*), and **end
+  there**. The build starts only on the maintainer's go.
+- **An open choice turned up while planning?** Put it in an answer block and
+  move the ticket to `Your input` (Step 2).
