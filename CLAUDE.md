@@ -272,22 +272,36 @@ answer given in chat is written back into the issue body before acting on it.
 
   **If a state says "your", it is the maintainer's gate** and work stops;
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
-  `Your input` (questions) can interrupt any stage. `Your sign-off` comes
-  BEFORE a build (approve the spec, plan or mockup); `Your review` comes AFTER
-  it, and only for a PR that touches a sensitive path (awaiting @starquake's
-  approving review) or carries an open question (a judgement call waiting for
-  their reply). Any other PR doesn't wait for @starquake: a pass merges it
-  once it is reviewed and green. Cards move both ways and stages can be
+  `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
+  BEFORE a build, for a mockup; a spec or plan whose design calls were all
+  clear skips it (#382). `Your review` comes AFTER it, and only for a PR
+  that touches a sensitive path (awaiting @starquake's approving review) or
+  carries an open question (a judgement call waiting for their reply). Any
+  other PR doesn't wait for @starquake: a pass merges it once it is reviewed
+  and green. Cards move both ways and stages can be
   skipped: a bug or tweak goes straight to `Build`.
 
-- **Approval** of a spec or plan is the maintainer dragging the card on, or a
-  `go` / `approved` comment. Never proceed from plan to build without it.
+- **Claude decides a clear design call and asks an open one** (@starquake,
+  2026-11-28, #382). A design question Claude has one recommended answer for
+  goes into the ticket's _Decisions_ with its reason; Claude then writes the
+  plan and builds it, with no `Your sign-off` round. A genuinely open choice,
+  or one that is the maintainer's by nature (their accounts, their machine,
+  security settings, the merge rules), goes to `Your input` with an answer
+  block. A mockup of visual work still waits for the maintainer's OK in
+  `Your sign-off`. When unsure which kind a question is, ask.
+- **Approval** at a gate is the maintainer dragging the card on, a
+  `go` / `approved` comment, or, at `Your input`, the answered block. Never
+  build past `Your input` or `Your sign-off` without it.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
-  on to `Plan`; a bug or tweak needing no plan goes on to `Build`.
+  on to `Plan`, and so does a spec whose questions Claude could all decide; a
+  bug or tweak needing no plan goes on to `Build`.
 - **A card dragged to `Build` is the go**, even when its plan is missing or
   names another project's code: the plan is written into the body before the
   first commit, and built, with no sign-off round (zx-sidekick#27).
+- **A board pass runs up to three builds at once** (#382), each in its own
+  worktree and each with its own separate review. Tickets that touch the same
+  files go one after another.
 - **The `Backlog` column's order is the priority.** Nothing leaves `Backlog`
   without the maintainer; "pick up the next one" means its top card.
 - **A release is planned as a GitHub milestone named after its version**
@@ -318,17 +332,18 @@ answer given in chat is written back into the issue body before acting on it.
   `question` marks a ticket with an unanswered answer block in its body, in
   any lane, `Backlog` included (#228).
 - **A ticket ported from a sibling repository goes in the lane its content puts
-  it in**: open questions to `Your input`, a settled spec with a plan to
-  `Your sign-off` and one without to `Plan`, a parent to `Backlog` with no
-  label.
+  it in**: open questions to `Your input`, a settled spec to `Plan` (where a
+  plan it brings is checked against this repository), a mockup to
+  `Your sign-off`, a parent to `Backlog` with no label.
 - **The body is the living spec; the comments are append-only history.** When
   a question is answered it moves into _Decisions_ and is deleted from _Open
   questions_. Every state change gets a NEW `> 🤖 **Next steps**` comment;
   never edit an old one.
 - **Questions go in a copy-paste answer block**: a fenced block headed
   `# keep your pick, delete the rest`, one line per question, every line
-  carrying a `(rec)`, ending with `notes =`. Posting one moves the ticket to
-  `Your input` and adds the `question` label in the same step; a ticket filed
+  carrying a `(rec)`, ending with `notes =`. It holds only the open
+  questions: a clear call is decided, not asked. Posting one moves the ticket
+  to `Your input` and adds the `question` label in the same step; a ticket filed
   straight into `Backlog` keeps its questions there, labeled, until it's
   picked up. The label comes off in the same step as the last answer moves
   into _Decisions_.

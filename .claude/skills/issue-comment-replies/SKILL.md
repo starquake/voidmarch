@@ -57,8 +57,8 @@ answer. Silence is a fine outcome.
 - **Auto-post**: factual and grounded. What the code does, where something
   lives, "tracked in #NN", a status, a clarifying question back.
 - **Draft for approval**: opinion, pushback, anything that could read as a
-  **decision** (decisions are the maintainer's), or anything you're not sure
-  of. Show each draft with its thread, and post only the approved ones.
+  **decision** (a design call is decided in the ticket body through
+  `design-slice`, not in a reply), or anything you're not sure of. Show each draft with its thread, and post only the approved ones.
 
 ## Step 4: write it
 
@@ -79,7 +79,8 @@ the ticket's *Art constraint* names the file.
 - Post only as @starquake-bot (`gh auth status` shows the active account),
   never as @starquake.
 - Never run `gh auth switch`, and never approve a PR as any account.
-- Never post a design decision, only grounded observations.
+- Never post a design decision in a reply, only grounded observations: it
+  goes in the ticket body (`design-slice`).
 - Never write in the maintainer's own voice.
 - Don't double-reply. Prefer a few high-value replies over covering every
   thread.

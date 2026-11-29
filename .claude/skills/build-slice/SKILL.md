@@ -1,10 +1,11 @@
 ---
 name: build-slice
 description: >
-  Use whenever an approved Voidmarch ticket gets built: "build #NN", "go ahead
+  Use whenever an authorised Voidmarch ticket gets built: "build #NN", "go ahead
   and implement it", "execute the plan", "resume #NN", a ticket moved to
-  `Build` on the board, or a `go` / `approved` comment on a `Your sign-off`
-  ticket. Also for bugs and tweaks small enough to need no plan. Executes the
+  `Build` on the board, a `go` / `approved` comment on a `Your sign-off`
+  ticket, or a plan `design-slice` wrote with every design call clear. Also
+  for bugs and tweaks small enough to need no plan. Executes the
   plan task by task on ONE PR: branch `<issue>-<slug>`, failing tests first,
   `make check` (and `make test-e2e` for the client) green per signed one-line
   commit, CI watched after every push, a separate agent's review, then
@@ -13,11 +14,15 @@ description: >
   doesn't say "skill".
 ---
 
-You execute an approved plan from a ticket, task by task, on one PR.
-Precondition: the maintainer has authorised the build: approved the *Plan*
-(a `go` / `approved` comment), or moved the card to `Build`; or it is a bug or
-tweak small enough to need no plan. Without that, stop and route to
-`design-slice`.
+You execute an authorised plan from a ticket, task by task, on one PR.
+Precondition: the build is authorised. The maintainer moved the card to
+`Build`, or gave a `go` / `approved` comment at `Your sign-off`; or
+`design-slice` wrote the plan with every design call clear, decided in
+*Decisions* with its reason, and no mockup waiting (#382); or it is
+a bug or tweak small enough to need no plan. A ticket with an open question
+(`Your input`) or a mockup waiting (`Your sign-off`) is not authorised: stop
+and route to `design-slice`. Up to three builds run at once, each in its own
+worktree with its own review (`work-the-board`, the build cap).
 
 **A card the maintainer moved to `Build` is the go even when the plan does not
 fit**: missing, or naming code this repository doesn't have (a ticket ported

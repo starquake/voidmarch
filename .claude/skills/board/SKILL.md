@@ -9,9 +9,9 @@ description: >
 ---
 
 This is an **alias**, not a second workflow. Everything about how a pass
-behaves (the gates it stops at, the one-build cap, `hold`, the Next-steps
-comment) lives in `work-the-board`. Read that skill and follow it; this file
-only decides *which form* to run and *with what defaults*.
+behaves (the gates it stops at, the build cap of three at once, `hold`, the
+Next-steps comment) lives in `work-the-board`. Read that skill and follow
+it; this file only decides *which form* to run and *with what defaults*.
 
 | They type | You run |
 |---|---|
