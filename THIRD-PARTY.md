@@ -565,7 +565,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Used by:
 
-- `modernc.org/sqlite` v1.62.0 (Go module)
+- `modernc.org/sqlite` v1.63.0 (Go module)
 
 ```text
 Copyright (c) 2017 The Sqlite Authors. All rights reserved.
