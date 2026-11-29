@@ -338,6 +338,7 @@ func (h *Hub) clearIfDone(s sim.Sector) {
 // did (#167).
 func (h *Hub) clearSector(s sim.Sector, mission []*pb.PlayerStats) {
 	h.cleared[s] = true
+	h.logRingCleared(s)
 	name := s.Name()
 	if h.saveSector != nil {
 		h.saves <- func() { h.saveSector(name) }
