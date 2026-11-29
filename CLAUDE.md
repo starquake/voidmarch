@@ -289,9 +289,9 @@ answer given in chat is written back into the issue body before acting on it.
   security settings, the merge rules), goes to `Your input` with an answer
   block. A mockup of visual work still waits for the maintainer's OK in
   `Your sign-off`. When unsure which kind a question is, ask.
-- **Approval** at a gate is the maintainer dragging the card on, or a
-  `go` / `approved` comment. Never build past `Your input` or `Your sign-off`
-  without it.
+- **Approval** at a gate is the maintainer dragging the card on, a
+  `go` / `approved` comment, or, at `Your input`, the answered block. Never
+  build past `Your input` or `Your sign-off` without it.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
   on to `Plan`, and so does a spec whose questions Claude could all decide; a
