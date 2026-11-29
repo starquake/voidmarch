@@ -7,8 +7,9 @@ description: >
   comments, draft or refine specs and plans, decide clear design calls, build
   what is authorised (up to three at once), and merge PRs that are reviewed
   and green (one touching a sensitive path once @starquake approved it; most
-  of Dependabot's merge themselves). It stops at every maintainer gate. "work the board every
-  30m" / "…in a loop" runs the same pass on a schedule (see Loop form).
+  of Dependabot's merge themselves). It stops at every maintainer gate.
+  "work the board every 30m" / "…in a loop" runs the same pass on a schedule
+  (see Loop form).
   Trigger on the phrase even without "skill". "stop the board" ends the loop.
 ---
 

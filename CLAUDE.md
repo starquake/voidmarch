@@ -274,10 +274,11 @@ answer given in chat is written back into the issue body before acting on it.
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
   BEFORE a build, for a mockup; a spec or plan whose design calls were all
-  clear skips it (#382). `Your review` comes AFTER it, and only for
-  a PR that touches a sensitive path (awaiting @starquake's approving review)
-  or carries an open question (a judgement call waiting for their reply). Any other PR doesn't wait for @starquake: a pass merges it
-  once it is reviewed and green. Cards move both ways and stages can be
+  clear skips it (#382). `Your review` comes AFTER it, and only for a PR
+  that touches a sensitive path (awaiting @starquake's approving review) or
+  carries an open question (a judgement call waiting for their reply). Any
+  other PR doesn't wait for @starquake: a pass merges it once it is reviewed
+  and green. Cards move both ways and stages can be
   skipped: a bug or tweak goes straight to `Build`.
 
 - **Claude decides a clear design call and asks an open one** (@starquake,
