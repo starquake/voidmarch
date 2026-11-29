@@ -98,15 +98,13 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
   };
   const SHIPS_TOUCH = 24;
   try {
-    // Mo starts on the spawn ring's next spot, or on hers if the server
-    // doesn't know where she is yet, and then they part sideways.
+    // Mo spawns on the ring's next free spot, or on hers if the server has no state for her yet.
     await expect
       .poll(async () => (await apart()).distance, { message: 'the two new ships part' })
       .toBeGreaterThanOrEqual(SHIPS_TOUCH - 1);
 
     expect((await state(mo)).controlMode).toBe('ship');
-    // His own squadron leaves other specs' squadrons alone, and the join
-    // screen covers the canvas, which then never sees the mouse.
+    // The join screen hides the canvas from the mouse; he leaves it by starting his own squadron.
     await expect
       .poll(async () => {
         const s = await state(mo);
