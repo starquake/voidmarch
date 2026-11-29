@@ -223,9 +223,9 @@ and a direct maintainer request, and they are named as exceptions.
    merges, the others are behind `main` (the ruleset is strict), so rebase
    each before it merges. If nothing is authorised, build nothing and say so.
    Never manufacture work to fill a slot.
-5. **Looks-driven work gets its mockup first** (`mockup`). Drafting a spec or
-   mockup is safe autonomous work, since it ends at a gate. Never defer it as
-   "needs supervision".
+5. **Looks-driven work gets its mockup first** (`mockup`). Drafting a mockup
+   is safe autonomous work, since it ends at a gate; so is drafting a spec.
+   Never defer either as "needs supervision".
 6. **A ticket you FILE gets the same treatment as one you find, in the same
    action**: a Status naming whose turn it is, the routing reason in the body
    (and its `needs:` label only if it is filed into `Backlog`), and a
