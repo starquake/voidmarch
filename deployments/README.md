@@ -187,7 +187,8 @@ journalctl --user -u voidmarch | grep 'season milestone'
 ```
 
 `since_previous` on the first line after a restart counts from the restart,
-and that line says `previous=server_start`.
+and that line says `previous=server_start`. A Dreadnought awake again after
+the restart logs no wake.
 
 ### Restart
 
