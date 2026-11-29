@@ -8,6 +8,7 @@ import (
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/players"
+	"github.com/starquake/voidmarch/internal/sim"
 )
 
 // WithSeason starts the hub in the season saved: started then, and won at
@@ -42,6 +43,15 @@ func WithClock(now func() time.Time) HubOption {
 	}
 }
 
+// clockOf is the hub's clock: the options', or the wall clock.
+func clockOf(o hubOptions) func() time.Time {
+	if o.now == nil {
+		return time.Now
+	}
+
+	return o.now
+}
+
 // admit lets player join, counting their stats from what they joined with
 // the first time, and gives a joiner of a won season its result (#156).
 func (h *Hub) admit(player players.Player) joinResult {
@@ -63,6 +73,7 @@ func (h *Hub) admit(player players.Player) joinResult {
 func (h *Hub) winSeason() {
 	at := h.now()
 	h.seasonWon, h.seasonWonAt = true, at
+	h.logMilestone(milestoneSeasonWon, sim.GridRings)
 	if h.saveSeasonWon != nil {
 		h.saves <- func() { h.saveSeasonWon(at) }
 	}

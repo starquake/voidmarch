@@ -213,6 +213,11 @@ type Hub struct {
 	saveSeasonWon func(at time.Time)
 	names         map[string]string
 	now           func() time.Time
+	// started is when the hub started, and lastMilestone the season's
+	// latest milestone since then and when it was, for the log (#385).
+	started         time.Time
+	lastMilestone   string
+	lastMilestoneAt time.Time
 	// stats are every player's season stats who joined since the hub
 	// started, statsChanged those not saved since they changed (#154).
 	stats        map[string]*players.Stats
@@ -358,10 +363,8 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 	h.saveOpenRings = o.saveOpenRings
 	h.seasonStarted, h.seasonWonAt = o.seasonStarted, o.seasonWonAt
 	h.seasonWon, h.saveSeasonWon = !o.seasonWonAt.IsZero(), o.saveSeasonWon
-	h.now = o.now
-	if h.now == nil {
-		h.now = time.Now
-	}
+	h.now = clockOf(o)
+	h.started = h.now()
 	h.stats, h.statsChanged = make(map[string]*players.Stats), make(map[string]bool)
 	h.names = make(map[string]string)
 	for _, st := range o.standings {
