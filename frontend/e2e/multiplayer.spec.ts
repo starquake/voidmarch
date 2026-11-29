@@ -3,6 +3,7 @@ import type { Browser, Page } from '@playwright/test';
 import { expect, registerPlayer, signIn, test, type Controls } from './fixtures.ts';
 
 import type { DebugState } from '../src/debug.ts';
+import { wrapAngle } from '../src/sim/math.ts';
 
 const state = (page: Page): Promise<DebugState> =>
   page.evaluate(() => {
@@ -87,28 +88,52 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
   test.setTimeout(90_000);
   const suffix = String(Date.now() % 100000);
   const sanne = await player(browser, baseURL ?? '', `Sanne${suffix}`);
-  // Screen-relative, so Mo backs away and flies along a line whatever his aim.
-  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`, '', 'game');
-  const apart = async (): Promise<{ dx: number; distance: number; rams: number }> => {
+  // Ship-relative, so Mo flies along the line he aims along.
+  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`);
+  const apart = async (): Promise<{ dx: number; dy: number; distance: number; rams: number }> => {
     const [a, b] = await Promise.all([state(sanne), state(mo)]);
+    const [dx, dy] = [b.ship.x - a.ship.x, b.ship.y - a.ship.y];
 
-    return { dx: b.ship.x - a.ship.x, distance: Math.hypot(b.ship.x - a.ship.x, b.ship.y - a.ship.y), rams: b.rams };
+    return { dx, dy, distance: Math.hypot(dx, dy), rams: b.rams };
   };
   const SHIPS_TOUCH = 24;
   try {
-    // Both start below the home planet on the same point, and part sideways.
+    // Mo starts on the spawn ring's next spot, or on hers if the server
+    // doesn't know where she is yet, and then they part sideways.
     await expect
       .poll(async () => (await apart()).distance, { message: 'the two new ships part' })
       .toBeGreaterThanOrEqual(SHIPS_TOUCH - 1);
 
-    // They part along x, so with screen-relative controls Mo backs away
-    // along that line and then flies straight into her, whatever his aim.
-    expect((await state(mo)).controlMode).toBe('screen');
-    const [away, toward] = (await apart()).dx > 0 ? ['d', 'a'] : ['a', 'd'];
-    await mo.keyboard.down(away);
+    expect((await state(mo)).controlMode).toBe('ship');
+    // The join screen covers the canvas, which then never sees the mouse.
+    await expect
+      .poll(async () => {
+        const s = await state(mo);
+        if (s.squadronScreen) {
+          await mo.keyboard.press('Enter');
+        }
+
+        return s.squadron;
+      }, { message: 'Mo picks a squadron' })
+      .not.toBe('');
+
+    // Mo aims at her center: off center, he slides past her instead of
+    // pushing (#377). His ship sits mid-screen, so the mouse's offset from
+    // there is his aim; far out, the camera's lag hardly turns it.
+    const start = await apart();
+    const [toX, toY] = [-start.dx / start.distance, -start.dy / start.distance];
+    const reach = 0.9 * Math.min(VIEWPORT.width / 2 / Math.abs(toX), VIEWPORT.height / 2 / Math.abs(toY));
+    await mo.mouse.move(VIEWPORT.width / 2 + toX * reach, VIEWPORT.height / 2 + toY * reach);
+    const aim = Math.atan2(toY, toX);
+    await expect
+      .poll(async () => Math.abs(wrapAngle((await state(mo)).ship.angle - aim)), { message: 'Mo aims at her' })
+      .toBeLessThan(0.02);
+
+    // He backs away along that line, then flies straight into her.
+    await mo.keyboard.down('s');
     await expect.poll(async () => (await apart()).distance).toBeGreaterThan(80);
-    await mo.keyboard.up(away);
-    await mo.keyboard.down(toward);
+    await mo.keyboard.up('s');
+    await mo.keyboard.down('w');
     // He never flies through her: the ships stay out of each other while he pushes.
     let closest = Infinity;
     const track = async (): Promise<{ distance: number; rams: number }> => {
@@ -131,7 +156,7 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
       await track();
       await mo.waitForTimeout(50);
     }
-    await mo.keyboard.up(toward);
+    await mo.keyboard.up('w');
     expect(closest, 'the closest the ships came, center to center').toBeGreaterThan(SHIPS_TOUCH / 2);
     // Friendly ships only push: neither counts a ram (#112).
     expect((await apart()).rams, 'rams Mo took or made').toBe(0);
