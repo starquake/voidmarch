@@ -214,8 +214,9 @@ and a direct maintainer request, and they are named as exceptions.
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
    (@starquake, 2026-11-28, #382). Replies, advancement and merges are
-   unlimited. Take the authorised builds in priority order (an approved slice,
-   else a bug fix, else a tweak) and run up to three in parallel, each by its
+   unlimited. Take the authorised builds in priority order (a slice with its
+   plan, whether the maintainer approved it or Claude decided its calls, else
+   a bug fix, else a tweak) and run up to three in parallel, each by its
    own agent in its own worktree, with its own temp-file prefix and its own
    separate reviewer agent (`build-slice`). A build still running from an
    earlier pass counts toward the three. **Tickets that touch the same files

@@ -1,7 +1,7 @@
 ---
 name: build-slice
 description: >
-  Use whenever an approved Voidmarch ticket gets built: "build #NN", "go ahead
+  Use whenever an authorised Voidmarch ticket gets built: "build #NN", "go ahead
   and implement it", "execute the plan", "resume #NN", a ticket moved to
   `Build` on the board, a `go` / `approved` comment on a `Your sign-off`
   ticket, or a plan `design-slice` wrote with every design call clear. Also
