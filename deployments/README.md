@@ -175,6 +175,21 @@ journalctl --user -u voidmarch -f
 podman ps
 ```
 
+### Season timings
+
+The server logs each step of the season as one `season milestone` line
+(#385): a ring's 4th sector cleared, a Dreadnought waking and falling, and
+the season won, with the players online and the time since the season's
+start and since the step before. After a playtest:
+
+```bash
+journalctl --user -u voidmarch | grep 'season milestone'
+```
+
+`since_previous` on the first line after a restart counts from the restart,
+and that line says `previous=server_start`. A Dreadnought awake again after
+the restart logs no wake.
+
 ### Restart
 
 ```bash
