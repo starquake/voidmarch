@@ -2,18 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 import { TRIES, aimAt, state } from './hunt.ts';
-
-import type { DebugState } from '../src/debug.ts';
-
-/** The e2e map's derelict spot, rescuable at once; the Frigate's waits held beside it (#114). */
-const SPOT = { x: -420, y: -120 };
-
-/** The e2e map's derelict, as drawn. */
-const derelict = (s: DebugState): DebugState['derelicts'][number] | undefined =>
-  s.derelicts.find((d) => Math.hypot(d.x - SPOT.x, d.y - SPOT.y) < 1);
+import { atSpot, rescueStep } from './rescue.ts';
 
 /** The most of a rescue's bar seen filled. */
 let filled = 0;
+
+/** The page's teleport count while the derelict rescued was last there: one that ran out of time teleports too. */
+let teleports = 0;
 
 /**
  * Flies beside the derelict and holds still there until this player rescued
@@ -24,19 +19,21 @@ async function rescue(page: Page): Promise<boolean> {
     .poll(
       async () => {
         const s = await state(page);
-        const d = derelict(s);
-        if (d === undefined || s.downed) {
+        const step = rescueStep(s);
+        if (step.kind !== 'fly') {
           await page.keyboard.up('w');
 
-          return true;
+          return step.kind !== 'wait';
         }
+        const d = step.derelict;
         filled = Math.max(filled, d.rescue);
+        teleports = s.teleports;
         // Thrust toward a point 50 px short of it, and coast once there.
         const far = Math.hypot(d.x - 50 - s.ship.x, d.y - s.ship.y) > 30;
         await aimAt(page, s, d.x - 50, d.y);
         await (far ? page.keyboard.down('w') : page.keyboard.up('w'));
 
-        return s.rescues > 0;
+        return false;
       },
       { message: 'the derelict is rescued, or the ship went down', timeout: 60_000, intervals: [100] },
     )
@@ -50,15 +47,14 @@ test('hovering beside a derelict fills its rescue bar and docks it in the hangar
   test.setTimeout(240_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  await expect.poll(async () => derelict(await state(page)), { message: 'the map has a derelict' }).toBeDefined();
-  const teleports = (await state(page)).teleports;
+  await expect.poll(async () => atSpot(await state(page)), { message: 'the map has a derelict' }).toBeDefined();
 
   for (let tries = 1; ; tries++) {
     if (await rescue(page)) {
       break;
     }
     expect(tries, 'went down five times before the rescue').toBeLessThan(TRIES);
-    await expect.poll(async () => (await state(page)).canRespawn, { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await state(page)).canRespawn, { message: 'the downed ship can respawn', timeout: 10_000 }).toBe(true);
     await page.keyboard.press('h');
     await expect.poll(async () => (await state(page)).downed).toBe(false);
   }
