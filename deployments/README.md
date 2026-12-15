@@ -148,8 +148,8 @@ policy allows it (#423). Under Settings, Actions, Policies, one Active policy:
 
 - Target: the path `.github/workflows/deploy.yml`, and nothing else.
 - Restrict events: `pull_request_target`, `workflow_run` and
-  `workflow_dispatch`, the three events `deploy.yml` uses. One left out stops
-  those deploys.
+  `workflow_dispatch`, the three events `deploy.yml` uses. Keep all three
+  listed, so the policy never stands between `deploy.yml` and its deploys.
 - No actor limit and no lockfile.
 
 A fork's PR still can't deploy: the preview job checks that the PR's branch is
