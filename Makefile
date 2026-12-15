@@ -98,10 +98,11 @@ test-all: ## All Go tests, including integration
 	go test -race ./...
 
 .PHONY: test-race
-test-race: ## All Go tests under the race detector, without coverage
-	go test -race ./...
+# -count=1: a cached result would skip the race detector's next chance at a rare race.
+test-race: ## All Go tests under the race detector, never from the test cache, without coverage
+	go test -race -count=1 ./...
 
-# No -race here: it makes every coverage counter atomic, which made the hub tests 30 times slower (#427).
+# No -race here (test-race has it): it makes every coverage counter atomic, which made the hub tests 30 times slower (#427).
 .PHONY: test-coverage
 test-coverage: ## All Go tests with a coverage profile in build/coverage
 	@mkdir -p $(COV_DIR)
