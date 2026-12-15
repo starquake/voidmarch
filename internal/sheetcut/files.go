@@ -81,6 +81,7 @@ func SplitFile(src, sheetOut, layoutOut string, w, h int) error {
 	if err != nil {
 		return fmt.Errorf("error encoding the layout: %w", err)
 	}
+	//nolint:gosec // a committed asset, readable by all.
 	if err = os.WriteFile(layoutOut, append(data, '\n'), fileMode); err != nil {
 		return fmt.Errorf("error writing %s: %w", layoutOut, err)
 	}
@@ -122,6 +123,7 @@ func WritePNG(path string, img image.Image) error {
 	if err := enc.Encode(&buf, img); err != nil {
 		return fmt.Errorf("error encoding %s: %w", path, err)
 	}
+	//nolint:gosec // a committed asset, readable by all.
 	if err := os.WriteFile(path, buf.Bytes(), fileMode); err != nil {
 		return fmt.Errorf("error writing %s: %w", path, err)
 	}
