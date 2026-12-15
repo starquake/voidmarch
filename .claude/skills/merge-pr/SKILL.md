@@ -4,7 +4,7 @@ description: >
   Use whenever a Voidmarch pull request should be merged or landed: "merge
   #NN", "land this PR", "merge the ready PRs", or a board pass finding a PR
   that is reviewed and green, or one that @starquake approved. Runs this
-  repo's merge checks: for a PR touching a path in `.github/CODEOWNERS`,
+  repo's merge checks: for a user-facing PR or one touching `.github/`,
   @starquake's approving review of the current head commit (NEVER merge one
   without it); for any other PR, the separate reviewer agent's review; then
   green required checks, every review thread resolved, a title that still
@@ -14,13 +14,13 @@ description: >
 ---
 
 **Claude merges its own PRs once they are reviewed and green** (#373,
-decision 8), **except a PR whose diff touches a sensitive path**: one that
-`.github/CODEOWNERS` gives to @starquake (`.github/`, `deployments/`, at any
-depth `.claude/`, `.mcp.json`, `CLAUDE.md` and `CLAUDE.local.md`, and the
-check configs: the `Makefile`, `.golangci.yml`, `.testcoverage.yml`, the
-`Dockerfile`, the buf and sqlc configs, and frontend's ESLint, TypeScript and
-Playwright configs, but not `frontend/package.json`). That one is mergeable
-only when @starquake has approved its current head commit. Claude works as
+decision 8), **except a sensitive PR**: a user-facing one, or one whose diff
+touches `.github/`, the one path `.github/CODEOWNERS` gives to @starquake
+(#406). User-facing means players can see or feel it: the paths
+`merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
+rules, the server's game behavior, the protocol), or a `User-facing: yes`
+line in the PR body. That one is mergeable only when @starquake has approved
+its current head commit. Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
 
 **Never run `gh auth switch`, never approve a PR as any account, and never
@@ -40,9 +40,8 @@ off on any push not by Dependabot as a backstop. Before merging one here,
 check `autoMergeRequest` is still null; if it isn't, turn it off again
 (`gh pr merge <n> --disable-auto`) and don't merge until it reads null. A
 direct bump in `/tools` gets no auto-merge:
-Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, which
-makes it sensitive (the Makefile is @starquake's, decision 9), and merges it
-here once they approve.
+Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, and merges
+it here once it is reviewed and green.
 
 **A Dependabot PR that comes here takes Step 1's gate like any other**: a
 sensitive one needs @starquake's approval of its head, and any other a
@@ -84,8 +83,10 @@ that commit. On `verdict: hold`, **STOP** and tell the maintainer what the
 `hold:` lines say.
 
 A PR is **sensitive** when its diff touches a path `.github/CODEOWNERS` on
-the base branch gives to an owner (a rename counts by both names), or when
-GitHub's `reviewDecision` is `REVIEW_REQUIRED`. **So is every PR not opened
+the base branch gives to an owner (a rename counts by both names), when it
+changes a user-facing path (tests and test data aside), when its body has a
+`User-facing: yes` line, or when GitHub's `reviewDecision` is
+`REVIEW_REQUIRED`. **So is every PR not opened
 by @starquake-bot or Dependabot from a branch in this repository**: the
 repository is public, so anyone can open a PR and write a *Found in review*
 into its body. @starquake's own PRs count too, and wait for them. **And

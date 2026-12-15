@@ -245,8 +245,8 @@ answer given in chat is written back into the issue body before acting on it.
   after the push, Claude turns it off again, and doesn't merge until it reads
   null. The workflow also turns it off on any push not by Dependabot, as a
   backstop. A direct bump in `/tools` gets no auto-merge: Claude mirrors its
-  version into the Makefile's `GOLANGCI_VERSION`, and since the Makefile is
-  @starquake's (decision 9) it merges through `merge-pr` once they approve.
+  version into the Makefile's `GOLANGCI_VERSION`, and it merges through
+  `merge-pr` once it is reviewed and green.
 - **The gate is `make check`** (lint, the TypeScript check, lint and tests,
   bundle drift, the build, the Go tests with coverage), plus `make test-e2e`
   for anything touching the client, on every commit. The ruleset lives as code
@@ -275,8 +275,9 @@ answer given in chat is written back into the issue body before acting on it.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
   BEFORE a build, for a mockup; a spec or plan whose design calls were all
   clear skips it (#382). `Your review` comes AFTER it, and only for a PR
-  that touches a sensitive path (awaiting @starquake's approving review) or
-  carries an open question (a judgement call waiting for their reply). Any
+  that waits for @starquake's approving review (a user-facing one, or one that
+  touches `.github/`) or carries an open question (a judgement call waiting
+  for their reply). Any
   other PR doesn't wait for @starquake: a pass merges it once it is reviewed
   and green. Cards move both ways and stages can be
   skipped: a bug or tweak goes straight to `Build`.
@@ -313,14 +314,19 @@ answer given in chat is written back into the issue body before acting on it.
   design's stages, not releases (#279).
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
-  thread is resolved (#373, decision 8). **A PR that touches a sensitive
-  path** (one `.github/CODEOWNERS` gives to @starquake: `.github/`,
-  `deployments/`, and at any depth `.claude/`, `.mcp.json`, `CLAUDE.md` and
-  `CLAUDE.local.md`, and the check configs, decision 9) **also needs
-  @starquake's approving review** of its current head commit, re-read from
-  the API at the moment of merging.
-  Claude never approves a PR, never dismisses a review, and never merges a
-  sensitive one without that approval.
+  thread is resolved (#373, decision 8). **A user-facing PR, and one that
+  touches `.github/`, also needs @starquake's approving review** of its
+  current head commit, re-read from the API at the moment of merging (#406).
+  User-facing means players can see or feel it: the client, the game rules,
+  the server's game behavior, the protocol, the art and the fonts.
+  `.claude/scripts/merge-gate.sh` lists those paths, and every PR body says
+  `User-facing: yes` or `no`, with the reason; a `yes` makes the PR wait even
+  when no listed path changes. `.github/` is the one path in
+  `.github/CODEOWNERS`, so GitHub enforces that approval too: the workflows
+  run with the repository's secrets and deploy. Everything else, `CLAUDE.md`,
+  the skills, the Makefile and `deployments/` included, merges without
+  @starquake once it is reviewed and green. Claude never approves a PR, never
+  dismisses a review, and never merges one that waits without that approval.
 - **A position in the flow is a Status; a property of a ticket is a label**:
   `hold` (skip entirely), `dependencies` (Dependabot's),
   and, **only while a ticket waits in `Backlog`**, its route: `needs: spec` (a
@@ -367,9 +373,9 @@ before the bot). Any other @starquake comment is the maintainer's.
 
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
-approve every change to them, and stay accountable for what Claude merges
-under them. A pull request that touches a sensitive path waits for their
-approval, so the board monitor keeps watching for it.
+and stay accountable for what Claude merges under them. A user-facing pull
+request, and one that touches `.github/`, waits for their approval, so the
+board monitor keeps watching for it.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its
 `/board` alias), `design-slice`, `mockup`, `build-slice`, `merge-pr`,

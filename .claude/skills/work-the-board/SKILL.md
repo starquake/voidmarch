@@ -6,7 +6,8 @@ description: >
   late comments), moving each to its next step in the ticket workflow. Reply to
   comments, draft or refine specs and plans, decide clear design calls, build
   what is authorised (up to three at once), and merge PRs that are reviewed
-  and green (one touching a sensitive path once @starquake approved it; most
+  and green (a user-facing one, or one touching `.github/`, once @starquake
+  approved it; most
   of Dependabot's merge themselves). It stops at every maintainer gate.
   "work the board every 30m" / "…in a loop" runs the same pass on a schedule
   (see Loop form).
@@ -67,12 +68,11 @@ found and let the maintainer confirm the shape first.
   answer block. A mockup of visual work waits for their OK in
   `Your sign-off`.
   When unsure which kind a question is, ask.
-- **Never approve a PR.** A PR that touches no sensitive path doesn't wait
-  for @starquake: merge it once the separate agent's review is done, CI is
-  green and every thread is resolved. **Never merge one that touches a
-  sensitive path** (one in `.github/CODEOWNERS`: `.github/`, `deployments/`,
-  `.claude/`, any `CLAUDE.md`, the check configs) **without @starquake's
-  approval of its current head** (`merge-pr`, Step 1). Re-read the gate from
+- **Never approve a PR.** A PR that is not sensitive doesn't wait for
+  @starquake: merge it once the separate agent's review is done, CI is green
+  and every thread is resolved. **Never merge a sensitive one** (user-facing,
+  or touching `.github/`, the one path in `.github/CODEOWNERS`, #406)
+  **without @starquake's approval of its current head** (`merge-pr`, Step 1). Re-read the gate from
   the API at the moment you merge, never from a notification: a push
   dismisses an approval, and the maintainer can take it back. The same goes
   for CI: green before a push is not green after it.
@@ -204,12 +204,12 @@ and a direct maintainer request, and they are named as exceptions.
 | `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan` | `design-slice` |
 | `Plan` | write the plan → `Build` and build it (#382). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Build`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup`, `build-slice` |
 | `Your sign-off` | **stop**: a mockup waits for the maintainer's OK (and so does a plan parked here before #382, until they move it). UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → build | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it touches no sensitive path and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/`) and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a Backlog issue, reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash) | `merge-pr` |
-| Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; the Makefile is @starquake's, so it then waits for their approval and merges through `merge-pr`. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. Your push dismisses an approval @starquake gave, so a sensitive one waits for them again. No auto-merge on one that should have it: say so in the report | rework |
+| Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; it then merges through `merge-pr` once it is reviewed and green. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. Your push dismisses an approval @starquake gave, so a sensitive one waits for them again. No auto-merge on one that should have it: say so in the report | rework |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
@@ -325,8 +325,10 @@ it):
 - `Spec` / `Plan`: *Next: Claude drafts it, decides the clear calls, and
   builds it; nothing needed from you unless an open question comes up.*
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
-  one that touches a sensitive path waits for your approval.*
-- `Your review`: *Next: approve the PR (it touches a sensitive path), or
+  a user-facing one, or one that touches `.github/`, waits for your
+  approval.*
+- `Your review`: *Next: approve the PR (it is user-facing, or touches
+  `.github/`), or
   answer its open review comments; a pass merges it.*
 - `Backlog`: blocked (name the blocker), a record (no action), or waiting for a
   go (say what the go is).
@@ -358,7 +360,7 @@ real miss on mediumrogue.
 |---|---|
 | issue/PR conversation comments not by @starquake-bot | the maintainer's answers and go signals |
 | PR review comments (a different endpoint) | inline diff feedback |
-| a new approving review by @starquake | what a PR touching a sensitive path waits for |
+| a new approving review by @starquake | what a sensitive PR (user-facing, or touching `.github/`) waits for |
 | `hold` added / lifted | an override that stops or releases work |
 | board Status transitions | a move to `Build` authorises a build |
 | `main` going red | pre-empts everything |
