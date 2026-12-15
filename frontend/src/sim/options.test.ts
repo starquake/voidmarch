@@ -11,9 +11,10 @@ const OPTIONS: Options = {
   effects: true,
   fpsCap: false,
   lowResolution: false,
+  mouseLock: true,
 };
 
-test('the rows list all seven options, with their values as text', () => {
+test('the rows list all eight options, with their values as text', () => {
   assert.deepEqual(
     optionRows(OPTIONS).map((r) => `${r.label}: ${r.value}`),
     [
@@ -24,12 +25,13 @@ test('the rows list all seven options, with their values as text', () => {
       'Effects: on',
       'Frame rate: the display\'s own',
       'Resolution: full',
+      'Mouse: kept in the window',
     ],
   );
   const changed = OPTION_IDS.reduce(changeOption, OPTIONS);
   assert.deepEqual(
     optionRows(changed).map((r) => r.value),
-    ['off', 'off', 'ship-relative', '16 directions', 'off', 'capped at 60', 'low'],
+    ['off', 'off', 'ship-relative', '16 directions', 'off', 'capped at 60', 'low', 'free'],
   );
 });
 

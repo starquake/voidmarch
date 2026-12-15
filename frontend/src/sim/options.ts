@@ -10,12 +10,13 @@ export interface Options {
   effects: boolean;
   fpsCap: boolean;
   lowResolution: boolean;
+  mouseLock: boolean;
 }
 
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'mouseLock'];
 
 /** One row of the settings screen: the option, its name and its value, as text. */
 export interface OptionRow {
@@ -36,6 +37,7 @@ export function optionRows(options: Options): OptionRow[] {
     effects: ['Effects', onOff(options.effects)],
     fpsCap: ['Frame rate', options.fpsCap ? `capped at ${String(FPS_CAP)}` : 'the display\'s own'],
     lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
+    mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
   };
 
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));

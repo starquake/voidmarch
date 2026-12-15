@@ -101,19 +101,22 @@ test('denied storage keeps the default sound settings', () => {
   assert.deepEqual(loadAudioSettings(brokenStore), { muted: false, music: true });
 });
 
-test('the display runs at its own rate and full resolution by default, and both are remembered', () => {
-  assert.deepEqual(loadDisplaySettings(memoryStore()), { fpsCap: false, cssPixels: false });
+test('the display runs at its own rate and full resolution, with the mouse kept in, by default, and all are remembered', () => {
+  const defaults = { fpsCap: false, cssPixels: false, pointerLock: true };
+  assert.deepEqual(loadDisplaySettings(memoryStore()), defaults);
   const store = memoryStore();
-  saveDisplaySettings({ fpsCap: true, cssPixels: true }, store);
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: true });
-  store.setItem('voidmarch.display', '{"fpsCap": 1, "cssPixels": true}');
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: false, cssPixels: true }, 'damaged fields fall back one by one');
+  saveDisplaySettings({ fpsCap: true, cssPixels: true, pointerLock: false }, store);
+  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: true, pointerLock: false });
+  store.setItem('voidmarch.display', '{"fpsCap": 1, "cssPixels": true, "pointerLock": "no"}');
+  assert.deepEqual(loadDisplaySettings(store), { fpsCap: false, cssPixels: true, pointerLock: true }, 'damaged fields fall back one by one');
+  store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false}');
+  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: false, pointerLock: true }, 'settings saved before #408 keep the mouse in');
   store.setItem('voidmarch.display', 'not json');
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: false, cssPixels: false });
+  assert.deepEqual(loadDisplaySettings(store), defaults);
   assert.doesNotThrow(() => {
-    saveDisplaySettings({ fpsCap: true, cssPixels: true }, brokenStore);
+    saveDisplaySettings({ fpsCap: true, cssPixels: true, pointerLock: false }, brokenStore);
   });
-  assert.deepEqual(loadDisplaySettings(brokenStore), { fpsCap: false, cssPixels: false });
+  assert.deepEqual(loadDisplaySettings(brokenStore), defaults);
 });
 
 test('rotation is free and effects are unpicked by default, and both are remembered (#145, #234)', () => {

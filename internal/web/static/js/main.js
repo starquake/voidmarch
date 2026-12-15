@@ -1414,7 +1414,7 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false };
+var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1424,7 +1424,8 @@ function loadDisplaySettings(store = browserStorage()) {
     const saved = parsed;
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
-      cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels
+      cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
+      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -1517,7 +1518,7 @@ function saveBloomBroken(store = browserStorage()) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
 function optionRows(options) {
   const values = {
@@ -1527,7 +1528,8 @@ function optionRows(options) {
     snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
     effects: ["Effects", onOff(options.effects)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
-    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"]
+    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
 }
@@ -7808,7 +7810,8 @@ var SandboxScene = class extends Phaser14.Scene {
       snapRotation: this.sim.ship.rotationSnap !== 0,
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
-      lowResolution: this.displaySettings.cssPixels
+      lowResolution: this.displaySettings.cssPixels,
+      mouseLock: this.displaySettings.pointerLock
     };
   }
   /** Changes one option to its next value, applies it at once and remembers it (#145). */
@@ -7843,6 +7846,10 @@ var SandboxScene = class extends Phaser14.Scene {
         this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
         saveDisplaySettings(this.displaySettings);
         window.dispatchEvent(new Event("resize"));
+        break;
+      case "mouseLock":
+        this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
+        saveDisplaySettings(this.displaySettings);
         break;
     }
     if (id === "snapRotation" || id === "effects") {

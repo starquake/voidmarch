@@ -1058,6 +1058,7 @@ export class SandboxScene extends Phaser.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
+      mouseLock: this.displaySettings.pointerLock,
     };
   }
 
@@ -1094,6 +1095,10 @@ export class SandboxScene extends Phaser.Scene {
         saveDisplaySettings(this.displaySettings);
         // The window fit in main.ts reads the setting and resizes the canvas.
         window.dispatchEvent(new Event('resize'));
+        break;
+      case 'mouseLock':
+        this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
+        saveDisplaySettings(this.displaySettings);
         break;
     }
     if (id === 'snapRotation' || id === 'effects') {
