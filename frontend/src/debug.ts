@@ -92,6 +92,9 @@ export interface DebugState {
   victoryScreen: boolean;
   /** Whether the settings screen is open (#145). */
   settingsScreen: boolean;
+  /** Whether the mouse is kept in the window, and where the drawn crosshair is then, in device pixels (#408). */
+  pointerLocked: boolean;
+  crosshair: { x: number; y: number } | undefined;
   /** Whether the intro screen is open (#193). */
   introScreen: boolean;
   /** The rows the season-so-far tables show on the join screen and above the down panel, 0 while hidden (#167). */

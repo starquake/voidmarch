@@ -392,6 +392,9 @@ var TELEPORT_WHITE = 14219519;
 var TELEPORT_SOUND_RANGE = 400;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
+var CROSSHAIR_COLOR = 14219519;
+var CROSSHAIR_EDGE_ALPHA = 0.55;
+var LOCK_ESC_GRACE_MS = 300;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1333,6 +1336,37 @@ function decodeServer(data) {
   return fromBinary(ServerMessageSchema, data instanceof Uint8Array ? data : new Uint8Array(data));
 }
 
+// src/crosshair.ts
+var ARM_CELLS = [2, 3, 4, 5];
+var CROSSHAIR_CELLS = [
+  [0, 0],
+  ...ARM_CELLS.flatMap((d) => [
+    [d, 0],
+    [-d, 0],
+    [0, d],
+    [0, -d]
+  ])
+];
+function edgeCells(cells) {
+  const key = (x, y) => `${String(x)},${String(y)}`;
+  const inside = new Set(cells.map(([x, y]) => key(x, y)));
+  const edge = /* @__PURE__ */ new Map();
+  for (const [x, y] of cells) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ]) {
+      const k = key(x + dx, y + dy);
+      if (!inside.has(k)) {
+        edge.set(k, [x + dx, y + dy]);
+      }
+    }
+  }
+  return [...edge.values()];
+}
+
 // src/sim/math.ts
 var TAU = Math.PI * 2;
 function wrapAngle(angle) {
@@ -1365,6 +1399,15 @@ function toCommand(input) {
 function capped(x, y) {
   const length = Math.hypot(x, y);
   return length > 1 ? { x: x / length, y: y / length } : { x, y };
+}
+function moveCrosshair(at2, movementX, movementY, scale, width, height) {
+  return {
+    x: clamp(at2.x + movementX * scale, 0, Math.max(0, width - 1)),
+    y: clamp(at2.y + movementY * scale, 0, Math.max(0, height - 1))
+  };
+}
+function clamp(value, low, high) {
+  return Math.min(Math.max(value, low), high);
 }
 
 // src/settings.ts
@@ -6984,6 +7027,8 @@ function isSoftwareRenderer(name) {
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
+var CROSSHAIR_DEPTH = 2e3;
+var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
 var BLOOM_BLUR_STEPS = 4;
@@ -7079,6 +7124,13 @@ var SandboxScene = class extends Phaser14.Scene {
   hud;
   bossBar;
   missionArrow;
+  /** The crosshair drawn while the mouse is kept in the window (#408). */
+  crosshairView;
+  /** Where the crosshair is on the screen while the mouse is locked, else undefined. */
+  crosshair;
+  /** Where the cursor was when the lock was asked for: the crosshair starts there. */
+  lockStart;
+  lockEndedAt = Number.NEGATIVE_INFINITY;
   missionLabel;
   eventLabel;
   /** The announcement banner, a page element over everything (#272, decision 3). */
@@ -7228,6 +7280,8 @@ var SandboxScene = class extends Phaser14.Scene {
       squadronScreen: false,
       victoryScreen: false,
       settingsScreen: false,
+      pointerLocked: false,
+      crosshair: void 0,
       introScreen: false,
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
@@ -7257,6 +7311,10 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
+    if (this.pointerLocked && !this.lockWanted) {
+      document.exitPointerLock();
+    }
+    this.drawCrosshair();
     const events = this.sim.advance(deltaMs / 1e3, this.readInput(), this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     const net = this.net?.update(events);
@@ -7507,6 +7565,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
     this.eventLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: EVENT_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
+    main.ignore(this.crosshairView);
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
@@ -7529,6 +7589,9 @@ var SandboxScene = class extends Phaser14.Scene {
         if (event.code === "Tab" && this.standingsHeld) {
           event.preventDefault();
         }
+        return;
+      }
+      if (event.code === "Escape" && (this.pointerLocked || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
@@ -7578,18 +7641,32 @@ var SandboxScene = class extends Phaser14.Scene {
       if (this.touchOn) {
         return;
       }
+      this.requestLock(pointer);
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== void 0) {
         this.net?.pickMission(sector);
       }
     });
+    const onMouseMove = (event) => {
+      this.moveLockedCrosshair(event);
+    };
+    const onLockChange = () => {
+      this.lockChanged();
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("pointerlockchange", onLockChange);
     this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      if (this.pointerLocked) {
+        document.exitPointerLock();
+      }
     });
   }
   /** The full map opens online, and not over the join screen, where the keys and the mouse are its own. */
@@ -7784,6 +7861,69 @@ var SandboxScene = class extends Phaser14.Scene {
   introKey(event) {
     if (event.code === "Escape") {
       this.introScreen.hide();
+    }
+  }
+  get pointerLocked() {
+    return document.pointerLockElement === this.game.canvas;
+  }
+  /** Whether a click in the game should keep the mouse in the window (#408): not with touch, and not while a screen wants the cursor. */
+  get lockWanted() {
+    return this.displaySettings.pointerLock && !this.touchOn && !this.screenOpen && !this.squadronScreen.open;
+  }
+  /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
+  requestLock(pointer) {
+    if (!this.lockWanted || this.pointerLocked || pointer.event.target !== this.game.canvas) {
+      return;
+    }
+    this.lockStart = { x: pointer.x, y: pointer.y };
+    Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => void 0);
+  }
+  moveLockedCrosshair(event) {
+    if (this.crosshair === void 0 || !this.pointerLocked) {
+      return;
+    }
+    const { width, height, displayScale } = this.scale;
+    this.crosshair = moveCrosshair(this.crosshair, event.movementX, event.movementY, displayScale.x, width, height);
+  }
+  /**
+   * The mouse was kept in, or let go. Let go with nothing over the game and
+   * the window still in focus, it was Esc: the part list closes, or else the
+   * settings open, as Esc does with the mouse free.
+   */
+  lockChanged() {
+    if (this.pointerLocked) {
+      this.crosshair = this.lockStart ?? { x: this.scale.width / 2, y: this.scale.height / 2 };
+      return;
+    }
+    if (this.crosshair === void 0) {
+      return;
+    }
+    this.crosshair = void 0;
+    this.lockEndedAt = performance.now();
+    if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
+      return;
+    }
+    if (this.hudView.dropOpen === void 0) {
+      this.openSettings();
+    } else {
+      this.hudView.close();
+    }
+  }
+  drawCrosshair() {
+    const g = this.crosshairView.clear();
+    if (this.crosshair === void 0) {
+      return;
+    }
+    const cell = this.cameras.main.zoom;
+    const x = Math.round(this.crosshair.x - cell / 2);
+    const y = Math.round(this.crosshair.y - cell / 2);
+    g.fillStyle(0, CROSSHAIR_EDGE_ALPHA);
+    for (const [dx, dy] of CROSSHAIR_EDGE) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
+    }
+    g.fillStyle(CROSSHAIR_COLOR, 1);
+    for (const [dx, dy] of CROSSHAIR_CELLS) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
     }
   }
   /** Opens the settings screen (#145), unless the join screen is up. */
@@ -8198,7 +8338,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   readInput() {
     const pointer = this.input.activePointer;
-    const aim = pointer.positionToCamera(this.cameras.main);
+    const aim = this.crosshair === void 0 ? pointer.positionToCamera(this.cameras.main) : this.cameras.main.getWorldPoint(this.crosshair.x, this.crosshair.y);
     if (this.touchOn && !this.screenOpen) {
       return this.readTouch();
     }
@@ -8568,6 +8708,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;
+    this.debug.pointerLocked = this.pointerLocked;
+    this.debug.crosshair = this.crosshair === void 0 ? void 0 : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);

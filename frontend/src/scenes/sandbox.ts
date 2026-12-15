@@ -4,6 +4,7 @@ import { BackgroundTicker, workerTimer } from '../background.ts';
 import { publishDebugState, type DebugState } from '../debug.ts';
 import { FrameTimes, GpuTimer } from '../frametimes.ts';
 import { wireFormatFrom } from '../net/codec.ts';
+import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
 import { renderRatio } from '../display.ts';
 import {
   clearToken,
@@ -22,7 +23,7 @@ import {
 import { LAYER_FPS, LAYER_FRAMES, keys, pickupFile, weaponTiming } from '../sprites.ts';
 import type { LayerLayout } from '../layers.ts';
 import { drawLayer } from './starlayer.ts';
-import { type InputSnapshot } from '../sim/input.ts';
+import { moveCrosshair, type InputSnapshot, type ScreenPoint } from '../sim/input.ts';
 import { changeOption, optionRows, type OptionId, type Options } from '../sim/options.ts';
 import { SettingsScreen } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
@@ -67,7 +68,10 @@ import {
   FIELD_ZAP_EVERY_MS,
   RING_TINT_FADE_MS,
   MINIMAP_REDRAW_MS,
+  CROSSHAIR_COLOR,
+  CROSSHAIR_EDGE_ALPHA,
   FPS_CAP,
+  LOCK_ESC_GRACE_MS,
   TOUCH_AIM_REACH,
   UI_FONT,
 } from '../sim/tuning.ts';
@@ -112,6 +116,9 @@ import { isSoftwareRenderer, rendererName } from '../renderer.ts';
 /** How far each background layer moves relative to the camera. */
 const PARALLAX = [0.05, 0.15, 0.3] as const;
 const CAMERA_LERP = 0.15;
+/** Over everything drawn in the game, the touch controls included. */
+const CROSSHAIR_DEPTH = 2000;
+const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
 /** What counts as bright enough to bloom, how many blur rounds, and how much of the bloom adds to the scene. */
@@ -242,6 +249,13 @@ export class SandboxScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Text;
   private bossBar!: BossBarView;
   private missionArrow!: Phaser.GameObjects.Graphics;
+  /** The crosshair drawn while the mouse is kept in the window (#408). */
+  private crosshairView!: Phaser.GameObjects.Graphics;
+  /** Where the crosshair is on the screen while the mouse is locked, else undefined. */
+  private crosshair: ScreenPoint | undefined;
+  /** Where the cursor was when the lock was asked for: the crosshair starts there. */
+  private lockStart: ScreenPoint | undefined;
+  private lockEndedAt = Number.NEGATIVE_INFINITY;
   private missionLabel!: Phaser.GameObjects.Text;
   private eventLabel!: Phaser.GameObjects.Text;
   /** The announcement banner, a page element over everything (#272, decision 3). */
@@ -396,6 +410,8 @@ export class SandboxScene extends Phaser.Scene {
       squadronScreen: false,
       victoryScreen: false,
       settingsScreen: false,
+      pointerLocked: false,
+      crosshair: undefined,
       introScreen: false,
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
@@ -426,6 +442,10 @@ export class SandboxScene extends Phaser.Scene {
 
   override update(time: number, deltaMs: number): void {
     this.frameTimes.add(deltaMs, time);
+    if (this.pointerLocked && !this.lockWanted) {
+      document.exitPointerLock();
+    }
+    this.drawCrosshair();
     const events = this.sim.advance(deltaMs / 1000, this.readInput(), this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     const net = this.net?.update(events);
@@ -716,6 +736,8 @@ export class SandboxScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setShadow(1, 1, '#000000', 0);
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
+    main.ignore(this.crosshairView);
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
@@ -744,6 +766,10 @@ export class SandboxScene extends Phaser.Scene {
           event.preventDefault();
         }
 
+        return;
+      }
+      if (event.code === 'Escape' && (this.pointerLocked || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
+        // The browser frees the mouse on Esc, and lockChanged does what Esc would.
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
@@ -797,18 +823,32 @@ export class SandboxScene extends Phaser.Scene {
         // Touches are the touch controls' own (#180).
         return;
       }
+      this.requestLock(pointer);
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== undefined) {
         this.net?.pickMission(sector);
       }
     });
+    const onMouseMove = (event: MouseEvent): void => {
+      this.moveLockedCrosshair(event);
+    };
+    const onLockChange = (): void => {
+      this.lockChanged();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('pointerlockchange', onLockChange);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('pointerlockchange', onLockChange);
+      if (this.pointerLocked) {
+        document.exitPointerLock();
+      }
     });
   }
 
@@ -1028,6 +1068,76 @@ export class SandboxScene extends Phaser.Scene {
   private introKey(event: KeyboardEvent): void {
     if (event.code === 'Escape') {
       this.introScreen.hide();
+    }
+  }
+
+  private get pointerLocked(): boolean {
+    return document.pointerLockElement === this.game.canvas;
+  }
+
+  /** Whether a click in the game should keep the mouse in the window (#408): not with touch, and not while a screen wants the cursor. */
+  private get lockWanted(): boolean {
+    return this.displaySettings.pointerLock && !this.touchOn && !this.screenOpen && !this.squadronScreen.open;
+  }
+
+  /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
+  private requestLock(pointer: Phaser.Input.Pointer): void {
+    if (!this.lockWanted || this.pointerLocked || pointer.event.target !== this.game.canvas) {
+      return;
+    }
+    this.lockStart = { x: pointer.x, y: pointer.y };
+    Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => undefined);
+  }
+
+  private moveLockedCrosshair(event: MouseEvent): void {
+    if (this.crosshair === undefined || !this.pointerLocked) {
+      return;
+    }
+    const { width, height, displayScale } = this.scale;
+    this.crosshair = moveCrosshair(this.crosshair, event.movementX, event.movementY, displayScale.x, width, height);
+  }
+
+  /**
+   * The mouse was kept in, or let go. Let go with nothing over the game and
+   * the window still in focus, it was Esc: the part list closes, or else the
+   * settings open, as Esc does with the mouse free.
+   */
+  private lockChanged(): void {
+    if (this.pointerLocked) {
+      this.crosshair = this.lockStart ?? { x: this.scale.width / 2, y: this.scale.height / 2 };
+
+      return;
+    }
+    if (this.crosshair === undefined) {
+      return;
+    }
+    this.crosshair = undefined;
+    this.lockEndedAt = performance.now();
+    if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
+      return;
+    }
+    if (this.hudView.dropOpen === undefined) {
+      this.openSettings();
+    } else {
+      this.hudView.close();
+    }
+  }
+
+  private drawCrosshair(): void {
+    const g = this.crosshairView.clear();
+    if (this.crosshair === undefined) {
+      return;
+    }
+    const cell = this.cameras.main.zoom;
+    const x = Math.round(this.crosshair.x - cell / 2);
+    const y = Math.round(this.crosshair.y - cell / 2);
+    g.fillStyle(0x000000, CROSSHAIR_EDGE_ALPHA);
+    for (const [dx, dy] of CROSSHAIR_EDGE) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
+    }
+    g.fillStyle(CROSSHAIR_COLOR, 1);
+    for (const [dx, dy] of CROSSHAIR_CELLS) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
     }
   }
 
@@ -1491,7 +1601,10 @@ export class SandboxScene extends Phaser.Scene {
 
   private readInput(): InputSnapshot {
     const pointer = this.input.activePointer;
-    const aim = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
+    const aim =
+      this.crosshair === undefined
+        ? (pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2)
+        : this.cameras.main.getWorldPoint(this.crosshair.x, this.crosshair.y);
     if (this.touchOn && !this.screenOpen) {
       return this.readTouch();
     }
@@ -1897,6 +2010,8 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;
+    this.debug.pointerLocked = this.pointerLocked;
+    this.debug.crosshair = this.crosshair === undefined ? undefined : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
