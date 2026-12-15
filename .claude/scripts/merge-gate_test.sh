@@ -382,9 +382,11 @@ user_facing_here=(frontend/src/main.ts frontend/src/gen/voidmarch/v1/messages_pb
   internal/web/static/js/main.js internal/web/static/js/vendor/phaser.js internal/web/static/wasm/sim.wasm
   internal/web/static/assets/ship.png internal/sim/sim.go internal/simbridge/bridge.go cmd/simwasm/main.go
   internal/game/hub.go internal/world/maps/e2e.json internal/wire/wire.go internal/gen/voidmarch/v1/messages.pb.go
-  proto/voidmarch/v1/messages.proto)
+  proto/voidmarch/v1/messages.proto internal/players/players.go internal/config/config.go
+  internal/store/migrations/009_x.sql)
 not_user_facing_here=(internal/sim/sim_test.go internal/game/export_test.go internal/sim/testdata/golden.json
   frontend/src/sim/zoom.test.ts frontend/e2e/derelict.spec.ts internal/store/store.go internal/web/web.go
+  internal/store/queries/players.sql internal/config/config_test.go
   docs/design.md frontend/package-lock.json go.mod)
 setup
 files "${user_facing_here[@]}" "${not_user_facing_here[@]}"
@@ -417,7 +419,8 @@ pr "$(approved_at APPROVED "$old_sha")"
 run
 want "user-facing, approved at an older commit" 1 "^hold: needs @starquake's approval of $head_sha"
 
-for line in 'User-facing: yes, the minimap' '**User-facing:** yes' 'user-facing:yes'; do
+for line in 'User-facing: yes, the minimap' '**User-facing:** yes' 'user-facing:yes' '- User-facing: yes' \
+  '> User-facing: yes' '  User-facing: yes' 'User facing: yes' '_User-facing:_ yes' $'User-facing:\tyes'; do
   setup
   pr "$(printf '%s\n\n## Found in review\n\nReviewed at %s.\n' "$line" "$head_sha" | jq -Rs '{body: .}')"
   run

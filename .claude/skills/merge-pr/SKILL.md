@@ -29,7 +29,9 @@ dismiss a review.**
 **Dependabot's PRs mostly merge themselves.**
 `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for
 Dependabot's own pushes, and GitHub squash-merges each once the required
-checks pass. Never approve one. One that touches `.github/` waits for
+checks pass. Never approve one. One whose rebuilt bundle changes is
+user-facing and waits for @starquake's approval of its head (#406). One that
+touches `.github/` waits for
 @starquake's approval as code owner, and Claude merges it here once they give
 it, never auto-merge: merged as `GITHUB_TOKEN` after
 `dispatch-after-merge.sh` stopped waiting, it would run no CI on `main`. So

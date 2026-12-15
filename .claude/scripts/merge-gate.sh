@@ -145,11 +145,14 @@ user_facing() {
   case "$1" in
     *_test.go | *.test.ts | */testdata/*) return 1 ;;
     frontend/src/* | internal/web/static/* | internal/sim/* | internal/simbridge/* | cmd/simwasm/* | \
-      internal/game/* | internal/world/* | internal/wire/* | internal/gen/* | proto/*) return 0 ;;
+      internal/game/* | internal/world/* | internal/wire/* | internal/gen/* | proto/* | \
+      internal/players/* | internal/config/* | internal/store/migrations/*) return 0 ;;
   esac
   return 1
 }
-if field .body | tr -d '\r*' | grep -Eiq '^user-facing: *yes'; then
+# The body is read whole first: a grep -q that stops early would kill tr.
+body="$(field .body | tr -d '\r')"
+if grep -Eiq '^[[:space:]>*_-]*user[- ]facing[*_]*:[*_[:space:]]*yes' <<< "$body"; then
   sensitive "its body says it is user-facing"
 fi
 

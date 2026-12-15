@@ -233,6 +233,8 @@ answer given in chat is written back into the issue body before acting on it.
   way. A bump of `@playwright/test` gets the E2E job's image tag (`ci.yml`,
   `mcr.microsoft.com/playwright:v<version>-noble`) moved to the same version
   on its branch: the image carries the browsers that version expects. A bump
+  whose rebuilt bundle changes is user-facing, so it waits for @starquake's
+  approval (#406). A bump
   that touches `.github/` (the actions bumps, and that image tag) waits for
   @starquake's approval as code owner, and Claude merges it through
   `merge-pr`, not auto-merge: a late approval would merge it as
