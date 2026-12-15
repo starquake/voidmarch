@@ -996,10 +996,6 @@ function addDynamicTexture(textures, key, width, height) {
   if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
     return { texture, glTextures: 0 };
   }
-  const used = /* @__PURE__ */ new Set([texture.drawingContext.texture, ...texture.source.map((source) => source.glTexture)]);
-  for (const wrapper of renderer.glTextureWrappers.filter((made) => !before.has(made) && !used.has(made))) {
-    renderer.deleteTexture(wrapper);
-  }
   return { texture, glTextures: renderer.glTextureWrappers.filter((wrapper) => !before.has(wrapper)).length };
 }
 
