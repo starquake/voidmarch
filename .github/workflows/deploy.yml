@@ -316,11 +316,8 @@ jobs:
           build-args: |
             COMMIT=${{ github.event.pull_request.head.sha }}
             DATE=${{ steps.builddate.outputs.date }}
-          # Its own scope: this runs in main's cache, which main's release build reads.
-          cache-from: |
-            type=gha
-            type=gha,scope=preview
-          cache-to: type=gha,mode=max,scope=preview
+          # Reads main's cache and writes none: pull_request_target gets a read-only cache (#423).
+          cache-from: type=gha
       # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
       # and runs deploy.sh there (deployments/README.md).
       - name: Deploy

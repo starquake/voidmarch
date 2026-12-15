@@ -97,9 +97,11 @@ deploy is the one running.
 
 The job runs on `pull_request_target`, so `main`'s copy of `deploy.yml`,
 `deploy-ssh.sh`, `deploy.sh` and the units runs, never the PR's: the PR's tree
-is only the context of the Docker build. Its build writes to its own cache
-scope, `preview`. `main`'s deploys and the previews queue separately and are
-never cancelled halfway; the lock makes them change the server one at a time.
+is only the context of the Docker build. Its build reads `main`'s build cache
+and writes none: GitHub gives `pull_request_target` a read-only cache. The
+event needs an Actions policy (below). `main`'s deploys and the previews queue
+separately and are never cancelled halfway; the lock makes them change the
+server one at a time.
 
 ## One-time setup
 
@@ -138,6 +140,20 @@ CI publishes `ghcr.io/starquake/voidmarch` from `main`. The package is public,
 like the repository, so the server and the deploy's checks pull it without
 logging in; only a PR's job logs in, to push its `:pr-<n>` image. If the
 package is ever made private, every deploy fails until the server logs in.
+
+### The Actions policy
+
+GitHub blocks `pull_request_target` in public repositories unless an Actions
+policy allows it (#423). Under Settings, Actions, Policies, one Active policy:
+
+- Target: the path `.github/workflows/deploy.yml`, and nothing else.
+- Restrict events: `pull_request_target`, `workflow_run` and
+  `workflow_dispatch`, the three events `deploy.yml` uses. One left out stops
+  those deploys.
+- No actor limit and no lockfile.
+
+A fork's PR still can't deploy: the preview job checks that the PR's branch is
+in this repository, and the event runs `main`'s copy of `deploy.yml`.
 
 ### The `deploy:test` label
 
