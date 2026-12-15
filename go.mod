@@ -3,7 +3,7 @@ module github.com/starquake/voidmarch
 go 1.27.1
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.62.0
 )
