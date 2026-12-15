@@ -25,3 +25,8 @@ test('a ship down ends the try, derelict or not', () => {
 test('a rescue counted ends it, even with the ship down since', () => {
   assert.deepEqual(rescueStep({ rescues: 1, downed: true, derelicts: [] }), { kind: 'rescued' });
 });
+
+test('a rescue counted ends it, though the spot already has its next derelict', () => {
+  const next = { ...atSpot, id: 3, rescue: 0 };
+  assert.deepEqual(rescueStep({ rescues: 1, downed: false, derelicts: [elsewhere, next] }), { kind: 'rescued' });
+});
