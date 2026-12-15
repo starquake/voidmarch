@@ -251,8 +251,9 @@ answer given in chat is written back into the issue body before acting on it.
   `merge-pr` once it is reviewed and green.
 - **The gate is `make check`** (lint, the TypeScript check, lint and tests,
   bundle drift, the build, the Go tests with coverage), plus `make test-e2e`
-  for anything touching the client, on every commit. The ruleset lives as code
-  in `.github/rulesets/main.json`: squash only, signed commits, linear history,
+  for anything touching the client, on every commit (a clean rebase is the
+  exception, below). The ruleset lives as code in
+  `.github/rulesets/main.json`: squash only, signed commits, linear history,
   a code owner's approval for a PR that touches a path in `.github/CODEOWNERS`
   (a push after it needs a new one) and no other approval, every review thread
   resolved, the branch up to date with `main`, and the required checks
@@ -263,7 +264,14 @@ answer given in chat is written back into the issue body before acting on it.
   its SSH key, staging explicit paths. A branch behind `main` is rebased
   locally and force-pushed: never merge `main` into a branch and never
   `gh pr update-branch`, since a server-side update makes unsigned commits,
-  which the ruleset blocks.
+  which the ruleset blocks. **Claude rebases without asking** (@starquake,
+  2026-12-15, #404). After every merge to `main`, Claude rebases each open PR
+  that is now behind it, one at a time, except one labeled `hold`.
+  Dependabot's PRs follow the steps above. A clean rebase has no conflict, and
+  Claude changes no code in it: it runs `make check` locally and leaves E2E
+  to CI. A rebase with a source conflict also runs `make test-e2e`. A rebase
+  drops @starquake's approval of a sensitive PR. Claude says so in its
+  report, so they know to approve again.
 - **The board is the handoff baton**: the Status field of the "Voidmarch"
   user Project (https://github.com/users/starquake/projects/6).
   Read and move it with `.claude/scripts/board.sh`.

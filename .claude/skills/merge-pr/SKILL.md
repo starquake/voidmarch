@@ -183,7 +183,7 @@ paragraph above). Otherwise, if `mergeStateStatus` is `BEHIND`/`DIRTY` or
 ```bash
 gh pr view <n> --json mergeable,mergeStateStatus
 git fetch origin --quiet && git checkout <branch> && git rebase origin/main
-make check          # the combined result must be green; add make test-e2e for the client
+make check          # the combined result must be green; add make test-e2e only after a source conflict (CLAUDE.md, #404)
 git push --force-with-lease
 ```
 
