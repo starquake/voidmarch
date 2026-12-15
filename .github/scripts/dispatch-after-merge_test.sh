@@ -7,6 +7,7 @@ script="$(cd "$(dirname "$0")" && pwd)/dispatch-after-merge.sh"
 ci_url="https://github.com/starquake/voidmarch/actions/runs/123"
 deploy_ci="gh workflow run ci.yml --ref main"
 deploy_dev="gh workflow run deploy.yml --ref main -f environment=development"
+deploy_test="gh workflow run deploy.yml --ref main -f environment=test"
 failed=0
 
 fail() {
@@ -36,7 +37,10 @@ case "$1 $2 $3" in
   "pr view"*) next pr ;;
   "run view"*) next run ;;
   "workflow run ci.yml") echo "$CI_URL" ;;
-  "workflow run deploy.yml") echo "https://github.com/starquake/voidmarch/actions/runs/456" ;;
+  "workflow run deploy.yml")
+    case "$*" in *"environment=$FAIL_ENV") exit 1 ;; esac
+    echo "https://github.com/starquake/voidmarch/actions/runs/456"
+    ;;
   *) exit 1 ;;
 esac
 STUB
@@ -52,7 +56,7 @@ run() {
     shift
   done
   shift
-  env STUB="$stub" PATH="$stub:$PATH" CI_URL="$ci_url" POLL_SECONDS=0 ${vars[@]+"${vars[@]}"} \
+  env STUB="$stub" PATH="$stub:$PATH" CI_URL="$ci_url" FAIL_ENV=none POLL_SECONDS=0 ${vars[@]+"${vars[@]}"} \
     bash "$script" "$@" > "$stub/out" 2>&1
 }
 
@@ -68,12 +72,12 @@ want_dispatched() {
   fi
 }
 
-# A bot merge and a green CI run dispatch CI, then Deploy for development.
+# A bot merge and a green CI run dispatch CI, then Deploy for development and test.
 setup "OPEN false,MERGED true" "queued ,in_progress ,completed success"
 if ! run -- 7; then
   fail "green: failed: $(cat "$stub/out")"
 fi
-want_dispatched green "$deploy_ci"$'\n'"$deploy_dev"
+want_dispatched green "$deploy_ci"$'\n'"$deploy_dev"$'\n'"$deploy_test"
 if [[ "$(grep -c '^gh pr view 7 ' "$stub/calls")" -ne 2 ]]; then
   fail "green: the PR was not checked until it merged: $(cat "$stub/calls")"
 fi
@@ -82,12 +86,20 @@ if [[ "$(grep -c '^gh run view 123 ' "$stub/calls")" -ne 3 ]]; then
 fi
 rm -rf "$stub"
 
+# Development's dispatch failing still dispatches test, then fails the job.
+setup "MERGED true" "completed success"
+if run FAIL_ENV=development -- 7; then
+  fail "development dispatch failed: the script passed"
+fi
+want_dispatched "development dispatch failed" "$deploy_ci"$'\n'"$deploy_dev"$'\n'"$deploy_test"
+rm -rf "$stub"
+
 # A failed gh call is one more wait, not the end.
 setup "ERROR,MERGED true" "ERROR,completed success"
 if ! run -- 7; then
   fail "flaky gh: failed: $(cat "$stub/out")"
 fi
-want_dispatched "flaky gh" "$deploy_ci"$'\n'"$deploy_dev"
+want_dispatched "flaky gh" "$deploy_ci"$'\n'"$deploy_dev"$'\n'"$deploy_test"
 rm -rf "$stub"
 
 # A person's merge pushes as that person, which runs CI and deploys by itself.
