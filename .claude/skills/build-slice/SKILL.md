@@ -9,8 +9,9 @@ description: >
   plan task by task on ONE PR: branch `<issue>-<slug>`, failing tests first,
   `make check` (and `make test-e2e` for the client) green per signed one-line
   commit, CI watched after every push, a separate agent's review, then
-  `merge-pr` merges it, unless it touches a sensitive path or carries an open
-  question: then the ticket moves to `Your review`. Trigger even if the user
+  `merge-pr` merges it, unless it is sensitive (user-facing, or touching
+  `.github/` or `deployments/`) or carries an open question: then the ticket moves to
+  `Your review`. Trigger even if the user
   doesn't say "skill".
 ---
 
@@ -122,13 +123,19 @@ alone links nothing (#343).
 
 **The body is a guide to reviewing, not a defence**: the separate agent reads
 it beside the diff, and @starquake reads it when the PR waits for them (a
-sensitive path, or an open question).
+sensitive PR, or an open question).
 
 0. **The PR body carries no attribution line** (CLAUDE.md): you open it as
    @starquake-bot, and the author's name says who wrote it.
-1. **`## Where to look`**: the two or three judgement calls the maintainer
+1. **A `User-facing: yes` or `User-facing: no` line**, on its own at the
+   start of the body, with the reason in a few words (#406). `yes` when
+   players can see or feel the change; it makes `merge-gate.sh` hold the PR
+   for @starquake's approval even when none of its user-facing paths
+   changed. Never write `no` to get past those paths:
+   the script counts them whatever the line says.
+2. **`## Where to look`**: the two or three judgement calls the maintainer
    might disagree with, each naming its file. None? Say so in one line.
-2. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+3. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -256,11 +263,11 @@ of the review.
   starquake-recompiled#76 closed its #1 with four sub-issues still open
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
-- **Then `merge-pr`, Step 1, says who is next.** A PR that touches no
-  sensitive path and has no thread open: merge it now (`merge-pr`). A
+- **Then `merge-pr`, Step 1, says who is next.** A PR that is not
+  sensitive and has no thread open: merge it now (`merge-pr`). A
   sensitive one, or one with a judgement call waiting: move the card to
   **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
   the PR's sub-issue with it if it has one, and post a Next-steps comment:
-  *Next: approve the PR (it touches a sensitive path), or answer its open
+  *Next: approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
   review comments.* List any task still open after the merge in that comment,
   with whose it is.

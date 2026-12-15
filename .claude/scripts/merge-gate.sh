@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # merge-gate.sh PR: merge-pr's Step 1. It reads the pull request once, prints
-# the head commit it checked, why the PR needs @starquake's approval, what
-# holds it, and a verdict. A read that fails, or a CODEOWNERS line it can't
-# parse, counts against the merge.
+# the head commit it checked, why the PR needs @starquake's approval (a path
+# in CODEOWNERS, or a change players notice), what holds it, and a verdict. A
+# read that fails, or a CODEOWNERS line it can't parse, counts against the
+# merge.
 #
 # It reads from its environment:
 #   GH_REPO  the repository; starquake/voidmarch unless set
@@ -138,6 +139,23 @@ owned() {
   return "$found"
 }
 
+# What players see or feel waits for @starquake too (#406). A runtime npm
+# dependency changes the committed bundle, so the bundle's path catches it.
+user_facing() {
+  case "$1" in
+    *_test.go | *.test.ts | */testdata/*) return 1 ;;
+    frontend/src/* | internal/web/static/* | internal/sim/* | internal/simbridge/* | cmd/simwasm/* | \
+      internal/game/* | internal/world/* | internal/wire/* | internal/gen/* | proto/* | \
+      internal/players/* | internal/config/* | internal/store/migrations/*) return 0 ;;
+  esac
+  return 1
+}
+# The body is read whole first: a grep -q that stops early would kill tr.
+body="$(field .body | tr -d '\r')"
+if grep -Eiq '^[[:space:]>*_-]*user[- ]facing[*_]*:[*_[:space:]]*yes' <<< "$body"; then
+  sensitive "its body says it is user-facing"
+fi
+
 base="$(field .baseRefName)"
 if ! gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/.github/CODEOWNERS?ref=$base" > "$tmp/codeowners" 2> /dev/null; then
@@ -155,6 +173,7 @@ if [[ "$codeowners_ok" -eq 1 ]]; then
   else
     while IFS= read -r f; do
       if owned "$f"; then sensitive "$f is in CODEOWNERS"; fi
+      if user_facing "$f"; then sensitive "$f is user-facing"; fi
     done < "$tmp/files"
   fi
 fi

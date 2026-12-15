@@ -360,23 +360,81 @@ files deployments-old.txt
 run
 want "anchored name is the whole name" 0
 
-owned_here=(.github/workflows/ci.yml deployments/podman/deploy.sh .claude/skills/merge-pr/SKILL.md .mcp.json
-  CLAUDE.md frontend/src/CLAUDE.md Makefile .golangci.yml .testcoverage.yml Dockerfile
-  frontend/eslint.config.js frontend/tsconfig.json frontend/playwright.config.ts
-  frontend/.claude/settings.json internal/.mcp.json .Claude/skills/x.md frontend/Claude.md .GitHub/workflows/x.yml
-  MAKEFILE "deployments/my unit.container" buf.yaml buf.gen.yaml sqlc.yaml CLAUDE.local.md
-  frontend/src/CLAUDE.local.md)
+owned_here=(.github/workflows/ci.yml .github/CODEOWNERS .GitHub/workflows/x.yml deployments/podman/deploy.sh
+  "deployments/my unit.container")
+not_owned_here=(deployments-old.txt .claude/skills/merge-pr/SKILL.md .mcp.json CLAUDE.md Makefile
+  .golangci.yml Dockerfile frontend/playwright.config.ts tools/go.mod frontend/package.json)
 setup
 cp "$(dirname "$script")/../../.github/CODEOWNERS" "$stub/codeowners"
-files "${owned_here[@]}" internal/sim/sim.go tools/go.mod frontend/src/main.ts frontend/package.json
-pr "{\"changedFiles\": $((${#owned_here[@]} + 4))}"
+files "${owned_here[@]}" "${not_owned_here[@]}"
+pr "{\"changedFiles\": $((${#owned_here[@]} + ${#not_owned_here[@]}))}"
 run
 want "this repository's CODEOWNERS" 1
 want_not "this repository's CODEOWNERS" 'CHECK FAILED'
 for f in "${owned_here[@]}"; do
   want "this repository's CODEOWNERS owns $f" 1 "^sensitive: $f is in CODEOWNERS"
 done
-want_not "this repository's CODEOWNERS" '^sensitive: (internal/sim|tools|frontend/src/main|frontend/package.json)'
+for f in "${not_owned_here[@]}"; do
+  want_not "this repository's CODEOWNERS leaves $f" "^sensitive: $f "
+done
+
+# What players notice waits for @starquake whatever CODEOWNERS says (#406).
+user_facing_here=(frontend/src/main.ts frontend/src/gen/voidmarch/v1/messages_pb.ts
+  internal/web/static/js/main.js internal/web/static/js/vendor/phaser.js internal/web/static/wasm/sim.wasm
+  internal/web/static/assets/ship.png internal/sim/sim.go internal/simbridge/bridge.go cmd/simwasm/main.go
+  internal/game/hub.go internal/world/maps/e2e.json internal/wire/wire.go internal/gen/voidmarch/v1/messages.pb.go
+  proto/voidmarch/v1/messages.proto internal/players/players.go internal/config/config.go
+  internal/store/migrations/009_x.sql)
+not_user_facing_here=(internal/sim/sim_test.go internal/game/export_test.go internal/sim/testdata/golden.json
+  frontend/src/sim/zoom.test.ts frontend/e2e/derelict.spec.ts internal/store/store.go internal/web/web.go
+  internal/store/queries/players.sql internal/config/config_test.go
+  docs/design.md frontend/package-lock.json go.mod)
+setup
+files "${user_facing_here[@]}" "${not_user_facing_here[@]}"
+pr "{\"changedFiles\": $((${#user_facing_here[@]} + ${#not_user_facing_here[@]}))}"
+run
+want "user-facing paths" 1 "^hold: needs @starquake's approval of $head_sha"
+for f in "${user_facing_here[@]}"; do
+  want "user-facing: $f" 1 "^sensitive: $f is user-facing"
+done
+for f in "${not_user_facing_here[@]}"; do
+  want_not "not user-facing: $f" "^sensitive: $f "
+done
+
+setup
+files frontend/e2e/derelict.spec.ts internal/sim/sim_test.go
+pr '{"changedFiles": 2}'
+run
+want "tests only" 0
+want_not "tests only" '^sensitive:'
+
+setup
+files frontend/src/main.ts
+pr "$(approved_at APPROVED "$head_sha")"
+run
+want "user-facing, approved at head" 0 "^approved: @starquake approved $head_sha" '^verdict: merge$'
+
+setup
+files frontend/src/main.ts
+pr "$(approved_at APPROVED "$old_sha")"
+run
+want "user-facing, approved at an older commit" 1 "^hold: needs @starquake's approval of $head_sha"
+
+for line in 'User-facing: yes, the minimap' '**User-facing:** yes' 'user-facing:yes' '- User-facing: yes' \
+  '> User-facing: yes' '  User-facing: yes' 'User facing: yes' '_User-facing:_ yes' $'User-facing:\tyes'; do
+  setup
+  pr "$(printf '%s\n\n## Found in review\n\nReviewed at %s.\n' "$line" "$head_sha" | jq -Rs '{body: .}')"
+  run
+  want "body line '$line'" 1 '^sensitive: its body says it is user-facing'
+done
+
+for line in 'User-facing: no, tests only' 'Not user-facing: yes'; do
+  setup
+  pr "$(printf '%s\n\n## Found in review\n\nReviewed at %s.\n' "$line" "$head_sha" | jq -Rs '{body: .}')"
+  run
+  want "body line '$line'" 0
+  want_not "body line '$line'" '^sensitive:'
+done
 
 setup
 printf '%s\n' 'docs/ @starquake' > "$stub/codeowners"
@@ -437,8 +495,8 @@ fi
 
 setup
 {
-  jq -n '[range(100) | {filename: "internal/sim/f\(.).go"}]'
-  jq -n '[{filename: "internal/sim/last.go"}]'
+  jq -n '[range(100) | {filename: "internal/store/f\(.).go"}]'
+  jq -n '[{filename: "internal/store/last.go"}]'
 } > "$stub/files.json"
 pr '{"changedFiles": 101}'
 run
