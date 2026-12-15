@@ -278,7 +278,7 @@ answer given in chat is written back into the issue body before acting on it.
   BEFORE a build, for a mockup; a spec or plan whose design calls were all
   clear skips it (#382). `Your review` comes AFTER it, and only for a PR
   that waits for @starquake's approving review (a user-facing one, or one that
-  touches `.github/`) or carries an open question (a judgement call waiting
+  touches `.github/` or `deployments/`) or carries an open question (a judgement call waiting
   for their reply). Any
   other PR doesn't wait for @starquake: a pass merges it once it is reviewed
   and green. Cards move both ways and stages can be
@@ -317,17 +317,18 @@ answer given in chat is written back into the issue body before acting on it.
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
   thread is resolved (#373, decision 8). **A user-facing PR, and one that
-  touches `.github/`, also needs @starquake's approving review** of its
+  touches `.github/` or `deployments/`, also needs @starquake's approving review** of its
   current head commit, re-read from the API at the moment of merging (#406).
   User-facing means players can see or feel it: the client, the game rules,
   the server's game behavior, the protocol, the art and the fonts, player
   names, game defaults and saved progress.
   `.claude/scripts/merge-gate.sh` lists those paths, and every PR body says
   `User-facing: yes` or `no`, with the reason; a `yes` makes the PR wait even
-  when no listed path changes. `.github/` is the one path in
+  when no listed path changes. `.github/` and `deployments/` are the two paths in
   `.github/CODEOWNERS`, so GitHub enforces that approval too: the workflows
-  run with the repository's secrets and deploy. Everything else, `CLAUDE.md`,
-  the skills, the Makefile and `deployments/` included, merges without
+  run with the repository's secrets, and `deploy.yml` runs
+  `deployments/podman/deploy.sh` on the server. Everything else, `CLAUDE.md`,
+  the skills and the Makefile included, merges without
   @starquake once it is reviewed and green. Claude never approves a PR, never
   dismisses a review, and never merges one that waits without that approval.
 - **A position in the flow is a Status; a property of a ticket is a label**:
@@ -377,7 +378,7 @@ before the bot). Any other @starquake comment is the maintainer's.
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
-request, and one that touches `.github/`, waits for their approval, so the
+request, and one that touches `.github/` or `deployments/`, waits for their approval, so the
 board monitor keeps watching for it.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its

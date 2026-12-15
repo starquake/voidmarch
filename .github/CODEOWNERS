@@ -1,7 +1,9 @@
 # Claude merges its own pull requests once they are reviewed and green, except
-# a change players notice and a change to the workflows: those wait for
-# @starquake's approval (#406). The workflows run with the repository's secrets
-# and deploy, so the ruleset's code owner review enforces that one. Only the
+# a change players notice and a change to the workflows or the server setup:
+# those wait for @starquake's approval (#406). The workflows run with the
+# repository's secrets, and deploy.yml runs deployments/podman/deploy.sh on the
+# server, so the ruleset's code owner review enforces those two. Only the
 # forms .claude/scripts/merge-gate.sh parses: /dir/, /path, and a bare name/
 # or name, which matches at any depth.
 /.github/ @starquake
+/deployments/ @starquake

@@ -10,7 +10,7 @@ description: >
   `make check` (and `make test-e2e` for the client) green per signed one-line
   commit, CI watched after every push, a separate agent's review, then
   `merge-pr` merges it, unless it is sensitive (user-facing, or touching
-  `.github/`) or carries an open question: then the ticket moves to
+  `.github/` or `deployments/`) or carries an open question: then the ticket moves to
   `Your review`. Trigger even if the user
   doesn't say "skill".
 ---
@@ -268,6 +268,6 @@ of the review.
   sensitive one, or one with a judgement call waiting: move the card to
   **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
   the PR's sub-issue with it if it has one, and post a Next-steps comment:
-  *Next: approve the PR (it is user-facing, or touches `.github/`), or answer its open
+  *Next: approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
   review comments.* List any task still open after the merge in that comment,
   with whose it is.

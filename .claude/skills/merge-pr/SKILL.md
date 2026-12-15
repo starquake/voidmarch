@@ -4,7 +4,7 @@ description: >
   Use whenever a Voidmarch pull request should be merged or landed: "merge
   #NN", "land this PR", "merge the ready PRs", or a board pass finding a PR
   that is reviewed and green, or one that @starquake approved. Runs this
-  repo's merge checks: for a user-facing PR or one touching `.github/`,
+  repo's merge checks: for a user-facing PR or one touching `.github/` or `deployments/`,
   @starquake's approving review of the current head commit (NEVER merge one
   without it); for any other PR, the separate reviewer agent's review; then
   green required checks, every review thread resolved, a title that still
@@ -15,8 +15,8 @@ description: >
 
 **Claude merges its own PRs once they are reviewed and green** (#373,
 decision 8), **except a sensitive PR**: a user-facing one, or one whose diff
-touches `.github/`, the one path `.github/CODEOWNERS` gives to @starquake
-(#406). User-facing means players can see or feel it: the paths
+touches `.github/` or `deployments/`, the two paths `.github/CODEOWNERS` gives to
+@starquake (#406). User-facing means players can see or feel it: the paths
 `merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
 rules, the server's game behavior, the protocol, player names, game defaults
 and saved progress), or a `User-facing: yes`

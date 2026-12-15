@@ -360,8 +360,9 @@ files deployments-old.txt
 run
 want "anchored name is the whole name" 0
 
-owned_here=(.github/workflows/ci.yml .github/CODEOWNERS .GitHub/workflows/x.yml)
-not_owned_here=(deployments/podman/deploy.sh .claude/skills/merge-pr/SKILL.md .mcp.json CLAUDE.md Makefile
+owned_here=(.github/workflows/ci.yml .github/CODEOWNERS .GitHub/workflows/x.yml deployments/podman/deploy.sh
+  "deployments/my unit.container")
+not_owned_here=(deployments-old.txt .claude/skills/merge-pr/SKILL.md .mcp.json CLAUDE.md Makefile
   .golangci.yml Dockerfile frontend/playwright.config.ts tools/go.mod frontend/package.json)
 setup
 cp "$(dirname "$script")/../../.github/CODEOWNERS" "$stub/codeowners"
