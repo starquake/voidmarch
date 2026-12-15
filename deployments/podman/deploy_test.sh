@@ -55,7 +55,7 @@ unit() {
   echo "$home/.config/containers/systemd/voidmarch.container"
 }
 
-for env in production staging development; do
+for env in production staging test development; do
   setup
   upload "$env" run1
   if ! deploy "$env" run1; then
@@ -116,32 +116,53 @@ rm -rf "$home"
 # The preview handover: a pull request's database is its own, kept while the
 # slot stays with it, emptied for another one; main's is never touched.
 setup
-upload development main1
-deploy development main1 || fail "development: $(cat "$home/out")"
+upload test main1
+deploy test main1 || fail "test: $(cat "$home/out")"
+if ! grep -qx 'PublishPort=127.0.0.1:8123:8080' "$(unit)"; then
+  fail "test's unit is not on port 8123"
+fi
 touch "$home/data/voidmarch/main-marker"
-upload development-preview pr1
-deploy development-preview pr1 PR_NUMBER=7 || fail "preview #7: $(cat "$home/out")"
+upload test-preview pr1
+deploy test-preview pr1 PR_NUMBER=7 || fail "preview #7: $(cat "$home/out")"
 if ! grep -qx 'Volume=%h/data/preview:/data:Z,U' "$(unit)"; then
   fail "the preview's unit does not mount ~/data/preview"
 fi
+if ! grep -qx 'PublishPort=127.0.0.1:8123:8080' "$(unit)"; then
+  fail "the preview's unit is not on test's port 8123"
+fi
 [[ "$(cat "$home/.pr")" == 7 ]] || fail ".pr is not 7 after preview #7"
 touch "$home/data/preview/pr-marker"
-upload development-preview pr2
-deploy development-preview pr2 PR_NUMBER=7 || fail "preview #7 again: $(cat "$home/out")"
+upload test-preview pr2
+deploy test-preview pr2 PR_NUMBER=7 || fail "preview #7 again: $(cat "$home/out")"
 [[ -e "$home/data/preview/pr-marker" ]] || fail "redeploying preview #7 emptied its database"
-upload development-preview pr3
-deploy development-preview pr3 PR_NUMBER=8 || fail "preview #8: $(cat "$home/out")"
+upload test-preview pr3
+deploy test-preview pr3 PR_NUMBER=8 || fail "preview #8: $(cat "$home/out")"
 [[ ! -e "$home/data/preview/pr-marker" ]] || fail "switching to preview #8 kept #7's database"
-upload development main2
-deploy development main2 || fail "development again: $(cat "$home/out")"
+upload test main2
+deploy test main2 || fail "test again: $(cat "$home/out")"
 [[ ! -e "$home/.pr" ]] || fail "main's deploy left .pr"
 [[ -e "$home/data/voidmarch/main-marker" ]] || fail "the previews touched main's database"
 if ! grep -qx 'Volume=%h/data/voidmarch:/data:Z,U' "$(unit)"; then
   fail "main's deploy did not put back main's unit"
 fi
-upload development-preview pr4
-if deploy development-preview pr4 PR_NUMBER=; then
+upload test-preview pr4
+if deploy test-preview pr4 PR_NUMBER=; then
   fail "a preview without PR_NUMBER deployed"
+fi
+rm -rf "$home"
+
+# Development runs main only: a preview there is refused.
+setup
+upload development main1
+deploy development main1 || fail "development: $(cat "$home/out")"
+if ! grep -qx 'PublishPort=127.0.0.1:8122:8080' "$(unit)"; then
+  fail "development's unit is not on port 8122"
+fi
+mkdir -p "$home/voidmarch-deploy/pr1"
+cp "$here/deploy.sh" "$here/development.container" "$home/voidmarch-deploy/pr1/"
+cp "$here/development.container" "$home/voidmarch-deploy/pr1/development-preview.container"
+if deploy development-preview pr1 PR_NUMBER=7; then
+  fail "deploy.sh accepted the old development-preview"
 fi
 rm -rf "$home"
 

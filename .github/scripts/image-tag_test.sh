@@ -24,6 +24,12 @@ expect "error" development v1.0.0
 expect "error" development v1.0.0-rc.1
 expect "error" development feature
 
+expect "tag=edge" test main
+expect "error" test ""
+expect "error" test v1.0.0
+expect "error" test v1.0.0-rc.1
+expect "error" test feature
+
 expect "tag=1.0.0-rc.1" staging v1.0.0-rc.1
 expect "tag=12.3.40-rc.15" staging v12.3.40-rc.15
 expect "error" staging ""

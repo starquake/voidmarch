@@ -80,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Once auto-merge lands the PR, dispatches CI on main, which publishes :edge,
-  # and then Deploy for development: a dispatch is exempt from the GITHUB_TOKEN rule.
+  # and then Deploy for development and test: a dispatch is exempt from the GITHUB_TOKEN rule.
   main-after-merge:
     runs-on: ubuntu-latest
     if: >-
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Run CI on main, then deploy development
+      - name: Run CI on main, then deploy development and test
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

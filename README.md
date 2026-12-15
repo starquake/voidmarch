@@ -286,8 +286,10 @@ version.
 
 Each environment is one step more stable than the one before:
 
-- **development** runs `main`: every merge deploys it. A pull request labeled
-  `deploy:dev` can take its place until the next merge.
+- **development** runs `main`: every merge deploys it.
+- **test** runs `main` too, and is where a pull request is tried out: one
+  labeled `deploy:test` takes its place until the next merge. While it holds
+  one, test runs code nobody has reviewed yet.
 - **staging** runs a release candidate, tagged before the release:
   `v1.0.0-rc.1`, then `v1.0.0-rc.2` if something needs fixing. It stays there
   until the next one. A release candidate gets only its own image tag

@@ -220,7 +220,8 @@ answer given in chat is written back into the issue body before acting on it.
   themselves: `.github/workflows/dependabot-auto-merge.yml` turns on
   auto-merge, and GitHub squash-merges each once the required checks pass.
   Its merge starts no workflows, so the same workflow then dispatches CI on
-  `main`, which publishes `:edge`, and when it passes Deploy for development.
+  `main`, which publishes `:edge`, and when it passes Deploy for development
+  and test.
   Claude never approves one. It keeps them mergeable: one that fell behind
   `main` with no commit of Claude's on it gets a `@dependabot rebase` comment,
   so Dependabot stays the pusher and auto-merge carries on with no review
@@ -489,23 +490,23 @@ A required context that no job produces blocks every PR.
 
 ## Deployment
 
-`.github/workflows/deploy.yml` deploys to one VPS, rootless Podman behind Caddy
-(`deployments/README.md` has the layout), each environment one step
-more stable (#316): development from `main`'s `:edge` on every merge, or a PR
-labeled `deploy:dev` until the next merge; staging from a `vX.Y.Z-rc.N`
-release candidate tag; production from a `vX.Y.Z` tag. A tag doesn't rebuild:
-`ci.yml`'s `promote` retags main's signed image. Staging, production and
-development's `:edge` only run images `ci.yml` signed on `main`. Tags and
-releases are the maintainer's to make, numbered as the README's Versions
-section says. The tag ruleset `.github/rulesets/tags.json` lets only a
-repository admin create, move or delete a `v*` tag, but only once @starquake
-has created it on GitHub (their step in #373; until then any writer can push
-a `v*` tag, and a `-rc.` one deploys staging). `deploy.yml` deploys
+`.github/workflows/deploy.yml` deploys to one VPS, rootless Podman behind
+Caddy (`deployments/README.md` has the layout), each environment one step more
+stable (#316, #419): development from `main`'s `:edge` on every merge; test
+from the same, or a PR labeled `deploy:test` until the next merge; staging
+from a `vX.Y.Z-rc.N` release candidate tag; production from a `vX.Y.Z` tag. A
+tag doesn't rebuild: `ci.yml`'s `promote` retags main's signed image. Staging,
+production and `:edge` on development and test only run images `ci.yml` signed
+on `main`. Tags and releases are the maintainer's to make, numbered as the
+README's Versions section says. The tag ruleset `.github/rulesets/tags.json`
+lets only a repository admin create, move or delete a `v*` tag, but only once
+@starquake has created it on GitHub (their step in #373; until then any writer
+can push a `v*` tag, and a `-rc.` one deploys staging). `deploy.yml` deploys
 production only for a tag push or a manual run that the repository owner
-started, and only in a Deploy run the owner started or re-ran (a dispatched
-or re-run CI, a re-run of an old deploy, or a branch named like a tag, could
-put an old release back). So @starquake-bot can't deploy production; it can
-still run a staging or development deploy.
+started, and only in a Deploy run the owner started or re-ran (a dispatched or
+re-run CI, a re-run of an old deploy, or a branch named like a tag, could put
+an old release back). So @starquake-bot can't deploy production; it can still
+run a staging, test or development deploy.
 
 ## Comments
 

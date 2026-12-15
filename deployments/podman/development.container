@@ -1,8 +1,6 @@
 # Voidmarch development (voidmarch-development.bananajuice.net), as the user
-# voidmarch-development: main's latest build. A deploy:dev pull request takes
-# the slot over with development-preview.container (same unit name, port and
-# user; its own data). As production.container otherwise, which explains each
-# setting. The user's slice is capped on the server: it runs pull requests' code.
+# voidmarch-development: main's latest build, and nothing else. As
+# production.container otherwise, which explains each setting.
 [Unit]
 Description=Voidmarch (development)
 

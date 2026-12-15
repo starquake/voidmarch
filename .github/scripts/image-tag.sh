@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # image-tag.sh ENV REF: the image tag ENV deploys for the branch or tag REF.
 # Prints tag=<tag>.
-#   development: main -> edge
+#   development, test: main -> edge
 #   staging:     vX.Y.Z-rc.N -> X.Y.Z-rc.N
 #   production:  vX.Y.Z -> X.Y.Z; empty (a manual run) -> latest
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-  echo "usage: image-tag.sh development|staging|production REF" >&2
+  echo "usage: image-tag.sh development|test|staging|production REF" >&2
   exit 2
 fi
 env="$1"
 ref="$2"
 
 case "$env" in
-  development)
+  development | test)
     if [[ "$ref" == main ]]; then
       echo "tag=edge"
     else
-      echo "error: development deploys main, not '${ref}'" >&2
+      echo "error: ${env} deploys main, not '${ref}'" >&2
       exit 1
     fi
     ;;

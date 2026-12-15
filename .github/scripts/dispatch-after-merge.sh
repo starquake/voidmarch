@@ -2,8 +2,9 @@
 # dispatch-after-merge.sh PR: from dependabot-auto-merge.yml, once a Dependabot
 # PR's own CI has passed. It waits for auto-merge to merge PR, dispatches CI on
 # main, waits for that run and, when it passes, dispatches Deploy for
-# development. Auto-merge merges as GITHUB_TOKEN, and neither that push nor a
-# run GITHUB_TOKEN starts triggers a workflow; a dispatch does (#202).
+# development and for test. Auto-merge merges as GITHUB_TOKEN, and neither
+# that push nor a run GITHUB_TOKEN starts triggers a workflow; a dispatch
+# does (#202).
 #
 # It reads from its environment:
 #   GH_REPO, GH_TOKEN  the repository and the token gh uses
@@ -52,11 +53,11 @@ wait_for_run() {
     state="$(gh run view "$run" --json status,conclusion -q '.status + " " + .conclusion')" || state=""
     case "$state" in
       "completed success") return 0 ;;
-      completed*) die "CI run ${run} on main ended '${state#completed }', so development is not deployed" ;;
+      completed*) die "CI run ${run} on main ended '${state#completed }', so development and test are not deployed" ;;
     esac
     sleep "$poll"
   done
-  die "CI run ${run} on main did not finish in time, so development is not deployed"
+  die "CI run ${run} on main did not finish in time, so development and test are not deployed"
 }
 
 if ! merged_by_bot; then
@@ -68,4 +69,9 @@ echo "CI on main: ${out}"
 [[ "$out" =~ /actions/runs/([0-9]+) ]] || die "gh workflow run printed no run address"
 wait_for_run "${BASH_REMATCH[1]}"
 
-gh workflow run deploy.yml --ref main -f environment=development
+# One environment failing to start doesn't keep the other from deploying.
+failed=()
+for env in development test; do
+  gh workflow run deploy.yml --ref main -f environment="$env" || failed+=("$env")
+done
+[[ ${#failed[@]} -eq 0 ]] || die "Deploy did not start for: ${failed[*]}"

@@ -1,6 +1,6 @@
 # Deployments
 
-Voidmarch runs in three environments on one VPS, `zoot.linuxeverywhere.link`
+Voidmarch runs in four environments on one VPS, `zoot.linuxeverywhere.link`
 (Fedora, rootless Podman, Caddy). Each environment is a Linux user of its own,
 `voidmarch-<env>`, whose systemd runs the game as a Quadlet unit on
 `127.0.0.1:<port>`; Caddy serves the name over HTTPS and proxies it there.
@@ -9,19 +9,21 @@ deploy keys, the ports and Caddy's sites) is set up by Ansible in
 [linuxeverywhere-infra](https://github.com/starquake/linuxeverywhere-infra)
 (`ansible/roles/voidmarch`, `hosts/zoot/README.md`), not here.
 
-| Environment | Address                                         | User                    | Port | Deployed when                                  | Image                                     |
-| ----------- | ----------------------------------------------- | ----------------------- | ---- | ---------------------------------------------- | ----------------------------------------- |
-| production  | `https://voidmarch.bananajuice.net`             | `voidmarch-production`  | 8120 | CI passes on a `vX.Y.Z` tag                    | the release, e.g. `:1.0.0`                |
-| staging     | `https://voidmarch-staging.bananajuice.net`     | `voidmarch-staging`     | 8121 | CI passes on a `vX.Y.Z-rc.N` tag               | the release candidate, e.g. `:1.0.0-rc.1` |
-| development | `https://voidmarch-development.bananajuice.net` | `voidmarch-development` | 8122 | CI passes on `main`; a PR labeled `deploy:dev` | `:edge`; `:pr-<n>`, built from the PR     |
+| Environment | Address                                         | User                    | Port | Deployed when                                   | Image                                     |
+| ----------- | ----------------------------------------------- | ----------------------- | ---- | ----------------------------------------------- | ----------------------------------------- |
+| production  | `https://voidmarch.bananajuice.net`             | `voidmarch-production`  | 8120 | CI passes on a `vX.Y.Z` tag                     | the release, e.g. `:1.0.0`                |
+| staging     | `https://voidmarch-staging.bananajuice.net`     | `voidmarch-staging`     | 8121 | CI passes on a `vX.Y.Z-rc.N` tag                | the release candidate, e.g. `:1.0.0-rc.1` |
+| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
+| development | `https://voidmarch-development.bananajuice.net` | `voidmarch-development` | 8122 | CI passes on `main`                             | `:edge`                                   |
 
 Each environment is one step more stable than the one before (the README's
-Versions section). Production, staging and development's `:edge` deploy only
+Versions section). Production, staging and the `:edge` of development and test deploy only
 an image that `ci.yml` signed on `main` (cosign, checked in
 `.github/scripts/verify-image.sh`). A tag doesn't rebuild: CI's `promote` job
 gives the image main built for that commit the version's tags. A labeled PR
-builds its own image for development, unsigned. Development's user runs code
-nobody reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks).
+builds its own image for test, unsigned. Test's user runs code nobody reviewed
+yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks). Development's
+has the same caps.
 
 ## Layout on the server
 
@@ -31,8 +33,8 @@ In each user's home (0700):
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
-| `~/data/preview/`                                  | development only: a `deploy:dev` PR's database                                           |
-| `~/.pr`                                            | development only: the PR in the slot, while one is                                       |
+| `~/data/preview/`                                  | test only: a `deploy:test` PR's database                                                 |
+| `~/.pr`                                            | test only: the PR in the slot, while one is                                              |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
 | `~/voidmarch-deploy/<id>/`                         | a deploy's upload, removed when it ends                                                  |
 
@@ -77,16 +79,16 @@ unit.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
 
-### Development and its previews
+### Test and its previews
 
-Development is one slot, port 8122 and the user `voidmarch-development`,
-taken by `main` and by labeled PRs in turn: the last deploy is the one
-running.
+Development runs `main` and nothing else. Test is one slot, port 8123 and the
+user `voidmarch-test`, taken by `main` and by labeled PRs in turn: the last
+deploy is the one running.
 
-- A merge to `main` installs `development.container`, on `~/data/voidmarch`,
-  and removes `~/.pr`.
-- Adding the `deploy:dev` label to a PR, and every push to it while it has the
-  label, builds `:pr-<n>` and installs `development-preview.container` in the
+- A merge to `main` installs `test.container`, on `~/data/voidmarch`, and
+  removes `~/.pr`.
+- Adding the `deploy:test` label to a PR, and every push to it while it has the
+  label, builds `:pr-<n>` and installs `test-preview.container` in the
   same unit's place. It runs on its own database, `~/data/preview`, so a PR's
   migrations never touch `main`'s. Redeploying the same PR keeps that
   database; when the slot goes to another PR, it is emptied first.
@@ -107,11 +109,11 @@ half of its deploy key and Caddy's site.
 
 ### GitHub environments
 
-`production`, `staging` and `development`, under Settings, Environments, each
+`production`, `staging`, `development` and `test`, under Settings, Environments, each
 limited to deploying from `main`. On each:
 
 - Secrets:
-  - `SSH_HOST`: `zoot.linuxeverywhere.link`, the same on all three.
+  - `SSH_HOST`: `zoot.linuxeverywhere.link`, the same on all four.
   - `SSH_USER`: `voidmarch-<env>`, the environment's own user.
   - `SSH_KEY`: the private half of the key whose public half linuxeverywhere-infra
     puts in that user's `authorized_keys`.
@@ -125,7 +127,7 @@ secret, the public half into linuxeverywhere-infra's
 server.
 
 ```bash
-env=production   # or staging, development
+env=production   # or staging, development, test
 ssh-keygen -t ed25519 -N '' -C "voidmarch-$env deploy" -f "voidmarch-$env"
 gh secret set SSH_KEY --repo starquake/voidmarch --env "$env" < "voidmarch-$env"
 ```
@@ -137,10 +139,10 @@ like the repository, so the server and the deploy's checks pull it without
 logging in; only a PR's job logs in, to push its `:pr-<n>` image. If the
 package is ever made private, every deploy fails until the server logs in.
 
-### The `deploy:dev` label
+### The `deploy:test` label
 
 ```bash
-gh label create deploy:dev --repo starquake/voidmarch --color 0e8a16 --description "Deploy this PR to development"
+gh label create deploy:test --repo starquake/voidmarch --color 0e8a16 --description "Deploy this PR to test"
 ```
 
 Other labels don't deploy.
@@ -151,10 +153,11 @@ Other labels don't deploy.
 
 Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
-production deploys the newest release, `:latest`; development deploys `main`'s
-`:edge` (any other branch fails). A Dependabot merge deploys development this
+production deploys the newest release, `:latest`; development and test deploy
+`main`'s `:edge` (any other branch fails). A Dependabot merge deploys both this
 way: `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
-which dispatches CI on `main` and, once it passes, Deploy for development.
+which dispatches CI on `main` and, once it passes, Deploy for development and
+for test.
 
 ### A shell as the environment's user
 
@@ -205,7 +208,7 @@ tar czf ~/voidmarch-$(date +%F).tar.gz -C ~/data/voidmarch .
 systemctl --user start voidmarch
 ```
 
-### Wiping development
+### Wiping development or test
 
 ```bash
 systemctl --user stop voidmarch
