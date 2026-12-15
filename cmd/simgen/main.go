@@ -13,6 +13,7 @@ func main() {
 	out := flag.String("o", "frontend/src/sim/rules.gen.ts", "the TypeScript file to write")
 	flag.Parse()
 	const sourceFile = 0o644
+	//nolint:gosec // a committed source file, readable by all.
 	if err := os.WriteFile(*out, []byte(generate()), sourceFile); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "error writing %s: %v\n", *out, err)
 		os.Exit(1)
