@@ -600,7 +600,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Used by:
 
-- `github.com/coder/websocket` v1.8.15 (Go module)
+- `github.com/coder/websocket` v1.8.16 (Go module)
 
 ```text
 Copyright (c) 2025 Coder
