@@ -652,7 +652,7 @@ SOFTWARE.
 
 Used by:
 
-- `phaser` 4.2.1 (npm package)
+- `phaser` 4.3.0 (npm package)
 
 ```text
 The MIT License (MIT)

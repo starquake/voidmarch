@@ -1,7 +1,7 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 313577,
-  "/static/js/vendor/phaser.js": 1377611,
+  "/static/js/main.js": 313300,
+  "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
   "/static/js/vendor/protobuf-codegenv2.js": 7666
