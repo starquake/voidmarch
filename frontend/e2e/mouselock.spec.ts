@@ -41,9 +41,24 @@ test('a click keeps the mouse in and draws the crosshair; a screen lets it go', 
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
   expect((await state(page)).crosshair).toBeUndefined();
   expect((await state(page)).settingsScreen, 'a screen taking the mouse is not Esc').toBe(false);
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
 
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await state(page)).mapOpen, 'an Esc right after a screen took the mouse still closes it').toBe(false);
+  await lockByClick(page);
+  // An Esc the moment the map takes the mouse is the player's own, so it closes the map.
+  await page.evaluate(() => {
+    document.addEventListener(
+      'pointerlockchange',
+      () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      },
+      { once: true },
+    );
+  });
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
+  expect((await state(page)).settingsScreen).toBe(false);
   await lockByClick(page);
 });
 

@@ -224,7 +224,7 @@ export const TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 /** The part list a tap of 1, 2 or 3 shows closes this long after the last tap (#259). */
 export const PART_LIST_IDLE_MS = 2000;
 
-/** The crosshair drawn while the mouse is kept in the window (#408): the HUD's light blue, with a dark edge. */
+/** The crosshair drawn while the mouse is kept in the window (#408): the sector lines' color, with a dark edge. */
 export const CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 export const CROSSHAIR_EDGE_ALPHA = 0.55;
 /** How long after the mouse is freed an Esc still counts as the one that freed it, not a new press (#408). */
