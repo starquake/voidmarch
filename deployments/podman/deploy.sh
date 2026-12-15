@@ -3,10 +3,10 @@
 # rootless Podman, lingering on), started by .github/scripts/deploy-ssh.sh,
 # which has copied this script and the environment's unit into ~/$DEPLOY_DIR,
 # a folder of the run's own. It reads:
-#   DEPLOY_ENV   production, staging, development or development-preview
+#   DEPLOY_ENV   production, staging, test, development or test-preview
 #   DEPLOY_DIR   that folder, under the home: voidmarch-deploy/<id>
 #   IMAGE        the image pinned to its digest: ghcr.io/...@sha256:...
-#   PR_NUMBER    the pull request, for development-preview
+#   PR_NUMBER    the pull request, for test-preview
 #
 # It checks the unit with the server's own Quadlet, pulls the image, installs
 # the unit as ~/.config/containers/systemd/voidmarch.container, restarts
@@ -40,13 +40,13 @@ SRC="$HOME/$DEPLOY_DIR"
 trap 'rm -rf "$SRC"' EXIT
 
 case "${DEPLOY_ENV:-}" in
-  production | staging | development) ;;
-  development-preview)
+  production | staging | test | development) ;;
+  test-preview)
     case "${PR_NUMBER:-}" in
       "" | *[!0-9]*) die "PR_NUMBER is not a number: '${PR_NUMBER:-}'" ;;
     esac
     ;;
-  *) die "DEPLOY_ENV is not production, staging, development or development-preview: '${DEPLOY_ENV:-}'" ;;
+  *) die "DEPLOY_ENV is not production, staging, test, development or test-preview: '${DEPLOY_ENV:-}'" ;;
 esac
 case "${IMAGE:-}" in
   ghcr.io/*@sha256:*) ;;
@@ -64,7 +64,7 @@ unit="$DEPLOY_ENV.container"
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
 cd "$HOME"
-# A deploy waits for the one running (on development: main's and a preview's).
+# A deploy waits for the one running (on test: main's and a preview's).
 exec 9> .deploy.lock
 flock -w 900 9
 # A run whose deploy never started leaves its upload; none is a day old.
@@ -96,16 +96,16 @@ fi
 # The database. A preview gets its own folder, emptied when the slot switches
 # to another pull request; main's folder is never touched by a preview.
 case "$DEPLOY_ENV" in
-  development-preview)
+  test-preview)
     if [ "$(cat .pr 2> /dev/null || true)" != "$PR_NUMBER" ]; then
-      echo "The development slot switches to pull request #$PR_NUMBER: its preview starts from an empty database."
+      echo "The test slot switches to pull request #$PR_NUMBER: its preview starts from an empty database."
       systemctl --user stop voidmarch.service 2> /dev/null || true
       # :U made the files the container user's, which is this user: no podman unshare needed.
       rm -rf "$DATA/preview"
     fi
     mkdir -p "$DATA/preview"
     ;;
-  development)
+  test)
     # Takes the slot back; that pull request's next preview starts empty.
     rm -f .pr
     mkdir -p "$DATA/voidmarch"
@@ -118,7 +118,7 @@ esac
 mkdir -p "$UNITS"
 chmod 644 "$tmp/units/voidmarch.container"
 mv -f "$tmp/units/voidmarch.container" "$UNITS/voidmarch.container"
-if [ "$DEPLOY_ENV" = development-preview ]; then
+if [ "$DEPLOY_ENV" = test-preview ]; then
   echo "$PR_NUMBER" > .pr
 fi
 systemctl --user daemon-reload
