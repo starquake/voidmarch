@@ -1,8 +1,9 @@
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, registerPlayer, signIn, test, type Controls } from './fixtures.ts';
+import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 
 import type { DebugState } from '../src/debug.ts';
+import { wrapAngle } from '../src/sim/math.ts';
 
 const state = (page: Page): Promise<DebugState> =>
   page.evaluate(() => {
@@ -19,10 +20,10 @@ const state = (page: Page): Promise<DebugState> =>
  * the pixels. Otherwise a slow runner drops to a few fps, and the sim, which
  * catches up at most a few ticks a frame, runs in slow motion (#22).
  */
-async function player(browser: Browser, baseURL: string, name: string, query = '', controls: Controls = 'ship'): Promise<Page> {
+async function player(browser: Browser, baseURL: string, name: string, query = ''): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: VIEWPORT });
   const token = await registerPlayer(context.request, name);
-  await signIn(context, token, controls);
+  await signIn(context, token);
   const page = await context.newPage();
   await page.goto(`/${query}`);
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -87,33 +88,66 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
   test.setTimeout(90_000);
   const suffix = String(Date.now() % 100000);
   const sanne = await player(browser, baseURL ?? '', `Sanne${suffix}`);
-  // Screen-relative, so Mo backs away and flies along a line whatever his aim.
-  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`, '', 'game');
-  const apart = async (): Promise<{ dx: number; distance: number; rams: number }> => {
+  // Ship-relative, so Mo flies along the line he aims along.
+  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`);
+  const apart = async (): Promise<{ dx: number; dy: number; distance: number; rams: number }> => {
     const [a, b] = await Promise.all([state(sanne), state(mo)]);
+    const [dx, dy] = [b.ship.x - a.ship.x, b.ship.y - a.ship.y];
 
-    return { dx: b.ship.x - a.ship.x, distance: Math.hypot(b.ship.x - a.ship.x, b.ship.y - a.ship.y), rams: b.rams };
+    return { dx, dy, distance: Math.hypot(dx, dy), rams: b.rams };
   };
   const SHIPS_TOUCH = 24;
   try {
-    // Both start below the home planet on the same point, and part sideways.
+    // Mo spawns on the ring's next free spot, or on hers if the server has no state for her yet.
     await expect
       .poll(async () => (await apart()).distance, { message: 'the two new ships part' })
       .toBeGreaterThanOrEqual(SHIPS_TOUCH - 1);
 
-    // They part along x, so with screen-relative controls Mo backs away
-    // along that line and then flies straight into her, whatever his aim.
-    expect((await state(mo)).controlMode).toBe('screen');
-    const [away, toward] = (await apart()).dx > 0 ? ['d', 'a'] : ['a', 'd'];
-    await mo.keyboard.down(away);
-    await expect.poll(async () => (await apart()).distance).toBeGreaterThan(80);
-    await mo.keyboard.up(away);
-    await mo.keyboard.down(toward);
+    expect((await state(mo)).controlMode).toBe('ship');
+    // The join screen hides the canvas from the mouse; he leaves it by starting his own squadron.
+    await expect
+      .poll(async () => {
+        const s = await state(mo);
+
+        return s.squadronScreen || s.squadron !== '';
+      })
+      .toBe(true);
+    if ((await state(mo)).squadronScreen) {
+      await mo.locator('#squadron-start').click();
+    }
+    await expect.poll(async () => (await state(mo)).squadron, { message: 'Mo starts a squadron' }).not.toBe('');
+
+    // Off center, he slides past her instead of pushing (#377), so he aims at her center on every look.
+    const aimAtHer = async (now: { dx: number; dy: number; distance: number }): Promise<number> => {
+      const [toX, toY] = [-now.dx / now.distance, -now.dy / now.distance];
+      const reach = 0.9 * Math.min(VIEWPORT.width / 2 / Math.abs(toX), VIEWPORT.height / 2 / Math.abs(toY));
+      await mo.mouse.move(VIEWPORT.width / 2 + toX * reach, VIEWPORT.height / 2 + toY * reach);
+
+      return Math.atan2(toY, toX);
+    };
+    const aim = await aimAtHer(await apart());
+    await expect
+      .poll(async () => Math.abs(wrapAngle((await state(mo)).ship.angle - aim)), { message: 'Mo aims at her' })
+      .toBeLessThan(0.02);
+
+    // He backs away along that line, then flies straight into her.
+    await mo.keyboard.down('s');
+    await expect
+      .poll(async () => {
+        const now = await apart();
+        await aimAtHer(now);
+
+        return now.distance;
+      })
+      .toBeGreaterThan(80);
+    await mo.keyboard.up('s');
+    await mo.keyboard.down('w');
     // He never flies through her: the ships stay out of each other while he pushes.
     let closest = Infinity;
     const track = async (): Promise<{ distance: number; rams: number }> => {
       const now = await apart();
       closest = Math.min(closest, now.distance);
+      await aimAtHer(now);
 
       return now;
     };
@@ -131,7 +165,7 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
       await track();
       await mo.waitForTimeout(50);
     }
-    await mo.keyboard.up(toward);
+    await mo.keyboard.up('w');
     expect(closest, 'the closest the ships came, center to center').toBeGreaterThan(SHIPS_TOUCH / 2);
     // Friendly ships only push: neither counts a ram (#112).
     expect((await apart()).rams, 'rams Mo took or made').toBe(0);
