@@ -42,3 +42,25 @@ function capped(x: number, y: number): { x: number; y: number } {
 
   return length > 1 ? { x: x / length, y: y / length } : { x, y };
 }
+
+/** A point on the screen, in the game's pixels. */
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * The drawn crosshair after the locked mouse moved by movementX, movementY
+ * (CSS pixels, as the browser reports them), with scale game pixels to a CSS
+ * pixel, kept inside a view of width by height.
+ */
+export function moveCrosshair(at: ScreenPoint, movementX: number, movementY: number, scale: number, width: number, height: number): ScreenPoint {
+  return {
+    x: clamp(at.x + movementX * scale, 0, Math.max(0, width - 1)),
+    y: clamp(at.y + movementY * scale, 0, Math.max(0, height - 1)),
+  };
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(Math.max(value, low), high);
+}

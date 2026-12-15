@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { toCommand, type InputSnapshot } from './input.ts';
+import { moveCrosshair, toCommand, type InputSnapshot } from './input.ts';
 
 const idle: InputSnapshot = {
   up: false,
@@ -45,4 +45,21 @@ test('an analog stick moves as far as it is pushed, at most full speed', () => {
   assert.deepEqual(toCommand({ ...idle, up: true, moveX: 0.3, moveY: 0.4 }), { moveX: 0.3, moveY: 0.4, aimX: 0, aimY: 0, fire: false });
   const full = toCommand({ ...idle, moveX: 3, moveY: 4 });
   assert.deepEqual([full.moveX, full.moveY], [0.6, 0.8]);
+});
+
+test('the crosshair moves as far as the mouse, in game pixels', () => {
+  assert.deepEqual(moveCrosshair({ x: 100, y: 50 }, 10, -4, 2, 800, 600), { x: 120, y: 42 });
+});
+
+test('the crosshair starts where it is and stays put when the mouse holds still', () => {
+  assert.deepEqual(moveCrosshair({ x: 100, y: 50 }, 0, 0, 1.5, 800, 600), { x: 100, y: 50 });
+});
+
+test('the crosshair stays inside the view', () => {
+  assert.deepEqual(moveCrosshair({ x: 790, y: 5 }, 50, -50, 1, 800, 600), { x: 799, y: 0 });
+  assert.deepEqual(moveCrosshair({ x: 5, y: 590 }, -50, 50, 1, 800, 600), { x: 0, y: 599 });
+});
+
+test('the crosshair keeps to the corner of an empty view', () => {
+  assert.deepEqual(moveCrosshair({ x: 5, y: 5 }, 3, 3, 1, 0, 0), { x: 0, y: 0 });
 });
