@@ -87,7 +87,7 @@ found and let the maintainer confirm the shape first.
   after a separate review recorded in its body. One that touches `.github/`
   (an actions bump, or the Playwright image tag you moved) also waits for
   @starquake's approval as code owner. A direct bump in `/tools` gets no
-  auto-merge; once you mirror its pin into the Makefile it merges through
+  auto-merge; after you mirror its pin into the Makefile, it merges through
   `merge-pr` once it is reviewed and green. One whose rebuilt bundle changes
   (a runtime dependency such as `phaser`) is user-facing, so it waits for
   @starquake's approval too. Your part is

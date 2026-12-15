@@ -18,7 +18,8 @@ decision 8), **except a sensitive PR**: a user-facing one, or one whose diff
 touches `.github/`, the one path `.github/CODEOWNERS` gives to @starquake
 (#406). User-facing means players can see or feel it: the paths
 `merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
-rules, the server's game behavior, the protocol), or a `User-facing: yes`
+rules, the server's game behavior, the protocol, player names, game defaults
+and saved progress), or a `User-facing: yes`
 line in the PR body. That one is mergeable only when @starquake has approved
 its current head commit. Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.

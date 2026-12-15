@@ -128,9 +128,10 @@ sensitive PR, or an open question).
 0. **The PR body carries no attribution line** (CLAUDE.md): you open it as
    @starquake-bot, and the author's name says who wrote it.
 1. **A `User-facing: yes` or `User-facing: no` line**, on its own at the
-   start of the body, with the reason in a few words (#406). `yes` when players can see or feel the change; it makes
-   `merge-gate.sh` hold the PR for @starquake's approval even when none of
-   its user-facing paths changed. Never write `no` to get past those paths:
+   start of the body, with the reason in a few words (#406). `yes` when
+   players can see or feel the change; it makes `merge-gate.sh` hold the PR
+   for @starquake's approval even when none of its user-facing paths
+   changed. Never write `no` to get past those paths:
    the script counts them whatever the line says.
 2. **`## Where to look`**: the two or three judgement calls the maintainer
    might disagree with, each naming its file. None? Say so in one line.

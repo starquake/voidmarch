@@ -320,7 +320,8 @@ answer given in chat is written back into the issue body before acting on it.
   touches `.github/`, also needs @starquake's approving review** of its
   current head commit, re-read from the API at the moment of merging (#406).
   User-facing means players can see or feel it: the client, the game rules,
-  the server's game behavior, the protocol, the art and the fonts.
+  the server's game behavior, the protocol, the art and the fonts, player
+  names, game defaults and saved progress.
   `.claude/scripts/merge-gate.sh` lists those paths, and every PR body says
   `User-facing: yes` or `no`, with the reason; a `yes` makes the PR wait even
   when no listed path changes. `.github/` is the one path in
