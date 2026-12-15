@@ -85,7 +85,7 @@ test.describe('with the game\'s own default effects', () => {
   });
 });
 
-test('the Mouse row keeps the mouse in the window, and is remembered', async ({ page }) => {
+test('the Mouse row changes and is remembered', async ({ page }) => {
   const mouseRow = page.locator('#settings-rows .settings-row', { hasText: 'Mouse' });
   await changeOption(page, 'Mouse');
   await page.reload();

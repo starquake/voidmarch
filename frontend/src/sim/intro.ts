@@ -91,6 +91,7 @@ const MOUSE: ControlColumn = {
     { keys: ['hold left'], text: 'fire; the big space gun charges, and fires when you let go' },
     { keys: ['click'], text: 'on the map: send your squadron to a sector' },
     { keys: ['click a slot'], text: 'bottom left: pick another part you own' },
+    { keys: ['click the game'], text: 'keep the mouse in the window; Esc lets it go' },
   ],
   note: 'W flies up the screen, or toward the mouse with ship-relative controls in the settings.',
 };

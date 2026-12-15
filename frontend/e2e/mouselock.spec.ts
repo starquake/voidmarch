@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 
-import { LOCK_ESC_GRACE_MS } from '../src/sim/tuning.ts';
+import { LOCK_ESC_GRACE_MS, PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
 
 // Only headless Firefox grants a pointer lock; its movement is wrong, so the crosshair's math has unit tests instead (#408).
 test.beforeEach(async ({ page, browserName }) => {
@@ -42,15 +42,27 @@ test('a click keeps the mouse in and draws the crosshair; a screen lets it go', 
   expect((await state(page)).crosshair).toBeUndefined();
   expect((await state(page)).settingsScreen, 'a screen taking the mouse is not Esc').toBe(false);
 
-  await page.keyboard.press('m');
-  await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).mapOpen, 'an Esc right after a screen took the mouse still closes it').toBe(false);
   await lockByClick(page);
 });
 
-test('the browser letting the mouse go opens the settings, as Esc does', async ({ page }) => {
+test('the browser letting the mouse go opens the settings, as Esc does, and the Esc that came with it does not close them', async ({ page }) => {
   await lockByClick(page);
+  // Some browsers also hand the page the Esc that let the mouse go; send it just after, as they would.
+  await page.evaluate(() => {
+    document.addEventListener(
+      'pointerlockchange',
+      () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      },
+      { once: true },
+    );
+  });
   await browserLetsGo(page);
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await page.waitForTimeout(200);
+  expect((await state(page)).settingsScreen, 'the Esc that came with it is ignored').toBe(true);
 
   await page.waitForTimeout(LOCK_ESC_GRACE_MS + 100);
   await page.keyboard.press('Escape');
@@ -65,6 +77,7 @@ test('the part list keeps the mouse in, and letting go closes it instead of open
   expect((await state(page)).pointerLocked).toBe(true);
 
   await browserLetsGo(page);
-  await expect(drop).toBeHidden();
+  // Sooner than the list would close by itself.
+  await expect(drop).toBeHidden({ timeout: PART_LIST_IDLE_MS / 2 });
   expect((await state(page)).settingsScreen).toBe(false);
 });

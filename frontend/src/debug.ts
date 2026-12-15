@@ -92,8 +92,9 @@ export interface DebugState {
   victoryScreen: boolean;
   /** Whether the settings screen is open (#145). */
   settingsScreen: boolean;
-  /** Whether the mouse is kept in the window, and where the drawn crosshair is then, in device pixels (#408). */
+  /** Whether the mouse is kept in the window (#408). */
   pointerLocked: boolean;
+  /** Where the drawn crosshair is while it is, in the game's pixels. */
   crosshair: { x: number; y: number } | undefined;
   /** Whether the intro screen is open (#193). */
   introScreen: boolean;

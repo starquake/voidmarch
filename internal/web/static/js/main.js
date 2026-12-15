@@ -392,7 +392,7 @@ var TELEPORT_WHITE = 14219519;
 var TELEPORT_SOUND_RANGE = 400;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
-var CROSSHAIR_COLOR = 14219519;
+var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var LOCK_ESC_GRACE_MS = 300;
 
@@ -7591,7 +7591,7 @@ var SandboxScene = class extends Phaser14.Scene {
         }
         return;
       }
-      if (event.code === "Escape" && (this.pointerLocked || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
+      if (event.code === "Escape" && (this.crosshair !== void 0 || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
@@ -7872,7 +7872,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
   requestLock(pointer) {
-    if (!this.lockWanted || this.pointerLocked || pointer.event.target !== this.game.canvas) {
+    if (!this.lockWanted || this.pointerLocked || pointer.wasTouch || pointer.event.target !== this.game.canvas) {
       return;
     }
     this.lockStart = { x: pointer.x, y: pointer.y };
@@ -7899,10 +7899,10 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     this.crosshair = void 0;
-    this.lockEndedAt = performance.now();
     if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
       return;
     }
+    this.lockEndedAt = performance.now();
     if (this.hudView.dropOpen === void 0) {
       this.openSettings();
     } else {
@@ -8121,6 +8121,9 @@ var SandboxScene = class extends Phaser14.Scene {
       this.bloomBlur.y = BLOOM_BLUR * effectScale * BLOOM_SCALE;
     }
     this.hudCamera.setSize(width, height);
+    if (this.crosshair !== void 0) {
+      this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
+    }
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);

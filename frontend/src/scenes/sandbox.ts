@@ -116,7 +116,7 @@ import { isSoftwareRenderer, rendererName } from '../renderer.ts';
 /** How far each background layer moves relative to the camera. */
 const PARALLAX = [0.05, 0.15, 0.3] as const;
 const CAMERA_LERP = 0.15;
-/** Over everything drawn in the game, the touch controls included. */
+/** Over everything drawn in the game. */
 const CROSSHAIR_DEPTH = 2000;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
@@ -768,8 +768,8 @@ export class SandboxScene extends Phaser.Scene {
 
         return;
       }
-      if (event.code === 'Escape' && (this.pointerLocked || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
-        // The browser frees the mouse on Esc, and lockChanged does what Esc would.
+      if (event.code === 'Escape' && (this.crosshair !== undefined || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
+        // The browser frees the mouse on Esc, and lockChanged does what Esc would, whichever event comes first.
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
@@ -1082,7 +1082,7 @@ export class SandboxScene extends Phaser.Scene {
 
   /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
   private requestLock(pointer: Phaser.Input.Pointer): void {
-    if (!this.lockWanted || this.pointerLocked || pointer.event.target !== this.game.canvas) {
+    if (!this.lockWanted || this.pointerLocked || pointer.wasTouch || pointer.event.target !== this.game.canvas) {
       return;
     }
     this.lockStart = { x: pointer.x, y: pointer.y };
@@ -1112,10 +1112,10 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     this.crosshair = undefined;
-    this.lockEndedAt = performance.now();
     if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
       return;
     }
+    this.lockEndedAt = performance.now();
     if (this.hudView.dropOpen === undefined) {
       this.openSettings();
     } else {
@@ -1356,6 +1356,9 @@ export class SandboxScene extends Phaser.Scene {
       this.bloomBlur.y = BLOOM_BLUR * effectScale * BLOOM_SCALE;
     }
     this.hudCamera.setSize(width, height);
+    if (this.crosshair !== undefined) {
+      this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
+    }
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
