@@ -1,7 +1,7 @@
 import { moveSelection, type OptionRow } from './sim/options.ts';
 
 /**
- * The settings screen (#145): Esc opens it over the running game, and each
+ * The settings screen (#145): F2 opens it over the running game (#408), and each
  * row changes an option, by a click or by the arrow keys and Enter.
  */
 export class SettingsScreen {

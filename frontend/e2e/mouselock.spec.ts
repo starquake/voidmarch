@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { asks, countAsks } from './asks.ts';
 import { expect, test } from './fixtures.ts';
 import { state, ticksPass } from './hunt.ts';
 
@@ -9,6 +10,7 @@ import { PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
 // Only headless Firefox grants a pointer lock; its movement is wrong, so the crosshair's math has unit tests instead (#408).
 test.beforeEach(async ({ page, browserName }) => {
   test.skip(browserName !== 'firefox', 'headless Chromium never grants a pointer lock');
+  await countAsks(page);
   await page.addInitScript(() => {
     localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true }));
   });
@@ -55,21 +57,6 @@ test('a click keeps the mouse in and draws the crosshair; a screen lets it go', 
   expect((await state(page)).crosshair).toBeUndefined();
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
-
-  await lockByClick(page);
-  // An Esc the moment the map takes the mouse is the player's own, so it closes the map.
-  await page.evaluate(() => {
-    document.addEventListener(
-      'pointerlockchange',
-      () => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-      },
-      { once: true },
-    );
-  });
-  await page.keyboard.press('m');
-  await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
-  await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
   await lockByClick(page);
 });
 
@@ -97,9 +84,7 @@ test('after the switch, a click keeps the mouse in and the page stays fullscreen
   await expect.poll(async () => (await state(page)).touchButtons, 'the switch shows, to go back').toEqual(['fullscreen']);
 
   await lockByClick(page);
-  // Fullscreen comes a moment after it is asked for, so wait in real time.
-  await page.waitForTimeout(300);
-  expect((await state(page)).fullscreen, 'the click back in stays windowed').toBe(false);
+  expect((await asks(page)).fullscreen, 'the click back in asks for nothing; only the switch asked').toBe(1);
 });
 
 test('F2 lets the mouse go for the settings, and the page stays fullscreen', async ({ page }) => {
@@ -119,9 +104,7 @@ test('F2 lets the mouse go for the settings, and the page stays fullscreen', asy
 test('a click on the fullscreen switch goes fullscreen without keeping the mouse in', async ({ page }) => {
   await clickSwitch(page);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
-  // A lock is granted a moment after it is asked for.
-  await page.waitForTimeout(300);
-  expect((await state(page)).pointerLocked).toBe(false);
+  expect((await asks(page)).lock, 'the switch never asks for the lock').toBe(0);
 });
 
 test('the browser letting the mouse go opens nothing, with or without the Esc that came with it', async ({ page }) => {

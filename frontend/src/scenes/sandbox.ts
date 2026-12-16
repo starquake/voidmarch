@@ -713,7 +713,7 @@ export class SandboxScene extends Phaser.Scene {
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
 
-    // What's left of the text HUD (#91): the F1 and Esc hint (#193), frames per second, and ?diag=1.
+    // What's left of the text HUD (#91): the F1 and F2 hint (#193, #408), frames per second, and ?diag=1.
     this.hud = this.add
       .text(8, 8, '', { fontFamily: UI_FONT, fontSize: '12px', color: '#d8f8ff', align: 'right' })
       .setOrigin(1, 1)

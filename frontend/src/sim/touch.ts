@@ -13,7 +13,7 @@ import {
   TOUCH_WIDE_BUTTON_PX,
 } from './tuning.ts';
 
-/** The touch buttons (#180): what the keyboard's G, Q, H, J, C while down, Esc and F1 do, and switching to fullscreen and back. */
+/** The touch buttons (#180): what the keyboard's G, Q, H, J, C while down, F2 and F1 do, and switching to fullscreen and back. */
 export type TouchButton = 'summon' | 'respawnHome' | 'respawnBeside' | 'squadron' | 'settings' | 'help' | 'fullscreen';
 
 /** A touch button's place on the canvas, in device pixels, and its label. */

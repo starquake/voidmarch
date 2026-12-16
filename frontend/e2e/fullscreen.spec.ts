@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { mouseButtons } from '../src/sim/touch.ts';
+import { asks, countAsks } from './asks.ts';
 import { expect, fresh, test } from './fixtures.ts';
 import { state, ticksPass } from './hunt.ts';
 
@@ -9,6 +10,7 @@ import { state, ticksPass } from './hunt.ts';
 const savedDisplay = async (page: Page): Promise<unknown> => page.evaluate(() => JSON.parse(localStorage.getItem('voidmarch.display') ?? 'null') as unknown);
 
 fresh('a first visit has one Play, and playing stays in a window', async ({ page }) => {
+  await countAsks(page);
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Screen');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -18,13 +20,12 @@ fresh('a first visit has one Play, and playing stays in a window', async ({ page
 
   await page.locator('#intro-play').click();
   await expect(page.locator('#intro-form')).toBeHidden();
-  // Fullscreen comes a moment after it is asked for, so wait in real time.
-  await page.waitForTimeout(300);
-  expect((await state(page)).fullscreen).toBe(false);
+  expect((await asks(page)).fullscreen, 'Play never asks for fullscreen').toBe(0);
 });
 
 test.describe('in the game', () => {
   test.beforeEach(async ({ page }) => {
+    await countAsks(page);
     await page.goto('/');
     await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
   });
@@ -68,9 +69,7 @@ test.describe('in the game', () => {
     await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
     const size = page.viewportSize() ?? { width: 0, height: 0 };
     await page.mouse.click(size.width / 2, size.height / 2);
-    // Fullscreen comes a moment after it is asked for, so wait in real time.
-    await page.waitForTimeout(300);
-    expect((await state(page)).fullscreen).toBe(false);
+    expect((await asks(page)).fullscreen, 'a click in the game never asks for fullscreen').toBe(0);
 
     const on = await corner(page);
     await page.mouse.click(on.x, on.y);
@@ -81,8 +80,7 @@ test.describe('in the game', () => {
     await ticksPass(page, 2);
     expect((await state(page)).settingsScreen).toBe(false);
     await page.mouse.click(size.width / 2, size.height / 2);
-    await page.waitForTimeout(300);
-    expect((await state(page)).fullscreen, 'the click back in stays windowed').toBe(false);
+    expect((await asks(page)).fullscreen, 'the click back in asks for nothing; only the switch asked').toBe(1);
   });
 
   test('the corner switch hides over the settings and the map, and the settings have no Screen row', async ({ page }) => {
