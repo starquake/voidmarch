@@ -55,7 +55,7 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: check
-check: lint lint-ascii proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
+check: lint lint-ascii proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
 
 # --- Go -----------------------------------------------------------------------
 
@@ -97,10 +97,16 @@ test: ## Fast Go tests (integration tests skip under -short)
 test-all: ## All Go tests, including integration
 	go test -race ./...
 
+.PHONY: test-race
+# -count=1: a cached result would skip the race detector's next chance at a rare race.
+test-race: ## All Go tests under the race detector, never from the test cache, without coverage
+	go test -race -count=1 ./...
+
+# No -race here (test-race has it): it makes every coverage counter atomic, which made the hub tests 30 times slower (#427).
 .PHONY: test-coverage
 test-coverage: ## All Go tests with a coverage profile in build/coverage
 	@mkdir -p $(COV_DIR)
-	go test -race -coverpkg=$(COVERPKG) -coverprofile=$(COV_DIR)/coverage.out ./...
+	go test -coverpkg=$(COVERPKG) -coverprofile=$(COV_DIR)/coverage.out ./...
 	go tool cover -func=$(COV_DIR)/coverage.out | tail -1
 
 .PHONY: test-scripts
