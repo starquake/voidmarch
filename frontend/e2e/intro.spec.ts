@@ -40,7 +40,6 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
 
   // A small viewport, since two pages render WebGL in software at once in CI (#22).
   const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
-  // Windowed, so the Enter below plays without going fullscreen.
   await keepMouseFree(context);
   try {
     const token = await registerPlayer(context.request, `Ny${String(Date.now() % 100000)}`);
@@ -54,9 +53,11 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
     expect((await state(newcomer)).introScreen).toBe(true);
     await expect(newcomer.locator('#squadron-form'), 'one screen at a time (#227)').toBeHidden();
 
-    // Enter plays, and doesn't join the squadron behind the screen.
+    // Enter plays, and doesn't join the squadron behind the screen; in a window, so the small page stays small.
+    await newcomer.getByRole('button', { name: 'Play in a window' }).focus();
     await newcomer.keyboard.press('Enter');
     await expect.poll(async () => (await state(newcomer)).introScreen).toBe(false);
+    expect((await state(newcomer)).fullscreen).toBe(false);
     await expect(newcomer.locator('#squadron-form')).toBeVisible();
     expect((await state(newcomer)).squadron).toBe('');
     // The join screen has the focus back: Enter joins the picked squadron.

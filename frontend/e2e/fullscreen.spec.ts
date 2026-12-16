@@ -23,7 +23,7 @@ async function firstVisit(page: Page): Promise<void> {
 }
 
 fresh('a first visit asks fullscreen or a window once, and a window stays a window', async ({ page }) => {
-  // A common laptop window, where the intro just fits with one Play.
+  // A common laptop window; the intro with one Play fits it on most systems.
   await page.setViewportSize({ width: 1280, height: 720 });
   await firstVisit(page);
   await expect(page.locator('.intro-friends-buttons button:visible')).toHaveText(['Copy link', 'Play in a window', 'Play fullscreen']);
@@ -121,6 +121,7 @@ test.describe('in the game', () => {
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
     expect(await savedFullscreen(page)).toBe(true);
+    await page.waitForTimeout(300);
     expect((await state(page)).settingsScreen).toBe(false);
     await page.mouse.click(size.width / 2, size.height / 2);
     await expect.poll(async () => (await state(page)).fullscreen, 'the click back in returns to fullscreen').toBe(true);

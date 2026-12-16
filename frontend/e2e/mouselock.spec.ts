@@ -95,6 +95,8 @@ test('a click on the fullscreen switch goes fullscreen without keeping the mouse
   expect(b, 'the switch is laid out').toBeDefined();
   await page.mouse.click((b?.x ?? 0) + (b?.width ?? 0) / 2, (b?.y ?? 0) + (b?.height ?? 0) / 2);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+  // A lock is granted a moment after it is asked for.
+  await page.waitForTimeout(300);
   expect((await state(page)).pointerLocked).toBe(false);
 });
 
