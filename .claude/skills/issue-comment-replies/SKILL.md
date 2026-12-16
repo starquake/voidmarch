@@ -58,7 +58,7 @@ answer. Silence is a fine outcome.
   lives, "tracked in #NN", a status, a clarifying question back.
 - **Draft for approval**: opinion, pushback, anything that could read as a
   **decision** (a design call is decided in the ticket body through
-  `design-slice`, not in a reply), or anything you're not sure of. Show each draft with its thread, and post only the approved ones.
+  `design-slice`, not in a reply), or anything you're not sure of. Show each draft with its thread, and post only the approved ones. This is one of the two kinds of question Claude asks in chat (#441, see CLAUDE.md): a draft can't go on the thread before it is approved.
 
 ## Step 4: write it
 

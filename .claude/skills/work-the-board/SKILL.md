@@ -16,7 +16,10 @@ description: >
 
 You run the issue tracker forward so the maintainer can drive everything
 through tickets and the board. The ticket is canonical (CLAUDE.md): the
-maintainer may never read chat. A pass reads the board, does every
+maintainer may never read chat. So a question about a ticket or a PR is
+asked on GitHub, never in chat (#441): in the ticket's comments, or in a
+review comment for a PR finding. CLAUDE.md lists the few questions that stay
+in chat. A pass reads the board, does every
 **work-state** step it can, carries out actions the maintainer has already
 authorised (a go signal, an approving review), merges what is reviewed and
 green, and **stops at every gate that is theirs**.

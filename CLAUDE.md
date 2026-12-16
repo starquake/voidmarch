@@ -184,6 +184,16 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
 **The ticket is canonical.** Every conversation about a piece of work happens
 in its GitHub issue. Chat is optional and the maintainer may not read it: an
 answer given in chat is written back into the issue body before acting on it.
+**Claude asks its questions about a ticket or a PR on GitHub, never in
+chat** (@starquake, 2026-12-16, #441: "Use the ticket comments."). The answer
+block goes in the ticket's Next-steps comment, and an open review finding
+goes in a review comment on its line. In chat Claude asks none of them: no
+question tool, no question box and no "which do you pick?". A chat message
+may say that a question is waiting, with its link. Two kinds of question stay
+in chat: a reply drafted for approval (`issue-comment-replies`), which can't
+go on the thread before it is approved, and one about the maintainer's own
+machine or accounts that belongs to no ticket or PR, such as stopping a
+process Claude didn't start.
 
 - **A separate reviewer agent reads every PR before Claude hands it over or
   merges it** (@starquake, 2026-11-27, #374): the whole branch against `main`
