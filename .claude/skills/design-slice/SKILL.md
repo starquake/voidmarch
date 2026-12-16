@@ -106,7 +106,8 @@ maintainer's.
   Mirror the block in the Next-steps comment, so it can be answered from the
   thread.
 - **Ask in the ticket, never in chat** (#441). On a ticket, the answer block
-  in the Next-steps comment is the only place a question is asked: no
+  (in the Next-steps comment and in *Open questions*) is the only place a
+  question is asked: no
   question tool, no question box and no question at the end of a chat
   message. Chat may say that the ticket has a question waiting, with its
   link. CLAUDE.md lists the few questions that stay in chat.
