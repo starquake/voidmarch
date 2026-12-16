@@ -59,7 +59,7 @@ export class ShipAudio {
   private musicLoaded = false;
   private shots = 0;
   private effectsPlayed = 0;
-  private lastEffectVolume = 0;
+  private lastShotVolume = 0;
   private lastZap: string | undefined;
   private readonly scene: Phaser.Scene;
   private readonly settings: AudioSettings;
@@ -101,9 +101,9 @@ export class ShipAudio {
     return this.music?.isPlaying === true ? this.music.volume : 0;
   }
 
-  /** How many one-shot sounds have played, and the volume of the last, 0 before any. */
-  get effects(): { played: number; lastVolume: number } {
-    return { played: this.effectsPlayed, lastVolume: this.lastEffectVolume };
+  /** How many one-shot sounds have played, and the volume of the ship's own last shot, 0 before any. */
+  get effects(): { played: number; lastShotVolume: number } {
+    return { played: this.effectsPlayed, lastShotVolume: this.lastShotVolume };
   }
 
   /** The engine loop's volume as set now, 0 with none. */
@@ -157,7 +157,7 @@ export class ShipAudio {
       volleys.add(volley);
       const key = nextVariant(SHOT_SOUNDS[shot.weapon], this.shots++);
       if (key !== undefined) {
-        this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) });
+        this.lastShotVolume = this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) }) ?? this.lastShotVolume;
       }
     }
     for (const expired of events.expired) {
@@ -221,6 +221,10 @@ export class ShipAudio {
 
   /** Sets the music's volume in percent, leaving the sound effects alone; 0 stops it (#437). */
   setMusicVolume(volume: number): void {
+    // An arrow at either end changes nothing, and mustn't cut a crossfade.
+    if (volume === this.settings.music) {
+      return;
+    }
     this.settings.music = volume;
     // A track fading out would otherwise fade from the old level.
     for (const music of this.fading) {
@@ -321,16 +325,18 @@ export class ShipAudio {
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
    * Its volume is scaled by the Sound setting, and at off it doesn't play.
+   * Returns the volume it played at, or undefined when it didn't play.
    */
-  private effect(key: string, config: Phaser.Types.Sound.SoundConfig): void {
+  private effect(key: string, config: Phaser.Types.Sound.SoundConfig): number | undefined {
     const sound = this.scene.sound;
     if (this.settings.sound <= 0 || (sound instanceof Phaser.Sound.WebAudioSoundManager && sound.context.state !== 'running')) {
-      return;
+      return undefined;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
     sound.play(key, { ...config, volume });
     this.effectsPlayed++;
-    this.lastEffectVolume = volume;
+
+    return volume;
   }
 
   private fadeOut(music: Sound): void {

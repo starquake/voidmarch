@@ -153,9 +153,9 @@ export interface DebugState {
     musicVolume: number;
     /** The engine loop's volume, which the Sound setting scales and the Music setting doesn't (#437). */
     engineVolume: number;
-    /** One-shot sounds played so far, and the last one's volume, both following the Sound setting (#437). */
+    /** One-shot sounds played so far, and the volume of the ship's own last shot, both following the Sound setting (#437). */
     effectsPlayed: number;
-    lastEffectVolume: number;
+    lastShotVolume: number;
     /** Tracks still fading out. */
     fadingMusic: number;
   };

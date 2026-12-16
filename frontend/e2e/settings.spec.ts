@@ -108,8 +108,8 @@ test('Sound and Music step through their volumes, each alone, and are remembered
   const heard = (await audio()).effectsPlayed;
   await fire();
   await expect.poll(async () => (await audio()).effectsPlayed, { message: 'the shots are heard' }).toBeGreaterThan(heard);
-  // The loudest one-shot near home is your own shot, 0.35 at 100%.
-  expect((await audio()).lastEffectVolume, 'at half volume').toBeLessThanOrEqual(0.35 / 2);
+  // Your own shot plays at 0.35 at 100%.
+  await expect.poll(async () => (await audio()).lastShotVolume, { message: 'the shot at half volume' }).toBeCloseTo(0.35 / 2);
 
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);

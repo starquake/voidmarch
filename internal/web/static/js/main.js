@@ -4058,7 +4058,7 @@ var ShipAudio = class {
   musicLoaded = false;
   shots = 0;
   effectsPlayed = 0;
-  lastEffectVolume = 0;
+  lastShotVolume = 0;
   lastZap;
   scene;
   settings;
@@ -4092,9 +4092,9 @@ var ShipAudio = class {
   get musicVolume() {
     return this.music?.isPlaying === true ? this.music.volume : 0;
   }
-  /** How many one-shot sounds have played, and the volume of the last, 0 before any. */
+  /** How many one-shot sounds have played, and the volume of the ship's own last shot, 0 before any. */
   get effects() {
-    return { played: this.effectsPlayed, lastVolume: this.lastEffectVolume };
+    return { played: this.effectsPlayed, lastShotVolume: this.lastShotVolume };
   }
   /** The engine loop's volume as set now, 0 with none. */
   get engineLevel() {
@@ -4143,7 +4143,7 @@ var ShipAudio = class {
       volleys.add(volley);
       const key = nextVariant(SHOT_SOUNDS[shot.weapon], this.shots++);
       if (key !== void 0) {
-        this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) });
+        this.lastShotVolume = this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) }) ?? this.lastShotVolume;
       }
     }
     for (const expired of events.expired) {
@@ -4197,6 +4197,9 @@ var ShipAudio = class {
   }
   /** Sets the music's volume in percent, leaving the sound effects alone; 0 stops it (#437). */
   setMusicVolume(volume) {
+    if (volume === this.settings.music) {
+      return;
+    }
     this.settings.music = volume;
     for (const music of this.fading) {
       this.discard(music);
@@ -4287,16 +4290,17 @@ var ShipAudio = class {
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
    * Its volume is scaled by the Sound setting, and at off it doesn't play.
+   * Returns the volume it played at, or undefined when it didn't play.
    */
   effect(key, config) {
     const sound = this.scene.sound;
     if (this.settings.sound <= 0 || sound instanceof Phaser4.Sound.WebAudioSoundManager && sound.context.state !== "running") {
-      return;
+      return void 0;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
     sound.play(key, { ...config, volume });
     this.effectsPlayed++;
-    this.lastEffectVolume = volume;
+    return volume;
   }
   fadeOut(music) {
     this.fading.add(music);
@@ -7358,7 +7362,7 @@ var SandboxScene = class extends Phaser14.Scene {
         musicVolume: 0,
         engineVolume: 0,
         effectsPlayed: 0,
-        lastEffectVolume: 0,
+        lastShotVolume: 0,
         fadingMusic: 0
       },
       net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0 },
@@ -8779,7 +8783,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.audio.musicVolume = this.audio.musicVolume;
     this.debug.audio.engineVolume = this.audio.engineLevel;
     this.debug.audio.effectsPlayed = this.audio.effects.played;
-    this.debug.audio.lastEffectVolume = this.audio.effects.lastVolume;
+    this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
     this.debug.audio.backend = this.audio.backend;
     this.debug.audio.musicLoaded = this.audio.musicReady;
