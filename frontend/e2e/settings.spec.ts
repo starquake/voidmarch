@@ -19,8 +19,9 @@ test('Esc opens the settings, the ship holds still, and changes apply and are re
     'Effectson',
     'Frame ratethe display\'s own',
     'Resolutionfull',
-    // The specs keep the mouse free (fixtures.ts).
+    // The specs keep the mouse free and the page windowed (fixtures.ts).
     'Mousefree',
+    'Screenwindowed',
   ]);
 
   await page.keyboard.down('w');

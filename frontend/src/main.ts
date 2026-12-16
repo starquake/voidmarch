@@ -93,6 +93,12 @@ function fitToWindow(game: Phaser.Game): void {
     game.scale.resize(size.width, size.height);
   };
   window.addEventListener('resize', fit);
+  // Firefox resizes before it lays out the fullscreen page, which left Phaser's clicks scaled by the old size (#408).
+  const refit = (): void => {
+    requestAnimationFrame(fit);
+  };
+  document.addEventListener('fullscreenchange', refit);
+  document.addEventListener('webkitfullscreenchange', refit);
 
   // Moving to a screen with other scaling changes the ratio, not always the size.
   const watchRatio = (): void => {

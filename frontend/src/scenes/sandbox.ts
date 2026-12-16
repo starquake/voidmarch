@@ -76,7 +76,7 @@ import {
   UI_FONT,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
-import { TouchControls, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
+import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
 import {
   ALL_OPEN,
   fadeColor,
@@ -110,6 +110,7 @@ import { TouchView } from './touchview.ts';
 import { registerSmallBlend } from './blend.ts';
 import { allBlack, blankSamples } from '../display.ts';
 import { loadBloomBroken, saveBloomBroken } from '../settings.ts';
+import { fullscreenState, switchFullscreen } from '../fullscreen.ts';
 import { Diagnostics } from '../diag.ts';
 import { isSoftwareRenderer, rendererName } from '../renderer.ts';
 
@@ -220,6 +221,8 @@ export class SandboxScene extends Phaser.Scene {
   private touchView: TouchView | undefined;
   private touchButtonRects: ButtonRect[] = [];
   private askedFullscreen = false;
+  /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
+  private switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
   private insets = { insetLeft: 0, insetRight: 0 };
   private maps!: MapView;
@@ -301,6 +304,9 @@ export class SandboxScene extends Phaser.Scene {
         this.squadronScreen.focusPick();
       }
     });
+    this.introScreen.onPick((fullscreen) => {
+      this.pickFullscreen(fullscreen);
+    });
   }
 
   create(): void {
@@ -325,6 +331,10 @@ export class SandboxScene extends Phaser.Scene {
     this.createInput();
     if (this.touchOn) {
       this.createTouch();
+    } else {
+      this.touchView = new TouchView(this, (object) => {
+        this.cameras.main.ignore(object);
+      });
     }
     const asked = new URLSearchParams(window.location.search);
     const view = loadViewSettings();
@@ -411,6 +421,7 @@ export class SandboxScene extends Phaser.Scene {
       victoryScreen: false,
       settingsScreen: false,
       pointerLocked: false,
+      fullscreen: undefined,
       crosshair: undefined,
       introScreen: false,
       standings: { join: 0, down: 0 },
@@ -823,11 +834,21 @@ export class SandboxScene extends Phaser.Scene {
         // Touches are the touch controls' own (#180).
         return;
       }
+      if (buttonAt(this.touchButtonRects, pointer.x, pointer.y)?.button === 'fullscreen') {
+        this.switchPressed = true;
+        this.pickFullscreen(fullscreenState() !== true);
+
+        return;
+      }
       this.requestLock(pointer);
+      this.followFullscreen(pointer);
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== undefined) {
         this.net?.pickMission(sector);
       }
+    });
+    this.input.on(Phaser.Input.Events.POINTER_UP, () => {
+      this.switchPressed = false;
     });
     const onMouseMove = (event: MouseEvent): void => {
       this.moveLockedCrosshair(event);
@@ -1089,6 +1110,21 @@ export class SandboxScene extends Phaser.Scene {
     Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => undefined);
   }
 
+  /** A click on the game itself goes fullscreen while the setting says so (#408), after the lock asked, as the browser allows it only now. */
+  private followFullscreen(pointer: Phaser.Input.Pointer): void {
+    if (!this.displaySettings.fullscreen || this.screenOpen || this.squadronScreen.open || pointer.event.target !== this.game.canvas) {
+      return;
+    }
+    switchFullscreen(true);
+  }
+
+  /** Remembers fullscreen or a window as the setting, and switches now: this runs while a click, tap or key is handled (#408). */
+  private pickFullscreen(on: boolean): void {
+    this.displaySettings = { ...this.displaySettings, fullscreen: on };
+    saveDisplaySettings(this.displaySettings);
+    switchFullscreen(on);
+  }
+
   private moveLockedCrosshair(event: MouseEvent): void {
     if (this.crosshair === undefined || !this.pointerLocked) {
       return;
@@ -1146,7 +1182,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.squadronScreen.open) {
       return;
     }
-    this.settingsScreen.show(optionRows(this.options()));
+    this.settingsScreen.show(optionRows(this.options(), fullscreenState() !== undefined));
   }
 
   /** A key while the settings screen is open: Esc closes it, the arrows and Enter are its own, and the rest wait. */
@@ -1169,6 +1205,7 @@ export class SandboxScene extends Phaser.Scene {
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
       mouseLock: this.displaySettings.pointerLock,
+      fullscreen: this.displaySettings.fullscreen,
     };
   }
 
@@ -1210,11 +1247,14 @@ export class SandboxScene extends Phaser.Scene {
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
         break;
+      case 'fullscreen':
+        this.pickFullscreen(next.fullscreen);
+        break;
     }
     if (id === 'snapRotation' || id === 'effects') {
       saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked });
     }
-    this.settingsScreen.update(optionRows(this.options()));
+    this.settingsScreen.update(optionRows(this.options(), fullscreenState() !== undefined));
     this.updateHud();
   }
 
@@ -1436,43 +1476,15 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** Asks for fullscreen once, on the first touch, where the browser has it. */
+  /** Asks for fullscreen once, on the first touch, while the setting says so (#408). */
   private askFullscreen(): void {
     if (this.askedFullscreen) {
       return;
     }
     this.askedFullscreen = true;
-    this.switchFullscreen(true);
-  }
-
-  /** Switches the page to fullscreen or back, where the browser can: iPadOS Safari only by its webkit names, an iPhone's not at all. */
-  private switchFullscreen(on: boolean): void {
-    const page: { requestFullscreen?: () => Promise<void>; webkitRequestFullscreen?: () => void } = document.documentElement;
-    const doc: { exitFullscreen?: () => Promise<void>; webkitExitFullscreen?: () => void } = document;
-    if (on) {
-      if (page.requestFullscreen !== undefined) {
-        page.requestFullscreen().catch(() => undefined);
-      } else {
-        page.webkitRequestFullscreen?.();
-      }
-    } else if (this.fullscreenState() === true) {
-      if (doc.exitFullscreen !== undefined) {
-        doc.exitFullscreen().catch(() => undefined);
-      } else {
-        doc.webkitExitFullscreen?.();
-      }
+    if (this.displaySettings.fullscreen) {
+      switchFullscreen(true);
     }
-  }
-
-  /** Whether the page is fullscreen, or undefined where the browser can't switch. */
-  private fullscreenState(): boolean | undefined {
-    const doc: { fullscreenEnabled?: boolean; webkitFullscreenEnabled?: boolean; fullscreenElement?: Element | null; webkitFullscreenElement?: Element | null } =
-      document;
-    if (doc.fullscreenEnabled !== true && doc.webkitFullscreenEnabled !== true) {
-      return undefined;
-    }
-
-    return (doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null) !== null;
   }
 
   /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
@@ -1548,7 +1560,7 @@ export class SandboxScene extends Phaser.Scene {
         this.openSquadrons();
         break;
       case 'fullscreen':
-        this.switchFullscreen(this.fullscreenState() !== true);
+        this.pickFullscreen(fullscreenState() !== true);
         break;
       case 'map':
         if (this.canOpenMap()) {
@@ -1581,9 +1593,17 @@ export class SandboxScene extends Phaser.Scene {
     };
   }
 
-  /** Lays out and draws the touch buttons and sticks; none over a screen or the full map. */
+  /** Lays out and draws the touch buttons and sticks, or with a mouse the fullscreen switch while the mouse is free (#408); none over a screen or the full map. */
   private drawTouch(): void {
     if (this.touchView === undefined) {
+      return;
+    }
+    const ratio = this.cssRatio();
+    if (!this.touchOn) {
+      const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
+      this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
+
       return;
     }
     this.touchButtonRects = this.screenOpen
@@ -1591,12 +1611,12 @@ export class SandboxScene extends Phaser.Scene {
       : touchButtons({
           width: this.scale.width,
           height: this.scale.height,
-          dpr: renderRatio(window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels),
+          dpr: ratio,
           down: this.sim.downed,
           canRespawn: this.sim.canRespawn,
           beside: this.net?.nearestSquadmate()?.name,
           squadron: this.net?.canSwitchSquadron === true,
-          fullscreen: this.fullscreenState(),
+          fullscreen: fullscreenState(),
           ...this.insets,
         });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
@@ -1633,7 +1653,7 @@ export class SandboxScene extends Phaser.Scene {
       right: this.moveKeys.right.isDown,
       pointerX: aim.x,
       pointerY: aim.y,
-      fire: pointer.leftButtonDown(),
+      fire: pointer.leftButtonDown() && !this.switchPressed,
     };
   }
 
@@ -2014,6 +2034,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;
     this.debug.pointerLocked = this.pointerLocked;
+    this.debug.fullscreen = fullscreenState();
     this.debug.crosshair = this.crosshair === undefined ? undefined : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };

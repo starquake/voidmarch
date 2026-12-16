@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TouchControls, buttonAt, touchButtons, touchMode, touchUnit, type ButtonRect, type TouchScreen } from './touch.ts';
+import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type TouchScreen } from './touch.ts';
 import { TOUCH_BUTTON_WIDTH_PX, TOUCH_DEAD_ZONE, TOUCH_MIN_SCALE, TOUCH_STICK_RADIUS_PX } from './tuning.ts';
 
 const screen: TouchScreen = {
@@ -150,7 +150,7 @@ test('Settings sits in the top left, with the fullscreen switch beside it where 
   assert.equal(buttonAt(touchButtons(screen), 30, 30)?.button, 'settings');
   assert.equal(fullscreen(screen), undefined, 'no switch where the browser cannot switch');
   const windowed = fullscreen({ ...screen, fullscreen: false });
-  assert.equal(windowed?.label, 'Full screen');
+  assert.equal(windowed?.label, 'Fullscreen');
   const settings = touchButtons(screen).find((b) => b.button === 'settings');
   assert.ok(settings);
   assert.ok(windowed);
@@ -175,4 +175,16 @@ test('Help sits between Settings and the fullscreen switch (#193)', () => {
   assert.ok(help.x > settings.x + settings.width, 'Help is right of Settings');
   assert.ok(fullscreen.x > help.x + help.width, 'the switch is right of Help');
   assert.equal(buttonAt(buttons, help.x + 1, help.y + 1)?.button, 'help');
+});
+
+test('with a mouse, only the fullscreen switch shows, in the top left where touch has Settings (#408)', () => {
+  const settings = touchButtons(screen).find((b) => b.button === 'settings');
+  const corner = mouseButtons({ ...screen, fullscreen: false });
+  assert.deepEqual(corner.map((b) => `${b.button}: ${b.label}`), ['fullscreen: Fullscreen']);
+  assert.equal(corner[0]?.x, settings?.x);
+  assert.equal(corner[0]?.y, settings?.y);
+  assert.equal(buttonAt(corner, (corner[0]?.x ?? 0) + 5, (corner[0]?.y ?? 0) + 5)?.button, 'fullscreen');
+  assert.equal(mouseButtons({ ...screen, fullscreen: true })[0]?.label, 'Windowed');
+  assert.deepEqual(mouseButtons(screen), [], 'nothing where the browser cannot switch');
+  assert.equal((mouseButtons({ ...screen, fullscreen: false, insetLeft: 40 })[0]?.x ?? 0) - (corner[0]?.x ?? 0), 40, 'it keeps clear of a notch');
 });

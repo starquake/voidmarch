@@ -72,20 +72,38 @@ export function touchButtons(screen: TouchScreen): ButtonRect[] {
   };
   // The intro screen (#193), beside Settings.
   const help: ButtonRect = { ...settings, button: 'help', label: 'Help', x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
-  const switcher: ButtonRect[] =
-    screen.fullscreen === undefined
-      ? []
-      : [
-          {
-            ...small,
-            button: 'fullscreen',
-            label: screen.fullscreen ? 'Windowed' : 'Full screen',
-            x: help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr,
-            width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
-          },
-        ];
+  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
 
   return [...playButtons(screen, dpr), settings, help, ...switcher];
+}
+
+/**
+ * The buttons with a mouse while it is free (#408): only the fullscreen
+ * switch, in the top left where touch has Settings, sized as on touch.
+ */
+export function mouseButtons(screen: Pick<TouchScreen, 'height' | 'dpr' | 'fullscreen' | 'insetLeft'>): ButtonRect[] {
+  const dpr = touchUnit(screen.height, screen.dpr);
+
+  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), dpr);
+}
+
+/** The fullscreen switch at x, where the browser can switch. */
+function fullscreenSwitch(fullscreen: boolean | undefined, x: number, dpr: number): ButtonRect[] {
+  if (fullscreen === undefined) {
+    return [];
+  }
+
+  return [
+    {
+      button: 'fullscreen',
+      label: fullscreen ? 'Windowed' : 'Fullscreen',
+      x,
+      y: TOUCH_EDGE_PX * dpr,
+      width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
+      height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
+      gold: false,
+    },
+  ];
 }
 
 /** The buttons for playing: Summon, or while down the respawns and Squadron. */

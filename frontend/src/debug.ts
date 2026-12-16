@@ -94,13 +94,15 @@ export interface DebugState {
   settingsScreen: boolean;
   /** Whether the mouse is kept in the window (#408). */
   pointerLocked: boolean;
+  /** Whether the page is fullscreen, or undefined where the browser can't switch (#408). */
+  fullscreen: boolean | undefined;
   /** Where the drawn crosshair is while it is, in the game's pixels. */
   crosshair: { x: number; y: number } | undefined;
   /** Whether the intro screen is open (#193). */
   introScreen: boolean;
   /** The rows the season-so-far tables show on the join screen and above the down panel, 0 while hidden (#167). */
   standings: { join: number; down: number };
-  /** Whether the touch controls are on, and the touch buttons showing (#180). */
+  /** Whether the touch controls are on (#180), and the buttons showing: touch's, or with a mouse the fullscreen switch (#408). */
   touch: boolean;
   touchButtons: string[];
   /** The touch sticks held, and whether the aim stick fires. */

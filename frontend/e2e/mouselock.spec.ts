@@ -9,7 +9,8 @@ import { LOCK_ESC_GRACE_MS, PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
 test.beforeEach(async ({ page, browserName }) => {
   test.skip(browserName !== 'firefox', 'headless Chromium never grants a pointer lock');
   await page.addInitScript(() => {
-    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true }));
+    // Windowed: a scripted Esc would leave fullscreen instead (fullscreen.spec.ts has fullscreen).
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true, fullscreen: false }));
   });
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');

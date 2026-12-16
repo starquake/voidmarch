@@ -19,7 +19,8 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
   await expect(page.locator('#intro-controls')).toContainText('Keyboard');
   expect((await state(page)).introScreen).toBe(true);
 
-  await page.locator('#intro-play').click();
+  // In a window: fullscreen resizes Firefox's page (fullscreen.spec.ts has the other pick).
+  await page.getByRole('button', { name: 'Play in a window' }).click();
   await expect(intro).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('voidmarch.introSeen'))).toBe('1');
 

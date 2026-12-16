@@ -26,14 +26,15 @@ export type Controls = 'ship' | 'game';
 export type Effects = 'on' | 'game';
 
 /**
- * Keeps the mouse free on every page of target (#408), unless a page already
- * saved its display settings: headless Chromium never locks it, and headless
- * Firefox does but reports wrong movement.
+ * Keeps the mouse free and the page windowed on every page of target (#408),
+ * unless a page already saved its display settings: headless Chromium never
+ * locks the mouse, headless Firefox does but reports wrong movement, and
+ * fullscreen resizes Firefox's page.
  */
 export async function keepMouseFree(target: Page | BrowserContext): Promise<void> {
   await target.addInitScript(() => {
     if (localStorage.getItem('voidmarch.display') === null) {
-      localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false }));
+      localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false, fullscreen: false }));
     }
   });
 }

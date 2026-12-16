@@ -47,7 +47,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Input | Action |
 |---|---|
 | W / A / S / D | Move up / left / down / right on the screen |
-| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go and opens the settings, and every screen lets it go too |
+| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair, and goes fullscreen; Esc lets go of both and opens the settings, and every screen lets the mouse go too. A first visit asks once: Play fullscreen or Play in a window. While the mouse is free, a Fullscreen switch shows in the top left |
 | Left button (hold) | Fire |
 | G | Draw a companion from the hangar (at the home planet) |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |

@@ -11,12 +11,13 @@ export interface Options {
   fpsCap: boolean;
   lowResolution: boolean;
   mouseLock: boolean;
+  fullscreen: boolean;
 }
 
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'mouseLock'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'mouseLock', 'fullscreen'];
 
 /** One row of the settings screen: the option, its name and its value, as text. */
 export interface OptionRow {
@@ -27,8 +28,8 @@ export interface OptionRow {
 
 const onOff = (on: boolean): string => (on ? 'on' : 'off');
 
-/** The screen's rows for options. */
-export function optionRows(options: Options): OptionRow[] {
+/** The screen's rows for options; the Screen row only where the browser can switch to fullscreen. */
+export function optionRows(options: Options, canFullscreen: boolean): OptionRow[] {
   const values: Record<OptionId, [string, string]> = {
     sound: ['Sound', onOff(options.sound)],
     music: ['Music', onOff(options.music)],
@@ -38,9 +39,10 @@ export function optionRows(options: Options): OptionRow[] {
     fpsCap: ['Frame rate', options.fpsCap ? `capped at ${String(FPS_CAP)}` : 'the display\'s own'],
     lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
+    fullscreen: ['Screen', options.fullscreen ? 'fullscreen' : 'windowed'],
   };
 
-  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
+  return OPTION_IDS.filter((id) => canFullscreen || id !== 'fullscreen').map((id) => ({ id, label: values[id][0], value: values[id][1] }));
 }
 
 /** Options with id changed to its next value. */
