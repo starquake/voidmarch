@@ -332,6 +332,8 @@ answer given in chat is written back into the issue body before acting on it.
   thread is resolved (#373, decision 8). **A user-facing PR, and one that
   touches `.github/` or `deployments/`, also needs @starquake's approving review** of its
   current head commit, re-read from the API at the moment of merging (#406).
+  So does a PR whose ticket has a `## Test plan` (#435). `merge-gate.sh`
+  can't see that, so `merge-pr` reads the ticket.
   User-facing means players can see or feel it: the client, the game rules,
   the server's game behavior, the protocol, the art and the fonts, player
   names, game defaults and saved progress.
@@ -400,7 +402,8 @@ before the bot). Any other @starquake comment is the maintainer's.
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
-request, and one that touches `.github/` or `deployments/`, waits for their approval, so the
+request, one that touches `.github/` or `deployments/`, and one with a test plan
+wait for their approval, so the
 board monitor keeps watching for it.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its
