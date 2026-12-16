@@ -291,8 +291,8 @@ answer given in chat is written back into the issue body before acting on it.
   BEFORE a build, for a mockup; a spec or plan whose design calls were all
   clear skips it (#382). `Your review` comes AFTER it, and only for a PR
   that waits for @starquake's approving review (a user-facing one, or one that
-  touches `.github/` or `deployments/`) or carries an open question (a judgement call waiting
-  for their reply). Any
+  touches `.github/` or `deployments/`), carries an open question (a judgement call waiting
+  for their reply), or has a test plan for them to check by hand. Any
   other PR doesn't wait for @starquake: a pass merges it once it is reviewed
   and green. Cards move both ways and stages can be
   skipped: a bug or tweak goes straight to `Build`.

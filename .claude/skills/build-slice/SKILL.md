@@ -283,12 +283,14 @@ of the review.
   starquake-recompiled#76 closed its #1 with four sub-issues still open
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
-- **A PR with a test plan goes on the test server**: label it `deploy:test`
-  (`gh pr edit <n> --add-label deploy:test`) when it moves to `Your review`.
-  The label holds the test server until the next merge to `main`.
+- **A PR with a test plan waits in `Your review`**, like a sensitive one,
+  until @starquake has checked it and approved. It goes on the test server:
+  label it `deploy:test` (`gh pr edit <n> --add-label deploy:test`) when it
+  moves there. The label holds the test server until the next merge to
+  `main`.
 - **Then `merge-pr`, Step 1, says who is next.** A PR that is not
-  sensitive and has no thread open: merge it now (`merge-pr`). A
-  sensitive one, or one with a judgement call waiting: move the card to
+  sensitive, has no thread open and no test plan: merge it now (`merge-pr`). A
+  sensitive one, one with a judgement call waiting, or one with a test plan: move the card to
   **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
   the PR's sub-issue with it if it has one, and post a Next-steps comment:
   *Next: check it by hand with the ticket's test plan (link it), if it has one, then
