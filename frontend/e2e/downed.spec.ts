@@ -68,7 +68,7 @@ async function goDown(page: Page): Promise<void> {
     .toBe(true);
 }
 
-test('a downed player respawns at home, whole', async ({ page }) => {
+test('a downed player switches squadron with C, stays down, then respawns at home, whole (#45)', async ({ page }) => {
   test.setTimeout(240_000);
   // H tells the server, which docks the downed companions (#271).
   let respawnHomes = 0;
@@ -80,89 +80,87 @@ test('a downed player respawns at home, whole', async ({ page }) => {
     });
   });
   await page.goto('/?wire=json');
-  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  await goDown(page);
-
-  const down = await state(page);
-  // Alone out there, nobody revives: DOWN, and no bar yet.
-  expect([down.downLabel, down.reviveBar]).toEqual(['DOWN', undefined]);
-  expect(down.downPanel).toContain("You're down");
-  // The HUD's panel and gauge step aside for the down panel (#221).
-  await expect(page.locator('#hud-gauge')).toBeHidden();
-  await expect(page.locator('#hud-panel')).toBeHidden();
-  // The season so far shows above the panel; going down counted in it (#167).
-  await expect.poll(async () => (await state(page)).standings.down, { message: 'the season so far while down' }).toBeGreaterThan(0);
-  await expect
-    .poll(async () => (await state(page)).downPanel ?? '', { timeout: 10_000 })
-    .toContain('[H] respawn at home');
-
-  await page.keyboard.press('h');
-  await expect
-    .poll(async () => {
-      const s = await state(page);
-
-      // + 0 turns a drifting ship's -0 into the 0 that toEqual expects (#245).
-      return [s.downed, s.damage, s.shield, Math.round(s.ship.x) + 0, s.downPanel];
-    })
-    .toEqual([false, 'fullHealth', 1, 0, undefined]);
-  await expect.poll(() => respawnHomes, { message: 'H sent one RespawnHome' }).toBe(1);
-  expect((await state(page)).revives).toBe(0);
-  expect((await state(page)).standings.down, 'gone once up again').toBe(0);
-  await expect(page.locator('#hud-gauge')).toBeVisible();
-  await expect(page.locator('#hud-panel')).toBeVisible();
-});
-
-test('a downed player switches squadron with C and stays down, the panel still theirs (#45)', async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
   const first = (await state(page)).squadron;
+  // One trip down for both halves (#428): waiting for enemy fire is most of the time.
   await goDown(page);
-  expect((await state(page)).downPanel).toContain('[C] switch squadron');
-  await expect
-    .poll(async () => (await state(page)).downPanel ?? '', { timeout: 10_000 })
-    .toContain('[H] respawn at home');
-  // An announcement shows over the down panel and the reopened join screen (#272, decision 3).
-  await showAnnouncement(page);
-  const overDown = await announcementCovered(page);
-  expect(overDown.covered).toEqual([]);
-  expect(overDown.over).toContain('canvas');
 
-  await page.keyboard.press('c');
-  await expect.poll(async () => (await state(page)).squadronScreen).toBe(true);
-  await expect(page.locator('#squadron-list .squadron.current button')).toHaveText('Stay');
-  expect(await coveredOnScreen(page), 'nothing over the reopened screen (#221)').toEqual([]);
-  const overJoin = await announcementCovered(page);
-  expect(overJoin.covered).toEqual([]);
-  expect(overJoin.over).toContain('form#squadron-form');
-  await hideAnnouncement(page);
-  await expect
-    .poll(async () => {
-      const { join, down } = (await state(page)).standings;
+  await test.step('down, alone', async () => {
+    const down = await state(page);
+    // Alone out there, nobody revives: DOWN, and no bar yet.
+    expect([down.downLabel, down.reviveBar]).toEqual(['DOWN', undefined]);
+    expect(down.downPanel).toContain("You're down");
+    expect(down.downPanel).toContain('[C] switch squadron');
+    // The HUD's panel and gauge step aside for the down panel (#221).
+    await expect(page.locator('#hud-gauge')).toBeHidden();
+    await expect(page.locator('#hud-panel')).toBeHidden();
+    // The season so far shows above the panel; going down counted in it (#167).
+    await expect.poll(async () => (await state(page)).standings.down, { message: 'the season so far while down' }).toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await state(page)).downPanel ?? '', { timeout: 10_000 })
+      .toContain('[H] respawn at home');
+  });
 
-      return [join > 0, down];
-    }, { message: 'one copy of the season so far, on the screen' })
-    .toEqual([true, 0]);
-  await page.keyboard.press('h');
-  expect((await state(page)).downed, 'H waits under the screen').toBe(true);
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await state(page)).squadronScreen).toBe(false);
-  expect((await state(page)).squadron, 'Esc closes it without moving').toBe(first);
+  let moved = '';
+  await test.step('C switches squadron, and the ship stays down, the panel still theirs', async () => {
+    // An announcement shows over the down panel and the reopened join screen (#272, decision 3).
+    await showAnnouncement(page);
+    const overDown = await announcementCovered(page);
+    expect(overDown.covered).toEqual([]);
+    expect(overDown.over).toContain('canvas');
 
-  await page.keyboard.press('c');
-  await expect.poll(async () => (await state(page)).squadronScreen).toBe(true);
-  await recordNotices(page);
-  await page.locator('#squadron-start').click();
-  await expect.poll(async () => (await state(page)).squadron).not.toBe(first);
-  const moved = await state(page);
-  expect([moved.squadronScreen, moved.downed], 'the screen closes, and the ship stays down').toEqual([false, true]);
-  await expect.poll(() => noticesShown(page)).toContain(`Started squadron ${moved.squadron}`);
-  expect(moved.downPanel).toContain('[H] respawn at home');
-  expect(moved.downPanel).toContain('[C] switch squadron');
+    await page.keyboard.press('c');
+    await expect.poll(async () => (await state(page)).squadronScreen).toBe(true);
+    await expect(page.locator('#squadron-list .squadron.current button')).toHaveText('Stay');
+    expect(await coveredOnScreen(page), 'nothing over the reopened screen (#221)').toEqual([]);
+    const overJoin = await announcementCovered(page);
+    expect(overJoin.covered).toEqual([]);
+    expect(overJoin.over).toContain('form#squadron-form');
+    await hideAnnouncement(page);
+    await expect
+      .poll(async () => {
+        const { join, down } = (await state(page)).standings;
 
-  await page.keyboard.press('h');
-  await expect.poll(async () => (await state(page)).downed).toBe(false);
-  expect((await state(page)).squadron, 'respawned in the new squadron').toBe(moved.squadron);
+        return [join > 0, down];
+      }, { message: 'one copy of the season so far, on the screen' })
+      .toEqual([true, 0]);
+    await page.keyboard.press('h');
+    expect((await state(page)).downed, 'H waits under the screen').toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await state(page)).squadronScreen).toBe(false);
+    expect((await state(page)).squadron, 'Esc closes it without moving').toBe(first);
+
+    await page.keyboard.press('c');
+    await expect.poll(async () => (await state(page)).squadronScreen).toBe(true);
+    await recordNotices(page);
+    await page.locator('#squadron-start').click();
+    await expect.poll(async () => (await state(page)).squadron).not.toBe(first);
+    const after = await state(page);
+    moved = after.squadron;
+    expect([after.squadronScreen, after.downed], 'the screen closes, and the ship stays down').toEqual([false, true]);
+    await expect.poll(() => noticesShown(page)).toContain(`Started squadron ${moved}`);
+    expect(after.downPanel).toContain('[H] respawn at home');
+    expect(after.downPanel).toContain('[C] switch squadron');
+  });
+
+  await test.step('H respawns at home, whole, in the new squadron', async () => {
+    await page.keyboard.press('h');
+    await expect
+      .poll(async () => {
+        const s = await state(page);
+
+        // + 0 turns a drifting ship's -0 into the 0 that toEqual expects (#245).
+        return [s.downed, s.damage, s.shield, Math.round(s.ship.x) + 0, s.downPanel];
+      })
+      .toEqual([false, 'fullHealth', 1, 0, undefined]);
+    await expect.poll(() => respawnHomes, { message: 'H sent one RespawnHome' }).toBe(1);
+    const up = await state(page);
+    expect(up.revives).toBe(0);
+    expect(up.standings.down, 'gone once up again').toBe(0);
+    expect(up.squadron, 'respawned in the new squadron').toBe(moved);
+    await expect(page.locator('#hud-gauge')).toBeVisible();
+    await expect(page.locator('#hud-panel')).toBeVisible();
+  });
 });
 
 test('a downed player joins a friend\'s squadron, and a revive closes the screen (#45)', async ({ page, browser, baseURL }) => {
