@@ -105,6 +105,8 @@ test('a click on the fullscreen switch goes fullscreen without keeping the mouse
   await clickSwitch(page);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
   expect((await asks(page)).lock, 'the switch never asks for the lock').toBe(0);
+  await lockByClick(page);
+  expect((await asks(page)).lock, 'a click in the game does').toBe(1);
 });
 
 test('the browser letting the mouse go opens nothing, with or without the Esc that came with it', async ({ page }) => {

@@ -40,7 +40,12 @@ export async function countAsks(page: Page): Promise<void> {
   });
 }
 
-/** The requests the page has made since it loaded. */
+/** The requests the page has made since it loaded; it fails where countAsks didn't run, so a zero always means none. */
 export async function asks(page: Page): Promise<Asks> {
-  return page.evaluate(() => window.voidmarchAsks ?? { fullscreen: 0, lock: 0 });
+  const counted = await page.evaluate(() => window.voidmarchAsks);
+  if (counted === undefined) {
+    throw new Error('countAsks did not run on this page');
+  }
+
+  return counted;
 }
