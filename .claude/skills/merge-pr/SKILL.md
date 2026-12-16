@@ -65,9 +65,8 @@ The ruleset (`.github/rulesets/main.json`) is what the merge must satisfy:
 squash only, signed commits, linear history, a code owner's approval when the
 diff touches a path in `.github/CODEOWNERS` (a later push that changes the
 diff dismisses it) and no other approval, every review thread resolved, the
-branch up to date with
-`main`, and the required checks `lint`, `build`, `e2e (chromium)`,
-`e2e (firefox)` and `docker` green.
+branch up to date with `main`, and the required checks `lint`, `build`,
+`e2e (chromium)`, `e2e (firefox)` and `docker` green.
 
 ## Step 1: which gate, and is it met
 
