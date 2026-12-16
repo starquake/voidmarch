@@ -49,7 +49,7 @@ test('the game\'s text is in Exo 2, announcements too, with titles in Orbitron (
   // check() alone also passes for a font the page never declared, so look for the loaded faces themselves.
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
   expect(loaded).toEqual(expect.arrayContaining(['Orbitron', 'Exo 2']));
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F2');
   await expect(page.locator('#settings-form')).toBeVisible();
   const family = async (selector: string): Promise<string> => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
   expect(await family('#settings-form .settings-row')).toMatch(/^"Exo 2"/);

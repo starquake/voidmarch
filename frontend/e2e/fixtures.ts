@@ -26,6 +26,19 @@ export type Controls = 'ship' | 'game';
 export type Effects = 'on' | 'game';
 
 /**
+ * Keeps the mouse free on every page of target (#408), unless a page already
+ * saved its display settings: headless Chromium never locks the mouse, and
+ * headless Firefox does but reports wrong movement.
+ */
+export async function keepMouseFree(target: Page | BrowserContext): Promise<void> {
+  await target.addInitScript(() => {
+    if (localStorage.getItem('voidmarch.display') === null) {
+      localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false }));
+    }
+  });
+}
+
+/**
  * Signs every page of target in as the player with token, past the intro
  * screen (#193). With `ship` controls it also saves ship-relative, unless a
  * page already saved a mode, and with effects `on` it saves them on, unless
@@ -45,6 +58,7 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
     },
     [token, controls, effects] as const,
   );
+  await keepMouseFree(target);
 }
 
 /**
@@ -78,6 +92,10 @@ export const fresh = base.extend<object, { server: string }>({
   ],
   baseURL: async ({ server }, use) => {
     await use(server);
+  },
+  context: async ({ context }, use) => {
+    await keepMouseFree(context);
+    await use(context);
   },
   // macOS keeps other apps out of the installed Firefox's ~/Library/Application
   // Support/Firefox, and Firefox won't start without it, so on macOS it gets a

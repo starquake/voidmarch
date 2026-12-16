@@ -392,6 +392,8 @@ var TELEPORT_WHITE = 14219519;
 var TELEPORT_SOUND_RANGE = 400;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
+var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
+var CROSSHAIR_EDGE_ALPHA = 0.55;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1333,6 +1335,37 @@ function decodeServer(data) {
   return fromBinary(ServerMessageSchema, data instanceof Uint8Array ? data : new Uint8Array(data));
 }
 
+// src/crosshair.ts
+var ARM_CELLS = [2, 3, 4, 5];
+var CROSSHAIR_CELLS = [
+  [0, 0],
+  ...ARM_CELLS.flatMap((d) => [
+    [d, 0],
+    [-d, 0],
+    [0, d],
+    [0, -d]
+  ])
+];
+function edgeCells(cells) {
+  const key = (x, y) => `${String(x)},${String(y)}`;
+  const inside = new Set(cells.map(([x, y]) => key(x, y)));
+  const edge = /* @__PURE__ */ new Map();
+  for (const [x, y] of cells) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ]) {
+      const k = key(x + dx, y + dy);
+      if (!inside.has(k)) {
+        edge.set(k, [x + dx, y + dy]);
+      }
+    }
+  }
+  return [...edge.values()];
+}
+
 // src/sim/math.ts
 var TAU = Math.PI * 2;
 function wrapAngle(angle) {
@@ -1365,6 +1398,21 @@ function toCommand(input) {
 function capped(x, y) {
   const length = Math.hypot(x, y);
   return length > 1 ? { x: x / length, y: y / length } : { x, y };
+}
+function moveCrosshair(at2, movementX, movementY, scale, width, height) {
+  return {
+    x: clamp(at2.x + movementX * scale, 0, Math.max(0, width - 1)),
+    y: clamp(at2.y + movementY * scale, 0, Math.max(0, height - 1))
+  };
+}
+function rescalePoint(at2, width, height, toWidth, toHeight) {
+  if (width <= 0 || height <= 0) {
+    return at2;
+  }
+  return { x: at2.x * toWidth / width, y: at2.y * toHeight / height };
+}
+function clamp(value, low, high) {
+  return Math.min(Math.max(value, low), high);
 }
 
 // src/settings.ts
@@ -1414,7 +1462,7 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false };
+var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1424,7 +1472,8 @@ function loadDisplaySettings(store = browserStorage()) {
     const saved = parsed;
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
-      cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels
+      cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
+      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -1517,7 +1566,7 @@ function saveBloomBroken(store = browserStorage()) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
 function optionRows(options) {
   const values = {
@@ -1527,7 +1576,8 @@ function optionRows(options) {
     snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
     effects: ["Effects", onOff(options.effects)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
-    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"]
+    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
 }
@@ -3339,16 +3389,28 @@ function touchButtons(screen) {
     width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE
   };
   const help = { ...settings, button: "help", label: "Help", x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
-  const switcher = screen.fullscreen === void 0 ? [] : [
+  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
+  return [...playButtons(screen, dpr), settings, help, ...switcher];
+}
+function mouseButtons(screen) {
+  const dpr = touchUnit(screen.height, screen.dpr);
+  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), dpr);
+}
+function fullscreenSwitch(fullscreen, x, dpr) {
+  if (fullscreen === void 0) {
+    return [];
+  }
+  return [
     {
-      ...small,
       button: "fullscreen",
-      label: screen.fullscreen ? "Windowed" : "Full screen",
-      x: help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr,
-      width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE
+      label: fullscreen ? "Windowed" : "Fullscreen",
+      x,
+      y: TOUCH_EDGE_PX * dpr,
+      width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
+      height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
+      gold: false
     }
   ];
-  return [...playButtons(screen, dpr), settings, help, ...switcher];
 }
 function playButtons(screen, dpr) {
   const { width, height } = screen;
@@ -6909,6 +6971,32 @@ function registerSmallBlend(renderer) {
   renderer.renderNodes.addNode("FilterBlend", new SmallBlendNode(renderer.renderNodes));
 }
 
+// src/fullscreen.ts
+function fullscreenState(doc = document) {
+  if (doc.fullscreenEnabled !== true && doc.webkitFullscreenEnabled !== true) {
+    return void 0;
+  }
+  return (doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null) !== null;
+}
+function switchFullscreen(on, doc = document) {
+  const state = fullscreenState(doc);
+  if (state === void 0 || state === on) {
+    return;
+  }
+  const page = doc.documentElement;
+  if (on) {
+    if (page.requestFullscreen !== void 0) {
+      page.requestFullscreen().catch(() => void 0);
+    } else {
+      page.webkitRequestFullscreen?.();
+    }
+  } else if (doc.exitFullscreen !== void 0) {
+    doc.exitFullscreen().catch(() => void 0);
+  } else {
+    doc.webkitExitFullscreen?.();
+  }
+}
+
 // src/diag.ts
 var KEEP = 4;
 var Diagnostics = class {
@@ -6982,6 +7070,8 @@ function isSoftwareRenderer(name) {
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
+var CROSSHAIR_DEPTH = 2e3;
+var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
 var BLOOM_BLUR_STEPS = 4;
@@ -7002,7 +7092,7 @@ var DOWN_PANEL_PADDING_X = 12;
 var DOWN_PANEL_PADDING_Y = 8;
 var DOWN_PANEL_Y = 0.8;
 var BLOOM_CHECK_FRAME = 30;
-var KEY_HINT = "F1 help \xB7 Esc settings";
+var KEY_HINT = "F1 help \xB7 F2 settings";
 var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit1", "weapon"],
   ["Digit2", "engine"],
@@ -7047,7 +7137,8 @@ var SandboxScene = class extends Phaser14.Scene {
   touch = new TouchControls();
   touchView;
   touchButtonRects = [];
-  askedFullscreen = false;
+  /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
+  switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
   insets = { insetLeft: 0, insetRight: 0 };
   maps;
@@ -7077,6 +7168,12 @@ var SandboxScene = class extends Phaser14.Scene {
   hud;
   bossBar;
   missionArrow;
+  /** The crosshair drawn while the mouse is kept in the window (#408). */
+  crosshairView;
+  /** Where the crosshair is on the screen while the mouse is locked, else undefined. */
+  crosshair;
+  /** Where the cursor was when the lock was asked for: the crosshair starts there. */
+  lockStart;
   missionLabel;
   eventLabel;
   /** The announcement banner, a page element over everything (#272, decision 3). */
@@ -7143,6 +7240,10 @@ var SandboxScene = class extends Phaser14.Scene {
     this.createInput();
     if (this.touchOn) {
       this.createTouch();
+    } else {
+      this.touchView = new TouchView(this, (object) => {
+        this.cameras.main.ignore(object);
+      });
     }
     const asked = new URLSearchParams(window.location.search);
     const view = loadViewSettings();
@@ -7160,7 +7261,8 @@ var SandboxScene = class extends Phaser14.Scene {
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser14.Scale.Events.RESIZE, () => {
+    this.scale.on(Phaser14.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+      this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
     this.startNetPlay();
@@ -7226,6 +7328,9 @@ var SandboxScene = class extends Phaser14.Scene {
       squadronScreen: false,
       victoryScreen: false,
       settingsScreen: false,
+      pointerLocked: false,
+      fullscreen: void 0,
+      crosshair: void 0,
       introScreen: false,
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
@@ -7255,6 +7360,10 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
+    if (this.pointerLocked && !this.lockWanted) {
+      document.exitPointerLock();
+    }
+    this.drawCrosshair();
     const events = this.sim.advance(deltaMs / 1e3, this.readInput(), this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     const net = this.net?.update(events);
@@ -7505,6 +7614,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
     this.eventLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: EVENT_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
+    main.ignore(this.crosshairView);
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
@@ -7556,7 +7667,8 @@ var SandboxScene = class extends Phaser14.Scene {
         this.openVictory();
       } else if (event.code === "KeyC") {
         this.openSquadrons();
-      } else if (event.code === "Escape") {
+      } else if (event.code === "F2") {
+        event.preventDefault();
         this.openSettings();
       } else if (partSlot !== void 0) {
         this.tapPartKey(partSlot);
@@ -7576,18 +7688,41 @@ var SandboxScene = class extends Phaser14.Scene {
       if (this.touchOn) {
         return;
       }
+      this.switchPressed = false;
+      if (buttonAt(this.touchButtonRects, pointer.x, pointer.y)?.button === "fullscreen") {
+        this.switchPressed = true;
+        switchFullscreen(fullscreenState() !== true);
+        return;
+      }
+      this.requestLock(pointer);
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== void 0) {
         this.net?.pickMission(sector);
       }
     });
+    this.input.on(Phaser14.Input.Events.POINTER_UP, () => {
+      this.switchPressed = false;
+    });
+    const onMouseMove = (event) => {
+      this.moveLockedCrosshair(event);
+    };
+    const onLockChange = () => {
+      this.lockChanged();
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("pointerlockchange", onLockChange);
     this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      if (this.pointerLocked) {
+        document.exitPointerLock();
+      }
     });
   }
   /** The full map opens online, and not over the join screen, where the keys and the mouse are its own. */
@@ -7784,6 +7919,74 @@ var SandboxScene = class extends Phaser14.Scene {
       this.introScreen.hide();
     }
   }
+  get pointerLocked() {
+    return document.pointerLockElement === this.game.canvas;
+  }
+  /** Whether a click in the game should keep the mouse in the window (#408): not with touch, and not while a screen wants the cursor. */
+  get lockWanted() {
+    return this.displaySettings.pointerLock && !this.touchOn && !this.screenOpen && !this.squadronScreen.open;
+  }
+  /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
+  requestLock(pointer) {
+    if (!this.lockWanted || this.pointerLocked || pointer.wasTouch || pointer.event.target !== this.game.canvas) {
+      return;
+    }
+    this.lockStart = { x: pointer.x, y: pointer.y };
+    Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => void 0);
+  }
+  /** Keeps the crosshair, and where it is to start, at the same place when the view resizes, as it does going fullscreen. */
+  keepCrosshairInPlace(previousWidth, previousHeight) {
+    const { width, height } = this.scale;
+    if (this.crosshair !== void 0) {
+      this.crosshair = rescalePoint(this.crosshair, previousWidth, previousHeight, width, height);
+    }
+    if (this.lockStart !== void 0) {
+      this.lockStart = rescalePoint(this.lockStart, previousWidth, previousHeight, width, height);
+    }
+  }
+  moveLockedCrosshair(event) {
+    if (this.crosshair === void 0 || !this.pointerLocked) {
+      return;
+    }
+    const { width, height, displayScale } = this.scale;
+    this.crosshair = moveCrosshair(this.crosshair, event.movementX, event.movementY, displayScale.x, width, height);
+  }
+  /**
+   * The mouse was kept in, or let go. Let go with nothing over the game and
+   * the window still in focus, it was Esc: the part list closes, and nothing
+   * opens; F2 opens the settings (#408).
+   */
+  lockChanged() {
+    if (this.pointerLocked) {
+      this.crosshair = this.lockStart ?? { x: this.scale.width / 2, y: this.scale.height / 2 };
+      return;
+    }
+    if (this.crosshair === void 0) {
+      return;
+    }
+    this.crosshair = void 0;
+    if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
+      return;
+    }
+    this.hudView.close();
+  }
+  drawCrosshair() {
+    const g = this.crosshairView.clear();
+    if (this.crosshair === void 0) {
+      return;
+    }
+    const cell = this.cameras.main.zoom;
+    const x = Math.round(this.crosshair.x - cell / 2);
+    const y = Math.round(this.crosshair.y - cell / 2);
+    g.fillStyle(0, CROSSHAIR_EDGE_ALPHA);
+    for (const [dx, dy] of CROSSHAIR_EDGE) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
+    }
+    g.fillStyle(CROSSHAIR_COLOR, 1);
+    for (const [dx, dy] of CROSSHAIR_CELLS) {
+      g.fillRect(x + dx * cell, y + dy * cell, cell, cell);
+    }
+  }
   /** Opens the settings screen (#145), unless the join screen is up. */
   openSettings() {
     if (this.squadronScreen.open) {
@@ -7791,9 +7994,10 @@ var SandboxScene = class extends Phaser14.Scene {
     }
     this.settingsScreen.show(optionRows(this.options()));
   }
-  /** A key while the settings screen is open: Esc closes it, the arrows and Enter are its own, and the rest wait. */
+  /** A key while the settings screen is open: F2 or Esc closes it, the arrows and Enter are its own, and the rest wait. */
   settingsKey(event) {
-    if (event.code === "Escape") {
+    if (event.code === "Escape" || event.code === "F2") {
+      event.preventDefault();
       this.settingsScreen.hide();
     } else {
       this.settingsScreen.key(event);
@@ -7808,7 +8012,8 @@ var SandboxScene = class extends Phaser14.Scene {
       snapRotation: this.sim.ship.rotationSnap !== 0,
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
-      lowResolution: this.displaySettings.cssPixels
+      lowResolution: this.displaySettings.cssPixels,
+      mouseLock: this.displaySettings.pointerLock
     };
   }
   /** Changes one option to its next value, applies it at once and remembers it (#145). */
@@ -7843,6 +8048,10 @@ var SandboxScene = class extends Phaser14.Scene {
         this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
         saveDisplaySettings(this.displaySettings);
         window.dispatchEvent(new Event("resize"));
+        break;
+      case "mouseLock":
+        this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
+        saveDisplaySettings(this.displaySettings);
         break;
     }
     if (id === "snapRotation" || id === "effects") {
@@ -7974,6 +8183,9 @@ var SandboxScene = class extends Phaser14.Scene {
       this.bloomBlur.y = BLOOM_BLUR * effectScale * BLOOM_SCALE;
     }
     this.hudCamera.setSize(width, height);
+    if (this.crosshair !== void 0) {
+      this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
+    }
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
@@ -8016,7 +8228,6 @@ var SandboxScene = class extends Phaser14.Scene {
     };
     const onEnd = (event) => {
       event.preventDefault();
-      this.askFullscreen();
       for (const t of event.changedTouches) {
         this.touchEnd(t.identifier);
       }
@@ -8042,40 +8253,6 @@ var SandboxScene = class extends Phaser14.Scene {
       window.removeEventListener("blur", onBlur);
       victory?.removeEventListener("click", closeVictory);
     });
-  }
-  /** Asks for fullscreen once, on the first touch, where the browser has it. */
-  askFullscreen() {
-    if (this.askedFullscreen) {
-      return;
-    }
-    this.askedFullscreen = true;
-    this.switchFullscreen(true);
-  }
-  /** Switches the page to fullscreen or back, where the browser can: iPadOS Safari only by its webkit names, an iPhone's not at all. */
-  switchFullscreen(on) {
-    const page = document.documentElement;
-    const doc = document;
-    if (on) {
-      if (page.requestFullscreen !== void 0) {
-        page.requestFullscreen().catch(() => void 0);
-      } else {
-        page.webkitRequestFullscreen?.();
-      }
-    } else if (this.fullscreenState() === true) {
-      if (doc.exitFullscreen !== void 0) {
-        doc.exitFullscreen().catch(() => void 0);
-      } else {
-        doc.webkitExitFullscreen?.();
-      }
-    }
-  }
-  /** Whether the page is fullscreen, or undefined where the browser can't switch. */
-  fullscreenState() {
-    const doc = document;
-    if (doc.fullscreenEnabled !== true && doc.webkitFullscreenEnabled !== true) {
-      return void 0;
-    }
-    return (doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null) !== null;
   }
   /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
   safeInsets() {
@@ -8141,7 +8318,7 @@ var SandboxScene = class extends Phaser14.Scene {
         this.openSquadrons();
         break;
       case "fullscreen":
-        this.switchFullscreen(this.fullscreenState() !== true);
+        switchFullscreen(fullscreenState() !== true);
         break;
       case "map":
         if (this.canOpenMap()) {
@@ -8171,27 +8348,38 @@ var SandboxScene = class extends Phaser14.Scene {
       fire: this.touch.firing
     };
   }
-  /** Lays out and draws the touch buttons and sticks; none over a screen or the full map. */
+  /** Lays out and draws the touch buttons and sticks, or with a mouse the fullscreen switch while the mouse is free (#408); none over a screen or the full map. */
   drawTouch() {
     if (this.touchView === void 0) {
+      return;
+    }
+    const ratio = this.cssRatio();
+    if (!this.touchOn) {
+      const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
+      this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
+      const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === void 0 ? "" : "pointer";
+      if (this.game.canvas.style.cursor !== cursor) {
+        this.game.canvas.style.cursor = cursor;
+      }
       return;
     }
     this.touchButtonRects = this.screenOpen ? [] : touchButtons({
       width: this.scale.width,
       height: this.scale.height,
-      dpr: renderRatio(window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels),
+      dpr: ratio,
       down: this.sim.downed,
       canRespawn: this.sim.canRespawn,
       beside: this.net?.nearestSquadmate()?.name,
       squadron: this.net?.canSwitchSquadron === true,
-      fullscreen: this.fullscreenState(),
+      fullscreen: fullscreenState(),
       ...this.insets
     });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
   readInput() {
     const pointer = this.input.activePointer;
-    const aim = pointer.positionToCamera(this.cameras.main);
+    const aim = this.crosshair === void 0 ? pointer.positionToCamera(this.cameras.main) : this.cameras.main.getWorldPoint(this.crosshair.x, this.crosshair.y);
     if (this.touchOn && !this.screenOpen) {
       return this.readTouch();
     }
@@ -8214,7 +8402,7 @@ var SandboxScene = class extends Phaser14.Scene {
       right: this.moveKeys.right.isDown,
       pointerX: aim.x,
       pointerY: aim.y,
-      fire: pointer.leftButtonDown()
+      fire: pointer.leftButtonDown() && !this.switchPressed
     };
   }
   drawShip(events) {
@@ -8561,6 +8749,9 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;
+    this.debug.pointerLocked = this.pointerLocked;
+    this.debug.fullscreen = fullscreenState();
+    this.debug.crosshair = this.crosshair === void 0 ? void 0 : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
@@ -8647,6 +8838,11 @@ function fitToWindow(game) {
     game.scale.resize(size.width, size.height);
   };
   window.addEventListener("resize", fit);
+  const refit = () => {
+    requestAnimationFrame(fit);
+  };
+  document.addEventListener("fullscreenchange", refit);
+  document.addEventListener("webkitfullscreenchange", refit);
   const watchRatio = () => {
     window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
       "change",

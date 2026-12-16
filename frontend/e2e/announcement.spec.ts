@@ -53,7 +53,7 @@ async function expectPlaced(page: Page): Promise<Shown> {
 
 /** The screens a key opens and closes, and the window width at which one of their buttons lies under the banner. */
 const SCREENS: readonly { name: string; key: string; open: keyof DebugState; over: string; buttonAt?: number }[] = [
-  { name: 'the settings', key: 'Escape', open: 'settingsScreen', over: 'form#settings-form', buttonAt: 640 },
+  { name: 'the settings', key: 'F2', open: 'settingsScreen', over: 'form#settings-form', buttonAt: 640 },
   { name: 'the intro', key: 'F1', open: 'introScreen', over: 'form#intro-form' },
   { name: 'the full map', key: 'm', open: 'mapOpen', over: 'canvas' },
 ];

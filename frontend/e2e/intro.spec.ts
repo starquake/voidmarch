@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { touchButtons } from '../src/sim/touch.ts';
-import { expect, fresh, registerPlayer, test } from './fixtures.ts';
+import { expect, fresh, keepMouseFree, registerPlayer, test } from './fixtures.ts';
 import { state, thrustSeen, ticksPass } from './hunt.ts';
 
 const online = async (page: Page): Promise<void> => {
@@ -39,6 +39,7 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
 
   // A small viewport, since two pages render WebGL in software at once in CI (#22).
   const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+  await keepMouseFree(context);
   try {
     const token = await registerPlayer(context.request, `Ny${String(Date.now() % 100000)}`);
     await context.addInitScript((t) => {
@@ -92,7 +93,7 @@ test('F1 opens and closes the intro, Esc closes it, and the ship holds still und
 test('F1 over the settings screen shows the intro in its place', async ({ page }) => {
   await page.goto('/');
   await online(page);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   await page.keyboard.press('F1');
   await expect.poll(async () => (await state(page)).introScreen).toBe(true);

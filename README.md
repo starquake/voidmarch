@@ -47,7 +47,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Input | Action |
 |---|---|
 | W / A / S / D | Move up / left / down / right on the screen |
-| Mouse | Aim |
+| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go, and every screen lets it go too. While the mouse is free, a Fullscreen switch shows in the top left; it is the only way to fullscreen. In fullscreen, Esc also leaves fullscreen: browsers tie both to Esc |
 | Left button (hold) | Fire |
 | G | Draw a companion from the hangar (at the home planet) |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
@@ -56,13 +56,14 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Tab (hold) | The season so far: the top players by kills, and you, while held |
 | C (when down) | The squadron screen, to move to another squadron or start one; C or Esc closes it and keeps you where you are |
 | O | Victory screen, once the season is won: everyone's kills, hit rate, deaths, rescues and sectors; O or Esc closes it |
-| Esc | Settings, when no other screen is open; Esc closes it |
+| F2 | Settings, when no other screen is open; F2 or Esc closes it |
 | F1 | The intro screen: what the game is, the controls, the sectors and the link to share; F1 or Esc closes it |
 
 The settings screen holds the options: sound, music, controls (screen- or
 ship-relative, where W flies toward the mouse), rotation (free or 16
 directions), effects, a 60 fps frame rate cap and a lower render resolution
-(CSS pixels), the last two for slower graphics. Pick a row with the arrow keys
+(CSS pixels), the last two for slower graphics, and whether the mouse is kept
+in the window. Pick a row with the arrow keys
 and change it with Enter, Space, left or right, or click it. The ship holds
 still while it's open, and every choice is remembered in the browser. Sound starts after the first click or key press.
 The music follows the ship: one looping track in the home sector, one for each
@@ -73,7 +74,7 @@ The HUD shows your ship bottom left: the three fitted parts as their icons,
 in their tier's color, and the hull and shield as pips. Top left, a panel
 names your squadron, the hangar at home, how many of your
 companions are out, the sector you're in, your mission and any alert. Notices, and the connection while it isn't
-online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen and Esc for the settings. On a
+online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen and F2 for the settings. On a
 development server or offline, **F3** shows frames per second, with the
 worst frame of the last second.
 
@@ -94,7 +95,7 @@ turns them on anywhere, and `?touch=0` off. Play in landscape.
 | Squadron button | When down, beside the respawn buttons: the squadron screen |
 | Settings | Top left: the settings screen; tap a row to change it, tap beside it to close |
 | Help | Beside Settings: the intro screen, with these controls; tap beside it to close |
-| Full screen | Beside Help: switch to fullscreen and back (asked for on the first tap too; not on an iPhone, whose Safari can't) |
+| Fullscreen / Windowed | Beside Help: switch to fullscreen and back (not on an iPhone, whose Safari can't) |
 
 An iPhone's Safari can't switch a page to fullscreen. Add the game to the
 Home Screen instead (Share, then Add to Home Screen): opened from there it

@@ -36,13 +36,16 @@ test('the keyboard variant names every key the game answers to, and no loadout',
     ['Keyboard', 'Mouse'],
   );
   const keys = controls[0].rows.flatMap((r) => r.keys);
-  for (const key of ['W', 'A', 'S', 'D', 'G', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'Esc', 'F1']) {
+  for (const key of ['W', 'A', 'S', 'D', 'G', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'F2', 'F1']) {
     assert.ok(keys.includes(key), `${key} is listed`);
   }
   assert.match(controls[0].rows.find((r) => r.keys.includes('1'))?.text ?? '', /tap.*2 s/, 'a tap of 1, 2 or 3 shows the list for 2 s (#259)');
   const text = allText(introContent(false));
   assert.doesNotMatch(text, /\bL\b|loadout/i, 'the loadout screen and L are gone (#191)');
   assert.match(text, /slot/, 'the gauge slots can be clicked');
+  assert.equal(controls[0].rows.find((r) => r.keys.includes('F2'))?.text, 'settings', 'F2 opens the settings (#408)');
+  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /click the game: keep the mouse in; Esc lets it go/, 'a click keeps the mouse in, and Esc lets it go (#408)');
+  assert.doesNotMatch(text, /fullscreen/i, 'only the switch goes fullscreen (#408)');
 });
 
 test('neither variant mentions orders, the order ring or Q (#325)', () => {

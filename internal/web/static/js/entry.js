@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 313300,
+  "/static/js/main.js": 320818,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -392,7 +392,7 @@ var KEYBOARD = {
     { keys: ["H", "J"], text: "when down: respawn home, or by a squadmate" },
     { keys: ["C"], text: "when down: switch squadrons" },
     { keys: ["O"], text: "the season's victory screen" },
-    { keys: ["Esc"], text: "settings, or close a screen" },
+    { keys: ["F2"], text: "settings" },
     { keys: ["F1"], text: "this screen" }
   ]
 };
@@ -403,7 +403,8 @@ var MOUSE = {
     { keys: ["point"], text: "aim" },
     { keys: ["hold left"], text: "fire; the big space gun charges, and fires when you let go" },
     { keys: ["click"], text: "on the map: send your squadron to a sector" },
-    { keys: ["click a slot"], text: "bottom left: pick another part you own" }
+    { keys: ["click a slot"], text: "bottom left: pick another part you own" },
+    { keys: ["click the game"], text: "keep the mouse in; Esc lets it go" }
   ],
   note: "W flies up the screen, or toward the mouse with ship-relative controls in the settings."
 };
