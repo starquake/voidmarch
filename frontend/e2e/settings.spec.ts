@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { state, thrustSeen } from './hunt.ts';
+import { state, thrustSeen, ticksPass } from './hunt.ts';
 import { changeOption } from './settings.ts';
 
 test.beforeEach(async ({ page }) => {
@@ -48,10 +48,11 @@ test('Esc opens the settings, the ship holds still, and changes apply and are re
 
 test('the old option keys switch nothing', async ({ page }) => {
   const before = await state(page);
-  for (const key of ['m', 'n', 'c', 'r', 'f', 'v', 'p']) {
+  // M last: online, it opens the full map, which would take the keys after it.
+  for (const key of ['n', 'c', 'r', 'f', 'v', 'p', 'm']) {
     await page.keyboard.press(key);
   }
-  await page.waitForTimeout(300);
+  await ticksPass(page, 2);
   expect(await state(page)).toMatchObject({
     audio: { muted: false, music: true },
     controlMode: before.controlMode,

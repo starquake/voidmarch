@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { touchButtons } from '../src/sim/touch.ts';
 import { expect, fresh, registerPlayer, test } from './fixtures.ts';
-import { state, thrustSeen } from './hunt.ts';
+import { state, thrustSeen, ticksPass } from './hunt.ts';
 
 const online = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -25,7 +25,8 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
 
   await page.reload();
   await online(page);
-  await page.waitForTimeout(300);
+  await ticksPass(page, 2);
+  expect((await state(page)).introScreen).toBe(false);
   await expect(intro).toBeHidden();
 });
 

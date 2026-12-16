@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, registerPlayer, signIn, test } from './fixtures.ts';
+import { ticksPass } from './hunt.ts';
 
 import type { DebugState } from '../src/debug.ts';
 
@@ -62,8 +63,7 @@ test('C does nothing while flying: switching squadrons is for the downed (#45)',
   expect([first.downed, first.downPanel]).toEqual([false, undefined]);
 
   await page.keyboard.press('c');
-  // Long enough for the screen to have shown, had C opened it.
-  await page.waitForTimeout(500);
+  await ticksPass(page, 2);
   const after = await state(page);
   expect([after.squadronScreen, after.squadron]).toEqual([false, first.squadron]);
 });

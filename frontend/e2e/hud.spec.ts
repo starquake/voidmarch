@@ -139,6 +139,7 @@ test('the list closes 2 s after the last tap, and Esc closes it at once (#259)',
 
   await page.keyboard.press('2');
   await expect(drop).toBeVisible();
+  // Time is the point: the second tap comes late in the idle time, and starts it again.
   await page.waitForTimeout(PART_LIST_IDLE_MS * 0.75);
   const lastTap = Date.now();
   await page.keyboard.press('2');
@@ -177,6 +178,7 @@ test('a tap on a list the mouse opened switches the part, and the list then clos
 
   await page.locator('#hud-gauge [data-slot="engine"]').click();
   await expect(drop).toBeVisible();
+  // Time is the point: the list outlasts the idle time that closes a tapped one.
   await page.waitForTimeout(PART_LIST_IDLE_MS + 500);
   await expect(drop, 'a list the mouse opened stays').toBeVisible();
 

@@ -178,20 +178,24 @@ export async function clickThroughAnnouncement(page: Page): Promise<{ under: str
   return { under: at.under, reached };
 }
 
+/** What showAnnouncement puts up unless told otherwise. */
+const SHOWN_ANNOUNCEMENT = 'Sector E4 is under attack!\nDestroy the Frigate and its fleet before time runs out, or lose the sector.';
+
 /**
  * Shows an announcement in the banner, for a screen that no announcement
- * reaches in a spec (the join screen, the down panel). The scene leaves it
+ * reaches in a spec (the join screen, the down panel), or once the mission's
+ * own has ended, so one page can check several screens. The scene leaves it
  * up until its own next one; hideAnnouncement takes it down.
  */
-export function showAnnouncement(page: Page): Promise<void> {
-  return page.evaluate(() => {
+export function showAnnouncement(page: Page, text = SHOWN_ANNOUNCEMENT): Promise<void> {
+  return page.evaluate((lines) => {
     const banner = document.querySelector<HTMLElement>('#announcement');
     if (banner === null) {
       throw new Error('no announcement element');
     }
-    banner.textContent = 'Sector E4 is under attack!\nDestroy the Frigate and its fleet before time runs out, or lose the sector.';
+    banner.textContent = lines;
     banner.hidden = false;
-  });
+  }, text);
 }
 
 /** Takes down what showAnnouncement put up. */

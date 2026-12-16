@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
-import { state } from './hunt.ts';
+import { state, ticksPass } from './hunt.ts';
 
 test.use({ hasTouch: true });
 
@@ -47,8 +47,10 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
   await expect.poll(async () => (await state(page)).shotsFired, { message: 'it fires' }).toBeGreaterThan(shotsBefore);
   expect(Math.abs((await state(page)).ship.angle)).toBeLessThan(0.3);
   await touch(page, 'touchend', 2, view.width - 180, 640);
+  await expect.poll(async () => (await state(page)).touchFiring).toBe(false);
   const shotsAfter = (await state(page)).shotsFired;
-  await page.waitForTimeout(500);
+  // A second of game time: longer than any weapon waits between shots.
+  await ticksPass(page, 60);
   expect((await state(page)).shotsFired, 'letting go stops firing').toBe(shotsAfter);
 
   // Summon: a companion joins from the hangar at home.
@@ -77,7 +79,7 @@ test('on a phone the controls shrink, and aiming can start on the minimap', asyn
   // The minimap's center at 0.6 of its size: 390 pixels tall is under the 700 the UI is full size for.
   const mini = { x: 844 - 0.6 * (96 + 85), y: 0.6 * (96 + 94) };
   await touch(page, 'touchstart', 1, mini.x, mini.y);
-  await page.waitForTimeout(100);
+  await ticksPass(page, 2);
   expect((await state(page)).touchSticks, 'it starts as a tap on the map').toEqual([]);
   await touch(page, 'touchmove', 1, mini.x - 60, mini.y);
   await expect.poll(async () => (await state(page)).touchSticks).toEqual(['aim']);

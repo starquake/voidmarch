@@ -20,6 +20,7 @@ test('the client boots into the sandbox without errors', async ({ page }) => {
   await expect(page.locator('#game canvas')).toBeVisible();
   expect(problems).toEqual([]);
 
+  // Time is the point: the fps it logs is over a second of play.
   await page.waitForTimeout(1000);
   const { fps, frameMs, gpuMs } = await page.evaluate(() => ({
     fps: window.voidmarch?.fps ?? 0,

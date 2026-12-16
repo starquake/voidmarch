@@ -161,9 +161,10 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
         { message: 'Mo pushes into Sanne and stays out of her ship', intervals: [50] },
       )
       .toBe(true);
-    for (let i = 0; i < 10; i++) {
+    // He keeps pushing for half a second of his game's time.
+    const until = (await state(mo)).simTicks + 30;
+    while ((await state(mo)).simTicks < until) {
       await track();
-      await mo.waitForTimeout(50);
     }
     await mo.keyboard.up('w');
     expect(closest, 'the closest the ships came, center to center').toBeGreaterThan(SHIPS_TOUCH / 2);
