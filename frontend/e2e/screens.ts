@@ -50,6 +50,9 @@ export function coveredOnScreen(page: Page): Promise<string[]> {
   });
 }
 
+/** The options for a wait of at most timeout ms, or of the default with none. */
+const waitFor = (timeout: number | undefined): { timeout?: number } => (timeout === undefined ? {} : { timeout });
+
 /** Where something covers the announcement, the elements it is over, each as its tag and id, and its text. */
 interface Overlap {
   covered: string[];
@@ -67,7 +70,7 @@ interface Overlap {
  * announcement and looks in the frame it shows: one shows for a few seconds,
  * and on a busy runner a few round trips to the page can outlast it.
  */
-export async function announcementCovered(page: Page): Promise<Overlap> {
+export async function announcementCovered(page: Page, timeout?: number): Promise<Overlap> {
   const found = await page.waitForFunction(() => {
     const doc = document;
     const banner = doc.querySelector<HTMLElement>('#announcement');
@@ -110,7 +113,7 @@ export async function announcementCovered(page: Page): Promise<Overlap> {
     }
 
     return { covered, over: [...over], text: banner.textContent };
-  });
+  }, undefined, waitFor(timeout));
 
   return (await found.jsonValue()) as Overlap;
 }
@@ -123,7 +126,7 @@ export async function announcementCovered(page: Page): Promise<Overlap> {
  * click stops at the window, so it changes nothing. Like announcementCovered,
  * it waits for an announcement and looks in the frame it shows.
  */
-export async function clickThroughAnnouncement(page: Page): Promise<{ under: string; reached: string }> {
+export async function clickThroughAnnouncement(page: Page, timeout?: number): Promise<{ under: string; reached: string }> {
   const found = await page.waitForFunction(() => {
     const doc = document;
     const banner = doc.querySelector<HTMLElement>('#announcement');
@@ -165,7 +168,7 @@ export async function clickThroughAnnouncement(page: Page): Promise<{ under: str
     }
 
     return { x, y, under: name(under) };
-  });
+  }, undefined, waitFor(timeout));
   const at = (await found.jsonValue()) as { x: number; y: number; under: string };
   await page.mouse.click(at.x, at.y);
   const reached = await page.evaluate(() => {
@@ -178,8 +181,8 @@ export async function clickThroughAnnouncement(page: Page): Promise<{ under: str
   return { under: at.under, reached };
 }
 
-/** What showAnnouncement puts up. */
-export const SHOWN_ANNOUNCEMENT = 'Sector E4 is under attack!\nDestroy the Frigate and its fleet before time runs out, or lose the sector.';
+/** What showAnnouncement puts up unless told otherwise. */
+const SHOWN_ANNOUNCEMENT = 'Sector E4 is under attack!\nDestroy the Frigate and its fleet before time runs out, or lose the sector.';
 
 /**
  * Shows an announcement in the banner, for a screen that no announcement
@@ -187,15 +190,15 @@ export const SHOWN_ANNOUNCEMENT = 'Sector E4 is under attack!\nDestroy the Friga
  * own has ended, so one page can check several screens. The scene leaves it
  * up until its own next one; hideAnnouncement takes it down.
  */
-export function showAnnouncement(page: Page): Promise<void> {
-  return page.evaluate((text) => {
+export function showAnnouncement(page: Page, text = SHOWN_ANNOUNCEMENT): Promise<void> {
+  return page.evaluate((lines) => {
     const banner = document.querySelector<HTMLElement>('#announcement');
     if (banner === null) {
       throw new Error('no announcement element');
     }
-    banner.textContent = text;
+    banner.textContent = lines;
     banner.hidden = false;
-  }, SHOWN_ANNOUNCEMENT);
+  }, text);
 }
 
 /** Takes down what showAnnouncement put up. */

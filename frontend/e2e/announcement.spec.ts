@@ -2,12 +2,19 @@ import type { Page } from '@playwright/test';
 
 import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 import { state } from './hunt.ts';
-import { announcementCovered, clickThroughAnnouncement, hideAnnouncement, SHOWN_ANNOUNCEMENT, showAnnouncement } from './screens.ts';
+import { announcementCovered, clickThroughAnnouncement, hideAnnouncement, showAnnouncement } from './screens.ts';
 
 import type { DebugState } from '../src/debug.ts';
+import { missionBanner } from '../src/sim/sectors.ts';
 
 /** The new squadron's mission is announced as the page comes online (#101). */
 const MISSION = /^New mission: sector /;
+
+/** A mission's banner, as tall as the scene's, which the spec puts up over each screen once the scene's own has ended. */
+const SHOWN = missionBanner('E4').join('\n');
+
+/** How long a check waits for the banner the spec put up: a world event's banner can take it over, and hide it when it ends. */
+const CHECK_MS = 3_000;
 
 /** What the banner showed, and the scene's banner, in the same frame. */
 interface Shown {
@@ -77,23 +84,30 @@ for (const viewport of [
         await expect(page.locator('#announcement')).toBeHidden();
       });
 
-      // One page for every screen (#428): the mission's banner is over by now, so the spec puts one up, which the scene leaves.
+      // One page for every screen: the mission's banner is over by now, so the spec puts one up, which the scene leaves.
       for (const screen of SCREENS) {
         await test.step(`over ${screen.name}`, async () => {
           await page.keyboard.press(screen.key);
           await expect.poll(async () => (await state(page))[screen.open]).toBe(true);
-          await showAnnouncement(page);
-          const { covered, over, text } = await announcementCovered(page);
-          expect(text).toBe(SHOWN_ANNOUNCEMENT);
-          expect(covered).toEqual([]);
-          expect(over).toContain(screen.over);
-          const { under, reached } = await clickThroughAnnouncement(page);
-          expect(under).not.toBe('div#announcement');
-          if (screen.buttonAt === viewport.width) {
-            expect(under).toMatch(/^button/);
-          }
-          expect(reached).toBe(under);
-          await hideAnnouncement(page);
+          // A world event's banner can come mid-check (one starts every 5 minutes): wait for it to end, and check again.
+          await expect(async () => {
+            await page.waitForFunction(() => window.voidmarch?.missionBanner === undefined, undefined, { timeout: 10_000 });
+            await showAnnouncement(page, SHOWN);
+            try {
+              const { covered, over, text } = await announcementCovered(page, CHECK_MS);
+              expect(text).toBe(SHOWN);
+              expect(covered).toEqual([]);
+              expect(over).toContain(screen.over);
+              const { under, reached } = await clickThroughAnnouncement(page, CHECK_MS);
+              expect(under).not.toBe('div#announcement');
+              if (screen.buttonAt === viewport.width) {
+                expect(under).toMatch(/^button/);
+              }
+              expect(reached).toBe(under);
+            } finally {
+              await hideAnnouncement(page);
+            }
+          }).toPass({ timeout: 30_000 });
           await page.keyboard.press(screen.key);
           await expect.poll(async () => (await state(page))[screen.open]).toBe(false);
         });
