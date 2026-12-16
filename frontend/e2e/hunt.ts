@@ -31,6 +31,17 @@ export const thrustSeen = (page: Page, ms: number): Promise<boolean> =>
     return seen;
   }, ms);
 
+/**
+ * Waits until the local sim has run this many more fixed ticks (60 a second
+ * of game time). Input sent before it has been through the game by then, so
+ * a spec can check that a key did nothing without guessing at a time that is
+ * too short on a slow runner and wasted on a fast one (#428).
+ */
+export async function ticksPass(page: Page, ticks: number): Promise<void> {
+  const from = await page.evaluate(() => window.voidmarch?.simTicks ?? 0);
+  await page.waitForFunction((until) => (window.voidmarch?.simTicks ?? 0) >= until, from + ticks);
+}
+
 /** Goes down and respawns this many times at most before the hunt fails. */
 export const TRIES = 5;
 

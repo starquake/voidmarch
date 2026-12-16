@@ -12,6 +12,8 @@ const MEASURE_MS = 1000;
 const MIN_GAME_SPEED = 0.8;
 /** How long the audio may take to resume once focus is back. */
 const RESUME_TIMEOUT_MS = 10_000;
+/** The shots fired while the audio is paused: each would start a sound, were they not dropped. */
+const PAUSED_SHOTS = 3;
 
 /** A sound source started, and whether the audio was running then. */
 interface Started {
@@ -27,10 +29,12 @@ interface Started {
 const recordStarts = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const started: Started[] = [];
-    (window as unknown as { started: Started[] }).started = started;
+    const contexts = new Set<BaseAudioContext>();
+    Object.assign(window, { started, contexts });
     const proto = BaseAudioContext.prototype;
     const create = Reflect.get<BaseAudioContext, 'createBufferSource'>(proto, 'createBufferSource');
     proto.createBufferSource = function (this: BaseAudioContext): AudioBufferSourceNode {
+      contexts.add(this);
       const source = create.call(this);
       const start = source.start.bind(source);
       source.start = (when?: number, offset?: number, duration?: number): void => {
@@ -43,6 +47,10 @@ const recordStarts = (page: Page): Promise<void> =>
       return source;
     };
   });
+
+/** The state of each audio context that recordStarts saw make a sound. */
+const audioStates = (page: Page): Promise<string[]> =>
+  page.evaluate(() => [...(window as unknown as { contexts: Set<BaseAudioContext> }).contexts].map((c) => c.state));
 
 /** The sounds started at or after from, on the page's clock. */
 const startsSince = (page: Page, from: number): Promise<Started[]> =>
@@ -128,6 +136,7 @@ test('a tab shown again plays in real time (#322)', async ({ page }) => {
   await slowDown(page, BUSY_FRAME_MS);
   await setFocus(page, false);
   await setHidden(page, true);
+  // Time passing is the point: shown again, the game should not try to catch up on it.
   await page.waitForTimeout(2 * MEASURE_MS);
   await setHidden(page, false);
   await setFocus(page, true);
@@ -142,11 +151,14 @@ test('sounds are dropped while the window has no focus, not played in a burst wh
   await recordStarts(page);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  await page.waitForTimeout(MEASURE_MS);
+  await expect.poll(async () => (await startsSince(page, 0)).length, { message: 'holding fire plays shot sounds' }).toBeGreaterThan(0);
   const firing = await startsSince(page, 0);
-  const shotsBefore = (await state(page)).shotsFired;
   await setFocus(page, false);
-  await page.waitForTimeout(MEASURE_MS);
+  await expect.poll(() => audioStates(page), { message: 'the audio pauses without focus' }).not.toContain('running');
+  const shotsBefore = (await state(page)).shotsFired;
+  await expect
+    .poll(async () => (await state(page)).shotsFired - shotsBefore, { message: 'the ship fires on without focus' })
+    .toBeGreaterThanOrEqual(PAUSED_SHOTS);
   const shotsPaused = (await state(page)).shotsFired - shotsBefore;
   await setFocus(page, true);
   const back = await now(page);
@@ -159,10 +171,8 @@ test('sounds are dropped while the window has no focus, not played in a burst wh
   await page.mouse.up();
 
   console.log(
-    `${test.info().project.name} sounds started: ${String(firing.length)} in a second of firing, ` +
+    `${test.info().project.name} sounds started: ${String(firing.length)} once firing, ` +
       `${String(paused.length)} while paused (${String(shotsPaused)} shots), the first ${(resumed - back).toFixed(0)} ms after focus`,
   );
-  expect(firing.length, 'holding fire plays shot sounds').toBeGreaterThan(0);
-  expect(shotsPaused, 'the ship fires on without focus').toBeGreaterThan(0);
   expect(paused.length, 'sounds started while the audio was paused, which all play when it resumes').toBe(0);
 });

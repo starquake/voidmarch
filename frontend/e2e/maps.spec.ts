@@ -19,7 +19,18 @@ const D1 = { x: 0, y: -3 * Math.sqrt(3) * 990 };
 const E3 = { x: 1485, y: -(Math.sqrt(3) / 2) * 990 };
 
 test('M opens the full map, the ship holds still under it, and a click sends the squadron', async ({ page }) => {
-  await page.goto('/');
+  const picked: string[] = [];
+  page.on('websocket', (ws) => {
+    ws.on('framesent', ({ payload }) => {
+      if (typeof payload === 'string') {
+        const sent = JSON.parse(payload) as { pickMission?: { sector: string } };
+        if (sent.pickMission !== undefined) {
+          picked.push(sent.pickMission.sector);
+        }
+      }
+    });
+  });
+  await page.goto('/?wire=json');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-G]\d$/);
   // Only home and ring 1 are open until the Kla'ed Dreadnought falls (#123).
@@ -36,9 +47,9 @@ test('M opens the full map, the ship holds still under it, and a click sends the
   const click = (p: { x: number; y: number }): Promise<void> =>
     page.mouse.click((mapLayout.x + p.x * mapLayout.scale) / dpr, (mapLayout.y + p.y * mapLayout.scale) / dpr);
   await click(D1);
-  await page.waitForTimeout(500);
-  expect((await state(page)).mission, 'a closed sector can\'t be picked').not.toBe('D1');
   await click(E3);
+  // Sent in order: a pick for D1 would come before the one for E3.
+  await expect.poll(() => picked, { message: 'a closed sector can\'t be picked' }).toEqual(['E3']);
   await expect.poll(async () => (await state(page)).mission).toBe('E3');
 
   await page.keyboard.press('m');
