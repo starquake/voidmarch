@@ -16,7 +16,8 @@ description: >
 
 You run the issue tracker forward so the maintainer can drive everything
 through tickets and the board. The ticket is canonical (CLAUDE.md): the
-maintainer may never read chat. A pass reads the board, does every
+maintainer may never read chat, so a question is asked only in the ticket's
+comments, never in chat (#441). A pass reads the board, does every
 **work-state** step it can, carries out actions the maintainer has already
 authorised (a go signal, an approving review), merges what is reviewed and
 green, and **stops at every gate that is theirs**.
