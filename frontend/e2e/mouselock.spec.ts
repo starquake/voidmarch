@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
-import { state } from './hunt.ts';
+import { state, ticksPass } from './hunt.ts';
 
 import { mouseButtons } from '../src/sim/touch.ts';
 import { LOCK_ESC_GRACE_MS, PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
@@ -114,7 +114,7 @@ test('the browser letting the mouse go opens the settings, as Esc does, and the 
   });
   await browserLetsGo(page);
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  await page.waitForTimeout(200);
+  await ticksPass(page, 2);
   expect((await state(page)).settingsScreen, 'the Esc that came with it is ignored').toBe(true);
 
   await page.waitForTimeout(LOCK_ESC_GRACE_MS + 100);

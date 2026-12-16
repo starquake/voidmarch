@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { mouseButtons } from '../src/sim/touch.ts';
 import { expect, fresh, test } from './fixtures.ts';
-import { state } from './hunt.ts';
+import { state, ticksPass } from './hunt.ts';
 
 // Both headless browsers grant fullscreen on a click; Firefox's page then grows to its screen.
 
@@ -121,7 +121,7 @@ test.describe('in the game', () => {
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
     expect(await savedFullscreen(page)).toBe(true);
-    await page.waitForTimeout(300);
+    await ticksPass(page, 2);
     expect((await state(page)).settingsScreen).toBe(false);
     await page.mouse.click(size.width / 2, size.height / 2);
     await expect.poll(async () => (await state(page)).fullscreen, 'the click back in returns to fullscreen').toBe(true);
