@@ -198,6 +198,7 @@ func (h *Hub) wakeDreadnought() {
 	e.hp = e.dread.hp()
 	h.enemies[e.id] = e
 	h.dreadnoughtID = e.id
+	h.logDreadnoughtWoke(inside)
 	if ring > inside {
 		h.frontier.Opened = map[sim.Sector]bool{s: true}
 		h.broadcastFrontier()
@@ -436,6 +437,7 @@ func (h *Hub) dreadnoughtFallen(e *enemy) {
 		Kind: e.kind, Gains: gains, Tick: h.tick, Faction: pbEnemyFaction(e.faction),
 	}}}, "")
 	h.logDreadnoughtDamage(e, true)
+	h.logMilestone(milestoneDreadnoughtDown, factionRing(e.faction))
 	h.dreadnoughtID = 0
 	h.dreadnoughtShares[e.faction] = 1
 	h.saveDreadnoughtShare(e.faction, 1)
