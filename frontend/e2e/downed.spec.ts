@@ -82,7 +82,7 @@ test('a downed player switches squadron with C, stays down, then respawns at hom
   await page.goto('/?wire=json');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
   const first = (await state(page)).squadron;
-  // One trip down for both halves (#428): waiting for enemy fire is most of the time.
+  // One trip down for both halves: waiting for enemy fire is most of the time.
   await goDown(page);
 
   await test.step('down, alone', async () => {
