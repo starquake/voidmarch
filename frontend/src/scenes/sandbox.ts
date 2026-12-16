@@ -835,7 +835,7 @@ export class SandboxScene extends Phaser.Scene {
         // Touches are the touch controls' own (#180).
         return;
       }
-      // A release off the canvas never clears it on POINTER_UP.
+      // A release the page never sees leaves it set.
       this.switchPressed = false;
       if (buttonAt(this.touchButtonRects, pointer.x, pointer.y)?.button === 'fullscreen') {
         this.switchPressed = true;

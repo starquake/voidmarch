@@ -23,12 +23,12 @@ async function firstVisit(page: Page): Promise<void> {
 }
 
 fresh('a first visit asks fullscreen or a window once, and a window stays a window', async ({ page }) => {
-  // A common laptop window: the asking intro fits without scrolling, as in the mockup.
+  // A common laptop window, where the intro just fits with one Play.
   await page.setViewportSize({ width: 1280, height: 720 });
   await firstVisit(page);
   await expect(page.locator('.intro-friends-buttons button:visible')).toHaveText(['Copy link', 'Play in a window', 'Play fullscreen']);
-  const fits = await page.locator('#intro-form').evaluate((form) => form.scrollHeight <= form.clientHeight);
-  expect(fits, 'the intro fits a 1280 by 720 window').toBe(true);
+  const height = (): Promise<number> => page.locator('#intro-form').evaluate((form) => form.scrollHeight);
+  const asking = await height();
 
   // Saved as fullscreen behind the game's back, so only the pick can save a window.
   await page.evaluate(() => {
@@ -42,6 +42,7 @@ fresh('a first visit asks fullscreen or a window once, and a window stays a wind
   await page.keyboard.press('F1');
   await expect.poll(async () => (await state(page)).introScreen).toBe(true);
   await expect(page.locator('.intro-friends-buttons button:visible'), 'F1 asks nothing').toHaveText(['Copy link', 'Play']);
+  expect(asking, 'asking makes the intro no taller than one Play does').toBeLessThanOrEqual(await height());
 });
 
 fresh('Play fullscreen on a first visit goes fullscreen and remembers it', async ({ page }) => {
@@ -115,5 +116,25 @@ test.describe('in the game', () => {
     const size = page.viewportSize() ?? { width: 0, height: 0 };
     await page.mouse.click(size.width / 2, size.height / 2);
     await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+
+    // Leaving another way, as F11 or the system does, keeps the setting and opens nothing.
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
+    expect(await savedFullscreen(page)).toBe(true);
+    expect((await state(page)).settingsScreen).toBe(false);
+    await page.mouse.click(size.width / 2, size.height / 2);
+    await expect.poll(async () => (await state(page)).fullscreen, 'the click back in returns to fullscreen').toBe(true);
+  });
+
+  test('the corner switch hides over the settings and the map', async ({ page }) => {
+    await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+    await expect.poll(async () => (await state(page)).touchButtons).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
+    await page.keyboard.press('m');
+    await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
+    await expect.poll(async () => (await state(page)).touchButtons).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 
+import { mouseButtons } from '../src/sim/touch.ts';
 import { LOCK_ESC_GRACE_MS, PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
 
 // Only headless Firefox grants a pointer lock; its movement is wrong, so the crosshair's math has unit tests instead (#408).
@@ -34,8 +35,10 @@ const browserLetsGo = async (page: Page): Promise<void> => {
 };
 
 test('a click keeps the mouse in and draws the crosshair; a screen lets it go', async ({ page }) => {
+  await expect.poll(async () => (await state(page)).touchButtons, 'the fullscreen switch shows while the mouse is free').toEqual(['fullscreen']);
   await lockByClick(page);
   expect((await state(page)).crosshair).toBeDefined();
+  await expect.poll(async () => (await state(page)).touchButtons, 'and hides while it is kept in').toEqual([]);
 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
@@ -83,6 +86,16 @@ test('with fullscreen on, one click keeps the mouse in and goes fullscreen, and 
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+});
+
+test('a click on the fullscreen switch goes fullscreen without keeping the mouse in', async ({ page }) => {
+  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
+  const height = await page.evaluate(() => window.innerHeight);
+  const b = mouseButtons({ height, dpr: 1, fullscreen: false })[0];
+  expect(b, 'the switch is laid out').toBeDefined();
+  await page.mouse.click((b?.x ?? 0) + (b?.width ?? 0) / 2, (b?.y ?? 0) + (b?.height ?? 0) / 2);
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+  expect((await state(page)).pointerLocked).toBe(false);
 });
 
 test('the browser letting the mouse go opens the settings, as Esc does, and the Esc that came with it does not close them', async ({ page }) => {

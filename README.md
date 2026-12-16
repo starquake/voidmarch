@@ -47,7 +47,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Input | Action |
 |---|---|
 | W / A / S / D | Move up / left / down / right on the screen |
-| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair, and goes fullscreen; Esc lets go of both and opens the settings, and every screen lets the mouse go too. A first visit asks once: Play fullscreen or Play in a window. While the mouse is free, a Fullscreen switch shows in the top left |
+| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair, and goes fullscreen (with the Mouse setting off, any click in the game does); Esc lets go of both and opens the settings, and every screen lets the mouse go too. A first visit asks once: Play fullscreen or Play in a window. While the mouse is free, a Fullscreen switch shows in the top left |
 | Left button (hold) | Fire |
 | G | Draw a companion from the hangar (at the home planet) |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
@@ -62,8 +62,9 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 The settings screen holds the options: sound, music, controls (screen- or
 ship-relative, where W flies toward the mouse), rotation (free or 16
 directions), effects, a 60 fps frame rate cap and a lower render resolution
-(CSS pixels), the last two for slower graphics, and whether the mouse is kept
-in the window. Pick a row with the arrow keys
+(CSS pixels), the last two for slower graphics, whether the mouse is kept in
+the window, and whether the game plays fullscreen (Screen; not shown where the
+browser can't switch). Pick a row with the arrow keys
 and change it with Enter, Space, left or right, or click it. The ship holds
 still while it's open, and every choice is remembered in the browser. Sound starts after the first click or key press.
 The music follows the ship: one looping track in the home sector, one for each

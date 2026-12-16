@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { touchButtons } from '../src/sim/touch.ts';
-import { expect, fresh, registerPlayer, test } from './fixtures.ts';
+import { expect, fresh, keepMouseFree, registerPlayer, test } from './fixtures.ts';
 import { state, thrustSeen, ticksPass } from './hunt.ts';
 
 const online = async (page: Page): Promise<void> => {
@@ -40,6 +40,8 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
 
   // A small viewport, since two pages render WebGL in software at once in CI (#22).
   const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+  // Windowed, so the Enter below plays without going fullscreen.
+  await keepMouseFree(context);
   try {
     const token = await registerPlayer(context.request, `Ny${String(Date.now() % 100000)}`);
     await context.addInitScript((t) => {

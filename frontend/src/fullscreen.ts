@@ -45,4 +45,3 @@ export function switchFullscreen(on: boolean, doc: FullscreenDocument = document
     doc.webkitExitFullscreen?.();
   }
 }
-

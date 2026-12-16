@@ -19,7 +19,7 @@ export class IntroScreen {
   private readonly copy: HTMLButtonElement | null;
   private readonly share: HTMLButtonElement | null;
   private readonly play: HTMLButtonElement | null;
-  private readonly window: HTMLButtonElement | null;
+  private readonly windowButton: HTMLButtonElement | null;
   private readonly closed: (() => void)[] = [];
   private readonly picked: ((fullscreen: boolean) => void)[] = [];
   /** Whether Play asks fullscreen or a window, on a first visit. */
@@ -36,13 +36,13 @@ export class IntroScreen {
     this.copy = doc.querySelector<HTMLButtonElement>('#intro-copy');
     this.share = doc.querySelector<HTMLButtonElement>('#intro-share');
     this.play = doc.querySelector<HTMLButtonElement>('#intro-play');
-    this.window = doc.querySelector<HTMLButtonElement>('#intro-window');
+    this.windowButton = doc.querySelector<HTMLButtonElement>('#intro-window');
     // Play is the form's submit button, so Enter plays too.
     this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
       this.pick(true);
     });
-    this.window?.addEventListener('click', () => {
+    this.windowButton?.addEventListener('click', () => {
       this.pick(false);
     });
     this.copy?.addEventListener('click', () => {
@@ -163,9 +163,9 @@ export class IntroScreen {
       this.play.textContent = this.asking ? 'Play fullscreen' : 'Play';
       this.play.parentElement?.classList.toggle('ask-fullscreen', this.asking);
     }
-    if (this.window !== null) {
-      this.window.disabled = this.loading;
-      this.window.hidden = !this.asking;
+    if (this.windowButton !== null) {
+      this.windowButton.disabled = this.loading;
+      this.windowButton.hidden = !this.asking;
     }
   }
 

@@ -412,7 +412,7 @@ var MOUSE = {
     { keys: ["hold left"], text: "fire; the big space gun charges, and fires when you let go" },
     { keys: ["click"], text: "on the map: send your squadron to a sector" },
     { keys: ["click a slot"], text: "bottom left: pick another part you own" },
-    { keys: ["click the game"], text: "keep the mouse in and go fullscreen (see settings); Esc frees both" }
+    { keys: ["click the game"], text: "keep the mouse in and go fullscreen" }
   ],
   note: "W flies up the screen, or toward the mouse with ship-relative controls in the settings."
 };
@@ -501,7 +501,7 @@ var IntroScreen = class {
   copy;
   share;
   play;
-  window;
+  windowButton;
   closed = [];
   picked = [];
   /** Whether Play asks fullscreen or a window, on a first visit. */
@@ -517,12 +517,12 @@ var IntroScreen = class {
     this.copy = doc.querySelector("#intro-copy");
     this.share = doc.querySelector("#intro-share");
     this.play = doc.querySelector("#intro-play");
-    this.window = doc.querySelector("#intro-window");
+    this.windowButton = doc.querySelector("#intro-window");
     this.form?.addEventListener("submit", (event) => {
       event.preventDefault();
       this.pick(true);
     });
-    this.window?.addEventListener("click", () => {
+    this.windowButton?.addEventListener("click", () => {
       this.pick(false);
     });
     this.copy?.addEventListener("click", () => {
@@ -632,9 +632,9 @@ var IntroScreen = class {
       this.play.textContent = this.asking ? "Play fullscreen" : "Play";
       this.play.parentElement?.classList.toggle("ask-fullscreen", this.asking);
     }
-    if (this.window !== null) {
-      this.window.disabled = this.loading;
-      this.window.hidden = !this.asking;
+    if (this.windowButton !== null) {
+      this.windowButton.disabled = this.loading;
+      this.windowButton.hidden = !this.asking;
     }
   }
   /** Copies the link and says so for a moment; where the clipboard is out of reach, selects it to copy by hand. */
