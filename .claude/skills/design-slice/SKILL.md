@@ -105,10 +105,11 @@ maintainer's.
 
   Mirror the block in the Next-steps comment, so it can be answered from the
   thread.
-- **Ask in the ticket, never in chat** (#441). The answer block in the
-  Next-steps comment is the only place a question is asked: no question
-  tool, no question box and no question at the end of a chat message. Chat
-  may say that the ticket has a question waiting, with its link.
+- **Ask in the ticket, never in chat** (#441). On a ticket, the answer block
+  in the Next-steps comment is the only place a question is asked: no
+  question tool, no question box and no question at the end of a chat
+  message. Chat may say that the ticket has a question waiting, with its
+  link. CLAUDE.md lists the few questions that stay in chat.
 - **Answers in chat are allowed; leaving them there is not.** When the
   maintainer answers conversationally, write the answers into the BODY
   (*Decisions*, dated, with a verbatim quote wherever the wording carries
