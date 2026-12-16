@@ -58,6 +58,8 @@ export class ShipAudio {
   private fadeInNext = false;
   private musicLoaded = false;
   private shots = 0;
+  private effectsPlayed = 0;
+  private lastEffectVolume = 0;
   private lastZap: string | undefined;
   private readonly scene: Phaser.Scene;
   private readonly settings: AudioSettings;
@@ -65,7 +67,6 @@ export class ShipAudio {
   constructor(scene: Phaser.Scene, settings: AudioSettings) {
     this.scene = scene;
     this.settings = settings;
-    scene.sound.mute = settings.muted;
     scene.sound.pauseOnBlur = true;
     this.loadMusic();
   }
@@ -100,6 +101,16 @@ export class ShipAudio {
     return this.music?.isPlaying === true ? this.music.volume : 0;
   }
 
+  /** How many one-shot sounds have played, and the volume of the last, 0 before any. */
+  get effects(): { played: number; lastVolume: number } {
+    return { played: this.effectsPlayed, lastVolume: this.lastEffectVolume };
+  }
+
+  /** The engine loop's volume as set now, 0 with none. */
+  get engineLevel(): number {
+    return this.engine?.volume ?? 0;
+  }
+
   /** How many tracks are still fading out. */
   get fadingMusic(): number {
     return this.fading.size;
@@ -121,7 +132,7 @@ export class ShipAudio {
   update(ship: Ship, events: FrameEvents): void {
     if (this.engine !== undefined) {
       const mix = engineMix(Math.hypot(ship.vx, ship.vy), ENGINE_STATS[ship.loadout.engine].maxSpeed, ship.thrusting);
-      const volume = this.engineVolume.next(mix.volume);
+      const volume = this.engineVolume.next(mix.volume * this.soundLevel);
       if (volume !== undefined) {
         this.engine.setVolume(volume);
       }
@@ -203,17 +214,25 @@ export class ShipAudio {
     this.effect(PART_SWITCH_SOUND, { volume: UI_VOLUME });
   }
 
-  toggleMute(): void {
-    this.settings.muted = !this.settings.muted;
-    this.scene.sound.mute = this.settings.muted;
+  /** Sets the volume of the sound effects and the engine in percent, leaving the music alone; 0 plays none (#437). */
+  setSoundVolume(volume: number): void {
+    this.settings.sound = volume;
   }
 
-  toggleMusic(): void {
-    this.settings.music = !this.settings.music;
-    if (this.settings.music) {
+  /** Sets the music's volume in percent, leaving the sound effects alone; 0 stops it (#437). */
+  setMusicVolume(volume: number): void {
+    this.settings.music = volume;
+    // A track fading out would otherwise fade from the old level.
+    for (const music of this.fading) {
+      this.discard(music);
+    }
+    if (volume <= 0) {
+      this.stopMusic();
+    } else if (this.music === undefined) {
       this.playMusic();
     } else {
-      this.stopMusic();
+      this.scene.tweens.killTweensOf(this.music);
+      this.music.setVolume(this.musicLevel);
     }
   }
 
@@ -249,8 +268,18 @@ export class ShipAudio {
     loader.start();
   }
 
+  /** The music's own level, scaled by the Music setting. */
+  private get musicLevel(): number {
+    return (MUSIC_VOLUME * this.settings.music) / 100;
+  }
+
+  /** The sound effects' and the engine's level, from the Sound setting. */
+  private get soundLevel(): number {
+    return this.settings.sound / 100;
+  }
+
   private playMusic(): void {
-    if (!this.settings.music || this.music !== undefined) {
+    if (this.settings.music <= 0 || this.music !== undefined) {
       return;
     }
     // Browsers keep audio locked until the first click or key press.
@@ -271,19 +300,19 @@ export class ShipAudio {
       this.fading.delete(fading);
       this.music = fading;
       this.fadeInNext = false;
-      this.fadeTo(fading, MUSIC_VOLUME);
+      this.fadeTo(fading, this.musicLevel);
 
       return;
     }
     if (!this.scene.cache.audio.exists(key)) {
       return;
     }
-    const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : MUSIC_VOLUME, loop: true });
+    const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : this.musicLevel, loop: true });
     this.music = music;
     music.play();
     if (this.fadeInNext) {
       this.fadeInNext = false;
-      this.fadeTo(music, MUSIC_VOLUME);
+      this.fadeTo(music, this.musicLevel);
     }
   }
 
@@ -291,13 +320,17 @@ export class ShipAudio {
    * Plays a one-shot sound, unless the sound is paused (the window has no
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
+   * Its volume is scaled by the Sound setting, and at off it doesn't play.
    */
   private effect(key: string, config: Phaser.Types.Sound.SoundConfig): void {
     const sound = this.scene.sound;
-    if (sound instanceof Phaser.Sound.WebAudioSoundManager && sound.context.state !== 'running') {
+    if (this.settings.sound <= 0 || (sound instanceof Phaser.Sound.WebAudioSoundManager && sound.context.state !== 'running')) {
       return;
     }
-    sound.play(key, config);
+    const volume = (config.volume ?? 1) * this.soundLevel;
+    sound.play(key, { ...config, volume });
+    this.effectsPlayed++;
+    this.lastEffectVolume = volume;
   }
 
   private fadeOut(music: Sound): void {

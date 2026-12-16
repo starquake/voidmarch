@@ -24,8 +24,8 @@ import { LAYER_FPS, LAYER_FRAMES, keys, pickupFile, weaponTiming } from '../spri
 import type { LayerLayout } from '../layers.ts';
 import { drawLayer } from './starlayer.ts';
 import { moveCrosshair, rescalePoint, type InputSnapshot, type ScreenPoint } from '../sim/input.ts';
-import { changeOption, optionRows, type OptionId, type Options } from '../sim/options.ts';
-import { SettingsScreen } from '../settingsscreen.ts';
+import { changeOption, optionRows, stepOption, type OptionId, type Options } from '../sim/options.ts';
+import { SettingsScreen, type RowChange } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
@@ -200,8 +200,8 @@ export class SandboxScene extends Phaser.Scene {
   private ship!: ShipView;
   private net: NetPlay | undefined;
   private readonly victoryScreen = new VictoryScreen();
-  private readonly settingsScreen = new SettingsScreen((row) => {
-    this.setOption(row.id);
+  private readonly settingsScreen = new SettingsScreen((row, how) => {
+    this.setOption(row.id, how);
   });
   private readonly squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
@@ -381,14 +381,17 @@ export class SandboxScene extends Phaser.Scene {
       gpuMs: undefined,
       weaponFrame: 0,
       audio: {
-        muted: false,
-        music: false,
+        sound: 0,
+        music: 0,
         locked: true,
         backend: 'none',
         musicLoaded: false,
         musicPlace: 'home',
         playingMusic: null,
         musicVolume: 0,
+        engineVolume: 0,
+        effectsPlayed: 0,
+        lastEffectVolume: 0,
         fadingMusic: 0,
       },
       net: { status: 'offline', playerId: undefined, others: [], delayTicks: 0, targetDelayTicks: 0 },
@@ -1182,7 +1185,7 @@ export class SandboxScene extends Phaser.Scene {
   /** The settings screen's options, as they are now. */
   private options(): Options {
     return {
-      sound: !this.audioSettings.muted,
+      sound: this.audioSettings.sound,
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
@@ -1193,16 +1196,16 @@ export class SandboxScene extends Phaser.Scene {
     };
   }
 
-  /** Changes one option to its next value, applies it at once and remembers it (#145). */
-  private setOption(id: OptionId): void {
-    const next = changeOption(this.options(), id);
+  /** Changes one option to its next value, or an arrow's way, applies it at once and remembers it (#145). */
+  private setOption(id: OptionId, how: RowChange): void {
+    const next = how === 0 ? changeOption(this.options(), id) : stepOption(this.options(), id, how);
     switch (id) {
       case 'sound':
-        this.audio.toggleMute();
+        this.audio.setSoundVolume(next.sound);
         saveAudioSettings(this.audioSettings);
         break;
       case 'music':
-        this.audio.toggleMusic();
+        this.audio.setMusicVolume(next.music);
         saveAudioSettings(this.audioSettings);
         break;
       case 'controls':
@@ -1969,12 +1972,15 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);
-    this.debug.audio.muted = this.audioSettings.muted;
+    this.debug.audio.sound = this.audioSettings.sound;
     this.debug.audio.music = this.audioSettings.music;
     this.debug.audio.locked = this.sound.locked;
     this.debug.audio.musicPlace = this.audio.musicPlace;
     this.debug.audio.playingMusic = this.audio.playingMusic;
     this.debug.audio.musicVolume = this.audio.musicVolume;
+    this.debug.audio.engineVolume = this.audio.engineLevel;
+    this.debug.audio.effectsPlayed = this.audio.effects.played;
+    this.debug.audio.lastEffectVolume = this.audio.effects.lastVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
     this.debug.audio.backend = this.audio.backend;
     this.debug.audio.musicLoaded = this.audio.musicReady;

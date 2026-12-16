@@ -1,4 +1,5 @@
 import { CONTROL_MODES, type ControlMode } from './sim/input.ts';
+import { snapVolume } from './sim/options.ts';
 
 const CONTROL_MODE_KEY = 'voidmarch.controlMode';
 
@@ -35,26 +36,41 @@ export function saveControlMode(mode: ControlMode, store: Store | undefined = br
 
 const AUDIO_KEY = 'voidmarch.audio';
 
-/** Sound preferences: everything muted, and the music on or off. */
+/** Sound preferences (#437): the volume of the sound effects and of the music, each in percent, 0 for off. */
 export interface AudioSettings {
-  muted: boolean;
-  music: boolean;
+  sound: number;
+  music: number;
 }
 
-const DEFAULT_AUDIO: Readonly<AudioSettings> = { muted: false, music: true };
+const DEFAULT_AUDIO: Readonly<AudioSettings> = { sound: 100, music: 100 };
 
-/** The saved sound preferences, or sound and music on when none are saved. */
+/** A saved volume, from the old on/off switch as 100 or 0 when it's a boolean, or undefined when it's neither. */
+function savedVolume(volume: unknown, on: boolean | undefined): number | undefined {
+  if (typeof volume === 'number' && Number.isFinite(volume)) {
+    return snapVolume(volume);
+  }
+
+  return on === undefined ? undefined : on ? 100 : 0;
+}
+
+/**
+ * The saved sound preferences, or both at 100% when none are saved. An old
+ * save's on is 100% and its off is off; its sound off silenced the music
+ * too, so that loads the music as off.
+ */
 export function loadAudioSettings(store: Store | undefined = browserStorage()): AudioSettings {
   try {
     const parsed: unknown = JSON.parse(store?.getItem(AUDIO_KEY) ?? 'null');
     if (typeof parsed !== 'object' || parsed === null) {
       return { ...DEFAULT_AUDIO };
     }
-    const saved = parsed as Partial<Record<keyof AudioSettings, unknown>>;
+    const saved = parsed as Partial<Record<'sound' | 'muted' | 'music', unknown>>;
+    const muted = typeof saved.muted === 'boolean' ? saved.muted : undefined;
+    const music = typeof saved.music === 'boolean' ? saved.music : undefined;
 
     return {
-      muted: typeof saved.muted === 'boolean' ? saved.muted : DEFAULT_AUDIO.muted,
-      music: typeof saved.music === 'boolean' ? saved.music : DEFAULT_AUDIO.music,
+      sound: savedVolume(saved.sound, muted === undefined ? undefined : !muted) ?? DEFAULT_AUDIO.sound,
+      music: savedVolume(saved.music, muted === true ? false : music) ?? DEFAULT_AUDIO.music,
     };
   } catch {
     return { ...DEFAULT_AUDIO };

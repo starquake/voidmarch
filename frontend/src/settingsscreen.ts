@@ -1,17 +1,23 @@
 import { moveSelection, type OptionRow } from './sim/options.ts';
 
 /**
+ * How a row was changed: 0 for a click, Enter or Space, -1 for the left
+ * arrow and 1 for the right one, which step a volume down and up (#437).
+ */
+export type RowChange = -1 | 0 | 1;
+
+/**
  * The settings screen (#145): F2 opens it over the running game (#408), and each
  * row changes an option, by a click or by the arrow keys and Enter.
  */
 export class SettingsScreen {
   private readonly form: HTMLFormElement | null;
   private readonly list: HTMLElement | null;
-  private readonly change: (row: OptionRow) => void;
+  private readonly change: (row: OptionRow, how: RowChange) => void;
   private rows: readonly OptionRow[] = [];
   private selected = 0;
 
-  constructor(change: (row: OptionRow) => void, doc: Document = document) {
+  constructor(change: (row: OptionRow, how: RowChange) => void, doc: Document = document) {
     this.change = change;
     this.form = doc.querySelector<HTMLFormElement>('#settings-form');
     this.list = doc.querySelector<HTMLElement>('#settings-rows');
@@ -28,7 +34,7 @@ export class SettingsScreen {
       const row = this.rows[index];
       if (row !== undefined) {
         this.selected = index;
-        this.change(row);
+        this.change(row, 0);
       }
     });
   }
@@ -79,7 +85,7 @@ export class SettingsScreen {
     }
   }
 
-  /** Handles a key while open: the arrows pick a row, and Enter, Space, left and right change it. Returns whether the key was the screen's. */
+  /** Handles a key while open: up and down pick a row, Enter and Space change it, and left and right change it that way. Returns whether the key was the screen's. */
   key(event: KeyboardEvent): boolean {
     switch (event.code) {
       case 'ArrowUp':
@@ -96,7 +102,7 @@ export class SettingsScreen {
         event.preventDefault();
         const row = this.rows[this.selected];
         if (row !== undefined) {
-          this.change(row);
+          this.change(row, event.code === 'ArrowLeft' ? -1 : event.code === 'ArrowRight' ? 1 : 0);
         }
 
         return true;

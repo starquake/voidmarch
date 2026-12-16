@@ -27,6 +27,9 @@ export {
 export const VIEW_WIDTH = 640;
 export const VIEW_HEIGHT = 360;
 
+/** How far one click or arrow moves the Sound and Music volumes, in percent (#437). */
+export const VOLUME_STEP = 10;
+
 /** 0 is free rotation; 16 snaps to 16 directions (see docs/design.md, "Controls & feel"). */
 export const ROTATION_SNAP_STEPS = 16;
 
