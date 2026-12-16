@@ -50,9 +50,6 @@ export function coveredOnScreen(page: Page): Promise<string[]> {
   });
 }
 
-/** The options for a wait of at most timeout ms, or of the default with none. */
-const waitFor = (timeout: number | undefined): { timeout?: number } => (timeout === undefined ? {} : { timeout });
-
 /** Where something covers the announcement, the elements it is over, each as its tag and id, and its text. */
 interface Overlap {
   covered: string[];
@@ -70,7 +67,7 @@ interface Overlap {
  * announcement and looks in the frame it shows: one shows for a few seconds,
  * and on a busy runner a few round trips to the page can outlast it.
  */
-export async function announcementCovered(page: Page, timeout?: number): Promise<Overlap> {
+export async function announcementCovered(page: Page): Promise<Overlap> {
   const found = await page.waitForFunction(() => {
     const doc = document;
     const banner = doc.querySelector<HTMLElement>('#announcement');
@@ -113,7 +110,7 @@ export async function announcementCovered(page: Page, timeout?: number): Promise
     }
 
     return { covered, over: [...over], text: banner.textContent };
-  }, undefined, waitFor(timeout));
+  });
 
   return (await found.jsonValue()) as Overlap;
 }
@@ -126,7 +123,7 @@ export async function announcementCovered(page: Page, timeout?: number): Promise
  * click stops at the window, so it changes nothing. Like announcementCovered,
  * it waits for an announcement and looks in the frame it shows.
  */
-export async function clickThroughAnnouncement(page: Page, timeout?: number): Promise<{ under: string; reached: string }> {
+export async function clickThroughAnnouncement(page: Page): Promise<{ under: string; reached: string }> {
   const found = await page.waitForFunction(() => {
     const doc = document;
     const banner = doc.querySelector<HTMLElement>('#announcement');
@@ -168,7 +165,7 @@ export async function clickThroughAnnouncement(page: Page, timeout?: number): Pr
     }
 
     return { x, y, under: name(under) };
-  }, undefined, waitFor(timeout));
+  });
   const at = (await found.jsonValue()) as { x: number; y: number; under: string };
   await page.mouse.click(at.x, at.y);
   const reached = await page.evaluate(() => {
