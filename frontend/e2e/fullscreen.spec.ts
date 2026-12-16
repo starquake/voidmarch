@@ -89,12 +89,12 @@ test.describe('in the game', () => {
     };
     const shots = (await state(page)).shotsFired;
 
-    // Held long enough that a press on the game would fire.
+    // Held 24 ticks, 0.4 s of game time: long enough that a press on the game would fire.
     const on = await corner();
     await page.mouse.move(on.x, on.y);
     await page.mouse.down();
     await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
-    await page.waitForTimeout(400);
+    await ticksPass(page, 24);
     expect((await state(page)).shotsFired, 'holding the switch fires nothing').toBe(shots);
     await page.mouse.up();
     expect(await savedFullscreen(page)).toBe(true);

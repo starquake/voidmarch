@@ -117,6 +117,7 @@ test('the browser letting the mouse go opens the settings, as Esc does, and the 
   await ticksPass(page, 2);
   expect((await state(page)).settingsScreen, 'the Esc that came with it is ignored').toBe(true);
 
+  // A fixed wait: the grace is measured in real time, not in sim ticks.
   await page.waitForTimeout(LOCK_ESC_GRACE_MS + 100);
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
@@ -124,13 +125,14 @@ test('the browser letting the mouse go opens the settings, as Esc does, and the 
 
 test('the part list keeps the mouse in, and letting go closes it instead of opening the settings', async ({ page }) => {
   await lockByClick(page);
+  const opened = Date.now();
   await page.keyboard.press('1');
   const drop = page.locator('#hud-gauge .hud-drop');
   await expect(drop).toBeVisible();
   expect((await state(page)).pointerLocked).toBe(true);
 
   await browserLetsGo(page);
-  // Sooner than the list would close by itself.
-  await expect(drop).toBeHidden({ timeout: PART_LIST_IDLE_MS / 2 });
+  await expect(drop).toBeHidden();
+  expect(Date.now() - opened, 'closed by letting go, sooner than the list closes by itself').toBeLessThan(PART_LIST_IDLE_MS);
   expect((await state(page)).settingsScreen).toBe(false);
 });
