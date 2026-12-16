@@ -374,6 +374,14 @@ answer given in chat is written back into the issue body before acting on it.
   (`mockup` skill): a real screenshot of the running game (Playwright, or the
   built-in browser pane on `make server`), a sketch only for UI that doesn't
   exist yet. Mockups are committed under `docs/mockups/`.
+- **A ticket gets a test plan where a hand check makes sense** (@starquake,
+  2026-12-16, #435). That is a `## Test plan` section after `## Plan` in the
+  ticket body, with one box per check: what to do, then what should happen.
+  @starquake ticks the boxes before approving. It covers only what a person
+  can check and the specs can't: real browsers and devices, input, and how
+  something looks or sounds. Balance and feel are play-test questions, so
+  they get none. The PR body links to it. A user-facing PR without one says
+  why in one line.
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot

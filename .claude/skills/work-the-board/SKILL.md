@@ -330,9 +330,10 @@ it):
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
   a user-facing one, or one that touches `.github/` or `deployments/`, waits for your
   approval.*
-- `Your review`: *Next: approve the PR (it is user-facing, or touches
-  `.github/` or `deployments/`), or
-  answer its open review comments; a pass merges it.*
+- `Your review`: *Next: check it by hand with the ticket's test plan (link
+  it), if it has one, then approve the PR (it is user-facing, or touches
+  `.github/` or `deployments/`), or answer its open review comments; a pass
+  merges it.*
 - `Backlog`: blocked (name the blocker), a record (no action), or waiting for a
   go (say what the go is).
 

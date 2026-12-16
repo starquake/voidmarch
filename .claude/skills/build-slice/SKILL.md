@@ -133,9 +133,11 @@ sensitive PR, or an open question).
    for @starquake's approval even when none of its user-facing paths
    changed. Never write `no` to get past those paths:
    the script counts them whatever the line says.
-2. **`## Where to look`**: the two or three judgement calls the maintainer
+2. **A `Test plan:` line** linking to the ticket's `## Test plan`
+   (*Finish*), or saying in a few words why there is none (#435).
+3. **`## Where to look`**: the two or three judgement calls the maintainer
    might disagree with, each naming its file. None? Say so in one line.
-3. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+4. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -263,11 +265,23 @@ of the review.
   starquake-recompiled#76 closed its #1 with four sub-issues still open
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
+- **Write the ticket's test plan** where a hand check makes sense (#435).
+  It is a `## Test plan` section after `## Plan` in the ticket body:
+  - It starts with where to test: https://voidmarch-test.bananajuice.net,
+    while the PR carries `deploy:test`.
+  - Then one box per check: what to do, then what should happen.
+  - It holds only checks a person can do and the specs can't: real browsers
+    and devices (a mouse lock, fullscreen, touch, a scaled display), input,
+    and how something looks or sounds. Balance and feel are play-test
+    questions, not boxes.
+  - Keep it current when a review changes what to check. A failed check
+    comes back as a comment on the PR.
 - **Then `merge-pr`, Step 1, says who is next.** A PR that is not
   sensitive and has no thread open: merge it now (`merge-pr`). A
   sensitive one, or one with a judgement call waiting: move the card to
   **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
   the PR's sub-issue with it if it has one, and post a Next-steps comment:
-  *Next: approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
+  *Next: check it by hand with the ticket's test plan, if it has one, then
+  approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
   review comments.* List any task still open after the merge in that comment,
   with whose it is.
