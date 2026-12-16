@@ -7,8 +7,8 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
 });
 
-test('Esc opens the settings, the ship holds still, and changes apply and are remembered', async ({ page }) => {
-  await page.keyboard.press('Escape');
+test('F2 opens the settings, the ship holds still, and changes apply and are remembered', async ({ page }) => {
+  await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   // The specs' pages fly ship-relative (fixtures.ts).
   await expect(page.locator('#settings-rows .settings-row')).toHaveText([
@@ -19,9 +19,8 @@ test('Esc opens the settings, the ship holds still, and changes apply and are re
     'Effectson',
     'Frame ratethe display\'s own',
     'Resolutionfull',
-    // The specs keep the mouse free and the page windowed (fixtures.ts).
+    // The specs keep the mouse free (fixtures.ts).
     'Mousefree',
-    'Screenwindowed',
   ]);
 
   await page.keyboard.down('w');
@@ -91,9 +90,19 @@ test('the Mouse row changes and is remembered', async ({ page }) => {
   await changeOption(page, 'Mouse');
   await page.reload();
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   await expect(mouseRow).toHaveText('Mousekept in the window');
   await mouseRow.click();
   await expect(mouseRow).toHaveText('Mousefree');
+});
+
+test('F2 opens and closes the settings, and Esc with nothing open opens nothing (#408)', async ({ page }) => {
+  await page.keyboard.press('Escape');
+  await ticksPass(page, 2);
+  expect((await state(page)).settingsScreen).toBe(false);
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
 });

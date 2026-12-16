@@ -1,4 +1,3 @@
-import { fullscreenState } from './fullscreen.ts';
 import { introContent, shareLink, type ControlColumn, type Line } from './sim/intro.ts';
 
 /** How long Copy link says "Copied". */
@@ -9,8 +8,7 @@ const COPIED_MS = 2000;
  * sectors and what else is good to know, and the game's link to share. It
  * shows on the first visit, while the game loads (#227), and again from F1 or
  * the Help button, over the running game. The screens behind it hide until it
- * closes. On the first visit it asks once whether to play fullscreen or in a
- * window (#408).
+ * closes.
  */
 export class IntroScreen {
   private readonly doc: Document;
@@ -19,11 +17,7 @@ export class IntroScreen {
   private readonly copy: HTMLButtonElement | null;
   private readonly share: HTMLButtonElement | null;
   private readonly play: HTMLButtonElement | null;
-  private readonly windowButton: HTMLButtonElement | null;
   private readonly closed: (() => void)[] = [];
-  private readonly picked: ((fullscreen: boolean) => void)[] = [];
-  /** Whether Play asks fullscreen or a window, on a first visit. */
-  private asking = false;
   private copiedTimer: number | undefined;
   private touch = false;
   /** While the game loads behind it, Play waits and the screen stays (#227, decision 5). */
@@ -36,14 +30,10 @@ export class IntroScreen {
     this.copy = doc.querySelector<HTMLButtonElement>('#intro-copy');
     this.share = doc.querySelector<HTMLButtonElement>('#intro-share');
     this.play = doc.querySelector<HTMLButtonElement>('#intro-play');
-    this.windowButton = doc.querySelector<HTMLButtonElement>('#intro-window');
     // Play is the form's submit button, so Enter plays too.
     this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
-      this.pick(true);
-    });
-    this.windowButton?.addEventListener('click', () => {
-      this.pick(false);
+      this.hide();
     });
     this.copy?.addEventListener('click', () => {
       this.copyLink();
@@ -63,26 +53,16 @@ export class IntroScreen {
   }
 
   /**
-   * listener gets the first visit's pick, fullscreen or a window, while the
-   * click or key that made it is still being handled, so it may switch.
-   */
-  onPick(listener: (fullscreen: boolean) => void): void {
-    this.picked.push(listener);
-  }
-
-  /**
    * Opens the screen with the controls of the device, keeping the screens
    * behind it hidden and from taking focus or clicks. While loading, Play
-   * waits until ready. With ask, Play asks fullscreen or a window, where the
-   * browser can switch.
+   * waits until ready.
    */
-  show(touch: boolean, loading = false, ask = false): void {
+  show(touch: boolean, loading = false): void {
     if (this.form === null) {
       return;
     }
     this.touch = touch;
     this.loading = loading;
-    this.asking = ask && fullscreenState(this.doc) !== undefined;
     this.fill();
     for (const other of this.doc.querySelectorAll<HTMLElement>('.name-screen')) {
       other.inert = other !== this.form;
@@ -117,17 +97,6 @@ export class IntroScreen {
     }
   }
 
-  /** Closes the screen; on a first visit, the click told fullscreen or a window first. */
-  private pick(fullscreen: boolean): void {
-    if (this.asking && !this.loading) {
-      this.asking = false;
-      for (const listener of this.picked) {
-        listener(fullscreen);
-      }
-    }
-    this.hide();
-  }
-
   /** Enter plays, once it can; on touch there's no keyboard to press it. */
   private focusPlay(): void {
     if (!this.touch && !this.loading) {
@@ -160,12 +129,6 @@ export class IntroScreen {
     this.text('#intro-hint', introContent(this.touch, this.loading).hint);
     if (this.play !== null) {
       this.play.disabled = this.loading;
-      this.play.textContent = this.asking ? 'Play fullscreen' : 'Play';
-      this.play.parentElement?.classList.toggle('ask-fullscreen', this.asking);
-    }
-    if (this.windowButton !== null) {
-      this.windowButton.disabled = this.loading;
-      this.windowButton.hidden = !this.asking;
     }
   }
 

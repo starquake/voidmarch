@@ -253,7 +253,7 @@ test('in a small window the HUD keeps off every screen, and a screen closes an o
   await expect(drop, 'the drop-up closed as the screen opened').toHaveCount(0);
 
   for (const [key, open] of [
-    ['Escape', 'settingsScreen'],
+    ['F2', 'settingsScreen'],
     ['F1', 'introScreen'],
   ] as const) {
     await page.keyboard.press(key);

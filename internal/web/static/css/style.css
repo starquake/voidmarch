@@ -555,22 +555,8 @@ body {
   border-color: #fff08a;
 }
 
-/* On a first visit Play asks: fullscreen or a window (#408). Both take the other buttons' size, and the link box narrows, so the intro is no taller than with one Play. */
-.name-screen .intro-friends-buttons.ask-fullscreen input {
-  width: 8rem;
-}
-
-.name-screen .intro-friends-buttons.ask-fullscreen .intro-play {
-  padding: 0.3rem 0.8rem;
-  font: inherit;
-  font-size: 14px;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
 /* Play waits while the game loads behind the intro (#227). */
-.name-screen .intro-friends-buttons .intro-play:disabled,
-.name-screen .intro-friends-buttons #intro-window:disabled {
+.name-screen .intro-friends-buttons .intro-play:disabled {
   color: #6d6488;
   border-color: #3a2f55;
   cursor: default;

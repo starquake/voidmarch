@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 322685,
+  "/static/js/main.js": 320570,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -282,7 +282,7 @@ var FrontDoor = class {
   enter(showIntro, touch) {
     this.entered = true;
     if (showIntro) {
-      this.intro.show(touch, !this.started, true);
+      this.intro.show(touch, !this.started);
     }
     this.draw();
   }
@@ -299,14 +299,6 @@ var FrontDoor = class {
     }
   }
 };
-
-// src/fullscreen.ts
-function fullscreenState(doc = document) {
-  if (doc.fullscreenEnabled !== true && doc.webkitFullscreenEnabled !== true) {
-    return void 0;
-  }
-  return (doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null) !== null;
-}
 
 // src/sim/rules.gen.ts
 var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
@@ -400,7 +392,7 @@ var KEYBOARD = {
     { keys: ["H", "J"], text: "when down: respawn home, or by a squadmate" },
     { keys: ["C"], text: "when down: switch squadrons" },
     { keys: ["O"], text: "the season's victory screen" },
-    { keys: ["Esc"], text: "settings, or close a screen" },
+    { keys: ["F2"], text: "settings" },
     { keys: ["F1"], text: "this screen" }
   ]
 };
@@ -412,7 +404,7 @@ var MOUSE = {
     { keys: ["hold left"], text: "fire; the big space gun charges, and fires when you let go" },
     { keys: ["click"], text: "on the map: send your squadron to a sector" },
     { keys: ["click a slot"], text: "bottom left: pick another part you own" },
-    { keys: ["click the game"], text: "keep the mouse in and go fullscreen" }
+    { keys: ["click the game"], text: "keep the mouse in; Esc lets it go" }
   ],
   note: "W flies up the screen, or toward the mouse with ship-relative controls in the settings."
 };
@@ -501,11 +493,7 @@ var IntroScreen = class {
   copy;
   share;
   play;
-  windowButton;
   closed = [];
-  picked = [];
-  /** Whether Play asks fullscreen or a window, on a first visit. */
-  asking = false;
   copiedTimer;
   touch = false;
   /** While the game loads behind it, Play waits and the screen stays (#227, decision 5). */
@@ -517,13 +505,9 @@ var IntroScreen = class {
     this.copy = doc.querySelector("#intro-copy");
     this.share = doc.querySelector("#intro-share");
     this.play = doc.querySelector("#intro-play");
-    this.windowButton = doc.querySelector("#intro-window");
     this.form?.addEventListener("submit", (event) => {
       event.preventDefault();
-      this.pick(true);
-    });
-    this.windowButton?.addEventListener("click", () => {
-      this.pick(false);
+      this.hide();
     });
     this.copy?.addEventListener("click", () => {
       this.copyLink();
@@ -540,25 +524,16 @@ var IntroScreen = class {
     this.closed.push(listener);
   }
   /**
-   * listener gets the first visit's pick, fullscreen or a window, while the
-   * click or key that made it is still being handled, so it may switch.
-   */
-  onPick(listener) {
-    this.picked.push(listener);
-  }
-  /**
    * Opens the screen with the controls of the device, keeping the screens
    * behind it hidden and from taking focus or clicks. While loading, Play
-   * waits until ready. With ask, Play asks fullscreen or a window, where the
-   * browser can switch.
+   * waits until ready.
    */
-  show(touch, loading = false, ask = false) {
+  show(touch, loading = false) {
     if (this.form === null) {
       return;
     }
     this.touch = touch;
     this.loading = loading;
-    this.asking = ask && fullscreenState(this.doc) !== void 0;
     this.fill();
     for (const other of this.doc.querySelectorAll(".name-screen")) {
       other.inert = other !== this.form;
@@ -590,16 +565,6 @@ var IntroScreen = class {
       listener();
     }
   }
-  /** Closes the screen; on a first visit, the click told fullscreen or a window first. */
-  pick(fullscreen) {
-    if (this.asking && !this.loading) {
-      this.asking = false;
-      for (const listener of this.picked) {
-        listener(fullscreen);
-      }
-    }
-    this.hide();
-  }
   /** Enter plays, once it can; on touch there's no keyboard to press it. */
   focusPlay() {
     if (!this.touch && !this.loading) {
@@ -629,12 +594,6 @@ var IntroScreen = class {
     this.text("#intro-hint", introContent(this.touch, this.loading).hint);
     if (this.play !== null) {
       this.play.disabled = this.loading;
-      this.play.textContent = this.asking ? "Play fullscreen" : "Play";
-      this.play.parentElement?.classList.toggle("ask-fullscreen", this.asking);
-    }
-    if (this.windowButton !== null) {
-      this.windowButton.disabled = this.loading;
-      this.windowButton.hidden = !this.asking;
     }
   }
   /** Copies the link and says so for a moment; where the clipboard is out of reach, selects it to copy by hand. */

@@ -19,8 +19,7 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
   await expect(page.locator('#intro-controls')).toContainText('Keyboard');
   expect((await state(page)).introScreen).toBe(true);
 
-  // In a window: fullscreen resizes Firefox's page (fullscreen.spec.ts has the other pick).
-  await page.getByRole('button', { name: 'Play in a window' }).click();
+  await page.locator('#intro-play').click();
   await expect(intro).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('voidmarch.introSeen'))).toBe('1');
 
@@ -53,11 +52,9 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
     expect((await state(newcomer)).introScreen).toBe(true);
     await expect(newcomer.locator('#squadron-form'), 'one screen at a time (#227)').toBeHidden();
 
-    // Enter plays, and doesn't join the squadron behind the screen; in a window, so the small page stays small.
-    await newcomer.getByRole('button', { name: 'Play in a window' }).focus();
+    // Enter plays, and doesn't join the squadron behind the screen.
     await newcomer.keyboard.press('Enter');
     await expect.poll(async () => (await state(newcomer)).introScreen).toBe(false);
-    expect((await state(newcomer)).fullscreen).toBe(false);
     await expect(newcomer.locator('#squadron-form')).toBeVisible();
     expect((await state(newcomer)).squadron).toBe('');
     // The join screen has the focus back: Enter joins the picked squadron.
@@ -96,7 +93,7 @@ test('F1 opens and closes the intro, Esc closes it, and the ship holds still und
 test('F1 over the settings screen shows the intro in its place', async ({ page }) => {
   await page.goto('/');
   await online(page);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   await page.keyboard.press('F1');
   await expect.poll(async () => (await state(page)).introScreen).toBe(true);

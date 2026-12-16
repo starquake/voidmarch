@@ -123,7 +123,7 @@ export class FrontDoor {
   enter(showIntro: boolean, touch: boolean): void {
     this.entered = true;
     if (showIntro) {
-      this.intro.show(touch, !this.started, true);
+      this.intro.show(touch, !this.started);
     }
     this.draw();
   }

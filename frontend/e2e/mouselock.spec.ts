@@ -4,14 +4,13 @@ import { expect, test } from './fixtures.ts';
 import { state, ticksPass } from './hunt.ts';
 
 import { mouseButtons } from '../src/sim/touch.ts';
-import { LOCK_ESC_GRACE_MS, PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
+import { PART_LIST_IDLE_MS } from '../src/sim/tuning.ts';
 
 // Only headless Firefox grants a pointer lock; its movement is wrong, so the crosshair's math has unit tests instead (#408).
 test.beforeEach(async ({ page, browserName }) => {
   test.skip(browserName !== 'firefox', 'headless Chromium never grants a pointer lock');
   await page.addInitScript(() => {
-    // Windowed: a scripted Esc would leave fullscreen instead (fullscreen.spec.ts has fullscreen).
-    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true, fullscreen: false }));
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true }));
   });
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -34,17 +33,26 @@ const browserLetsGo = async (page: Page): Promise<void> => {
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
 };
 
+/** Clicks the fullscreen switch in the top left, where the page's own height puts it. */
+const clickSwitch = async (page: Page): Promise<void> => {
+  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
+  const height = await page.evaluate(() => window.innerHeight);
+  const b = mouseButtons({ height, dpr: 1, fullscreen: (await state(page)).fullscreen })[0];
+  expect(b, 'the switch is laid out').toBeDefined();
+  await page.mouse.click((b?.x ?? 0) + (b?.width ?? 0) / 2, (b?.y ?? 0) + (b?.height ?? 0) / 2);
+};
+
 test('a click keeps the mouse in and draws the crosshair; a screen lets it go', async ({ page }) => {
   await expect.poll(async () => (await state(page)).touchButtons, 'the fullscreen switch shows while the mouse is free').toEqual(['fullscreen']);
   await lockByClick(page);
   expect((await state(page)).crosshair).toBeDefined();
+  expect((await state(page)).fullscreen, 'a click in the game never goes fullscreen').toBe(false);
   await expect.poll(async () => (await state(page)).touchButtons, 'and hides while it is kept in').toEqual([]);
 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
   expect((await state(page)).crosshair).toBeUndefined();
-  expect((await state(page)).settingsScreen, 'a screen taking the mouse is not Esc').toBe(false);
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
 
@@ -62,45 +70,61 @@ test('a click keeps the mouse in and draws the crosshair; a screen lets it go', 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
-  expect((await state(page)).settingsScreen).toBe(false);
   await lockByClick(page);
 });
 
-test('with fullscreen on, one click keeps the mouse in and goes fullscreen, and one Esc ends both and opens the settings', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true, fullscreen: true }));
-  });
-  await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  const before = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-
+test('the crosshair stays at its place on the screen when the window resizes', async ({ page }) => {
+  const before = page.viewportSize() ?? { width: 0, height: 0 };
   await lockByClick(page);
+  const at = (await state(page)).crosshair ?? { x: 0, y: 0 };
+  const after = { width: Math.round(before.width * 1.25), height: Math.round(before.height * 1.25) };
+  await page.setViewportSize(after);
+  await expect.poll(async () => (await state(page)).crosshair?.x ?? 0).toBeCloseTo((at.x * after.width) / before.width, 0);
+  expect((await state(page)).crosshair?.y ?? 0).toBeCloseTo((at.y * after.height) / before.height, 0);
+});
+
+test('after the switch, a click keeps the mouse in and the page stays fullscreen; one Esc ends both and opens nothing', async ({ page }) => {
+  await clickSwitch(page);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
-  expect((await state(page)).pointerLocked, 'going fullscreen keeps the mouse in').toBe(true);
-  // The page grows; the crosshair stays where the click was on the screen.
-  const after = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-  await expect.poll(async () => (await state(page)).crosshair?.x ?? 0).toBeCloseTo(((before.width / 2 + 100) * after.width) / before.width, 0);
-  expect((await state(page)).crosshair?.y ?? 0).toBeCloseTo((before.height / 2) * (after.height / before.height), 0);
+  await lockByClick(page);
+  expect((await state(page)).fullscreen, 'keeping the mouse in stays fullscreen').toBe(true);
 
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
+  await ticksPass(page, 2);
+  expect((await state(page)).settingsScreen, 'Esc opens no screen').toBe(false);
+  await expect.poll(async () => (await state(page)).touchButtons, 'the switch shows, to go back').toEqual(['fullscreen']);
+
+  await lockByClick(page);
+  // Fullscreen comes a moment after it is asked for, so wait in real time.
+  await page.waitForTimeout(300);
+  expect((await state(page)).fullscreen, 'the click back in stays windowed').toBe(false);
+});
+
+test('F2 lets the mouse go for the settings, and the page stays fullscreen', async ({ page }) => {
+  await clickSwitch(page);
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+  await lockByClick(page);
+
+  await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
+  expect((await state(page)).fullscreen).toBe(true);
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  expect((await state(page)).fullscreen).toBe(true);
 });
 
 test('a click on the fullscreen switch goes fullscreen without keeping the mouse in', async ({ page }) => {
-  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
-  const height = await page.evaluate(() => window.innerHeight);
-  const b = mouseButtons({ height, dpr: 1, fullscreen: false })[0];
-  expect(b, 'the switch is laid out').toBeDefined();
-  await page.mouse.click((b?.x ?? 0) + (b?.width ?? 0) / 2, (b?.y ?? 0) + (b?.height ?? 0) / 2);
+  await clickSwitch(page);
   await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
   // A lock is granted a moment after it is asked for.
   await page.waitForTimeout(300);
   expect((await state(page)).pointerLocked).toBe(false);
 });
 
-test('the browser letting the mouse go opens the settings, as Esc does, and the Esc that came with it does not close them', async ({ page }) => {
+test('the browser letting the mouse go opens nothing, with or without the Esc that came with it', async ({ page }) => {
   await lockByClick(page);
   // Some browsers also hand the page the Esc that let the mouse go; send it just after, as they would.
   await page.evaluate(() => {
@@ -113,17 +137,17 @@ test('the browser letting the mouse go opens the settings, as Esc does, and the 
     );
   });
   await browserLetsGo(page);
-  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   await ticksPass(page, 2);
-  expect((await state(page)).settingsScreen, 'the Esc that came with it is ignored').toBe(true);
+  expect((await state(page)).settingsScreen).toBe(false);
+  expect((await state(page)).crosshair).toBeUndefined();
 
-  // A fixed wait: the grace is measured in real time, not in sim ticks.
-  await page.waitForTimeout(LOCK_ESC_GRACE_MS + 100);
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  await lockByClick(page);
+  await browserLetsGo(page);
+  await ticksPass(page, 2);
+  expect((await state(page)).settingsScreen).toBe(false);
 });
 
-test('the part list keeps the mouse in, and letting go closes it instead of opening the settings', async ({ page }) => {
+test('the part list keeps the mouse in, and letting go closes it', async ({ page }) => {
   await lockByClick(page);
   const opened = Date.now();
   await page.keyboard.press('1');

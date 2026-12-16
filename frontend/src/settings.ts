@@ -72,19 +72,14 @@ export function saveAudioSettings(settings: AudioSettings, store: Store | undefi
 
 const DISPLAY_KEY = 'voidmarch.display';
 
-/**
- * Display preferences (#143): the frame rate capped at 60, rendering at CSS
- * pixels instead of device pixels, the mouse kept in the window, and the
- * game fullscreen (#408).
- */
+/** Display preferences (#143): the frame rate capped at 60, rendering at CSS pixels instead of device pixels, and the mouse kept in the window (#408). */
 export interface DisplaySettings {
   fpsCap: boolean;
   cssPixels: boolean;
   pointerLock: boolean;
-  fullscreen: boolean;
 }
 
-const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, cssPixels: false, pointerLock: true, fullscreen: true };
+const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, cssPixels: false, pointerLock: true };
 
 /** The saved display preferences, or the display's own rate at full resolution when none are saved. */
 export function loadDisplaySettings(store: Store | undefined = browserStorage()): DisplaySettings {
@@ -99,7 +94,6 @@ export function loadDisplaySettings(store: Store | undefined = browserStorage())
       fpsCap: typeof saved.fpsCap === 'boolean' ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
       cssPixels: typeof saved.cssPixels === 'boolean' ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
       pointerLock: typeof saved.pointerLock === 'boolean' ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
-      fullscreen: typeof saved.fullscreen === 'boolean' ? saved.fullscreen : DEFAULT_DISPLAY.fullscreen,
     };
   } catch {
     return { ...DEFAULT_DISPLAY };

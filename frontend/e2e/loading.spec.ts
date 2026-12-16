@@ -163,7 +163,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   await online(page);
   await expect(intro, 'the intro stays until Play').toBeVisible();
 
-  await page.getByRole('button', { name: 'Play in a window' }).click();
+  await play.click();
   await expect(intro).toBeHidden();
 });
 

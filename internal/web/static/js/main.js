@@ -394,7 +394,6 @@ var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
 var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
-var LOCK_ESC_GRACE_MS = 300;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1463,7 +1462,7 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true, fullscreen: true };
+var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1474,8 +1473,7 @@ function loadDisplaySettings(store = browserStorage()) {
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
       cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
-      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
-      fullscreen: typeof saved.fullscreen === "boolean" ? saved.fullscreen : DEFAULT_DISPLAY.fullscreen
+      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -1568,9 +1566,9 @@ function saveBloomBroken(store = browserStorage()) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock", "fullscreen"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
-function optionRows(options, canFullscreen) {
+function optionRows(options) {
   const values = {
     sound: ["Sound", onOff(options.sound)],
     music: ["Music", onOff(options.music)],
@@ -1579,10 +1577,9 @@ function optionRows(options, canFullscreen) {
     effects: ["Effects", onOff(options.effects)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
     lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
-    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"],
-    fullscreen: ["Screen", options.fullscreen ? "fullscreen" : "windowed"]
+    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
-  return OPTION_IDS.filter((id) => canFullscreen || id !== "fullscreen").map((id) => ({ id, label: values[id][0], value: values[id][1] }));
+  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
 }
 function changeOption(options, id) {
   if (id === "controls") {
@@ -7095,7 +7092,7 @@ var DOWN_PANEL_PADDING_X = 12;
 var DOWN_PANEL_PADDING_Y = 8;
 var DOWN_PANEL_Y = 0.8;
 var BLOOM_CHECK_FRAME = 30;
-var KEY_HINT = "F1 help \xB7 Esc settings";
+var KEY_HINT = "F1 help \xB7 F2 settings";
 var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit1", "weapon"],
   ["Digit2", "engine"],
@@ -7140,7 +7137,6 @@ var SandboxScene = class extends Phaser14.Scene {
   touch = new TouchControls();
   touchView;
   touchButtonRects = [];
-  askedFullscreen = false;
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
@@ -7178,7 +7174,6 @@ var SandboxScene = class extends Phaser14.Scene {
   crosshair;
   /** Where the cursor was when the lock was asked for: the crosshair starts there. */
   lockStart;
-  lockEndedAt = Number.NEGATIVE_INFINITY;
   missionLabel;
   eventLabel;
   /** The announcement banner, a page element over everything (#272, decision 3). */
@@ -7221,9 +7216,6 @@ var SandboxScene = class extends Phaser14.Scene {
       if (this.squadronScreen.open) {
         this.squadronScreen.focusPick();
       }
-    });
-    this.introScreen.onPick((fullscreen) => {
-      this.pickFullscreen(fullscreen);
     });
   }
   create() {
@@ -7648,9 +7640,6 @@ var SandboxScene = class extends Phaser14.Scene {
         }
         return;
       }
-      if (event.code === "Escape" && (this.crosshair !== void 0 || performance.now() - this.lockEndedAt < LOCK_ESC_GRACE_MS)) {
-        return;
-      }
       const partSlot = PART_KEY_SLOTS.get(event.code);
       if (this.elsewhereScreen.open) {
         this.elsewhereKey(event);
@@ -7678,7 +7667,8 @@ var SandboxScene = class extends Phaser14.Scene {
         this.openVictory();
       } else if (event.code === "KeyC") {
         this.openSquadrons();
-      } else if (event.code === "Escape") {
+      } else if (event.code === "F2") {
+        event.preventDefault();
         this.openSettings();
       } else if (partSlot !== void 0) {
         this.tapPartKey(partSlot);
@@ -7701,10 +7691,10 @@ var SandboxScene = class extends Phaser14.Scene {
       this.switchPressed = false;
       if (buttonAt(this.touchButtonRects, pointer.x, pointer.y)?.button === "fullscreen") {
         this.switchPressed = true;
-        this.pickFullscreen(fullscreenState() !== true);
+        switchFullscreen(fullscreenState() !== true);
         return;
       }
-      this.followFullscreen(pointer, this.requestLock(pointer));
+      this.requestLock(pointer);
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== void 0) {
         this.net?.pickMission(sector);
@@ -7936,25 +7926,13 @@ var SandboxScene = class extends Phaser14.Scene {
   get lockWanted() {
     return this.displaySettings.pointerLock && !this.touchOn && !this.screenOpen && !this.squadronScreen.open;
   }
-  /** Asks the browser to keep the mouse in, on a click on the game itself, and says whether it asked; a refusal leaves the cursor as it is. */
+  /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
   requestLock(pointer) {
     if (!this.lockWanted || this.pointerLocked || pointer.wasTouch || pointer.event.target !== this.game.canvas) {
-      return false;
+      return;
     }
     this.lockStart = { x: pointer.x, y: pointer.y };
     Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => void 0);
-    return true;
-  }
-  /**
-   * Goes fullscreen while the setting says so (#408), after the lock asked, as
-   * the browser allows it only during the click: with the lock on, on the
-   * click that takes the mouse; with it off, on any click on the game.
-   */
-  followFullscreen(pointer, lockAsked) {
-    const takesMouse = this.displaySettings.pointerLock ? lockAsked : !this.screenOpen && !this.squadronScreen.open && pointer.event.target === this.game.canvas;
-    if (this.displaySettings.fullscreen && takesMouse) {
-      switchFullscreen(true);
-    }
   }
   /** Keeps the crosshair, and where it is to start, at the same place when the view resizes, as it does going fullscreen. */
   keepCrosshairInPlace(previousWidth, previousHeight) {
@@ -7966,12 +7944,6 @@ var SandboxScene = class extends Phaser14.Scene {
       this.lockStart = rescalePoint(this.lockStart, previousWidth, previousHeight, width, height);
     }
   }
-  /** Remembers fullscreen or a window as the setting, and switches now: this runs while a click, tap or key is handled (#408). */
-  pickFullscreen(on) {
-    this.displaySettings = { ...this.displaySettings, fullscreen: on };
-    saveDisplaySettings(this.displaySettings);
-    switchFullscreen(on);
-  }
   moveLockedCrosshair(event) {
     if (this.crosshair === void 0 || !this.pointerLocked) {
       return;
@@ -7981,8 +7953,8 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   /**
    * The mouse was kept in, or let go. Let go with nothing over the game and
-   * the window still in focus, it was Esc: the part list closes, or else the
-   * settings open, as Esc does with the mouse free.
+   * the window still in focus, it was Esc: the part list closes, and nothing
+   * opens; F2 opens the settings (#408).
    */
   lockChanged() {
     if (this.pointerLocked) {
@@ -7996,12 +7968,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (this.screenOpen || this.squadronScreen.open || !document.hasFocus()) {
       return;
     }
-    this.lockEndedAt = performance.now();
-    if (this.hudView.dropOpen === void 0) {
-      this.openSettings();
-    } else {
-      this.hudView.close();
-    }
+    this.hudView.close();
   }
   drawCrosshair() {
     const g = this.crosshairView.clear();
@@ -8025,11 +7992,12 @@ var SandboxScene = class extends Phaser14.Scene {
     if (this.squadronScreen.open) {
       return;
     }
-    this.settingsScreen.show(optionRows(this.options(), fullscreenState() !== void 0));
+    this.settingsScreen.show(optionRows(this.options()));
   }
-  /** A key while the settings screen is open: Esc closes it, the arrows and Enter are its own, and the rest wait. */
+  /** A key while the settings screen is open: F2 or Esc closes it, the arrows and Enter are its own, and the rest wait. */
   settingsKey(event) {
-    if (event.code === "Escape") {
+    if (event.code === "Escape" || event.code === "F2") {
+      event.preventDefault();
       this.settingsScreen.hide();
     } else {
       this.settingsScreen.key(event);
@@ -8045,8 +8013,7 @@ var SandboxScene = class extends Phaser14.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
-      mouseLock: this.displaySettings.pointerLock,
-      fullscreen: this.displaySettings.fullscreen
+      mouseLock: this.displaySettings.pointerLock
     };
   }
   /** Changes one option to its next value, applies it at once and remembers it (#145). */
@@ -8086,14 +8053,11 @@ var SandboxScene = class extends Phaser14.Scene {
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
         break;
-      case "fullscreen":
-        this.pickFullscreen(next.fullscreen);
-        break;
     }
     if (id === "snapRotation" || id === "effects") {
       saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked });
     }
-    this.settingsScreen.update(optionRows(this.options(), fullscreenState() !== void 0));
+    this.settingsScreen.update(optionRows(this.options()));
     this.updateHud();
   }
   /** The parts 1/2/3 and the drop-ups choose from (#191): the player's own, or undefined for every part where anything goes. */
@@ -8264,7 +8228,6 @@ var SandboxScene = class extends Phaser14.Scene {
     };
     const onEnd = (event) => {
       event.preventDefault();
-      this.askFullscreen();
       for (const t of event.changedTouches) {
         this.touchEnd(t.identifier);
       }
@@ -8290,16 +8253,6 @@ var SandboxScene = class extends Phaser14.Scene {
       window.removeEventListener("blur", onBlur);
       victory?.removeEventListener("click", closeVictory);
     });
-  }
-  /** Asks for fullscreen once, on the first touch, while the setting says so (#408). */
-  askFullscreen() {
-    if (this.askedFullscreen) {
-      return;
-    }
-    this.askedFullscreen = true;
-    if (this.displaySettings.fullscreen) {
-      switchFullscreen(true);
-    }
   }
   /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
   safeInsets() {
@@ -8365,7 +8318,7 @@ var SandboxScene = class extends Phaser14.Scene {
         this.openSquadrons();
         break;
       case "fullscreen":
-        this.pickFullscreen(fullscreenState() !== true);
+        switchFullscreen(fullscreenState() !== true);
         break;
       case "map":
         if (this.canOpenMap()) {
