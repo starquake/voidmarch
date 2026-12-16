@@ -59,13 +59,18 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | F2 | Settings, when no other screen is open; F2 or Esc closes it |
 | F1 | The intro screen: what the game is, the controls, the sectors and the link to share; F1 or Esc closes it |
 
-The settings screen holds the options: sound, music, controls (screen- or
-ship-relative, where W flies toward the mouse), rotation (free or 16
-directions), effects, a 60 fps frame rate cap and a lower render resolution
+The settings screen holds the options: the sound and music volumes, controls
+(screen- or ship-relative, where W flies toward the mouse), rotation (free or
+16 directions), effects, a 60 fps frame rate cap and a lower render resolution
 (CSS pixels), the last two for slower graphics, and whether the mouse is kept
-in the window. Pick a row with the arrow keys
-and change it with Enter, Space, left or right, or click it. The ship holds
-still while it's open, and every choice is remembered in the browser. Sound starts after the first click or key press.
+in the window. Pick a row with the up and down arrows and change it with
+Enter, Space, left or right, or click it. A click, a tap, Enter or Space turns
+a volume down 10% (100%, 90% and so on to 10%, then off, then 100% again);
+right turns it up and left turns it down, stopping at 100% and at off.
+Sound sets the volume of the sound effects and the engine, and Music the
+volume of the music; each leaves the other alone.
+The ship holds still while it's open, and every choice is remembered in the
+browser. Sound starts after the first click or key press.
 The music follows the ship: one looping track in the home sector, one for each
 ring (outside the map plays the third ring's), and one while the victory
 screen is open, with a crossfade between them.

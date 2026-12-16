@@ -155,7 +155,7 @@ test('the big space gun charges, and the ball leaves on the recoil frame', async
   expect(samples.at(-1)?.frame).toBeGreaterThanOrEqual(7);
 });
 
-test('music starts after the first input, and the sound and music settings are remembered', async ({ page }) => {
+test('music starts after the first input', async ({ page }) => {
   const { x, y } = await center(page);
   await page.mouse.click(x + 100, y);
   try {
@@ -163,14 +163,6 @@ test('music starts after the first input, and the sound and music settings are r
   } finally {
     console.log(`${test.info().project.name} audio: ${JSON.stringify((await state(page)).audio)}`);
   }
-
-  await changeOption(page, 'Sound');
-  await changeOption(page, 'Music');
-  await expect.poll(async () => (await state(page)).audio).toMatchObject({ muted: true, music: false, playingMusic: null });
-
-  await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-  expect((await state(page)).audio).toMatchObject({ muted: true, music: false });
 });
 
 test('the settings cap the frame rate and lower the resolution, and both are remembered', async ({ page }) => {

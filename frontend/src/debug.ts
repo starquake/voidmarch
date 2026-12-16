@@ -139,8 +139,9 @@ export interface DebugState {
   /** Companion ships waiting in the shared hangar, once the server has listed them. */
   hangar: number | undefined;
   audio: {
-    muted: boolean;
-    music: boolean;
+    /** The Sound and Music volumes in percent, 0 for off (#437). */
+    sound: number;
+    music: number;
     locked: boolean;
     /** Which Phaser sound backend runs: webaudio, html5, or none. */
     backend: string;
@@ -150,6 +151,11 @@ export interface DebugState {
     playingMusic: string | null;
     /** The playing track's volume, rising as it fades in (#187); 0 with none. */
     musicVolume: number;
+    /** The engine loop's volume, which the Sound setting scales and the Music setting doesn't (#437). */
+    engineVolume: number;
+    /** One-shot sounds played so far, and the volume of the ship's own last shot, both following the Sound setting (#437). */
+    effectsPlayed: number;
+    lastShotVolume: number;
     /** Tracks still fading out. */
     fadingMusic: number;
   };

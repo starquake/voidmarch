@@ -12,8 +12,8 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   // The specs' pages fly ship-relative (fixtures.ts).
   await expect(page.locator('#settings-rows .settings-row')).toHaveText([
-    'Soundon',
-    'Musicon',
+    'Sound100%',
+    'Music100%',
     'Controlsship-relative',
     'Rotationfree',
     'Effectson',
@@ -48,6 +48,90 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
   expect((await state(page)).rotationSnap).toBe(16);
 });
 
+test('Sound and Music step through their volumes, each alone, and are remembered (#437)', async ({ page }) => {
+  // Twenty-odd steps and a reload: longer than one flight, on CI's software WebGL.
+  test.setTimeout(60_000);
+  const row = (label: string) => page.locator('#settings-rows .settings-row', { hasText: label });
+  const audio = async () => (await state(page)).audio;
+  await page.locator('#game canvas').click();
+  await expect.poll(async () => (await audio()).playingMusic, { message: 'music starts' }).toMatch(/^music-/);
+  await expect.poll(async () => (await audio()).musicVolume).toBeCloseTo(0.3);
+  await expect.poll(async () => (await audio()).engineVolume, { message: 'the engine hums' }).toBeGreaterThan(0);
+
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  for (let percent = 90; percent > 0; percent -= 10) {
+    await row('Music').click();
+    await expect(row('Music')).toHaveText(`Music${String(percent)}%`);
+    if (percent === 90 || percent === 10) {
+      await expect.poll(async () => (await audio()).musicVolume, { message: `music at ${String(percent)}%` }).toBeCloseTo((0.3 * percent) / 100);
+    }
+  }
+  await row('Music').click();
+  await expect(row('Music')).toHaveText('Musicoff');
+  await expect.poll(async () => (await audio()).playingMusic, { message: 'off stops the music' }).toBeNull();
+  expect((await audio()).engineVolume, 'Music leaves the sound alone').toBeGreaterThan(0);
+  await row('Music').click();
+  await expect(row('Music')).toHaveText('Music100%');
+  await expect.poll(async () => (await audio()).musicVolume, { message: 'the music comes back' }).toBeCloseTo(0.3);
+
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound100%');
+  await page.keyboard.press('ArrowRight');
+  await expect(row('Sound')).toHaveText('Sound100%');
+  for (const value of ['90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', 'off', 'off']) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(row('Sound')).toHaveText(`Sound${value}`);
+  }
+  await expect.poll(async () => (await audio()).engineVolume, { message: 'Sound off silences the engine' }).toBe(0);
+  expect((await audio()).playingMusic, 'Sound leaves the music alone').toMatch(/^music-/);
+  expect((await audio()).musicVolume).toBeCloseTo(0.3);
+  for (const value of ['10%', '20%', '30%', '40%', '50%']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(row('Sound')).toHaveText(`Sound${value}`);
+  }
+  await expect.poll(async () => (await audio()).engineVolume, { message: 'the engine comes back' }).toBeGreaterThan(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  await expect(row('Music')).toHaveText('Music90%');
+
+  const fire = async (): Promise<void> => {
+    const shots = (await state(page)).shotsFired;
+    const box = await page.locator('#game canvas').boundingBox();
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2 + 100, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+    await page.mouse.down();
+    await expect.poll(async () => (await state(page)).shotsFired, { message: 'the ship fires' }).toBeGreaterThan(shots);
+    await page.mouse.up();
+  };
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  const heard = (await audio()).effectsPlayed;
+  await fire();
+  await expect.poll(async () => (await audio()).effectsPlayed, { message: 'the shots are heard' }).toBeGreaterThan(heard);
+  // Your own shot plays at 0.35 at 100%.
+  await expect.poll(async () => (await audio()).lastShotVolume, { message: 'the shot at half volume' }).toBeCloseTo(0.35 / 2);
+
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expect(row('Sound')).toHaveText('Soundoff');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  const silent = (await audio()).effectsPlayed;
+  await fire();
+  await ticksPass(page, 10);
+  expect((await audio()).effectsPlayed, 'Sound off plays no one-shot sound').toBe(silent);
+
+  await page.reload();
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  expect(await audio()).toMatchObject({ sound: 0, music: 90 });
+  await page.keyboard.press('F2');
+  await expect(page.locator('#settings-rows .settings-row').first()).toHaveText('Soundoff');
+  await expect(row('Music')).toHaveText('Music90%');
+});
+
 test('the old option keys switch nothing', async ({ page }) => {
   const before = await state(page);
   // M last: online, it opens the full map, which would take the keys after it.
@@ -56,7 +140,7 @@ test('the old option keys switch nothing', async ({ page }) => {
   }
   await ticksPass(page, 2);
   expect(await state(page)).toMatchObject({
-    audio: { muted: false, music: true },
+    audio: { sound: 100, music: 100 },
     controlMode: before.controlMode,
     rotationSnap: 0,
     effects: true,

@@ -278,6 +278,7 @@ function loadRank(key) {
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
 var VIEW_HEIGHT = 360;
+var VOLUME_STEP = 10;
 var ROTATION_SNAP_STEPS = 16;
 var ASTEROID_SEED = 20260927;
 var ASTEROID_COUNT = 60;
@@ -1415,6 +1416,50 @@ function clamp(value, low, high) {
   return Math.min(Math.max(value, low), high);
 }
 
+// src/sim/options.ts
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
+var onOff = (on) => on ? "on" : "off";
+var FULL_VOLUME = 100;
+var isVolume = (id) => id === "sound" || id === "music";
+var volumeText = (volume) => volume <= 0 ? "off" : `${String(volume)}%`;
+var clampVolume = (volume) => Math.min(FULL_VOLUME, Math.max(0, volume));
+function snapVolume(volume) {
+  return clampVolume(Math.round(volume / VOLUME_STEP) * VOLUME_STEP);
+}
+function stepVolume(volume, direction) {
+  const steps = clampVolume(volume) / VOLUME_STEP;
+  return clampVolume((direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * VOLUME_STEP);
+}
+function optionRows(options) {
+  const values = {
+    sound: ["Sound", volumeText(options.sound)],
+    music: ["Music", volumeText(options.music)],
+    controls: ["Controls", options.controls === "ship" ? "ship-relative" : "screen-relative"],
+    snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
+    effects: ["Effects", onOff(options.effects)],
+    fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
+    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
+  };
+  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
+}
+function changeOption(options, id) {
+  if (isVolume(id)) {
+    return { ...options, [id]: options[id] <= 0 ? FULL_VOLUME : stepVolume(options[id], -1) };
+  }
+  if (id === "controls") {
+    const next = CONTROL_MODES[(CONTROL_MODES.indexOf(options.controls) + 1) % CONTROL_MODES.length] ?? options.controls;
+    return { ...options, controls: next };
+  }
+  return { ...options, [id]: !options[id] };
+}
+function stepOption(options, id, direction) {
+  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+}
+function moveSelection(selected, step, rows) {
+  return rows === 0 ? 0 : ((selected + step) % rows + rows) % rows;
+}
+
 // src/settings.ts
 var CONTROL_MODE_KEY = "voidmarch.controlMode";
 function browserStorage() {
@@ -1439,7 +1484,13 @@ function saveControlMode(mode, store = browserStorage()) {
   }
 }
 var AUDIO_KEY = "voidmarch.audio";
-var DEFAULT_AUDIO = { muted: false, music: true };
+var DEFAULT_AUDIO = { sound: 100, music: 100 };
+function savedVolume(volume, on) {
+  if (typeof volume === "number" && Number.isFinite(volume)) {
+    return snapVolume(volume);
+  }
+  return on === void 0 ? void 0 : on ? 100 : 0;
+}
 function loadAudioSettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(AUDIO_KEY) ?? "null");
@@ -1447,9 +1498,11 @@ function loadAudioSettings(store = browserStorage()) {
       return { ...DEFAULT_AUDIO };
     }
     const saved = parsed;
+    const muted = typeof saved.muted === "boolean" ? saved.muted : void 0;
+    const music = typeof saved.music === "boolean" ? saved.music : void 0;
     return {
-      muted: typeof saved.muted === "boolean" ? saved.muted : DEFAULT_AUDIO.muted,
-      music: typeof saved.music === "boolean" ? saved.music : DEFAULT_AUDIO.music
+      sound: savedVolume(saved.sound, muted === void 0 ? void 0 : !muted) ?? DEFAULT_AUDIO.sound,
+      music: savedVolume(saved.music, muted === true ? false : music) ?? DEFAULT_AUDIO.music
     };
   } catch {
     return { ...DEFAULT_AUDIO };
@@ -1565,33 +1618,6 @@ function saveBloomBroken(store = browserStorage()) {
   }
 }
 
-// src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
-var onOff = (on) => on ? "on" : "off";
-function optionRows(options) {
-  const values = {
-    sound: ["Sound", onOff(options.sound)],
-    music: ["Music", onOff(options.music)],
-    controls: ["Controls", options.controls === "ship" ? "ship-relative" : "screen-relative"],
-    snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
-    effects: ["Effects", onOff(options.effects)],
-    fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
-    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
-    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
-  };
-  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
-}
-function changeOption(options, id) {
-  if (id === "controls") {
-    const next = CONTROL_MODES[(CONTROL_MODES.indexOf(options.controls) + 1) % CONTROL_MODES.length] ?? options.controls;
-    return { ...options, controls: next };
-  }
-  return { ...options, [id]: !options[id] };
-}
-function moveSelection(selected, step, rows) {
-  return rows === 0 ? 0 : ((selected + step) % rows + rows) % rows;
-}
-
 // src/settingsscreen.ts
 var SettingsScreen = class {
   form;
@@ -1615,7 +1641,7 @@ var SettingsScreen = class {
       const row = this.rows[index];
       if (row !== void 0) {
         this.selected = index;
-        this.change(row);
+        this.change(row, 0);
       }
     });
   }
@@ -1659,7 +1685,7 @@ var SettingsScreen = class {
       this.form.hidden = true;
     }
   }
-  /** Handles a key while open: the arrows pick a row, and Enter, Space, left and right change it. Returns whether the key was the screen's. */
+  /** Handles a key while open: up and down pick a row, Enter and Space change it, and left and right change it that way. Returns whether the key was the screen's. */
   key(event) {
     switch (event.code) {
       case "ArrowUp":
@@ -1675,7 +1701,7 @@ var SettingsScreen = class {
         event.preventDefault();
         const row = this.rows[this.selected];
         if (row !== void 0) {
-          this.change(row);
+          this.change(row, event.code === "ArrowLeft" ? -1 : event.code === "ArrowRight" ? 1 : 0);
         }
         return true;
       }
@@ -4031,13 +4057,14 @@ var ShipAudio = class {
   fadeInNext = false;
   musicLoaded = false;
   shots = 0;
+  effectsPlayed = 0;
+  lastShotVolume = 0;
   lastZap;
   scene;
   settings;
   constructor(scene, settings) {
     this.scene = scene;
     this.settings = settings;
-    scene.sound.mute = settings.muted;
     scene.sound.pauseOnBlur = true;
     this.loadMusic();
   }
@@ -4065,6 +4092,14 @@ var ShipAudio = class {
   get musicVolume() {
     return this.music?.isPlaying === true ? this.music.volume : 0;
   }
+  /** How many one-shot sounds have played, and the volume of the ship's own last shot, 0 before any. */
+  get effects() {
+    return { played: this.effectsPlayed, lastShotVolume: this.lastShotVolume };
+  }
+  /** The engine loop's volume as set now, 0 with none. */
+  get engineLevel() {
+    return this.engine?.volume ?? 0;
+  }
   /** How many tracks are still fading out. */
   get fadingMusic() {
     return this.fading.size;
@@ -4084,7 +4119,7 @@ var ShipAudio = class {
   update(ship, events) {
     if (this.engine !== void 0) {
       const mix = engineMix(Math.hypot(ship.vx, ship.vy), ENGINE_STATS[ship.loadout.engine].maxSpeed, ship.thrusting);
-      const volume = this.engineVolume.next(mix.volume);
+      const volume = this.engineVolume.next(mix.volume * this.soundLevel);
       if (volume !== void 0) {
         this.engine.setVolume(volume);
       }
@@ -4108,7 +4143,7 @@ var ShipAudio = class {
       volleys.add(volley);
       const key = nextVariant(SHOT_SOUNDS[shot.weapon], this.shots++);
       if (key !== void 0) {
-        this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) });
+        this.lastShotVolume = this.effect(key, { volume: SHOT_VOLUME, detune: shotDetune(Math.random) }) ?? this.lastShotVolume;
       }
     }
     for (const expired of events.expired) {
@@ -4156,16 +4191,26 @@ var ShipAudio = class {
   partSwitched() {
     this.effect(PART_SWITCH_SOUND, { volume: UI_VOLUME });
   }
-  toggleMute() {
-    this.settings.muted = !this.settings.muted;
-    this.scene.sound.mute = this.settings.muted;
+  /** Sets the volume of the sound effects and the engine in percent, leaving the music alone; 0 plays none (#437). */
+  setSoundVolume(volume) {
+    this.settings.sound = volume;
   }
-  toggleMusic() {
-    this.settings.music = !this.settings.music;
-    if (this.settings.music) {
+  /** Sets the music's volume in percent, leaving the sound effects alone; 0 stops it (#437). */
+  setMusicVolume(volume) {
+    if (volume === this.settings.music) {
+      return;
+    }
+    this.settings.music = volume;
+    for (const music of this.fading) {
+      this.discard(music);
+    }
+    if (volume <= 0) {
+      this.stopMusic();
+    } else if (this.music === void 0) {
       this.playMusic();
     } else {
-      this.stopMusic();
+      this.scene.tweens.killTweensOf(this.music);
+      this.music.setVolume(this.musicLevel);
     }
   }
   /** Crossfades to the place's music when the ship moves to another place (#187). */
@@ -4198,8 +4243,16 @@ var ShipAudio = class {
     });
     loader.start();
   }
+  /** The music's own level, scaled by the Music setting. */
+  get musicLevel() {
+    return MUSIC_VOLUME * this.settings.music / 100;
+  }
+  /** The sound effects' and the engine's level, from the Sound setting. */
+  get soundLevel() {
+    return this.settings.sound / 100;
+  }
   playMusic() {
-    if (!this.settings.music || this.music !== void 0) {
+    if (this.settings.music <= 0 || this.music !== void 0) {
       return;
     }
     if (this.scene.sound.locked) {
@@ -4218,31 +4271,36 @@ var ShipAudio = class {
       this.fading.delete(fading);
       this.music = fading;
       this.fadeInNext = false;
-      this.fadeTo(fading, MUSIC_VOLUME);
+      this.fadeTo(fading, this.musicLevel);
       return;
     }
     if (!this.scene.cache.audio.exists(key)) {
       return;
     }
-    const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : MUSIC_VOLUME, loop: true });
+    const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : this.musicLevel, loop: true });
     this.music = music;
     music.play();
     if (this.fadeInNext) {
       this.fadeInNext = false;
-      this.fadeTo(music, MUSIC_VOLUME);
+      this.fadeTo(music, this.musicLevel);
     }
   }
   /**
    * Plays a one-shot sound, unless the sound is paused (the window has no
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
+   * Its volume is scaled by the Sound setting, and at off it doesn't play.
+   * Returns the volume it played at, or undefined when it didn't play.
    */
   effect(key, config) {
     const sound = this.scene.sound;
-    if (sound instanceof Phaser4.Sound.WebAudioSoundManager && sound.context.state !== "running") {
-      return;
+    if (this.settings.sound <= 0 || sound instanceof Phaser4.Sound.WebAudioSoundManager && sound.context.state !== "running") {
+      return void 0;
     }
-    sound.play(key, config);
+    const volume = (config.volume ?? 1) * this.soundLevel;
+    sound.play(key, { ...config, volume });
+    this.effectsPlayed++;
+    return volume;
   }
   fadeOut(music) {
     this.fading.add(music);
@@ -7118,8 +7176,8 @@ var SandboxScene = class extends Phaser14.Scene {
   ship;
   net;
   victoryScreen = new VictoryScreen();
-  settingsScreen = new SettingsScreen((row) => {
-    this.setOption(row.id);
+  settingsScreen = new SettingsScreen((row, how) => {
+    this.setOption(row.id, how);
   });
   squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
@@ -7294,14 +7352,17 @@ var SandboxScene = class extends Phaser14.Scene {
       gpuMs: void 0,
       weaponFrame: 0,
       audio: {
-        muted: false,
-        music: false,
+        sound: 0,
+        music: 0,
         locked: true,
         backend: "none",
         musicLoaded: false,
         musicPlace: "home",
         playingMusic: null,
         musicVolume: 0,
+        engineVolume: 0,
+        effectsPlayed: 0,
+        lastShotVolume: 0,
         fadingMusic: 0
       },
       net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0 },
@@ -8006,7 +8067,7 @@ var SandboxScene = class extends Phaser14.Scene {
   /** The settings screen's options, as they are now. */
   options() {
     return {
-      sound: !this.audioSettings.muted,
+      sound: this.audioSettings.sound,
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
@@ -8016,16 +8077,16 @@ var SandboxScene = class extends Phaser14.Scene {
       mouseLock: this.displaySettings.pointerLock
     };
   }
-  /** Changes one option to its next value, applies it at once and remembers it (#145). */
-  setOption(id) {
-    const next = changeOption(this.options(), id);
+  /** Changes one option to its next value, or an arrow's way, applies it at once and remembers it (#145). */
+  setOption(id, how) {
+    const next = how === 0 ? changeOption(this.options(), id) : stepOption(this.options(), id, how);
     switch (id) {
       case "sound":
-        this.audio.toggleMute();
+        this.audio.setSoundVolume(next.sound);
         saveAudioSettings(this.audioSettings);
         break;
       case "music":
-        this.audio.toggleMusic();
+        this.audio.setMusicVolume(next.music);
         saveAudioSettings(this.audioSettings);
         break;
       case "controls":
@@ -8714,12 +8775,15 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);
-    this.debug.audio.muted = this.audioSettings.muted;
+    this.debug.audio.sound = this.audioSettings.sound;
     this.debug.audio.music = this.audioSettings.music;
     this.debug.audio.locked = this.sound.locked;
     this.debug.audio.musicPlace = this.audio.musicPlace;
     this.debug.audio.playingMusic = this.audio.playingMusic;
     this.debug.audio.musicVolume = this.audio.musicVolume;
+    this.debug.audio.engineVolume = this.audio.engineLevel;
+    this.debug.audio.effectsPlayed = this.audio.effects.played;
+    this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
     this.debug.audio.backend = this.audio.backend;
     this.debug.audio.musicLoaded = this.audio.musicReady;

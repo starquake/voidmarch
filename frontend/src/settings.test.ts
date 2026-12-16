@@ -73,32 +73,62 @@ test('denied storage neither throws nor remembers', () => {
   assert.equal(loadControlMode(brokenStore), 'screen');
 });
 
-test('sound and music are on by default', () => {
-  assert.deepEqual(loadAudioSettings(memoryStore()), { muted: false, music: true });
-  assert.deepEqual(loadAudioSettings(undefined), { muted: false, music: true });
+test('sound and music are at 100% by default', () => {
+  assert.deepEqual(loadAudioSettings(memoryStore()), { sound: 100, music: 100 });
+  assert.deepEqual(loadAudioSettings(undefined), { sound: 100, music: 100 });
 });
 
-test('saved sound settings are loaded back', () => {
+test('saved volumes are loaded back', () => {
   const store = memoryStore();
-  saveAudioSettings({ muted: true, music: false }, store);
-  assert.deepEqual(loadAudioSettings(store), { muted: true, music: false });
+  saveAudioSettings({ sound: 30, music: 0 }, store);
+  assert.deepEqual(loadAudioSettings(store), { sound: 30, music: 0 });
+});
+
+test('an old on/off save turns on into 100% and off into off (#437)', () => {
+  const store = memoryStore();
+  store.setItem('voidmarch.audio', '{"muted": false, "music": true}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 100 });
+  store.setItem('voidmarch.audio', '{"muted": true, "music": false}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 0, music: 0 });
+  store.setItem('voidmarch.audio', '{"muted": false, "music": false}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 0 });
+});
+
+test('an old save with the sound off loads the music off too, since it silenced the music (#437)', () => {
+  const store = memoryStore();
+  store.setItem('voidmarch.audio', '{"muted": true, "music": true}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 0, music: 0 });
+  store.setItem('voidmarch.audio', '{"muted": true}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 0, music: 0 });
+  store.setItem('voidmarch.audio', '{"muted": true, "sound": 40, "music": 70}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 40, music: 70 }, 'saved volumes win');
+});
+
+test('a saved volume off its steps snaps to the nearest one, within 0 to 100', () => {
+  const store = memoryStore();
+  store.setItem('voidmarch.audio', '{"sound": 64, "music": 150}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 60, music: 100 });
+  store.setItem('voidmarch.audio', '{"sound": -10, "music": 87}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 0, music: 90 });
 });
 
 test('damaged sound settings fall back field by field', () => {
   const store = memoryStore();
+  store.setItem('voidmarch.audio', '{"sound": "loud", "music": 50}');
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 50 });
   store.setItem('voidmarch.audio', '{"muted": "yes", "music": false}');
-  assert.deepEqual(loadAudioSettings(store), { muted: false, music: false });
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 0 });
   store.setItem('voidmarch.audio', 'not json');
-  assert.deepEqual(loadAudioSettings(store), { muted: false, music: true });
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 100 });
   store.setItem('voidmarch.audio', '42');
-  assert.deepEqual(loadAudioSettings(store), { muted: false, music: true });
+  assert.deepEqual(loadAudioSettings(store), { sound: 100, music: 100 });
 });
 
 test('denied storage keeps the default sound settings', () => {
   assert.doesNotThrow(() => {
-    saveAudioSettings({ muted: true, music: true }, brokenStore);
+    saveAudioSettings({ sound: 0, music: 20 }, brokenStore);
   });
-  assert.deepEqual(loadAudioSettings(brokenStore), { muted: false, music: true });
+  assert.deepEqual(loadAudioSettings(brokenStore), { sound: 100, music: 100 });
 });
 
 test('the display runs at its own rate and full resolution, with the mouse kept in, by default, and all are remembered', () => {

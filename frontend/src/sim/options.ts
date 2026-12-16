@@ -1,10 +1,11 @@
 import { CONTROL_MODES, type ControlMode } from './input.ts';
-import { FPS_CAP, ROTATION_SNAP_STEPS } from './tuning.ts';
+import { FPS_CAP, ROTATION_SNAP_STEPS, VOLUME_STEP } from './tuning.ts';
 
 /** The settings screen's options (#145), as the player has them. */
 export interface Options {
-  sound: boolean;
-  music: boolean;
+  /** Volumes in percent, 0 for off (#437). */
+  sound: number;
+  music: number;
   controls: ControlMode;
   snapRotation: boolean;
   effects: boolean;
@@ -27,11 +28,33 @@ export interface OptionRow {
 
 const onOff = (on: boolean): string => (on ? 'on' : 'off');
 
+const FULL_VOLUME = 100;
+
+type VolumeId = 'sound' | 'music';
+
+const isVolume = (id: OptionId): id is VolumeId => id === 'sound' || id === 'music';
+
+const volumeText = (volume: number): string => (volume <= 0 ? 'off' : `${String(volume)}%`);
+
+const clampVolume = (volume: number): number => Math.min(FULL_VOLUME, Math.max(0, volume));
+
+/** The volume step nearest to volume, within 0 to 100. */
+export function snapVolume(volume: number): number {
+  return clampVolume(Math.round(volume / VOLUME_STEP) * VOLUME_STEP);
+}
+
+/** The step above or below volume, stopping at 100 and 0; a volume between steps moves to the next one that way. */
+function stepVolume(volume: number, direction: -1 | 1): number {
+  const steps = clampVolume(volume) / VOLUME_STEP;
+
+  return clampVolume((direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * VOLUME_STEP);
+}
+
 /** The screen's rows for options. */
 export function optionRows(options: Options): OptionRow[] {
   const values: Record<OptionId, [string, string]> = {
-    sound: ['Sound', onOff(options.sound)],
-    music: ['Music', onOff(options.music)],
+    sound: ['Sound', volumeText(options.sound)],
+    music: ['Music', volumeText(options.music)],
     controls: ['Controls', options.controls === 'ship' ? 'ship-relative' : 'screen-relative'],
     snapRotation: ['Rotation', options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : 'free'],
     effects: ['Effects', onOff(options.effects)],
@@ -43,8 +66,11 @@ export function optionRows(options: Options): OptionRow[] {
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
 }
 
-/** Options with id changed to its next value. */
+/** Options with id changed to its next value: a volume steps down, and from off back to 100%. */
 export function changeOption(options: Options, id: OptionId): Options {
+  if (isVolume(id)) {
+    return { ...options, [id]: options[id] <= 0 ? FULL_VOLUME : stepVolume(options[id], -1) };
+  }
   if (id === 'controls') {
     const next = CONTROL_MODES[(CONTROL_MODES.indexOf(options.controls) + 1) % CONTROL_MODES.length] ?? options.controls;
 
@@ -52,6 +78,11 @@ export function changeOption(options: Options, id: OptionId): Options {
   }
 
   return { ...options, [id]: !options[id] };
+}
+
+/** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, and the rest change as a click does. */
+export function stepOption(options: Options, id: OptionId, direction: -1 | 1): Options {
+  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
 }
 
 /** The selected row after moving by step, wrapping round the rows. */
