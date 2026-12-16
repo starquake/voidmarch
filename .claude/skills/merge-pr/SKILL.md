@@ -21,7 +21,10 @@ touches `.github/` or `deployments/`, the two paths `.github/CODEOWNERS` gives t
 rules, the server's game behavior, the protocol, player names, game defaults
 and saved progress), or a `User-facing: yes`
 line in the PR body. That one is mergeable only when @starquake has approved
-its current head commit. Claude works as
+its current head commit. **So is a PR whose ticket has a `## Test plan`**
+(#435): it waits for @starquake's hand check and their approval of its head.
+`merge-gate.sh` doesn't read tickets, so check the ticket yourself in Step 1.
+Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
 
 **Never run `gh auth switch`, never approve a PR as any account, and never
@@ -85,6 +88,10 @@ and `verdict: merge` (exit 0) or `verdict: hold` (exit 1). **Write down
 `head`**: it is the commit the gate was checked on, and Step 5 merges exactly
 that commit. On `verdict: hold`, **STOP** and tell the maintainer what the
 `hold:` lines say.
+
+A PR whose ticket has a `## Test plan` counts as sensitive too (#435). The
+script can't see that, so read the ticket's body before you trust a
+`verdict: merge`.
 
 A PR is **sensitive** when its diff touches a path `.github/CODEOWNERS` on
 the base branch gives to an owner (a rename counts by both names), when it
