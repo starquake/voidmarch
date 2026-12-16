@@ -61,6 +61,15 @@ export function moveCrosshair(at: ScreenPoint, movementX: number, movementY: num
   };
 }
 
+/** The point at the same place in a view resized from width by height to toWidth by toHeight, so the crosshair stays where the mouse is (#408). */
+export function rescalePoint(at: ScreenPoint, width: number, height: number, toWidth: number, toHeight: number): ScreenPoint {
+  if (width <= 0 || height <= 0) {
+    return at;
+  }
+
+  return { x: (at.x * toWidth) / width, y: (at.y * toHeight) / height };
+}
+
 function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }

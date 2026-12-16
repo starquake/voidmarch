@@ -95,7 +95,7 @@ turns them on anywhere, and `?touch=0` off. Play in landscape.
 | Squadron button | When down, beside the respawn buttons: the squadron screen |
 | Settings | Top left: the settings screen; tap a row to change it, tap beside it to close |
 | Help | Beside Settings: the intro screen, with these controls; tap beside it to close |
-| Full screen | Beside Help: switch to fullscreen and back (asked for on the first tap too; not on an iPhone, whose Safari can't) |
+| Fullscreen / Windowed | Beside Help: switch to fullscreen and back, remembered as the Screen setting (the first tap asks too while it is on; not on an iPhone, whose Safari can't) |
 
 An iPhone's Safari can't switch a page to fullscreen. Add the game to the
 Home Screen instead (Share, then Add to Home Screen): opened from there it

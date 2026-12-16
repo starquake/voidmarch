@@ -23,7 +23,7 @@ import {
 import { LAYER_FPS, LAYER_FRAMES, keys, pickupFile, weaponTiming } from '../sprites.ts';
 import type { LayerLayout } from '../layers.ts';
 import { drawLayer } from './starlayer.ts';
-import { moveCrosshair, type InputSnapshot, type ScreenPoint } from '../sim/input.ts';
+import { moveCrosshair, rescalePoint, type InputSnapshot, type ScreenPoint } from '../sim/input.ts';
 import { changeOption, optionRows, type OptionId, type Options } from '../sim/options.ts';
 import { SettingsScreen } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
@@ -353,7 +353,8 @@ export class SandboxScene extends Phaser.Scene {
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => {
+    this.scale.on(Phaser.Scale.Events.RESIZE, (_game: unknown, _base: unknown, _display: unknown, previousWidth: number, previousHeight: number) => {
+      this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
     this.startNetPlay();
@@ -834,14 +835,15 @@ export class SandboxScene extends Phaser.Scene {
         // Touches are the touch controls' own (#180).
         return;
       }
+      // A release off the canvas never clears it on POINTER_UP.
+      this.switchPressed = false;
       if (buttonAt(this.touchButtonRects, pointer.x, pointer.y)?.button === 'fullscreen') {
         this.switchPressed = true;
         this.pickFullscreen(fullscreenState() !== true);
 
         return;
       }
-      this.requestLock(pointer);
-      this.followFullscreen(pointer);
+      this.followFullscreen(pointer, this.requestLock(pointer));
       const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN);
       if (sector !== undefined) {
         this.net?.pickMission(sector);
@@ -1101,21 +1103,38 @@ export class SandboxScene extends Phaser.Scene {
     return this.displaySettings.pointerLock && !this.touchOn && !this.screenOpen && !this.squadronScreen.open;
   }
 
-  /** Asks the browser to keep the mouse in, on a click on the game itself; a refusal leaves the cursor as it is. */
-  private requestLock(pointer: Phaser.Input.Pointer): void {
+  /** Asks the browser to keep the mouse in, on a click on the game itself, and says whether it asked; a refusal leaves the cursor as it is. */
+  private requestLock(pointer: Phaser.Input.Pointer): boolean {
     if (!this.lockWanted || this.pointerLocked || pointer.wasTouch || pointer.event.target !== this.game.canvas) {
-      return;
+      return false;
     }
     this.lockStart = { x: pointer.x, y: pointer.y };
     Promise.resolve(this.game.canvas.requestPointerLock()).catch(() => undefined);
+
+    return true;
   }
 
-  /** A click on the game itself goes fullscreen while the setting says so (#408), after the lock asked, as the browser allows it only now. */
-  private followFullscreen(pointer: Phaser.Input.Pointer): void {
-    if (!this.displaySettings.fullscreen || this.screenOpen || this.squadronScreen.open || pointer.event.target !== this.game.canvas) {
-      return;
+  /**
+   * Goes fullscreen while the setting says so (#408), after the lock asked, as
+   * the browser allows it only during the click: with the lock on, on the
+   * click that takes the mouse; with it off, on any click on the game.
+   */
+  private followFullscreen(pointer: Phaser.Input.Pointer, lockAsked: boolean): void {
+    const takesMouse = this.displaySettings.pointerLock ? lockAsked : !this.screenOpen && !this.squadronScreen.open && pointer.event.target === this.game.canvas;
+    if (this.displaySettings.fullscreen && takesMouse) {
+      switchFullscreen(true);
     }
-    switchFullscreen(true);
+  }
+
+  /** Keeps the crosshair, and where it is to start, at the same place when the view resizes, as it does going fullscreen. */
+  private keepCrosshairInPlace(previousWidth: number, previousHeight: number): void {
+    const { width, height } = this.scale;
+    if (this.crosshair !== undefined) {
+      this.crosshair = rescalePoint(this.crosshair, previousWidth, previousHeight, width, height);
+    }
+    if (this.lockStart !== undefined) {
+      this.lockStart = rescalePoint(this.lockStart, previousWidth, previousHeight, width, height);
+    }
   }
 
   /** Remembers fullscreen or a window as the setting, and switches now: this runs while a click, tap or key is handled (#408). */

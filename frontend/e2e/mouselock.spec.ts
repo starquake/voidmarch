@@ -63,6 +63,28 @@ test('a click keeps the mouse in and draws the crosshair; a screen lets it go', 
   await lockByClick(page);
 });
 
+test('with fullscreen on, one click keeps the mouse in and goes fullscreen, and one Esc ends both and opens the settings', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true, fullscreen: true }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  const before = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+
+  await lockByClick(page);
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+  expect((await state(page)).pointerLocked, 'going fullscreen keeps the mouse in').toBe(true);
+  // The page grows; the crosshair stays where the click was on the screen.
+  const after = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  await expect.poll(async () => (await state(page)).crosshair?.x ?? 0).toBeCloseTo(((before.width / 2 + 100) * after.width) / before.width, 0);
+  expect((await state(page)).crosshair?.y ?? 0).toBeCloseTo((before.height / 2) * (after.height / before.height), 0);
+
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+});
+
 test('the browser letting the mouse go opens the settings, as Esc does, and the Esc that came with it does not close them', async ({ page }) => {
   await lockByClick(page);
   // Some browsers also hand the page the Esc that let the mouse go; send it just after, as they would.

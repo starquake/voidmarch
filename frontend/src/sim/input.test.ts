@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { moveCrosshair, toCommand, type InputSnapshot } from './input.ts';
+import { moveCrosshair, rescalePoint, toCommand, type InputSnapshot } from './input.ts';
 
 const idle: InputSnapshot = {
   up: false,
@@ -49,6 +49,12 @@ test('an analog stick moves as far as it is pushed, at most full speed', () => {
 
 test('the crosshair moves as far as the mouse, in game pixels', () => {
   assert.deepEqual(moveCrosshair({ x: 100, y: 50 }, 10, -4, 2, 800, 600), { x: 120, y: 42 });
+});
+
+test('a resized view keeps the crosshair at the same place on the screen, as fullscreen does (#408)', () => {
+  assert.deepEqual(rescalePoint({ x: 640, y: 360 }, 1280, 720, 1366, 768), { x: 683, y: 384 });
+  assert.deepEqual(rescalePoint({ x: 10, y: 20 }, 800, 600, 800, 600), { x: 10, y: 20 });
+  assert.deepEqual(rescalePoint({ x: 10, y: 20 }, 0, 600, 800, 600), { x: 10, y: 20 }, 'a view with no size yet changes nothing');
 });
 
 test('the crosshair starts where it is and stays put when the mouse holds still', () => {

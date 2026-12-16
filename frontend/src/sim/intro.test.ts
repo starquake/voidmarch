@@ -43,7 +43,7 @@ test('the keyboard variant names every key the game answers to, and no loadout',
   const text = allText(introContent(false));
   assert.doesNotMatch(text, /\bL\b|loadout/i, 'the loadout screen and L are gone (#191)');
   assert.match(text, /slot/, 'the gauge slots can be clicked');
-  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /click the game: keep the mouse in the window and go fullscreen \(Mouse and Screen in the settings\); Esc lets go of both/, 'a click keeps the mouse in and goes fullscreen, and the settings turn them off (#408)');
+  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /click the game: keep the mouse in and go fullscreen \(see settings\); Esc frees both/, 'a click keeps the mouse in and goes fullscreen, and the settings turn them off (#408)');
 });
 
 test('neither variant mentions orders, the order ring or Q (#325)', () => {

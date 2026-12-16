@@ -23,9 +23,17 @@ async function firstVisit(page: Page): Promise<void> {
 }
 
 fresh('a first visit asks fullscreen or a window once, and a window stays a window', async ({ page }) => {
+  // A common laptop window: the asking intro fits without scrolling, as in the mockup.
+  await page.setViewportSize({ width: 1280, height: 720 });
   await firstVisit(page);
   await expect(page.locator('.intro-friends-buttons button:visible')).toHaveText(['Copy link', 'Play in a window', 'Play fullscreen']);
+  const fits = await page.locator('#intro-form').evaluate((form) => form.scrollHeight <= form.clientHeight);
+  expect(fits, 'the intro fits a 1280 by 720 window').toBe(true);
 
+  // Saved as fullscreen behind the game's back, so only the pick can save a window.
+  await page.evaluate(() => {
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false, fullscreen: true }));
+  });
   await page.getByRole('button', { name: 'Play in a window' }).click();
   await expect(page.locator('#intro-form')).toBeHidden();
   expect(await savedFullscreen(page)).toBe(false);
@@ -80,16 +88,20 @@ test.describe('in the game', () => {
     };
     const shots = (await state(page)).shotsFired;
 
+    // Held long enough that a press on the game would fire.
     const on = await corner();
-    await page.mouse.click(on.x, on.y);
+    await page.mouse.move(on.x, on.y);
+    await page.mouse.down();
     await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+    await page.waitForTimeout(400);
+    expect((await state(page)).shotsFired, 'holding the switch fires nothing').toBe(shots);
+    await page.mouse.up();
     expect(await savedFullscreen(page)).toBe(true);
 
     const off = await corner();
     await page.mouse.click(off.x, off.y);
     await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
     expect(await savedFullscreen(page)).toBe(false);
-    expect((await state(page)).shotsFired, 'a click on the switch fires nothing').toBe(shots);
   });
 
   test('with the setting on, a click in the game goes fullscreen', async ({ page }) => {

@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 321609,
+  "/static/js/main.js": 322685,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -412,7 +412,7 @@ var MOUSE = {
     { keys: ["hold left"], text: "fire; the big space gun charges, and fires when you let go" },
     { keys: ["click"], text: "on the map: send your squadron to a sector" },
     { keys: ["click a slot"], text: "bottom left: pick another part you own" },
-    { keys: ["click the game"], text: "keep the mouse in the window and go fullscreen (Mouse and Screen in the settings); Esc lets go of both" }
+    { keys: ["click the game"], text: "keep the mouse in and go fullscreen (see settings); Esc frees both" }
   ],
   note: "W flies up the screen, or toward the mouse with ship-relative controls in the settings."
 };
