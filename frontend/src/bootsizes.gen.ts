@@ -4,7 +4,7 @@ import type { FileBytes } from './sim/loading.ts';
 
 /** The game's code in bytes, by URL: main.js and every module it imports. */
 export const CODE_BYTES: Readonly<Record<string, number>> = {
-  "/static/js/main.js": 320570,
+  "/static/js/main.js": 320818,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,

@@ -1571,6 +1571,11 @@ export class SandboxScene extends Phaser.Scene {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
       this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
+      // A hand over the switch, as over the page's buttons; the page's CSS gives the crosshair elsewhere.
+      const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === undefined ? '' : 'pointer';
+      if (this.game.canvas.style.cursor !== cursor) {
+        this.game.canvas.style.cursor = cursor;
+      }
 
       return;
     }

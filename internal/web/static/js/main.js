@@ -8358,6 +8358,10 @@ var SandboxScene = class extends Phaser14.Scene {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
       this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
+      const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === void 0 ? "" : "pointer";
+      if (this.game.canvas.style.cursor !== cursor) {
+        this.game.canvas.style.cursor = cursor;
+      }
       return;
     }
     this.touchButtonRects = this.screenOpen ? [] : touchButtons({

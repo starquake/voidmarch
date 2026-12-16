@@ -45,9 +45,12 @@ test.describe('in the game', () => {
     const saved = await savedDisplay(page);
     const shots = (await state(page)).shotsFired;
 
+    const cursor = async (): Promise<string> => page.locator('#game canvas').evaluate((canvas) => getComputedStyle(canvas).cursor);
+    expect(await cursor()).toBe('crosshair');
     // Held 24 ticks, 0.4 s of game time: long enough that a press on the game would fire.
     const on = await corner(page);
     await page.mouse.move(on.x, on.y);
+    await expect.poll(cursor, 'a hand over the switch').toBe('pointer');
     await page.mouse.down();
     await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
     await ticksPass(page, 24);
@@ -57,6 +60,8 @@ test.describe('in the game', () => {
     const off = await corner(page);
     await page.mouse.click(off.x, off.y);
     await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
+    await page.mouse.move(off.x + 200, off.y + 200);
+    await expect.poll(cursor, 'the crosshair again beside it').toBe('crosshair');
     expect(await savedDisplay(page), 'fullscreen is not a setting').toEqual(saved);
   });
 
