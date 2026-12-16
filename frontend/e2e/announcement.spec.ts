@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 import { state } from './hunt.ts';
-import { announcementCovered, clickThroughAnnouncement, showAnnouncement } from './screens.ts';
+import { announcementCovered, clickThroughAnnouncement, hideAnnouncement, SHOWN_ANNOUNCEMENT, showAnnouncement } from './screens.ts';
 
 import type { DebugState } from '../src/debug.ts';
 
@@ -47,7 +47,7 @@ async function expectPlaced(page: Page): Promise<Shown> {
   return { text: box.text, scene: box.scene };
 }
 
-/** The screens a key opens, and the window width at which one of their buttons lies under the banner. */
+/** The screens a key opens and closes, and the window width at which one of their buttons lies under the banner. */
 const SCREENS: readonly { name: string; key: string; open: keyof DebugState; over: string; buttonAt?: number }[] = [
   { name: 'the settings', key: 'Escape', open: 'settingsScreen', over: 'form#settings-form', buttonAt: 640 },
   { name: 'the intro', key: 'F1', open: 'introScreen', over: 'form#intro-form' },
@@ -61,37 +61,44 @@ for (const viewport of [
   test.describe(`at ${String(viewport.width)}x${String(viewport.height)}`, () => {
     test.use({ viewport });
 
-    test('an announcement shows over the HUD, in the page (#272)', async ({ page }) => {
+    test('an announcement shows over the HUD and each screen, and a click goes through it (#272)', async ({ page }) => {
+      // The mission's banner shows for 6 s before the screens' turn; the default 30 s is tight on a slow runner (#22).
+      test.setTimeout(60_000);
       await page.goto('/');
       await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-      const shown = await expectPlaced(page);
-      expect(shown.text).toMatch(MISSION);
-      expect(shown.text, "the scene's banner, in the page").toBe(shown.scene);
-      const { covered, over } = await announcementCovered(page);
-      expect(covered).toEqual([]);
-      expect(over).toContain('canvas');
-      await expect.poll(async () => (await state(page)).missionBanner, { timeout: 15_000 }).toBeUndefined();
-      await expect(page.locator('#announcement')).toBeHidden();
-    });
-
-    for (const screen of SCREENS) {
-      test(`an announcement shows over ${screen.name}, and a click goes through it (#272)`, async ({ page }) => {
-        await page.goto('/');
-        await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-        await page.keyboard.press(screen.key);
-        await expect.poll(async () => (await state(page))[screen.open]).toBe(true);
-        const { covered, over, text } = await announcementCovered(page);
-        expect(text).toMatch(MISSION);
+      await test.step('the mission\'s own, over the HUD, in the page', async () => {
+        const shown = await expectPlaced(page);
+        expect(shown.text).toMatch(MISSION);
+        expect(shown.text, "the scene's banner, in the page").toBe(shown.scene);
+        const { covered, over } = await announcementCovered(page);
         expect(covered).toEqual([]);
-        expect(over).toContain(screen.over);
-        const { under, reached } = await clickThroughAnnouncement(page);
-        expect(under).not.toBe('div#announcement');
-        if (screen.buttonAt === viewport.width) {
-          expect(under).toMatch(/^button/);
-        }
-        expect(reached).toBe(under);
+        expect(over).toContain('canvas');
+        await expect.poll(async () => (await state(page)).missionBanner, { timeout: 15_000 }).toBeUndefined();
+        await expect(page.locator('#announcement')).toBeHidden();
       });
-    }
+
+      // One page for every screen (#428): the mission's banner is over by now, so the spec puts one up, which the scene leaves.
+      for (const screen of SCREENS) {
+        await test.step(`over ${screen.name}`, async () => {
+          await page.keyboard.press(screen.key);
+          await expect.poll(async () => (await state(page))[screen.open]).toBe(true);
+          await showAnnouncement(page);
+          const { covered, over, text } = await announcementCovered(page);
+          expect(text).toBe(SHOWN_ANNOUNCEMENT);
+          expect(covered).toEqual([]);
+          expect(over).toContain(screen.over);
+          const { under, reached } = await clickThroughAnnouncement(page);
+          expect(under).not.toBe('div#announcement');
+          if (screen.buttonAt === viewport.width) {
+            expect(under).toMatch(/^button/);
+          }
+          expect(reached).toBe(under);
+          await hideAnnouncement(page);
+          await page.keyboard.press(screen.key);
+          await expect.poll(async () => (await state(page))[screen.open]).toBe(false);
+        });
+      }
+    });
 
     test('an announcement shows over the join screen, and a click goes through it (#272)', async ({ page, browser, baseURL }) => {
       // Two pages in one test, each as large as the viewport; the default 30 s is tight on a slow runner (#22).
