@@ -291,8 +291,8 @@ answer given in chat is written back into the issue body before acting on it.
   BEFORE a build, for a mockup; a spec or plan whose design calls were all
   clear skips it (#382). `Your review` comes AFTER it, and only for a PR
   that waits for @starquake's approving review (a user-facing one, or one that
-  touches `.github/` or `deployments/`) or carries an open question (a judgement call waiting
-  for their reply). Any
+  touches `.github/` or `deployments/`), carries an open question (a judgement call waiting
+  for their reply), or has a test plan for them to check by hand. Any
   other PR doesn't wait for @starquake: a pass merges it once it is reviewed
   and green. Cards move both ways and stages can be
   skipped: a bug or tweak goes straight to `Build`.
@@ -332,6 +332,8 @@ answer given in chat is written back into the issue body before acting on it.
   thread is resolved (#373, decision 8). **A user-facing PR, and one that
   touches `.github/` or `deployments/`, also needs @starquake's approving review** of its
   current head commit, re-read from the API at the moment of merging (#406).
+  So does a PR whose ticket has a `## Test plan` (#435). `merge-gate.sh`
+  can't see that, so `merge-pr` reads the ticket.
   User-facing means players can see or feel it: the client, the game rules,
   the server's game behavior, the protocol, the art and the fonts, player
   names, game defaults and saved progress.
@@ -374,6 +376,15 @@ answer given in chat is written back into the issue body before acting on it.
   (`mockup` skill): a real screenshot of the running game (Playwright, or the
   built-in browser pane on `make server`), a sketch only for UI that doesn't
   exist yet. Mockups are committed under `docs/mockups/`.
+- **A ticket gets a test plan where a hand check makes sense** (@starquake,
+  2026-12-16, #435). That is a `## Test plan` section after `## Plan` in the
+  ticket body, with one box per check: what to do, then what should happen.
+  @starquake ticks the boxes before approving. It covers only what a person
+  can check and the specs can't: real browsers and devices, input, and how
+  something looks or sounds. Balance and feel are play-test questions, so
+  they get none. Every PR body links to it, or says in one line why there
+  is none. Its boxes are not plan tasks, so they don't decide between
+  `Closes` and `Part of`.
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot
@@ -391,7 +402,8 @@ before the bot). Any other @starquake comment is the maintainer's.
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
-request, and one that touches `.github/` or `deployments/`, waits for their approval, so the
+request, one that touches `.github/` or `deployments/`, and one with a test plan
+wait for their approval, so the
 board monitor keeps watching for it.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its

@@ -133,9 +133,11 @@ sensitive PR, or an open question).
    for @starquake's approval even when none of its user-facing paths
    changed. Never write `no` to get past those paths:
    the script counts them whatever the line says.
-2. **`## Where to look`**: the two or three judgement calls the maintainer
+2. **A `Test plan:` line** linking to the ticket's `## Test plan`
+   (*The test plan*), or saying in a few words why there is none (#435).
+3. **`## Where to look`**: the two or three judgement calls the maintainer
    might disagree with, each naming its file. None? Say so in one line.
-3. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+4. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -144,12 +146,30 @@ rule too: one plain capitalized line. Keep mechanical churn (formatting,
 renames) in its own commit; the rebuilt bundle is the exception and travels
 with the `frontend/` change that moved it.
 
+## The test plan
+
+Write the ticket's test plan, where a hand check makes sense (#435), before
+the review, so the reviewer reads it too. It is a `## Test plan` section
+after `## Plan` in the ticket body:
+
+- It starts with where to test: https://voidmarch-test.bananajuice.net,
+  while the PR carries `deploy:test` (*Finish*).
+- Then one box per check: what to do, then what should happen.
+- It holds only checks a person can do and the specs can't: real browsers
+  and devices (a mouse lock, fullscreen, touch, a scaled display), input,
+  and how something looks or sounds. Balance and feel are play-test
+  questions, not boxes.
+- Its boxes are @starquake's, and they are not plan tasks: they don't
+  decide between `Closes` and `Part of`.
+- Keep it current when a review changes what to check. A failed check comes
+  back as a comment on the PR.
+
 ## Review the whole diff
 
 Before the PR is handed over or merged, a **separate reviewer agent** reads
 the change as a reviewer would, all of it against `main`, not just the last
-commit (starquake-recompiled#74; #374). Brief it with the PR, the ticket and
-what to look at, never with your own conclusions, so its read isn't anchored
+commit (starquake-recompiled#74; #374). Brief it with the PR, the ticket (its test plan
+included) and what to look at, never with your own conclusions, so its read isn't anchored
 on yours. Pick its effort for the change: low for config and one-liners,
 medium for most code, high for protocol, sim or concurrency changes. It
 reports; you act on what it finds. **Its report names the full sha of the
@@ -263,11 +283,17 @@ of the review.
   starquake-recompiled#76 closed its #1 with four sub-issues still open
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
+- **A PR with a test plan waits in `Your review`**, like a sensitive one,
+  until @starquake has checked it and approved. It goes on the test server:
+  label it `deploy:test` (`gh pr edit <n> --add-label deploy:test`) when it
+  moves there. The label holds the test server until the next merge to
+  `main`.
 - **Then `merge-pr`, Step 1, says who is next.** A PR that is not
-  sensitive and has no thread open: merge it now (`merge-pr`). A
-  sensitive one, or one with a judgement call waiting: move the card to
+  sensitive, has no thread open and no test plan: merge it now (`merge-pr`). A
+  sensitive one, one with a judgement call waiting, or one with a test plan: move the card to
   **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
   the PR's sub-issue with it if it has one, and post a Next-steps comment:
-  *Next: approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
+  *Next: check it by hand with the ticket's test plan (link it), if it has one, then
+  approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
   review comments.* List any task still open after the merge in that comment,
   with whose it is.

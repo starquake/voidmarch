@@ -189,7 +189,8 @@ and a direct maintainer request, and they are named as exceptions.
 
    1. cheap advancement (replies, labels, specs, plans, reminders)
    2. every PR whose `merge-pr` gate is met (reviewed and green; a sensitive
-      one also approved by @starquake at its current head): merge them all
+      one, or one whose ticket has a test plan, also approved by @starquake
+      at its current head): merge them all
       (`merge-pr`), then re-pull. Only a PR opened by @starquake-bot or
       Dependabot from a branch in this repository can merge without that
       approval; anyone else's, @starquake's own included, waits for them
@@ -207,7 +208,7 @@ and a direct maintainer request, and they are named as exceptions.
 | `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan` | `design-slice` |
 | `Plan` | write the plan → `Build` and build it (#382). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Build`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup`, `build-slice` |
 | `Your sign-off` | **stop**: a mockup waits for the maintainer's OK (and so does a plan parked here before #382, until they move it). UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → build | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`) and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a Backlog issue, reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
@@ -330,9 +331,10 @@ it):
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
   a user-facing one, or one that touches `.github/` or `deployments/`, waits for your
   approval.*
-- `Your review`: *Next: approve the PR (it is user-facing, or touches
-  `.github/` or `deployments/`), or
-  answer its open review comments; a pass merges it.*
+- `Your review`: *Next: check it by hand with the ticket's test plan (link
+  it), if it has one, then approve the PR (it is user-facing, or touches
+  `.github/` or `deployments/`), or answer its open review comments; a pass
+  merges it.*
 - `Backlog`: blocked (name the blocker), a record (no action), or waiting for a
   go (say what the go is).
 
