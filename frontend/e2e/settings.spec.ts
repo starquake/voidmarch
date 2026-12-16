@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { state, thrustSeen } from './hunt.ts';
+import { state, thrustSeen, ticksPass } from './hunt.ts';
 import { changeOption } from './settings.ts';
 
 test.beforeEach(async ({ page }) => {
@@ -51,7 +51,7 @@ test('the old option keys switch nothing', async ({ page }) => {
   for (const key of ['m', 'n', 'c', 'r', 'f', 'v', 'p']) {
     await page.keyboard.press(key);
   }
-  await page.waitForTimeout(300);
+  await ticksPass(page, 2);
   expect(await state(page)).toMatchObject({
     audio: { muted: false, music: true },
     controlMode: before.controlMode,
