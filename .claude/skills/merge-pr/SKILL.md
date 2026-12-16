@@ -57,12 +57,12 @@ when it pushes a new head, which needs a new review anyway. Keeping them
 mergeable is `work-the-board`'s.
 
 **Anything that becomes permanent at merge is verified AT merge**: a push
-dismisses an approval, CI can go stale on a push, and the title can be
+that changes the diff dismisses an approval, CI can go stale on a push, and the title can be
 outrun by its own diff. Re-read all three at the last moment.
 
 The ruleset (`.github/rulesets/main.json`) is what the merge must satisfy:
 squash only, signed commits, linear history, a code owner's approval when the
-diff touches a path in `.github/CODEOWNERS` (a later push dismisses it) and no
+diff touches a path in `.github/CODEOWNERS` (a later push that changes the diff dismisses it) and no
 other approval, every review thread resolved, the branch up to date with
 `main`, and the required checks `lint`, `build`, `e2e (chromium)`,
 `e2e (firefox)` and `docker` green.
@@ -194,8 +194,11 @@ reviewed again: the tree check would see a merge's code, but a linear branch
 is easier to review, so this is caution. The local rebase re-signs the
 commits with the local SSH key.
 
-A force-push re-runs CI and dismisses an approval, so go back to Step 1 with
-the new head: a sensitive PR waits for @starquake to approve it again.
+A force-push re-runs CI, so go back to Step 1 with the new head. A clean
+rebase keeps the approval: GitHub dismisses one only when a push changes the
+PR's diff, and otherwise moves it to the new head, which counts (#431). A
+push that changes the diff dismisses it, and a sensitive PR then waits for
+@starquake to approve it again.
 
 ## Step 5: merge
 

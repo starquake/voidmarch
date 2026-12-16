@@ -73,8 +73,9 @@ found and let the maintainer confirm the shape first.
   and every thread is resolved. **Never merge a sensitive one** (user-facing,
   or touching `.github/` or `deployments/`, the paths in `.github/CODEOWNERS`, #406)
   **without @starquake's approval of its current head** (`merge-pr`, Step 1). Re-read the gate from
-  the API at the moment you merge, never from a notification: a push
-  dismisses an approval, and the maintainer can take it back. The same goes
+  the API at the moment you merge, never from a notification: a push that
+  changes the diff dismisses an approval (a clean rebase keeps it, #431), and
+  the maintainer can take it back. The same goes
   for CI: green before a push is not green after it.
 - **Never approve a Dependabot PR.**
   `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for
