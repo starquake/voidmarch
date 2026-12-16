@@ -192,7 +192,8 @@ question tool, no question box and no "which do you pick?". A chat message
 may say that a question is waiting, with its link. Two kinds of question stay
 in chat: a reply drafted for approval (`issue-comment-replies`), which can't
 go on the thread before it is approved, and one about the maintainer's own
-machine or accounts, such as stopping a process Claude didn't start.
+machine or accounts that belongs to no ticket or PR, such as stopping a
+process Claude didn't start.
 
 - **A separate reviewer agent reads every PR before Claude hands it over or
   merges it** (@starquake, 2026-11-27, #374): the whole branch against `main`

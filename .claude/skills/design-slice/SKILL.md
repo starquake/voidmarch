@@ -107,9 +107,8 @@ maintainer's.
   thread.
 - **Ask in the ticket, never in chat** (#441). On a ticket, the answer block
   (in the Next-steps comment and in *Open questions*) is the only place a
-  question is asked: no
-  question tool, no question box and no question at the end of a chat
-  message. Chat may say that the ticket has a question waiting, with its
+  question is asked: no question tool, no question box and no question at
+  the end of a chat message. Chat may say that the ticket has a question waiting, with its
   link. CLAUDE.md lists the few questions that stay in chat.
 - **Answers in chat are allowed; leaving them there is not.** When the
   maintainer answers conversationally, write the answers into the BODY
