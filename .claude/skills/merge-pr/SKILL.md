@@ -57,13 +57,15 @@ when it pushes a new head, which needs a new review anyway. Keeping them
 mergeable is `work-the-board`'s.
 
 **Anything that becomes permanent at merge is verified AT merge**: a push
-that changes the diff dismisses an approval, CI can go stale on a push, and the title can be
-outrun by its own diff. Re-read all three at the last moment.
+that changes the diff dismisses an approval, CI can go stale on a push, and
+the title can be outrun by its own diff. Re-read all three at the last
+moment.
 
 The ruleset (`.github/rulesets/main.json`) is what the merge must satisfy:
 squash only, signed commits, linear history, a code owner's approval when the
-diff touches a path in `.github/CODEOWNERS` (a later push that changes the diff dismisses it) and no
-other approval, every review thread resolved, the branch up to date with
+diff touches a path in `.github/CODEOWNERS` (a later push that changes the
+diff dismisses it) and no other approval, every review thread resolved, the
+branch up to date with
 `main`, and the required checks `lint`, `build`, `e2e (chromium)`,
 `e2e (firefox)` and `docker` green.
 
@@ -195,10 +197,10 @@ is easier to review, so this is caution. The local rebase re-signs the
 commits with the local SSH key.
 
 A force-push re-runs CI, so go back to Step 1 with the new head. A clean
-rebase keeps the approval: GitHub dismisses one only when a push changes the
-PR's diff, and otherwise moves it to the new head, which counts (#431). A
-push that changes the diff dismisses it, and a sensitive PR then waits for
-@starquake to approve it again.
+rebase usually keeps the approval: GitHub dismisses one only when a push
+changes the PR's diff, and otherwise moves it to the new head, which counts
+(#431). Step 1 shows whether it did. When GitHub dismissed it, a sensitive
+PR waits for @starquake to approve it again.
 
 ## Step 5: merge
 
@@ -241,8 +243,8 @@ by GitHub. The repo deletes merged branches automatically. Then:
 **Merging several:** one at a time, re-checking the next PR after each merge.
 Merging one advances `main` and puts every other open PR behind it, which the
 strict ruleset refuses: rebase the next one locally (Step 4), wait for its CI,
-and, if it is sensitive, wait for the maintainer to approve its new head
-before merging it.
+and go through Step 1 again. A clean rebase usually keeps an approval; a push
+that changes the diff needs a new one.
 
 If `gh pr merge` is refused by the permission classifier while Step 1's gate
 is met and CI is green, re-read the gate and retry once. If the gate is not

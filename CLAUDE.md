@@ -256,9 +256,10 @@ answer given in chat is written back into the issue body before acting on it.
   exception, below). The ruleset lives as code in
   `.github/rulesets/main.json`: squash only, signed commits, linear history,
   a code owner's approval for a PR that touches a path in `.github/CODEOWNERS`
-  (a push that changes the PR's diff needs a new one) and no other approval, every review thread
-  resolved, the branch up to date with `main`, and the required checks
-  `lint`, `build`, `e2e (chromium)`, `e2e (firefox)` and `docker`.
+  (a push that changes the PR's diff needs a new one) and no other approval,
+  every review thread resolved, the branch up to date with `main`, and the
+  required checks `lint`, `build`, `e2e (chromium)`, `e2e (firefox)` and
+  `docker`.
 - **Branches and commits**: a branch is `<issue>-<slug>`
   (`1-single-player-sandbox`). A commit is a plain one-line capitalized
   subject with no body and no trailer, made by @starquake-bot and signed with
@@ -271,11 +272,11 @@ answer given in chat is written back into the issue body before acting on it.
   Dependabot's PRs follow the steps above. A clean rebase has no conflict, and
   Claude changes no code in it: it runs `make check` locally and leaves E2E
   to CI. A rebase with a source conflict also runs `make test-e2e`. A clean
-  rebase keeps @starquake's approval of a sensitive PR: GitHub dismisses an
-  approval only when a push changes the PR's diff, and otherwise moves it to
-  the new head, which counts for merging (@starquake, 2026-12-16, #431). A
-  push that changes the diff has it dismissed, and Claude says so in its
-  report, so they know to approve again.
+  rebase usually keeps @starquake's approval of a sensitive PR: GitHub
+  dismisses an approval only when a push changes the PR's diff, and
+  otherwise moves it to the new head, which counts for merging (@starquake,
+  2026-12-16, #431). `merge-gate.sh` shows whether it did. When GitHub
+  dismissed it, Claude says so in its report, so they know to approve again.
 - **The board is the handoff baton**: the Status field of the "Voidmarch"
   user Project (https://github.com/users/starquake/projects/6).
   Read and move it with `.claude/scripts/board.sh`.
