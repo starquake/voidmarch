@@ -380,8 +380,9 @@ answer given in chat is written back into the issue body before acting on it.
   @starquake ticks the boxes before approving. It covers only what a person
   can check and the specs can't: real browsers and devices, input, and how
   something looks or sounds. Balance and feel are play-test questions, so
-  they get none. The PR body links to it. A user-facing PR without one says
-  why in one line.
+  they get none. Every PR body links to it, or says in one line why there
+  is none. Its boxes are not plan tasks, so they don't decide between
+  `Closes` and `Part of`.
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot
