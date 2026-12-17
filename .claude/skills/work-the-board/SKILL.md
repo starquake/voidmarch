@@ -64,13 +64,15 @@ found and let the maintainer confirm the shape first.
 
 - **Decide a clear design call; ask an open one** (@starquake, #382). A design
   question you have one recommended answer for goes into the ticket's
-  *Decisions* with its reason, and the ticket moves on to its plan and its
-  build with no `Your sign-off` round. A genuinely open choice, or one
-  that is the maintainer's by nature (their accounts, their machine, security
-  settings, the merge rules), goes TO the maintainer (`Your input`) with an
-  answer block. A mockup of visual work waits for their OK in
-  `Your sign-off`.
+  *Decisions* with its reason, and the ticket moves on to its plan. A
+  genuinely open choice, or one that is the maintainer's by nature (their
+  accounts, their machine, security settings, the merge rules), goes TO the
+  maintainer (`Your input`) with an answer block.
   When unsure which kind a question is, ask.
+- **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
+  #450): a plan whose calls were all clear, a bug or tweak that needs no
+  plan, a chore, and a mockup alike. It may have no plan yet; the plan is
+  written once the card moves to `Build`.
 - **Never approve a PR.** A PR that is not sensitive doesn't wait for
   @starquake: merge it once the separate agent's review is done, CI is green
   and every thread is resolved. **Never merge a sensitive one** (user-facing,
@@ -96,11 +98,13 @@ found and let the maintainer confirm the shape first.
   (a runtime dependency such as `phaser`) is user-facing, so it waits for
   @starquake's approval too. Your part is
   keeping them mergeable (see the table).
-- **Build only what's authorised**: a card the maintainer moved to `Build`, a
-  `go` / `approved` comment on a `Your sign-off` ticket, a plan you wrote in
-  `Plan` with every design call clear (#382), or a **bug** or **tweak** small
-  enough to need no plan. Never build a `Your input` or `Your sign-off`
-  ticket, and never pull one from `Backlog` (below).
+- **Build only what's authorised**: a card the maintainer moved to `Build`,
+  or a `go` / `approved` comment on a `Your sign-off` ticket. A card that went
+  to `Your input` during its build goes back to `Build` once answered: a go
+  stays a go. Never build a `Your input` ticket, never a `Your sign-off` one
+  without the go, and never pull one from `Backlog` (below). Some work needs
+  no go: a red `main` (below), a defect found in a PR's review, and a review
+  reply `fix`.
 - **Skip anything labelled `hold`** entirely: no comment, no build, no merge.
 - **You post as @starquake-bot, with no attribution line** (CLAUDE.md). The
   monitor tells your comments from the maintainer's by the author and date:
@@ -205,15 +209,15 @@ and a direct maintainer request, and they are named as exceptions.
 | State | Action | Owner |
 |---|---|---|
 | unanswered comment (issue/PR) | reply: factual auto-post, substantive draft for OK | `issue-comment-replies` |
-| new issue, in no lane yet | triage: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Plan` (a written plan is checked there); a bug or tweak needing no plan → `Build`. Filed into `Backlog` instead? It carries its route label, `needs: spec` or `needs: build` | `design-slice` |
+| new issue, in no lane yet | triage: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body. No route label in any lane (#450) | `design-slice` |
 | **bug** in `Build` | reproduce → root-cause → **green PR** | debug → PR |
-| `Spec` | **choose the route first** (see Routing): a bug or tweak needing no plan → comment the route → `Build`; no design question left → `Plan`; otherwise draft the spec, decide each clear call into *Decisions* with its reason, and put the genuinely open ones in an answer block → `Your input` (or `Plan` if nothing is open) | `design-slice` |
-| `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan` | `design-slice` |
-| `Plan` | write the plan → `Build` and build it (#382). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Build`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup`, `build-slice` |
-| `Your sign-off` | **stop**: a mockup waits for the maintainer's OK (and so does a plan parked here before #382, until they move it). UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → build | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. | `build-slice` |
+| `Spec` | **choose the route first** (see Routing): no design question left (a bug, a tweak, a chore) → comment the route → `Your sign-off`; otherwise draft the spec, decide each clear call into *Decisions* with its reason, and put the genuinely open ones in an answer block → `Your input` (or `Plan` if nothing is open) | `design-slice` |
+| `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
+| `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
+| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → `Build` | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
-| reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a Backlog issue, reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
+| reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash) | `merge-pr` |
 | Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. One whose rebuilt bundle changes (a runtime dependency such as `phaser`) is user-facing, so it waits for @starquake's approval too. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; it then merges through `merge-pr` once it is reviewed and green. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. A push of yours that changes the diff (a new commit) dismisses an approval @starquake gave, so a sensitive one waits for them again; a clean rebase usually keeps it (#431). No auto-merge on one that should have it: say so in the report | rework |
@@ -221,56 +225,56 @@ and a direct maintainer request, and they are named as exceptions.
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
    (@starquake, #382). Replies, advancement and merges are
-   unlimited. Take the authorised builds in priority order (a slice with its
-   plan, whether the maintainer approved it or Claude decided its calls, else
-   a bug fix, else a tweak) and run up to three in parallel, each by its
-   own agent in its own worktree, with its own temp-file prefix and its own
-   separate reviewer agent (`build-slice`). A build still running from an
-   earlier pass counts toward the three. **Tickets that touch the same files
-   go one after another**, never side by side: the later one waits for the
-   earlier one to merge and branches off the new `main`. Once one of them
-   merges, the others are behind `main` (the ruleset is strict), so rebase
-   each before it merges. If nothing is authorised, build nothing and say so.
+   unlimited. Take the cards in `Build` in board order, top first (#450).
+   `board.sh list` sorts by number, so read the order with the query under
+   *Which backlog ticket is next*, with `Build` as the lane and no `head -1`.
+   Run up to three in parallel, each by its own agent in its own worktree,
+   with its own temp-file prefix and its own separate reviewer agent
+   (`build-slice`). A build still running from an earlier pass counts toward
+   the three.
+   **Tickets that touch the same files go one after another**, never side by
+   side: the later one waits for the earlier one to merge and branches off the
+   new `main`. Once one of them merges, the others are behind `main` (the
+   ruleset is strict), so rebase each before it merges. If nothing is
+   authorised, build nothing and say so.
    Never manufacture work to fill a slot.
 5. **Looks-driven work gets its mockup first** (`mockup`). Drafting a mockup
    is safe autonomous work, since it ends at a gate; so is drafting a spec.
    Never defer either as "needs supervision".
 6. **A ticket you FILE gets the same treatment as one you find, in the same
-   action**: a Status naming whose turn it is, the routing reason in the body
-   (and its `needs:` label only if it is filed into `Backlog`), and a
-   Next-steps comment. A filed ticket with no
+   action**: a Status naming whose turn it is, the routing reason in the
+   body, and a Next-steps comment. A filed ticket with no
    next step is close to not having been filed.
 7. **A ticket PORTED from a sibling repository is filed in the lane its content
    puts it in**, not all in `Backlog` (zx-sidekick#27): open questions →
    `Your input` with the answer block posted; a settled spec, with a plan or
    without → `Plan`, noting in the comment where a plan names the other
-   project's code (#382); a mockup → `Your sign-off`; a parent with
-   sub-issues → `Backlog`, with no `needs:` label, since its sub-issues carry
-   the routes. Leave out tickets about the other project's own history or
-   internals, and list them in the report instead.
+   project's code (#382), and then `Your sign-off`; a mockup →
+   `Your sign-off`; a parent with sub-issues → `Backlog`, since its
+   sub-issues show its state. Leave out tickets about the other project's own
+   history or internals, and list them in the report instead.
 
 ## Routing a ticket
 
 Every ticket you file states its route, with the reason:
 
 ```
-Routing: straight to Build — a tweak, no unexamined assumption.
+Routing: ready to build — a tweak, no unexamined assumption.
 Routing: Spec first — the respawn rule changes what every player sees.
 ```
 
-The route is a lane once the card is in one. **A route label exists only while
-the ticket waits in `Backlog`** (@starquake: "Some labels can go
-because the issues are in a lane"), to say where it goes when picked up:
+The route is a lane, and no label carries it (#450):
 
-- **`needs: spec`**: a design decision still to settle. Picked up, it goes to
-  `Spec`.
-- **`needs: build`**: no design question left. Picked up, it goes to `Plan`,
-  where a written plan is checked, and then to `Build`. Only a bug or a tweak
-  small enough to need no plan (a number, a default, copy, a build script)
-  goes straight to `Build` and a PR.
-- **No label in a lane**: the label comes off in the same step as the move out
-  of `Backlog`, and nothing adds one back. A label on a card in a lane is the
-  bug; drop it. A parent with sub-issues has none either.
+- **Ready to build** (no design question left, with a plan or without):
+  `Your sign-off`, where it waits for the maintainer's go. That holds for a
+  bug, a tweak and a chore too. A plan it lacks is written once the card
+  moves to `Build`.
+- **A design question still to settle**: `Spec`, or `Your input` with its
+  answer block.
+- **Not ready yet**: `Backlog`. A ticket there still needs design, waits on a
+  blocker (named in its body), or is a parent with sub-issues. Once a
+  ticket's blocker is gone, move it to `Your sign-off` if it is ready to
+  build; one that still needs design stays in `Backlog`.
 
 The maintainer disagrees by dragging the card elsewhere, and that is the
 override. **Never add a Status option to carry a property**: reordering a
@@ -278,19 +282,22 @@ single-select replaces every option and clears every card's value.
 
 **A card the maintainer drags to `Spec` means "your call, go"** (starquake-recompiled#26). The
 first step there is choosing the route, not writing a spec: comment the route
-with its reason, and move a bug or tweak straight on to `Build` (and build it,
-within the build cap), or a ticket with no design question left on to
-`Plan`. Only a real design question gets a spec.
+with its reason, and move a ticket with no design question left (a bug, a
+tweak or a chore included) on to `Your sign-off`. Only a real design question
+gets a spec.
 
 ## Which backlog ticket is next
 
-**The order of the `Backlog` column is the priority**, top first; the
-maintainer ranks it by dragging. A pass never pulls from `Backlog` on its own:
-a card leaves it only when the maintainer moves it, or asks in chat or a
-comment to "pick up the next one", which means the **top** card. Read the
-order through the API; the position sort is what the board shows. Every
-board query pages (`--paginate`): the board holds more than 100 items, and a
-single page silently misses the rest (#197).
+**The order of the `Backlog` column is the priority for what gets picked up
+for a spec**, top first; the maintainer ranks it by dragging. (The order of
+`Your sign-off` is the build priority, #450.) A pass never pulls from
+`Backlog` on its own: a card leaves it only when the maintainer moves it, when
+its blocker is gone and it is ready to build (it then goes to
+`Your sign-off`), or when they ask in chat or a comment to "pick up the next
+one", which means the **top** card.
+Read the order through the API; the position sort is what the board shows.
+Every board query pages (`--paginate`): the board holds more than 100 items,
+and a single page silently misses the rest (#197).
 
 ```bash
 gh api graphql --paginate -f query='query($endCursor: String) { user(login:"starquake"){ projectV2(number:6){
@@ -300,10 +307,7 @@ gh api graphql --paginate -f query='query($endCursor: String) { user(login:"star
   --jq '.data.user.projectV2.items.nodes[] | select(.fieldValueByName.name=="Backlog") | "\(.content.number) \(.content.title)"' | head -1
 ```
 
-Picking it up follows its label, and takes the label off: `needs: build` goes
-to `Plan` (a written plan is checked there, then built), or to `Build` if it
-is a bug or tweak needing no plan; anything else to `Spec` (where the route is
-decided as above). Post a
+Picking it up moves it to `Spec`, where the route is decided as above. Post a
 Next-steps comment saying it was picked up and by whose request.
 
 ## The Next-steps comment: a new one whenever the state moves
@@ -327,10 +331,12 @@ it):
   chat and I'll write it back).* **Always include the block**: fenced, headed
   `# keep your pick, delete the rest`, one line per question with its options
   and a `(rec)`, then `notes =`.
-- `Your sign-off`: *Next: OK the mockup: drag the card to `Build` or comment
-  `go`; a pass builds it into a PR.*
+- `Your sign-off`: *Next: drag the card to `Build` or comment `go` when you
+  want it built (for a mockup, once it looks right); a pass builds it into a
+  PR.*
 - `Spec` / `Plan`: *Next: Claude drafts it, decides the clear calls, and
-  builds it; nothing needed from you unless an open question comes up.*
+  moves it to `Your sign-off`; nothing needed from you until then unless an
+  open question comes up.*
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
   a user-facing one, or one that touches `.github/` or `deployments/`, waits for your
   approval.*
@@ -338,8 +344,9 @@ it):
   it), if it has one, then approve the PR (it is user-facing, or touches
   `.github/` or `deployments/`), or answer its open review comments; a pass
   merges it.*
-- `Backlog`: blocked (name the blocker), a record (no action), or waiting for a
-  go (say what the go is).
+- `Backlog`: blocked (name the blocker), a record (no action), or still
+  needing design (it waits to be picked up). A ticket that only waits for the
+  go is in `Your sign-off`, not here.
 
 ## Reporting
 

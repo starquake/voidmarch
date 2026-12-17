@@ -220,7 +220,7 @@ process Claude didn't start.
   (#343). A ticket built in one PR is closed by it, but only when the PR
   completes every task in the ticket's plan, maintainer steps included. A
   ticket built in several PRs gets a sub-issue per PR when its build starts,
-  in the parent's lane with no route label, and each PR closes its own
+  in the parent's lane, and each PR closes its own
   (`Closes #<sub>`, then `Part of #NN`). **A parent issue with a sub-issue
   still open is never closed by a PR**, whatever its own plan says, and a
   sub-issue's ticket or PR never mentions closing its parent: they say
@@ -300,38 +300,59 @@ process Claude didn't start.
   **If a state says "your", it is the maintainer's gate** and work stops;
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
-  BEFORE a build, for a mockup; a spec or plan whose design calls were all
-  clear skips it (#382). `Your review` comes AFTER it, and only for a PR
+  BEFORE a build: every ticket that is ready to build waits there for the go,
+  a mockup included. `Your review` comes AFTER it, and only for a PR
   that waits for @starquake's approving review (a user-facing one, or one that
   touches `.github/` or `deployments/`), carries an open question (a judgement call waiting
   for their reply), or has a test plan for them to check by hand. Any
   other PR doesn't wait for @starquake: a pass merges it once it is reviewed
   and green. Cards move both ways and stages can be
-  skipped: a bug or tweak goes straight to `Build`.
+  skipped: a bug or tweak goes straight to `Your sign-off`.
 
+- **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
+  #450: "If the Next step for a ticket is build, move it to Your sign-off.").
+  So the column shows what only waits for the go. This holds for a ticket
+  filed with no design question left, a plan whose design calls were all
+  clear, a bug or tweak that needs no plan, a card dragged to `Spec` that
+  needs no spec, and a chore (CI, scripts, docs). Such a ticket may have no
+  plan yet: the plan is written when the card moves to `Build`, before the
+  first commit. **A go stays a go**: a question that comes up during a build
+  sends the card to `Your input`, and once it is answered the card goes back
+  to `Build`, not through `Your sign-off` again. A ticket that can't be built
+  yet stays in `Backlog` with its blocker named; once the blocker is gone,
+  Claude moves it to `Your sign-off` if it is ready to build, and leaves it
+  in `Backlog` if it still needs design. Some work needs no go: a red `main`
+  is fixed without asking, a defect found in a PR's review is fixed in that
+  PR, and a review reply `fix` is acted on.
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
-  the ticket's _Decisions_ with its reason; Claude then writes the
-  plan and builds it, with no `Your sign-off` round. A genuinely open choice,
-  or one that is the maintainer's by nature (their accounts, their machine,
-  security settings, the merge rules), goes to `Your input` with an answer
-  block. A mockup of visual work still waits for the maintainer's OK in
-  `Your sign-off`. When unsure which kind a question is, ask.
+  the ticket's _Decisions_ with its reason; Claude then writes the plan, and
+  the ticket waits in `Your sign-off` for the go (#450). A genuinely open
+  choice, or one that is the maintainer's by nature (their accounts, their
+  machine, security settings, the merge rules), goes to `Your input` with an
+  answer block. A mockup of visual work waits in `Your sign-off` too, for the
+  same go. When unsure which kind a question is, ask.
 - **Approval** at a gate is the maintainer dragging the card on, a
   `go` / `approved` comment, or, at `Your input`, the answered block. Never
   build past `Your input` or `Your sign-off` without it.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
-  on to `Plan`, and so does a spec whose questions Claude could all decide; a
-  bug or tweak needing no plan goes on to `Build`.
-- **A card dragged to `Build` is the go**, even when its plan is missing or
-  names another project's code: the plan is written into the body before the
-  first commit, and built, with no sign-off round (zx-sidekick#27).
+  on to `Your sign-off`; a spec whose questions Claude could all decide goes
+  on to `Plan`, and from there to `Your sign-off`.
+- **A card dragged to `Build` is the go**, from any lane, even when its plan
+  is missing or names another project's code: the plan is written into the
+  body before the first commit, and built, with no sign-off round
+  (zx-sidekick#27).
 - **A board pass runs up to three builds at once** (#382), each in its own
   worktree and each with its own separate review. Tickets that touch the same
-  files go one after another.
-- **The `Backlog` column's order is the priority.** Nothing leaves `Backlog`
-  without the maintainer; "pick up the next one" means its top card.
+  files go one after another. Cards beyond three wait in `Build` and are taken
+  in board order, top first (#450).
+- **The order of `Your sign-off` is the build priority; the order of
+  `Backlog` is the priority for what gets picked up for a spec** (#450).
+  `Backlog` means "not ready yet": a ticket there still needs design, waits on
+  a blocker, or is a parent. Nothing leaves `Backlog` without the maintainer,
+  except a ready ticket whose blocker is gone; "pick up the next one" means
+  its top card.
 - **A release is planned as a GitHub milestone named after its version**
   (`v1.0.0`): its tickets are the milestone's, and a ticket in none is
   unplanned. One ticket in it holds the release steps (notes, the tag, the
@@ -359,20 +380,14 @@ process Claude didn't start.
   @starquake once it is reviewed and green. Claude never approves a PR, never
   dismisses a review, and never merges one that waits without that approval.
 - **A position in the flow is a Status; a property of a ticket is a label**:
-  `hold` (skip entirely), `dependencies` (Dependabot's),
-  and, **only while a ticket waits in `Backlog`**, its route: `needs: spec` (a
-  design question to settle) or `needs: build` (none left), with the routing
-  reason in the body. The route says where the card goes when it is picked up.
-  **A card in a lane carries no route label**: the lane already says where it
-  stands, so the label comes off in the same step as the move out of
-  `Backlog` (@starquake: "Some labels can go because the issues are in a
-  lane"). A parent carries none either.
-  `question` marks a ticket with an unanswered answer block in its body, in
-  any lane, `Backlog` included (#228).
+  `hold` (skip entirely), `dependencies` (Dependabot's), and `question`,
+  which marks a ticket with an unanswered answer block in its body, in any
+  lane, `Backlog` included (#228). No label says where a ticket goes next:
+  the lane already says where it stands (#450).
 - **A ticket ported from a sibling repository goes in the lane its content puts
   it in**: open questions to `Your input`, a settled spec to `Plan` (where a
-  plan it brings is checked against this repository), a mockup to
-  `Your sign-off`, a parent to `Backlog` with no label.
+  plan it brings is checked against this repository) and then to
+  `Your sign-off`, a mockup to `Your sign-off`, a parent to `Backlog`.
 - **The body is the living spec; the comments are append-only history.** When
   a question is answered it moves into _Decisions_ and is deleted from _Open
   questions_. Every state change gets a NEW `> 🤖 **Next steps**` comment;
