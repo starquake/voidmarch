@@ -575,8 +575,9 @@ func damaged(hp int, damage uint32) int {
 	return hp - int(min(damage, maxHitDamage))
 }
 
-func (h *Hub) enemySnapshot() []*pb.EnemyState {
-	out := make([]*pb.EnemyState, 0, len(h.enemies))
+// enemyViews are every enemy in this tick's snapshots, in id order.
+func (h *Hub) enemyViews() []*enemyView {
+	out := make([]*enemyView, 0, len(h.enemies))
 	for _, id := range slices.Sorted(maps.Keys(h.enemies)) {
 		e := h.enemies[id]
 		state := &pb.EnemyState{
@@ -606,7 +607,20 @@ func (h *Hub) enemySnapshot() []*pb.EnemyState {
 				state.LeavesAt = float32(d.raid.floor * d.maxHP())
 			}
 		}
-		out = append(out, state)
+		info := enemyInfo{
+			kind:    state.GetKind(),
+			faction: state.GetFaction(),
+			maxHP:   state.GetMaxHp(),
+		}
+		out = append(out, &enemyView{
+			id:    e.id,
+			x:     e.x,
+			y:     e.y,
+			info:  info,
+			state: state,
+			bare:  enemyStatus(e, state, nil),
+			told:  enemyStatus(e, state, info.message()),
+		})
 	}
 
 	return out

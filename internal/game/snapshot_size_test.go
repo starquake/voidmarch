@@ -81,11 +81,12 @@ func TestSnapshot_Size(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		enemies int
-		// most is the size in bytes the snapshot must stay within.
-		most int
+		// first and most are the sizes in bytes the first snapshot and a
+		// later one must stay within.
+		first, most int
 	}{
-		{"busy", 180, 7000},
-		{"386 enemies", 386, 15500},
+		{"busy", 180, 5200, 3800},
+		{"386 enemies", 386, 10000, 7800},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -101,7 +102,7 @@ func TestSnapshot_Size(t *testing.T) {
 			)
 			hub, tick := testHub(t, opts...)
 			sessions := fillSeats(t, hub)
-			var snap *pb.Snapshot
+			var first, snap *pb.Snapshot
 			for n := range 3 * TickRate {
 				for i, s := range sessions {
 					s.Send(flying(-1500, float32(i*300), n))
@@ -111,21 +112,39 @@ func TestSnapshot_Size(t *testing.T) {
 					got := nextSnapshot(t, s)
 					if i == 0 {
 						snap = got
+						if n == 0 {
+							first = got
+						}
 					}
 				}
 			}
 
-			size := proto.Size(&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snap}})
-			t.Logf(
-				"%s: %d bytes, %d ships and %d enemies",
-				tc.name,
-				size,
-				len(snap.GetPlayers()),
-				len(snap.GetEnemies()),
-			)
-			if size > tc.most {
-				t.Errorf("%s snapshot = %d bytes, want at most %d", tc.name, size, tc.most)
+			// The first comes with the info of every ship and enemy.
+			if got := snapshotSize(t, first, "first "+tc.name); got > tc.first {
+				t.Errorf("first %s snapshot = %d bytes, want at most %d", tc.name, got, tc.first)
+			}
+			if got := snapshotSize(t, snap, tc.name); got > tc.most {
+				t.Errorf("%s snapshot = %d bytes, want at most %d", tc.name, got, tc.most)
 			}
 		})
 	}
+}
+
+// snapshotSize is the size of snap as sent, logged with what is in it.
+func snapshotSize(t *testing.T, snap *pb.Snapshot, name string) int {
+	t.Helper()
+
+	// Sent beside the new ones until the client reads those (#240).
+	snap = proto.CloneOf(snap)
+	snap.Players, snap.Enemies = nil, nil
+	size := proto.Size(&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snap}})
+	t.Logf(
+		"%s: %d bytes, %d ships and %d enemies",
+		name,
+		size,
+		len(snap.GetSeats()),
+		len(snap.GetEnemyStatuses()),
+	)
+
+	return size
 }

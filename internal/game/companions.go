@@ -232,27 +232,6 @@ func (h *Hub) displaceNewestCompanion() bool {
 	return true
 }
 
-// companionSnapshots are every companion, their owners' included: the hub
-// flies them all.
-func (h *Hub) companionSnapshots() []*pb.PlayerSnapshot {
-	var out []*pb.PlayerSnapshot
-	for _, owner := range slices.Sorted(maps.Keys(h.members)) {
-		m := h.members[owner]
-		for _, number := range slices.Sorted(maps.Keys(m.companions)) {
-			out = append(out, &pb.PlayerSnapshot{
-				PlayerId: seatID(owner, number),
-				Name:     m.session.Player.Name,
-				Color:    m.color,
-				State:    companionState(m.companions[number].flight),
-				OwnerId:  owner,
-				Squadron: m.squadron,
-			})
-		}
-	}
-
-	return out
-}
-
 func dismissed(number uint32) *pb.ServerMessage {
 	return &pb.ServerMessage{Kind: &pb.ServerMessage_CompanionDismissed{
 		CompanionDismissed: &pb.CompanionDismissed{Companion: number},
