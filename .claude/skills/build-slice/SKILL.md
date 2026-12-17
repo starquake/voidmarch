@@ -205,7 +205,7 @@ The gates prove it compiles, lints and passes its tests. They cannot see:
   behaves, departs from the ticket's *Decisions* or the approved mockup,
   widens or narrows the scope, or leaves the art rule in doubt. **When you
   have one recommended answer, decide it yourself**: fix it or keep it, and
-  say so in the PR's *Found in review* (@starquake, 2026-11-28, #374). **Ask
+  say so in the PR's *Found in review* (@starquake, #374). **Ask
   only when it is genuinely open**, or the maintainer's by nature (their
   accounts, their machine, security settings, the merge rules). When unsure
   which kind a finding is, or which answer is right, ask.

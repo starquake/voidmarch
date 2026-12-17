@@ -66,7 +66,7 @@ Three slots, four options each = 64 loadouts:
 | Engine | 4 engine variants | Speed / acceleration / handling trade-offs |
 | Shield | 4 shield variants (incl. front, front+sides, round bubble) | Coverage vs strength trade-offs |
 
-**Each weapon has its own advantage** (#72, @starquake: "Can we make the weapons have different advantages? Like make the missiles seeking missiles? And the bomb when exploding throw bullets in a star?"):
+**Each weapon has its own advantage** (@starquake, #72: "Can we make the weapons have different advantages? Like make the missiles seeking missiles? And the bomb when exploding throw bullets in a star?"):
 
 | Weapon | Advantage | Numbers |
 |---|---|---|
@@ -84,7 +84,7 @@ Tiers (below) raise each weapon's fire rate; the advantages stay as they are. Ro
 
 ### Tiers (getting stronger)
 
-Decided in #6 (@starquake, 2026-09-29: "Should we consider upgrades. Doesn't it feel boring if you can't become stronger?"):
+Decided in #6 (@starquake: "Should we consider upgrades. Doesn't it feel boring if you can't become stronger?"):
 
 - **A part grows through three tiers: Super, Mega and Hyper.** A part starts plain ("Auto Cannon"). Picking up a part you already own upgrades it one tier: Super Auto Cannon, Mega Auto Cannon, then Hyper Auto Cannon, the cap.
 - **Each tier adds about 15%** to that part's own strength: a weapon's fire rate, a shield's recharge, an engine's acceleration (tunable; @starquake picked 15 over 10: "Is the +10% enough? Shouldn't it be more?"). A Hyper part is about 1.45× a plain one, so each tier is felt in a fight. A veteran is stronger than a newcomer but never in a different league, and a newcomer with plain parts still pulls their weight.
@@ -154,7 +154,7 @@ As built (#48), in `internal/sim/bump.go`: ships and enemies don't overlap.
   latest states, and applies the companions' rams, so every ship is moved
   by whoever flies it.
 - A downed ship won't bump once going down exists (#47).
-- Friendly ships, players and companions alike, only push each other, never ram (#68, widened in #112): no shield charge or hull step on either side. Only rams between a friendly ship and an enemy hurt. @starquake, 2026-10-01: "companions keep bumping into eachother, maybe we should just remove that damage."
+- Friendly ships, players and companions alike, only push each other, never ram (#68, widened in #112): no shield charge or hull step on either side. Only rams between a friendly ship and an enemy hurt. @starquake: "companions keep bumping into eachother, maybe we should just remove that damage."
 - Companions keep a little room from other friendly ships, so a wing sent
   to one place (a downed squadmate, a derelict, home) doesn't ram itself
   (see §13, "Keeping apart").
@@ -169,7 +169,7 @@ As built (#48), in `internal/sim/bump.go`: ships and enemies don't overlap.
 As built (#47), in `internal/sim/revive.go`, the same Go code in the browser and on the server:
 
 - **Down** at 3 hull hits: the ship keeps the very-damaged hull, loses its shield and drifts. It can't thrust or fire, and it isn't hit, bumped or targeted: bullets pass it and enemies ignore it. It doesn't heal on its own.
-- **Revive:** a friendly ship that is up within 100 px (center to center, about a ship and a half between hulls; 60 until #66) fills the revive bar in 5 s, a squadmate in 3 s; with nobody near, the bar drains back at the friend rate, so a helper has to stay (@starquake, 2026-09-29: "Isn't it too easy right now?"). The ship comes back one hull step up ("damaged"), with its shield recharging as usual. Everyone sees `DOWN` under a downed ship, and under it a gold bar filling with the revive progress once there is some (`ShipState.revive`, #66).
+- **Revive:** a friendly ship that is up within 100 px (center to center, about a ship and a half between hulls; 60 until #66) fills the revive bar in 5 s, a squadmate in 3 s; with nobody near, the bar drains back at the friend rate, so a helper has to stay (@starquake: "Isn't it too easy right now?"). The ship comes back one hull step up ("damaged"), with its shield recharging as usual. Everyone sees `DOWN` under a downed ship, and under it a gold bar filling with the revive progress once there is some (`ShipState.revive`, #66).
 - **Respawn:** 3 s after going down, the downed player gets a panel: **H** respawns at home, **J** beside the nearest squadmate that is up, both with a whole hull and a full shield. Waiting for a revive stays possible. The panel also lists **C**, switch squadron, from the moment the ship goes down: switching squadrons is for the downed only (#45); on touch a Squadron button sits beside the respawn buttons. A move leaves the ship down and the respawn delay running (a takeover puts the downed ship in the companion's place), and J then picks a squadmate in the new squadron. **H docks the player's downed companions** in the hangar at once, ready for G (#271): the client tells the server with `RespawnHome`, since an H and a J look the same in the ship's state. A downed companion stays down to be revived instead when someone in the squadron will come: another player up within 800 px, who can choose to fly over, or a companion up (a squadmate's or one of the owner's own) that would come to revive it, within 400 px (`sim.ComesToRevive`; until #325, only in a mode that helps, not Hold or Stealth). The owner's ship doesn't count. J leaves them all down where they are.
 - **Companions** fly to a downed squadmate within 400 px, their owner included, and hover 40 px beside it until it's up. A downed companion is revived the same way (its owner counts as a squadmate); after 60 s down it goes home to the hangar (30 s until #129, too short to respawn and fly back), its owner is told, and it leaves every screen, its owner's included. The 60 s still counts for one whose owner is up, or that waits for a revive; an owner who respawns with H no longer waits on it (#271).
 
@@ -431,11 +431,11 @@ Companions are AI-flown wingmates. They make playing alone, or with one friend, 
   - A player or companion hovering within 100 px for 5 s rescues it into the hangar, the way a revive works. Companions go to one within 400 px. A bar under the label shows the progress, which drains when nobody is near.
   - An unrescued derelict drifts off 2 minutes after it was freed.
   - **It teleports away** either way, rescued or drifting off (#190): the Main Ship's Invincibility Shield, tinted blue, closes round the hull, then hull and shield turn light blue and shrink into a flash that collapses to a point, over 1.2 s, with Kenney's `laserLarge_002` heard within about a view. The client needs no message for it: a derelict missing from a later snapshot has left.
-  - The fleet (hangar plus companions out) is capped at 16, the server's seats. Derelicts still come while it's full: a rescue then counts (for the stats to come) but adds no ship, and says the hangar is full (@starquake, 2026-10-01).
+  - The fleet (hangar plus companions out) is capped at 16, the server's seats. Derelicts still come while it's full: a rescue then counts (for the stats to come) but adds no ship, and says the hangar is full (@starquake, #102: "What I want is that their still there, they just won't be added to the hangar.").
   - A map can also mark derelict spots that always have one waiting; only the E2E map uses them today.
   - A won fight, a cleared sector or a finished world event, adds ships with #90.
 - **How many:** up to 3 per player, and at most 4 ships per squadron, companions included (#42 replaced the earlier "wing within one screen" cap). Companions are full seats: they count toward the 16-player cap, and a human joining a full world takes one over or displaces one, so the group, and its difficulty, stays the same whoever flies each ship.
-- **Summoning** happens at the home planet. **A companion picks its own loadout, balanced across the squadron** (#6, decision 13; @starquake: "some should have a zapper, some have missiles"; as built in #79). In each slot it takes the owner's unlocked part that the squadron's ships use least, ties going to the higher tier, at the owner's tier. So an owner with more parts has a more varied, stronger wing. G summons one inside the safe zone, and so does the touch Summon button.
+- **Summoning** happens at the home planet. **A companion picks its own loadout, balanced across the squadron** (@starquake, #6, decision 13: "some should have a zapper, some have missiles"; as built in #79). In each slot it takes the owner's unlocked part that the squadron's ships use least, ties going to the higher tier, at the owner's tier. So an owner with more parts has a more varied, stronger wing. G summons one inside the safe zone, and so does the touch Summon button.
 - **Looks:** the Main Ship sprites, tinted per owner. Names are HUD text; no new art.
 
 ### Joining and leaving
@@ -466,14 +466,14 @@ As built (#42), from @starquake's "We need some more mechanics around the groups
 
 ### Orders
 
-Removed in #325 (@starquake, 2026-10-09: "The ordering of companions don't do anything meaningful. Remove it."). Companions take no orders: there is no Q key, order ring or Orders button, and the protocol's order messages and fields are reserved. Every companion flies as the Escort mode did: in formation beside its owner, shooting enemies within 300 px of them, and coming to revive a downed squadmate or rescue a derelict within 400 px. Only the hub still sends companions somewhere else: a dropped player's fly home (see "Joining and leaving").
+Removed in #325 (@starquake: "The ordering of companions don't do anything meaningful. Remove it."). Companions take no orders: there is no Q key, order ring or Orders button, and the protocol's order messages and fields are reserved. Every companion flies as the Escort mode did: in formation beside its owner, shooting enemies within 300 px of them, and coming to revive a downed squadmate or rescue a derelict within 400 px. Only the hub still sends companions somewhere else: a dropped player's fly home (see "Joining and leaving").
 
 From #39 until then, a squadron had five modes (Escort, Attack, Guard, Hold here, Stealth) and three one-shots (Focus, Regroup, Go home), given with Q's order ring to every companion in it.
 
 As built (#26, moved to Go in #50 and to the server in #51): the brain is `Think` in `internal/sim/brain.go`, a pure function from what a companion sees (its own ship, its owner, its formation slot, the enemies as drawn, the enemy bullets in flight, and whether it is going home) to a move, aim and fire command, plus whether a companion going home is there. It is seeded, so every scenario is reproducible, and its distances live in `internal/sim/tuning.go`.
 
 - **Moving:** it steers toward the velocity that closes on its goal and brakes on arrival, so it holds formation even with the owner at full speed.
-- **Keeping apart** (#48): it nudges its goal away from its wingmates and other players' ships (and their companions) closer than 40 px, center to center, harder the closer they are, so companions sent to one place (a downed squadmate, a derelict, home) spread out instead of bumping. Companions on one exact point leave it in different directions by formation slot. From its owner it keeps a firm 70 px (`BrainOwnerSpacing`, #68): no goal it flies to is closer, unless the owner is down and it comes to revive them. The formation slots sit about 90 and 128 px out (@starquake, 2026-09-29: "I'm bumping against my companions and they put me down all the time, they should stay farther away").
+- **Keeping apart** (#48): it nudges its goal away from its wingmates and other players' ships (and their companions) closer than 40 px, center to center, harder the closer they are, so companions sent to one place (a downed squadmate, a derelict, home) spread out instead of bumping. Companions on one exact point leave it in different directions by formation slot. From its owner it keeps a firm 70 px (`BrainOwnerSpacing`, #68): no goal it flies to is closer, unless the owner is down and it comes to revive them. The formation slots sit about 90 and 128 px out (@starquake: "I'm bumping against my companions and they put me down all the time, they should stay farther away").
 - **Targets:** enemies within 300 px of the owner, the nearest first.
 - **Spreading out** (#165): companions don't all pick the best target. Each takes one of the nearest 3 that are no more than 1.5× farther than the nearest, by a stable hash of its own key and the enemy's id. The key comes from its owner and its number, so a squadron spreads over a pack. The pick holds while the same enemies are there.
 - **Firing:** only within the weapon's reach and when facing within 0.2 rad of the target.
@@ -481,7 +481,7 @@ As built (#26, moved to Go in #50 and to the server in #51): the brain is `Think
 
 As built (#27), single-player companions:
 
-- **Seats:** G asks the server for a companion. The server grants the lowest free number up to 3, only at the home planet, to a player in a squadron with fewer than 4 ships, or refuses with a reason shown in the HUD. Development servers keep the same rules, so what's tested is what's played (@starquake, 2026-09-28; this reversed an earlier exception that lifted the limits there).
+- **Seats:** G asks the server for a companion. The server grants the lowest free number up to 3, only at the home planet, to a player in a squadron with fewer than 4 ships, or refuses with a reason shown in the HUD. Development servers keep the same rules, so what's tested is what's played (@starquake; this reversed an earlier exception that lifted the limits there).
 - **On the wire** (#51): the hub flies each companion with its brain, following its owner's latest state, as the seat `<playerId>/<n>`. Everyone, its owner included, gets it in snapshots as a player with an `owner_id`, drawn on the delayed timeline like any other ship. The hub fires its shots as remote shots under the seat, tests them against its own enemies and credits a kill to the seat. A dismissed companion leaves like a player, and a reconnect keeps them.
 - **The world counts them:** enemies target companions and spawn around them like players, and they count toward the 16 seats. A human joining a full world displaces the newest companion.
 - **Looks:** Main Ship parts tinted in the owner's colour, labelled "name n"; the hub counts enemy bullets against them like any ship's, shield first (#46). Their shots sound like other players'.

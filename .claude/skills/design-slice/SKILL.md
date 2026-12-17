@@ -13,9 +13,9 @@ description: >
 
 You design a change **in its GitHub issue**: the issue is the single design
 record, and the maintainer may never read chat. The rule that matters most:
-**decide a clear design call, ask an open one** (@starquake, 2026-11-28,
-#382). A question you have one recommended answer for is decided by you and
-recorded in *Decisions* with its reason; the plan then goes on to its build
+**decide a clear design call, ask an open one** (@starquake, #382). A question
+you have one recommended answer for is decided by you and recorded in
+*Decisions* with its reason; the plan then goes on to its build
 with no `Your sign-off` round. A genuinely open choice goes to `Your input`,
 and a mockup (any looks-driven change) waits for the maintainer's OK in
 `Your sign-off`. Past
@@ -113,10 +113,11 @@ maintainer's.
   chat.
 - **Answers in chat are allowed; leaving them there is not.** When the
   maintainer answers conversationally, write the answers into the BODY
-  (*Decisions*, dated, with a verbatim quote wherever the wording carries
-  reasoning) and post a Next-steps comment saying so **before acting on
-  them**, so the record survives a session that ends unexpectedly. A fix to a
-  missing or wrong block is a NEW comment, never an edit.
+  (*Decisions*, as @starquake's, with their words quoted wherever the wording
+  carries reasoning: `@starquake: "…"`) and post a Next-steps comment saying
+  so **before acting on them**, so the record survives a session that ends
+  unexpectedly. A fix to a missing or wrong block is a NEW comment, never an
+  edit.
 - **Mockup**: if the change's value is how it looks, make the mockup now
   (`mockup` skill) and embed it in the *Mockup* section. Approving the
   screenshot is part of the spec OK.

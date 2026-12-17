@@ -183,9 +183,11 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
 
 **The ticket is canonical.** Every conversation about a piece of work happens
 in its GitHub issue. Chat is optional and the maintainer may not read it: an
-answer given in chat is written back into the issue body before acting on it.
+answer given in chat is written back into the issue body before acting on it,
+as @starquake's, with their words quoted where they carry the reason
+(`@starquake: "…"`).
 **Claude asks its questions about a ticket or a PR on GitHub, never in
-chat** (@starquake, 2026-12-16, #441: "Use the ticket comments."). The answer
+chat** (@starquake, #441: "Use the ticket comments."). The answer
 block goes in the ticket's Next-steps comment, and an open review finding
 goes in a review comment on its line. In chat Claude asks none of them: no
 question tool, no question box and no "which do you pick?". A chat message
@@ -196,7 +198,7 @@ machine or accounts that belongs to no ticket or PR, such as stopping a
 process Claude didn't start.
 
 - **A separate reviewer agent reads every PR before Claude hands it over or
-  merges it** (@starquake, 2026-11-27, #374): the whole branch against `main`
+  merges it** (@starquake, #374): the whole branch against `main`
   and the ticket, briefed with the code and not with Claude's own
   conclusions, at the effort the change needs. It looks for what the gates
   cannot see (leftovers from earlier iterations, behaviour against the
@@ -211,7 +213,7 @@ process Claude didn't start.
   makes (the alternative, when the recommendation is to keep it as built),
   `skip` what stays as built, `ticket` what gets filed for later while the PR
   stays as it is. A bare "Reply `fix`, `skip` or `ticket`" is unclear
-  (@starquake, 2026-10-06, #267).
+  (@starquake, #267).
 - **Everything lands via a pull request** with an issue behind it, including
   chores and docs. One issue, one deliverable. **Every PR closes exactly one
   issue**, since a closing keyword is the only link GitHub shows both ways
@@ -277,16 +279,16 @@ process Claude didn't start.
   locally and force-pushed: never merge `main` into a branch and never
   `gh pr update-branch`, since a server-side update makes unsigned commits,
   which the ruleset blocks. **Claude rebases without asking** (@starquake,
-  2026-12-15, #404). After every merge to `main`, Claude rebases each open PR
-  that is now behind it, one at a time, except one labeled `hold`.
+  #404). After every merge to `main`, Claude rebases each open PR that is now
+  behind it, one at a time, except one labeled `hold`.
   Dependabot's PRs follow the steps above. A clean rebase has no conflict, and
   Claude changes no code in it: it runs `make check` locally and leaves E2E
   to CI. A rebase with a source conflict also runs `make test-e2e`. A clean
   rebase usually keeps @starquake's approval of a sensitive PR: GitHub
   dismisses an approval only when a push changes the PR's diff, and
   otherwise moves it to the new head, which counts for merging (@starquake,
-  2026-12-16, #431). `merge-gate.sh` shows whether it did. When GitHub
-  dismissed it, Claude says so in its report, so they know to approve again.
+  #431). `merge-gate.sh` shows whether it did. When GitHub dismissed it, Claude
+  says so in its report, so they know to approve again.
 - **The board is the handoff baton**: the Status field of the "Voidmarch"
   user Project (https://github.com/users/starquake/projects/6).
   Read and move it with `.claude/scripts/board.sh`.
@@ -308,8 +310,8 @@ process Claude didn't start.
   skipped: a bug or tweak goes straight to `Build`.
 
 - **Claude decides a clear design call and asks an open one** (@starquake,
-  2026-11-28, #382). A design question Claude has one recommended answer for
-  goes into the ticket's _Decisions_ with its reason; Claude then writes the
+  #382). A design question Claude has one recommended answer for goes into
+  the ticket's _Decisions_ with its reason; Claude then writes the
   plan and builds it, with no `Your sign-off` round. A genuinely open choice,
   or one that is the maintainer's by nature (their accounts, their machine,
   security settings, the merge rules), goes to `Your input` with an answer
@@ -363,7 +365,8 @@ process Claude didn't start.
   reason in the body. The route says where the card goes when it is picked up.
   **A card in a lane carries no route label**: the lane already says where it
   stands, so the label comes off in the same step as the move out of
-  `Backlog` (@starquake, 2026-09-15). A parent carries none either.
+  `Backlog` (@starquake: "Some labels can go because the issues are in a
+  lane"). A parent carries none either.
   `question` marks a ticket with an unanswered answer block in its body, in
   any lane, `Backlog` included (#228).
 - **A ticket ported from a sibling repository goes in the lane its content puts
@@ -387,7 +390,7 @@ process Claude didn't start.
   built-in browser pane on `make server`), a sketch only for UI that doesn't
   exist yet. Mockups are committed under `docs/mockups/`.
 - **A ticket gets a test plan where a hand check makes sense** (@starquake,
-  2026-12-16, #435). That is a `## Test plan` section after `## Plan` in the
+  #435). That is a `## Test plan` section after `## Plan` in the
   ticket body, with one box per check: what to do, then what should happen.
   @starquake ticks the boxes before approving. It covers only what a person
   can check and the specs can't: real browsers and devices, input, and how
@@ -548,7 +551,7 @@ reason, or point at the test that pins it (`// invariant pinned by TestX`).
 
 **Code uses US spelling** (color, behavior, center, gray, traveled):
 identifiers, comments, log messages, UI strings and proto fields
-(@starquake, 2026-09-28, #43). Docs prose is free.
+(@starquake, #43). Docs prose is free.
 
 Release notes, README, UI strings, commit messages and PR descriptions are
 plain and factual: say what is there, with neutral verbs, and no selling.
