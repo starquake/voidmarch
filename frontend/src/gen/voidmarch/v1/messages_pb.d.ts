@@ -1156,6 +1156,20 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
    * @generated from field: repeated voidmarch.v1.DerelictState derelicts = 4;
    */
   derelicts: DerelictState[];
+
+  /**
+   * Every other ship, and the player's own companions, by seat (#240).
+   *
+   * @generated from field: repeated voidmarch.v1.SeatState seats = 5;
+   */
+  seats: SeatState[];
+
+  /**
+   * The enemies near this player, and every boss, as in enemies (#231, #240).
+   *
+   * @generated from field: repeated voidmarch.v1.EnemyStatus enemy_statuses = 6;
+   */
+  enemyStatuses: EnemyStatus[];
 };
 
 /**
@@ -1163,6 +1177,252 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
  * Use `create(SnapshotSchema)` to create a new message.
  */
 export declare const SnapshotSchema: GenMessage<Snapshot>;
+
+/**
+ * PlayerInfo is what rarely changes about the ship in a seat (#240).
+ *
+ * @generated from message voidmarch.v1.PlayerInfo
+ */
+export declare type PlayerInfo = Message<"voidmarch.v1.PlayerInfo"> & {
+  /**
+   * The player's id, or the companion's seat id "<owner_id>/<n>".
+   *
+   * @generated from field: string player_id = 1;
+   */
+  playerId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The name color as 0xRRGGBB.
+   *
+   * @generated from field: uint32 color = 3;
+   */
+  color: number;
+
+  /**
+   * Set for a companion: the player who owns it. Its name and color are its
+   * owner's.
+   *
+   * @generated from field: string owner_id = 4;
+   */
+  ownerId: string;
+
+  /**
+   * The squadron the player, or the companion's owner, flies in.
+   *
+   * @generated from field: string squadron = 5;
+   */
+  squadron: string;
+
+  /**
+   * @generated from field: voidmarch.v1.Loadout loadout = 6;
+   */
+  loadout?: Loadout | undefined;
+};
+
+/**
+ * Describes the message voidmarch.v1.PlayerInfo.
+ * Use `create(PlayerInfoSchema)` to create a new message.
+ */
+export declare const PlayerInfoSchema: GenMessage<PlayerInfo>;
+
+/**
+ * SeatState is one ship at a tick, by its seat (#240). Positions are in
+ * 1/8 px and velocities in 1/8 px/s (wire.UnitsPerPixel); the angle is in
+ * 1/4096 of a turn (wire.UnitsPerTurn), 0 is +x and y grows downward.
+ *
+ * @generated from message voidmarch.v1.SeatState
+ */
+export declare type SeatState = Message<"voidmarch.v1.SeatState"> & {
+  /**
+   * From 1. A seat another ship left can be given to a new one, which then
+   * comes with its info.
+   *
+   * @generated from field: uint32 seat = 1;
+   */
+  seat: number;
+
+  /**
+   * Set when this client doesn't have it yet, or it changed.
+   *
+   * @generated from field: voidmarch.v1.PlayerInfo info = 2;
+   */
+  info?: PlayerInfo | undefined;
+
+  /**
+   * @generated from field: sint32 x = 3;
+   */
+  x: number;
+
+  /**
+   * @generated from field: sint32 y = 4;
+   */
+  y: number;
+
+  /**
+   * @generated from field: sint32 vx = 5;
+   */
+  vx: number;
+
+  /**
+   * @generated from field: sint32 vy = 6;
+   */
+  vy: number;
+
+  /**
+   * @generated from field: sint32 angle = 7;
+   */
+  angle: number;
+
+  /**
+   * @generated from field: bool thrusting = 8;
+   */
+  thrusting: boolean;
+
+  /**
+   * Hits taken: 0 is full health, 3 is downed.
+   *
+   * @generated from field: uint32 damage = 9;
+   */
+  damage: number;
+
+  /**
+   * Shield charges left, fractional while recharging (#46).
+   *
+   * @generated from field: float shield = 10;
+   */
+  shield: number;
+
+  /**
+   * A downed ship's revive progress, from 0 to 1 (#47).
+   *
+   * @generated from field: float revive = 11;
+   */
+  revive: number;
+};
+
+/**
+ * Describes the message voidmarch.v1.SeatState.
+ * Use `create(SeatStateSchema)` to create a new message.
+ */
+export declare const SeatStateSchema: GenMessage<SeatState>;
+
+/**
+ * EnemyInfo is what doesn't change about an enemy, or rarely (#240).
+ *
+ * @generated from message voidmarch.v1.EnemyInfo
+ */
+export declare type EnemyInfo = Message<"voidmarch.v1.EnemyInfo"> & {
+  /**
+   * @generated from field: voidmarch.v1.EnemyKind kind = 1;
+   */
+  kind: EnemyKind;
+
+  /**
+   * @generated from field: voidmarch.v1.EnemyFaction faction = 2;
+   */
+  faction: EnemyFaction;
+
+  /**
+   * A boss's full health (#89), which can change with the players online;
+   * left at zero for the rest.
+   *
+   * @generated from field: float max_hp = 3;
+   */
+  maxHp: number;
+};
+
+/**
+ * Describes the message voidmarch.v1.EnemyInfo.
+ * Use `create(EnemyInfoSchema)` to create a new message.
+ */
+export declare const EnemyInfoSchema: GenMessage<EnemyInfo>;
+
+/**
+ * EnemyStatus is one enemy at a tick (#240), in SeatState's units.
+ *
+ * @generated from message voidmarch.v1.EnemyStatus
+ */
+export declare type EnemyStatus = Message<"voidmarch.v1.EnemyStatus"> & {
+  /**
+   * @generated from field: uint32 enemy_id = 1;
+   */
+  enemyId: number;
+
+  /**
+   * Set when the enemy is new to this client (sent for the first time, or
+   * again after it left the client's interest), or its info changed.
+   *
+   * @generated from field: voidmarch.v1.EnemyInfo info = 2;
+   */
+  info?: EnemyInfo | undefined;
+
+  /**
+   * @generated from field: sint32 x = 3;
+   */
+  x: number;
+
+  /**
+   * @generated from field: sint32 y = 4;
+   */
+  y: number;
+
+  /**
+   * @generated from field: sint32 angle = 5;
+   */
+  angle: number;
+
+  /**
+   * Velocity, for the closing speed of a ram (#48).
+   *
+   * @generated from field: sint32 vx = 6;
+   */
+  vx: number;
+
+  /**
+   * @generated from field: sint32 vy = 7;
+   */
+  vy: number;
+
+  /**
+   * A boss's health bar (#89); left at zero for the rest.
+   *
+   * @generated from field: float hp = 8;
+   */
+  hp: number;
+
+  /**
+   * The shield's charge left, as damage it can still take.
+   *
+   * @generated from field: float shield = 9;
+   */
+  shield: number;
+
+  /**
+   * The enemy a Support Ship is repairing now (#184); 0 for none.
+   *
+   * @generated from field: uint32 repairing = 10;
+   */
+  repairing: number;
+
+  /**
+   * A raiding Dreadnought's health at which it's driven off (#223); 0 for
+   * any other enemy.
+   *
+   * @generated from field: float leaves_at = 11;
+   */
+  leavesAt: number;
+};
+
+/**
+ * Describes the message voidmarch.v1.EnemyStatus.
+ * Use `create(EnemyStatusSchema)` to create a new message.
+ */
+export declare const EnemyStatusSchema: GenMessage<EnemyStatus>;
 
 /**
  * DerelictState is a derelict ship drifting where it was released, until it

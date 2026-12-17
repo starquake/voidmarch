@@ -111,6 +111,42 @@ func messages() []proto.Message {
 			Players: []*pb.PlayerSnapshot{{PlayerId: "p1/1", Name: "Sanne", OwnerId: "p1"}},
 		}}},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
+			Tick: 10,
+			Seats: []*pb.SeatState{
+				{
+					Seat: 1,
+					Info: &pb.PlayerInfo{
+						PlayerId: "p1/1",
+						Name:     "Sanne",
+						Color:    0xffb070,
+						OwnerId:  "p1",
+						Squadron: "Alpha",
+						Loadout:  state().GetLoadout(),
+					},
+					X:     -100,
+					Y:     43562,
+					Vx:    -2400,
+					Angle: -2048,
+				},
+				{Seat: 2, X: 8, Shield: 1.5, Revive: 0.25},
+			},
+			EnemyStatuses: []*pb.EnemyStatus{
+				{
+					EnemyId: 3,
+					Info: &pb.EnemyInfo{
+						Kind:    pb.EnemyKind_ENEMY_KIND_DREADNOUGHT,
+						Faction: pb.EnemyFaction_ENEMY_FACTION_NAIRAN,
+						MaxHp:   4000,
+					},
+					X:        -7,
+					Angle:    2047,
+					Hp:       3000,
+					LeavesAt: 2000,
+				},
+				{EnemyId: 4, Vy: -1, Repairing: 3},
+			},
+		}}},
+		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
 			Tick: 9,
 			Derelicts: []*pb.DerelictState{
 				{DerelictId: 1, X: 1, Y: 2, Angle: 0.5, Rescue: 0.25, GoneTick: 99},
