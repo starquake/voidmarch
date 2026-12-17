@@ -85,7 +85,7 @@ export function start({ door, intro, token, rules }: Handover): void {
   fitToWindow(game);
 }
 
-/** Keeps the canvas matched to the window's device pixels, also across screens and when P changes the render resolution. */
+/** Keeps the canvas matched to the window's device pixels, also across screens and when the Resolution setting changes. */
 function fitToWindow(game: Phaser.Game): void {
   const fit = (): void => {
     const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
