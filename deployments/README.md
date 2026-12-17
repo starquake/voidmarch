@@ -82,7 +82,9 @@ unit.
    starts again (if it was running) and the deploy stops there.
 5. It makes the data folder, installs the unit, runs
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
-   to three minutes for `http://127.0.0.1:<port>/healthz`.
+   to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
+   unit or `daemon-reload` fails, the game stays stopped until the next deploy
+   or a start by hand.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
@@ -271,7 +273,8 @@ version needs its old database: deploy it only after the copy is back.
    last deploy. Its name is `<UTC time>-<digest>`: when the deploy ran, and
    the image that ran on the database before it. If the bad version was
    deployed more than once, take the newest copy with the old version's
-   digest.
+   digest. A rollback's own deploy makes a copy too, named after the bad
+   version, since its unit is still installed then.
 
    ```bash
    ls ~/data/backups
