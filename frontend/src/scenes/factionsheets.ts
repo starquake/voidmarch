@@ -47,6 +47,10 @@ export class FactionSheets {
     scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       this.loads.fileFailed(file.key);
     });
+    // Each file's complete comes before the pass's, so anything left pending failed.
+    scene.load.on(Phaser.Loader.Events.COMPLETE, () => {
+      this.loads.settle();
+    });
   }
 
   /** Starts loading faction's sheets, unless they are in or on their way. */

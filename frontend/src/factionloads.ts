@@ -52,6 +52,15 @@ export class FactionLoads {
     }
   }
 
+  /**
+   * Drops every load still waiting for keys once the loader's pass is over,
+   * so the next need starts it again: a sheet that fails to decode reports no
+   * error of its own.
+   */
+  settle(): void {
+    this.pending.clear();
+  }
+
   /** Marks faction in, and runs everything that waited for it, in order. */
   finish(faction: EnemyFaction): void {
     this.pending.delete(faction);

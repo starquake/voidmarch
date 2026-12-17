@@ -65,3 +65,23 @@ test("one faction's files don't finish another's", () => {
   assert.equal(loads.fileLoaded('nairan-a'), 'nairan');
   assert.equal(loads.fileLoaded('nautolan-b'), 'nautolan');
 });
+
+test("a pass that ends with a faction's keys still missing drops its load, so the next need asks again", () => {
+  const loads = new FactionLoads(['klaed']);
+  let ran = 0;
+  loads.whenLoaded('nairan', () => ran++);
+  loads.start('nairan', ['nairan-scout-base', 'nairan-scout-engine']);
+  loads.start('nautolan', ['nautolan-scout-base']);
+  assert.equal(loads.fileLoaded('nautolan-scout-base'), 'nautolan');
+  loads.finish('nautolan');
+  loads.fileLoaded('nairan-scout-base');
+  // A PNG that downloads but fails to decode never reports an error, only the pass's end.
+  loads.settle();
+  assert.equal(loads.idle('nairan'), true);
+  assert.equal(loads.idle('nautolan'), false, 'a faction in stays in');
+
+  loads.start('nairan', ['nairan-scout-engine']);
+  assert.equal(loads.fileLoaded('nairan-scout-engine'), 'nairan');
+  loads.finish('nairan');
+  assert.equal(ran, 1, 'what waited before the failure still runs');
+});

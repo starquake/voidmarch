@@ -1054,6 +1054,14 @@ var FactionLoads = class {
       }
     }
   }
+  /**
+   * Drops every load still waiting for keys once the loader's pass is over,
+   * so the next need starts it again: a sheet that fails to decode reports no
+   * error of its own.
+   */
+  settle() {
+    this.pending.clear();
+  }
   /** Marks faction in, and runs everything that waited for it, in order. */
   finish(faction) {
     this.pending.delete(faction);
@@ -1108,6 +1116,9 @@ var FactionSheets = class {
     });
     scene.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, (file) => {
       this.loads.fileFailed(file.key);
+    });
+    scene.load.on(Phaser2.Loader.Events.COMPLETE, () => {
+      this.loads.settle();
     });
   }
   /** Starts loading faction's sheets, unless they are in or on their way. */
