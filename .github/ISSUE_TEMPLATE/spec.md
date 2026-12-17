@@ -1,14 +1,13 @@
 ---
 name: Spec (spec + plan)
 about: A feature or change that is designed in this issue before it is built
-labels: 'needs: spec'
 ---
 
 <!-- The workflow (CLAUDE.md, "How work lands"): fill the SPEC, decide the
      clear calls and settle the open ones with the maintainer here, then fill
-     the PLAN. With every call clear the plan goes on to its build; a mockup
-     of visual work waits for the maintainer's OK (dragging the card to Build, or a
-     `go` comment). The implementation PR says `Closes #NN`.
+     the PLAN. With every call clear the ticket waits in `Your sign-off`,
+     like a mockup of visual work, for the maintainer's go (dragging the card
+     to Build, or a `go` comment). The implementation PR says `Closes #NN`.
 
      THIS BODY IS THE LIVING SPEC. THE COMMENTS ARE THE HISTORY.
        - BODY: always current. When a question is answered, MOVE it into

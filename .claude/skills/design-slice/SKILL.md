@@ -6,19 +6,18 @@ description: >
   sitting in `Spec` or `Plan` on the board. Runs the design-first workflow: the
   spec and plan are written IN the GitHub issue (spec template), clear design
   calls are decided and recorded there, open ones are settled with the
-  maintainer through a copy-paste answer block, and the plan goes on to its
-  build unless a question or a mockup is waiting. Trigger even if the user
-  doesn't say "skill".
+  maintainer through a copy-paste answer block, and a ticket that is ready to
+  build waits in `Your sign-off` for the maintainer's go. Trigger even if the
+  user doesn't say "skill".
 ---
 
 You design a change **in its GitHub issue**: the issue is the single design
 record, and the maintainer may never read chat. The rule that matters most:
 **decide a clear design call, ask an open one** (@starquake, #382). A question
 you have one recommended answer for is decided by you and recorded in
-*Decisions* with its reason; the plan then goes on to its build
-with no `Your sign-off` round. A genuinely open choice goes to `Your input`,
-and a mockup (any looks-driven change) waits for the maintainer's OK in
-`Your sign-off`. Past
+*Decisions* with its reason. A genuinely open choice goes to `Your input`.
+**A ticket that is ready to build waits in `Your sign-off`** (@starquake,
+#450), and so does a mockup (any looks-driven change). Past
 either gate, only the maintainer's OK (the card dragged on, or a `go` /
 `approved` comment) moves it.
 
@@ -31,10 +30,10 @@ maintainer's.
 - **First, choose the route.** A card in `Spec` means "your call, go", not
   "write a spec": decide how much process it needs, and say so on the ticket
   with the reason (starquake-recompiled#26).
-  - **A bug or tweak** small enough to need no plan: comment *"Routing: straight
-    to Build — …"*, move it to `Build`, and hand it to `build-slice`. No spec.
-  - **No design question left, but work that wants a plan**: move it to
-    `Plan` and write the plan (zx-sidekick#27). No spec.
+  - **No design question left** (a bug, a tweak, a chore, or work that wants
+    a plan): comment *"Routing: ready to build — …"* and move it to
+    `Your sign-off` (#450). No spec. The plan may wait: it is written when
+    the card moves to `Build`, before the first commit (zx-sidekick#27).
   - **A small decision**: a short spec. A clear call is decided there; an open
     one gets its answer block. The plan is a few lines in the same body once
     nothing is open.
@@ -72,9 +71,9 @@ maintainer's.
 - **Goal**: what ships, plus the one-line reason.
 - **Decisions**: numbered, each with its why. A question you have one
   recommended answer for is yours to decide: write it here with its reason,
-  marked as your call (*decided by Claude: <reason>*). The build usually
-  starts in the same pass, so the maintainer sees these calls in the Step 4
-  Next-steps comment and in the PR, not by catching the card first.
+  marked as your call (*decided by Claude: <reason>*). The maintainer sees
+  these calls in the Step 4 Next-steps comment while the card waits in
+  `Your sign-off`, and can change one before the go.
 - **Open questions**: only what is genuinely open: the options are close, the
   answer turns on the maintainer's taste or priorities, or the call is theirs
   by nature (their accounts, their machine, security settings, the merge
@@ -123,8 +122,7 @@ maintainer's.
   screenshot is part of the spec OK.
 - **Hand off**: posting the block moves the ticket to `Your input` and adds
   the `question` label in the same step. Nothing open? Skip straight to the
-  plan, and ask nothing. A card in a lane carries no `needs:` label; drop one
-  if it still has it.
+  plan, and ask nothing.
 - **The `question` label** follows the answer block, in any lane: it goes on
   with the block and comes off in the same step as the last answer moves into
   *Decisions*, answered on GitHub or in chat alike (#228).
@@ -140,14 +138,17 @@ plus `make test-e2e` for anything touching the client); failing tests first
 where practical; the last task updates `README.md` / `CLAUDE.md` /
 `docs/design.md` if anything they say changed.
 
-## Step 4: build, or stop at a gate
+## Step 4: wait for the go
 
-- **Every design call clear, and no mockup?** Set `Build`, post a Next-steps
-  comment saying which calls you decided, and hand the ticket to
-  `build-slice` (within `work-the-board`'s build cap). No `Your sign-off`
-  round (#382).
+- **Every design call clear?** Set `Your sign-off`, post a Next-steps
+  comment saying which calls you decided (*Next: drag the card to `Build` or
+  comment `go` when you want it built*), and **end there** (#450). The build
+  starts only on the maintainer's go, and then `build-slice` takes it.
 - **A mockup?** Set `Your sign-off`, post a Next-steps comment
   (*Next: OK the mockup: drag the card to `Build` or comment `go`*), and **end
   there**. The build starts only on the maintainer's go.
 - **An open choice turned up while planning?** Put it in an answer block and
   move the ticket to `Your input` (Step 2).
+- **A question that came up during a build?** Once it is answered, move the
+  card back to `Build`, not through `Your sign-off` again: a go stays a go
+  (#450).

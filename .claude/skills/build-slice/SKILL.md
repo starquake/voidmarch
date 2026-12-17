@@ -3,9 +3,9 @@ name: build-slice
 description: >
   Use whenever an authorised Voidmarch ticket gets built: "build #NN", "go ahead
   and implement it", "execute the plan", "resume #NN", a ticket moved to
-  `Build` on the board, a `go` / `approved` comment on a `Your sign-off`
-  ticket, or a plan `design-slice` wrote with every design call clear. Also
-  for bugs and tweaks small enough to need no plan. Executes the
+  `Build` on the board, or a `go` / `approved` comment on a `Your sign-off`
+  ticket. Also for bugs and tweaks small enough to need no plan, once they
+  have the go. Executes the
   plan task by task on ONE PR: branch `<issue>-<slug>`, failing tests first,
   `make check` (and `make test-e2e` for the client) green per signed one-line
   commit, CI watched after every push, a separate agent's review, then
@@ -17,20 +17,24 @@ description: >
 
 You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
-`Build`, or gave a `go` / `approved` comment at `Your sign-off`; or
-`design-slice` wrote the plan with every design call clear, decided in
-*Decisions* with its reason, and no mockup waiting (#382); or it is
-a bug or tweak small enough to need no plan. A ticket with an open question
-(`Your input`) or a mockup waiting (`Your sign-off`) is not authorised: stop
-and route to `design-slice`. Up to three builds run at once, each in its own
-worktree with its own review (`work-the-board`, the build cap).
+`Build`, or gave a `go` / `approved` comment at `Your sign-off`. Every ticket
+that is ready to build waits in `Your sign-off` for that go: a plan whose
+design calls were all clear, a bug or tweak that needs no plan, a chore
+(@starquake, #450). A ticket with an open question (`Your input`), or one in
+`Your sign-off` with no go yet, is not authorised: stop, and leave it there
+or route it to `design-slice`. A card that went to `Your input` during its
+build goes back to `Build` once the question is answered: a go stays a go.
+Up to three builds run at once, each in its own worktree with its own review
+(`work-the-board`, the build cap); cards beyond that wait in `Build`, top
+first.
 
-**A card the maintainer moved to `Build` is the go even when the plan does not
-fit**: missing, or naming code this repository doesn't have (a ticket ported
-from a sibling project). Write the plan into the body before the first commit,
-say so in a comment, and build it; don't send it back for sign-off
-(zx-sidekick#27). What you would still never do is invent a plan mid-build on a
-ticket nobody moved: that one goes back to `Plan`.
+**The go (the card moved to `Build`, or a `go` / `approved` comment) holds
+even when the plan does not fit**: missing (a ticket in `Your sign-off` may
+have no plan yet, #450), or naming code this repository doesn't have (a ticket
+ported from a sibling project). Write the plan into the body before the first
+commit, say so in a comment, and build it; don't send it back for sign-off
+(zx-sidekick#27). What you would still never do is start a build on a ticket
+with no go: it waits in `Your sign-off`.
 
 ## Setup
 
@@ -115,8 +119,8 @@ alone links nothing (#343).
   ```
 
   Put each sub-issue in the parent's lane (`board.sh state <sub> "<state>"`),
-  never `Backlog`, where a pass would take it for a new ticket, and give it no
-  route label. The PR's body starts `Closes #<sub>`, then `Part of #<parent>`.
+  never `Backlog`, where a pass would take it for a new ticket. The PR's body
+  starts `Closes #<sub>`, then `Part of #<parent>`.
 - **A partial PR already merged** can still be linked: adding `Closes #<sub>`
   to its body makes the link but closes nothing, so close the sub-issue by
   hand.
@@ -222,7 +226,8 @@ What each reply does here:
 - **`fix`:** screens behind the intro are only made inert again, so the join
   screen shows faintly through the intro.
 - **`skip` (recommended):** they stay hidden until the intro closes.
-- **`ticket`:** this PR stays as it is, and the choice is filed in Backlog.
+- **`ticket`:** this PR stays as it is, and the choice is filed as a new
+  ticket.
 ```
 
 Post it with:
@@ -237,7 +242,7 @@ gh api repos/starquake/voidmarch/pulls/<n>/comments \
 |---|---|
 | `fix` | makes the change the comment's `fix` line names (or as the reply amends), pushes, replies with the commit, and resolves the thread |
 | `skip` | leaves it, replies to acknowledge, and resolves the thread |
-| `ticket` | files it as a Backlog issue, replies with the link, and resolves the thread |
+| `ticket` | files it as a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), replies with the link, and resolves the thread |
 
 Any other reply is a question or an extra comment: answer it in the thread,
 and act on it only when it asks for a change. Resolve a thread once it is
