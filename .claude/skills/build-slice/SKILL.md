@@ -5,10 +5,9 @@ description: >
   and implement it", "execute the plan", "resume #NN", a ticket moved to
   `Build` on the board, or a `go` / `approved` comment on a `Your sign-off`
   ticket. Also for bugs and tweaks small enough to need no plan, once they
-  have the go. Executes the
-  plan task by task on ONE PR: branch `<issue>-<slug>`, failing tests first,
-  `make check` (and `make test-e2e` for the client) green per signed one-line
-  commit, CI watched after every push, a separate agent's review, then
+  have the go. Executes the plan task by task on ONE PR: branch
+  `<issue>-<slug>`, failing tests first, `make check` (and `make test-e2e`
+  for the client) green per signed one-line commit, CI watched after every push, a separate agent's review, then
   `merge-pr` merges it, unless it is sensitive (user-facing, or touching
   `.github/` or `deployments/`) or carries an open question: then the ticket moves to
   `Your review`. Trigger even if the user

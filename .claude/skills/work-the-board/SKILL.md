@@ -273,7 +273,8 @@ The route is a lane, and no label carries it (#450):
   answer block.
 - **Not ready yet**: `Backlog`. A ticket there still needs design, waits on a
   blocker (named in its body), or is a parent with sub-issues. Once a
-  ticket's blocker is gone, move it to `Your sign-off`.
+  ticket's blocker is gone, move it to `Your sign-off` if it is ready to
+  build; one that still needs design stays in `Backlog`.
 
 The maintainer disagrees by dragging the card elsewhere, and that is the
 override. **Never add a Status option to carry a property**: reordering a
@@ -291,8 +292,9 @@ gets a spec.
 for a spec**, top first; the maintainer ranks it by dragging. (The order of
 `Your sign-off` is the build priority, #450.) A pass never pulls from
 `Backlog` on its own: a card leaves it only when the maintainer moves it, when
-its blocker is gone (it then goes to `Your sign-off`), or when they ask in
-chat or a comment to "pick up the next one", which means the **top** card.
+its blocker is gone and it is ready to build (it then goes to
+`Your sign-off`), or when they ask in chat or a comment to "pick up the next
+one", which means the **top** card.
 Read the order through the API; the position sort is what the board shows.
 Every board query pages (`--paginate`): the board holds more than 100 items,
 and a single page silently misses the rest (#197).

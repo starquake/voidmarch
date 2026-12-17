@@ -320,9 +320,10 @@ process Claude didn't start.
   sends the card to `Your input`, and once it is answered the card goes back
   to `Build`, not through `Your sign-off` again. A ticket that can't be built
   yet stays in `Backlog` with its blocker named; once the blocker is gone,
-  Claude moves it to `Your sign-off`. Some work needs no go: a red `main` is
-  fixed without asking, a defect found in a PR's review is fixed in that PR,
-  and a review reply `fix` is acted on.
+  Claude moves it to `Your sign-off` if it is ready to build, and leaves it
+  in `Backlog` if it still needs design. Some work needs no go: a red `main`
+  is fixed without asking, a defect found in a PR's review is fixed in that
+  PR, and a review reply `fix` is acted on.
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and
@@ -350,8 +351,8 @@ process Claude didn't start.
   `Backlog` is the priority for what gets picked up for a spec** (#450).
   `Backlog` means "not ready yet": a ticket there still needs design, waits on
   a blocker, or is a parent. Nothing leaves `Backlog` without the maintainer,
-  except a ticket whose blocker is gone; "pick up the next one" means its top
-  card.
+  except a ready ticket whose blocker is gone; "pick up the next one" means
+  its top card.
 - **A release is planned as a GitHub milestone named after its version**
   (`v1.0.0`): its tickets are the milestone's, and a ticket in none is
   unplanned. One ticket in it holds the release steps (notes, the tag, the
