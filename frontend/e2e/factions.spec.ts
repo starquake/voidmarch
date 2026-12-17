@@ -1,6 +1,7 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 
 import { ENEMY_FACTIONS, type EnemyFaction } from '../src/sim/enemies.ts';
+import { frontierFactions } from '../src/sim/sectors.ts';
 import { BOOT_FACTIONS, factionSheets } from '../src/sprites.ts';
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
@@ -109,7 +110,7 @@ async function rewriteWorld(page: Page, rewrite: Rewrite): Promise<void> {
   });
 }
 
-test("the E2E map's open rings draw from boot, with no ring-3 sheet loaded (#237)", async ({ page }) => {
+test("the E2E map's open rings draw, with exactly the sheets its frontier needs (#237)", async ({ page }) => {
   const problems = watchProblems(page);
   const sheets = watchSheets(page);
   await page.goto('/');
@@ -122,8 +123,12 @@ test("the E2E map's open rings draw from boot, with no ring-3 sheet loaded (#237
   await expect
     .poll(async () => (await state(page)).enemies.filter((e) => !e.drawn).map((e) => `${e.faction} ${e.kind}`), { message: 'every enemy is drawn' })
     .toEqual([]);
-  expect((await state(page)).openRings).toBe(1);
-  expect(factionsAsked(sheets), 'no Nautolan ship sheet loads while ring 3 is closed').not.toContain('nautolan');
+  const s = await state(page);
+  const needed = frontierFactions({ openRings: s.openRings, opened: new Set(s.openedSectors) }).filter((f) => LATER.includes(f));
+  // The map's Dreadnought holds a ring-2 sector open on its own (or ring 2 is open once it falls), and ring 3 stays closed.
+  expect(needed, 'the E2E map needs the Nairan, not the Nautolan').toEqual(['nairan']);
+  await expect.poll(() => factionsIn(sheets), { message: 'the sheets the frontier needs are in' }).toEqual(needed);
+  expect(factionsAsked(sheets), 'no other faction loads').toEqual(needed);
   expect(problems).toEqual([]);
 });
 
