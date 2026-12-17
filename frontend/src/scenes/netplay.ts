@@ -65,11 +65,12 @@ import {
 import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
+import { FactionSheets } from './factionsheets.ts';
 import { DerelictView } from './derelictview.ts';
 import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
 import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
-import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
+import { ALL_OPEN, frontierFactions, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, eventEndBanner, eventLine, eventStartBanner } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
@@ -190,6 +191,8 @@ export interface EnemyDebug {
   y: number;
   /** The enemy a Support Ship repairs (#184); 0 for none. */
   repairing: number;
+  /** Whether it shows: false while its faction's sheets are still on their way (#237). */
+  drawn: boolean;
 }
 
 /** An enemy that left the page, and whether it exploded (#231). */
@@ -258,6 +261,8 @@ export class NetPlay {
   /** Which sectors are open (#123), and a count that moves on every change, for redrawing. */
   frontier: Frontier = ALL_OPEN;
   frontierVersion = 0;
+  /** The enemy factions' ship sheets, loaded as the frontier or a ship first needs them (#237). */
+  private readonly factionSheets: FactionSheets;
   /** The season's result once it's won (#156), and whether the victory screen should open for it. */
   seasonResult: SeasonResult | undefined;
   /** The season so far (#167): everyone's stats, when the season started, and a count that moves on every change. */
@@ -306,6 +311,7 @@ export class NetPlay {
 
   constructor(options: NetPlayOptions) {
     this.options = options;
+    this.factionSheets = new FactionSheets(options.scene);
     this.repairGraphics = options.scene.add.graphics();
     // Under the ships, so a line runs up to a hull rather than across it.
     options.ships.addAt(this.repairGraphics, 0);
@@ -592,6 +598,9 @@ export class NetPlay {
     this.frontier = { openRings: message.openRings, opened: new Set(message.opened) };
     this.frontierVersion++;
     this.options.sim.setFrontier(message.openRings, message.opened);
+    for (const faction of frontierFactions(this.frontier)) {
+      this.factionSheets.need(faction);
+    }
   }
 
   /** What the maps show (#100), with the local ship at you. */
@@ -773,6 +782,7 @@ export class NetPlay {
       x: e.view.x,
       y: e.view.y,
       repairing: e.repairing,
+      drawn: e.view.drawn,
     }));
   }
 
@@ -1390,7 +1400,7 @@ export class NetPlay {
       let enemy = this.enemies.get(state.enemyId);
       if (enemy === undefined) {
         enemy = {
-          view: new EnemyView(this.options.scene, this.options.ships, fromEnemyKind(state.kind), fromEnemyFaction(state.faction)),
+          view: new EnemyView(this.options.scene, this.options.ships, fromEnemyKind(state.kind), fromEnemyFaction(state.faction), this.factionSheets),
           buffer: new StateBuffer<Pose>(this.tickRate),
           drawn: undefined,
           lastSeen: snapshot.tick,

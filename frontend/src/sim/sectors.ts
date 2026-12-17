@@ -223,6 +223,19 @@ export function sectorFaction(name: string): EnemyFaction {
   return (ring === undefined ? undefined : RING_FACTIONS[ring]) ?? 'klaed';
 }
 
+/**
+ * The factions whose ships can be met under frontier (#237), from home
+ * outward: those holding its open rings, all of them when every ring is open,
+ * and those holding the sectors open on their own.
+ */
+export function frontierFactions(frontier: Frontier): EnemyFaction[] {
+  const rings = frontier.openRings === 0 ? RING_FACTIONS : RING_FACTIONS.slice(0, frontier.openRings + 1);
+  const opened = [...frontier.opened].filter((name) => sectorRing(name) !== undefined).map(sectorFaction);
+  const needed = new Set<EnemyFaction>([...rings, ...opened]);
+
+  return RING_FACTIONS.filter((faction, i) => needed.has(faction) && RING_FACTIONS.indexOf(faction) === i);
+}
+
 /** The lines that announce a new mission in the middle of the screen (#101, decision 8). */
 export function missionBanner(sector: string): string[] {
   return [

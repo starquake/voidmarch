@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { FactionLoads } from './factionloads.ts';
+
+test('a faction boot loaded is in, and what waits for it runs at once', () => {
+  const loads = new FactionLoads(['klaed']);
+  assert.equal(loads.isLoaded('klaed'), true);
+  assert.equal(loads.idle('klaed'), false);
+  let ran = 0;
+  loads.whenLoaded('klaed', () => ran++);
+  assert.equal(ran, 1);
+});
+
+test('a ship seen before its sheets is drawn once the last of them arrives, and only then', () => {
+  const loads = new FactionLoads(['klaed']);
+  const drawn: string[] = [];
+  loads.whenLoaded('nairan', () => drawn.push('scout'));
+  loads.whenLoaded('nairan', () => drawn.push('fighter'));
+  assert.equal(loads.idle('nairan'), true);
+  assert.equal(loads.start('nairan', ['nairan-scout-base', 'nairan-scout-engine']), false);
+  assert.equal(loads.idle('nairan'), false, 'a load on its way is not started again');
+
+  assert.equal(loads.fileLoaded('nairan-scout-base'), undefined);
+  assert.equal(loads.fileLoaded('klaed-scout-base'), undefined, 'a key no load waits for');
+  assert.deepEqual(drawn, []);
+  assert.equal(loads.fileLoaded('nairan-scout-engine'), 'nairan');
+  assert.deepEqual(drawn, [], 'nothing runs until the caller finishes the faction');
+
+  loads.finish('nairan');
+  assert.deepEqual(drawn, ['scout', 'fighter']);
+  assert.equal(loads.isLoaded('nairan'), true);
+  loads.finish('nairan');
+  assert.deepEqual(drawn, ['scout', 'fighter'], 'each waits once');
+});
+
+test('a load with nothing left to arrive is finished at once', () => {
+  const loads = new FactionLoads([]);
+  assert.equal(loads.start('nautolan', []), true);
+});
+
+test('a failed sheet drops its load, so the next need starts it again', () => {
+  const loads = new FactionLoads(['klaed']);
+  let ran = 0;
+  loads.whenLoaded('nautolan', () => ran++);
+  loads.start('nautolan', ['nautolan-bomber-base', 'nautolan-bomber-engine']);
+  loads.fileFailed('nautolan-bomber-engine');
+  assert.equal(loads.idle('nautolan'), true);
+  assert.equal(loads.fileLoaded('nautolan-bomber-base'), undefined, 'a late file of the dropped load finishes nothing');
+
+  loads.start('nautolan', ['nautolan-bomber-engine']);
+  assert.equal(loads.fileLoaded('nautolan-bomber-engine'), 'nautolan');
+  loads.finish('nautolan');
+  assert.equal(ran, 1, 'what waited before the failure still runs');
+});
+
+test("one faction's files don't finish another's", () => {
+  const loads = new FactionLoads([]);
+  loads.start('nairan', ['nairan-a']);
+  loads.start('nautolan', ['nautolan-a', 'nautolan-b']);
+  loads.fileFailed('no-such-key');
+  assert.equal(loads.fileLoaded('nautolan-a'), undefined);
+  assert.equal(loads.fileLoaded('nairan-a'), 'nairan');
+  assert.equal(loads.fileLoaded('nautolan-b'), 'nautolan');
+});

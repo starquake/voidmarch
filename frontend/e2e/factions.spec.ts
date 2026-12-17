@@ -1,0 +1,150 @@
+import type { Page, WebSocketRoute } from '@playwright/test';
+
+import { expect, test } from './fixtures.ts';
+import { state } from './hunt.ts';
+
+/** The Nautolan ships' sheets, which load once ring 3 opens or a Nautolan ship shows up (#237); not their bullets, which boot loads. */
+const NAUTOLAN_SHIPS = /\/static\/v\/[0-9a-f]+\/assets\/nautolan\/[a-z]+-(base|engine|weapons|destruction|shield)\.png$/;
+
+/** An id no server enemy reaches, for the Scout the route adds. */
+const FAKE_ID = 4_000_000_000;
+
+/** What would show a texture gone wrong: an error, a failed request, or Phaser's word on a texture, frame or animation. */
+function watchProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || (msg.type() === 'warning' && /texture|frame|animation/i.test(msg.text()))) {
+      problems.push(`console ${msg.type()}: ${msg.text()}`);
+    }
+  });
+  page.on('pageerror', (err) => problems.push(`page error: ${err.message}`));
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      problems.push(`HTTP ${String(res.status())}: ${res.url()}`);
+    }
+  });
+
+  return problems;
+}
+
+/** The Nautolan ship sheets the page asked for. */
+function watchNautolan(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (NAUTOLAN_SHIPS.test(request.url())) {
+      asked.push(request.url());
+    }
+  });
+
+  return asked;
+}
+
+/** The world as a route makes it: the frontier the page hears, and a Nautolan Scout added at a place while one is set. */
+interface Rewrite {
+  frontier: { openRings: number; opened: string[] };
+  scout: { x: number; y: number } | undefined;
+  /** The page's side of the socket, once it is connected. */
+  page?: WebSocketRoute;
+}
+
+/** Passes every frame between the page and the real server (JSON on the wire), with the frontier and the Scout as rewrite says. */
+async function rewriteWorld(page: Page, rewrite: Rewrite): Promise<void> {
+  await page.routeWebSocket('**/ws', (ws) => {
+    rewrite.page = ws;
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      if (typeof message !== 'string') {
+        ws.send(message);
+
+        return;
+      }
+      const msg = JSON.parse(message) as {
+        welcome?: { frontier?: unknown };
+        frontier?: unknown;
+        snapshot?: { enemies?: unknown[] };
+      };
+      if (msg.welcome !== undefined) {
+        msg.welcome.frontier = rewrite.frontier;
+      }
+      if (msg.frontier !== undefined) {
+        msg.frontier = rewrite.frontier;
+      }
+      const at = rewrite.scout;
+      if (msg.snapshot !== undefined && at !== undefined) {
+        msg.snapshot.enemies = [
+          ...(msg.snapshot.enemies ?? []),
+          { enemyId: FAKE_ID, kind: 'ENEMY_KIND_SCOUT', faction: 'ENEMY_FACTION_NAUTOLAN', x: at.x, y: at.y },
+        ];
+      }
+      ws.send(JSON.stringify(msg));
+    });
+  });
+}
+
+test("the E2E map's open rings draw from boot, with no ring-3 sheet loaded (#237)", async ({ page }) => {
+  const problems = watchProblems(page);
+  const nautolan = watchNautolan(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+
+  // The awake Dreadnought is a boss, so every page is sent it.
+  await expect
+    .poll(async () => (await state(page)).enemies.some((e) => e.kind === 'dreadnought'), { message: 'the Dreadnought is in the world' })
+    .toBe(true);
+  await expect
+    .poll(async () => (await state(page)).enemies.filter((e) => !e.drawn).map((e) => `${e.faction} ${e.kind}`), { message: 'every enemy is drawn' })
+    .toEqual([]);
+  expect((await state(page)).openRings).toBe(1);
+  expect(nautolan, 'no Nautolan ship sheet loads while ring 3 is closed').toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('a ship seen before its sheets is drawn once they arrive (#237)', async ({ page }) => {
+  const problems = watchProblems(page);
+  const nautolan = watchNautolan(page);
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(NAUTOLAN_SHIPS, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const rewrite: Rewrite = { frontier: { openRings: 1, opened: [] }, scout: undefined };
+  await rewriteWorld(page, rewrite);
+  await page.goto('/?wire=json');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  expect(nautolan, 'none before a Nautolan ship shows up').toEqual([]);
+
+  const { ship } = await state(page);
+  const asked = page.waitForRequest(NAUTOLAN_SHIPS);
+  rewrite.scout = { x: ship.x + 250, y: ship.y };
+  await asked;
+  const scout = async (): Promise<boolean | undefined> => (await state(page)).enemies.find((e) => e.id === FAKE_ID)?.drawn;
+  await expect.poll(scout, { message: 'the Scout is in the game, not drawn yet' }).toBe(false);
+
+  release();
+  await expect.poll(scout, { message: 'the Scout is drawn once its sheets are in' }).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test("a ring opening loads its faction's ships with none in sight (#237)", async ({ page }) => {
+  const problems = watchProblems(page);
+  const nautolan = watchNautolan(page);
+  const rewrite: Rewrite = { frontier: { openRings: 1, opened: [] }, scout: undefined };
+  await rewriteWorld(page, rewrite);
+  await page.goto('/?wire=json');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  expect(nautolan, 'none while ring 3 is closed').toEqual([]);
+
+  rewrite.frontier = { openRings: 3, opened: [] };
+  const asked = page.waitForRequest(NAUTOLAN_SHIPS);
+  rewrite.page?.send(JSON.stringify({ frontier: rewrite.frontier }));
+  await asked;
+  await expect.poll(async () => (await state(page)).openRings).toBe(3);
+  expect((await state(page)).enemies.filter((e) => e.faction === 'nautolan'), 'no Nautolan ship in sight').toEqual([]);
+  expect(problems).toEqual([]);
+});

@@ -5,6 +5,7 @@ import {
   ALL_OPEN,
   closedEdges,
   fadeColor,
+  frontierFactions,
   HOME_SECTOR,
   missionArrow,
   sectorOpen,
@@ -142,6 +143,21 @@ test("a sector's faction is its ring's, and the mission banner names it", () => 
   assert.match(missionBanner('E4')[1] ?? '', /every Kla'ed ship/);
   assert.match(missionBanner('D2')[1] ?? '', /every Nairan ship/);
   assert.match(missionBanner('D1')[1] ?? '', /every Nautolan ship/);
+});
+
+test("a frontier needs its open rings' factions, and those of sectors open on their own", () => {
+  const cases: { name: string; openRings: number; opened: string[]; want: string[] }[] = [
+    { name: 'ring 1', openRings: 1, opened: [], want: ['klaed'] },
+    { name: "ring 1 and the Dreadnought's ring-2 sector", openRings: 1, opened: ['D2'], want: ['klaed', 'nairan'] },
+    { name: 'a ring-3 sector on its own', openRings: 1, opened: ['D1'], want: ['klaed', 'nautolan'] },
+    { name: 'rings 1 and 2', openRings: 2, opened: [], want: ['klaed', 'nairan'] },
+    { name: 'rings 1 to 3', openRings: 3, opened: [], want: ['klaed', 'nairan', 'nautolan'] },
+    { name: 'every ring', openRings: 0, opened: [], want: ['klaed', 'nairan', 'nautolan'] },
+    { name: 'a name off the grid', openRings: 1, opened: ['Z9'], want: ['klaed'] },
+  ];
+  for (const tc of cases) {
+    assert.deepEqual(frontierFactions({ openRings: tc.openRings, opened: new Set(tc.opened) }), tc.want, tc.name);
+  }
 });
 
 test('a finished mission is announced with the part it gave', () => {

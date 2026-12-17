@@ -3,8 +3,9 @@ import Phaser from 'phaser';
 import { bakeGlow, double, type Pixels } from '../glow.ts';
 import { pieceFrames, type LayerLayout } from '../layers.ts';
 import { bootFiles, bootKeys } from '../preload.ts';
-import { animationFrames, glowSheets, keys, layerSheets, sheets, type GlowSheet } from '../sprites.ts';
+import { glowSheets, keys, layerSheets, type GlowSheet } from '../sprites.ts';
 import { addDynamicTexture } from './dynamictexture.ts';
+import { addSheetAnimation, loadSheet } from './factionsheets.ts';
 import { drawLayer } from './starlayer.ts';
 import {
   ENEMY_FIRE_GLOW_COLOR,
@@ -60,7 +61,7 @@ export interface BootOptions {
   game: () => Phaser.Scene;
 }
 
-/** Loads every sprite sheet and creates its animation, then starts the game scene. */
+/** Loads every boot sprite sheet and creates its animation, then starts the game scene. */
 export class BootScene extends Phaser.Scene {
   private readonly options: BootOptions;
 
@@ -87,12 +88,7 @@ export class BootScene extends Phaser.Scene {
     });
     const files = bootFiles();
     for (const sheet of files.sheets) {
-      this.load.spritesheet(sheet.key, sheet.url, {
-        frameWidth: sheet.frameWidth,
-        frameHeight: sheet.frameHeight,
-        // A grid's last row can have empty cells.
-        endFrame: sheet.frames - 1,
-      });
+      loadSheet(this.load, sheet);
     }
     for (const layer of layerSheets()) {
       this.load.image(layer.key, layer.url);
@@ -145,15 +141,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    for (const sheet of sheets()) {
-      if (sheet.fps > 0) {
-        this.anims.create({
-          key: sheet.key,
-          frames: this.anims.generateFrameNumbers(sheet.key, { frames: animationFrames(sheet) }),
-          frameRate: sheet.fps,
-          repeat: sheet.loop ? -1 : 0,
-        });
-      }
+    for (const sheet of bootFiles().sheets) {
+      addSheetAnimation(this.anims, sheet);
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();

@@ -3,31 +3,54 @@ import Phaser from 'phaser';
 import { keys } from '../sprites.ts';
 import type { EnemyFaction, EnemyKind } from '../sim/enemies.ts';
 import { BOMBER_WARN_TINT, TELEPORT_WHITE } from '../sim/tuning.ts';
+import type { FactionSheets } from './factionsheets.ts';
 import { SPRITE_FACING, type ShipParent } from './shipview.ts';
 import { TeleportEffect } from './teleportview.ts';
 
 /** How long a hit flashes an enemy white. */
 const FLASH_MS = 70;
 
-/** An enemy drawn from its faction's pack parts: engine, base, weapon; then its destruction. */
+/**
+ * An enemy drawn from its faction's pack parts: engine, base, weapon; then its
+ * destruction. Its parts are made once its faction's sheets are in (#237);
+ * until then it is placed but not drawn.
+ */
 export class EnemyView {
   readonly kind: EnemyKind;
   readonly faction: EnemyFaction;
   private readonly root: Phaser.GameObjects.Container;
-  private readonly base: Phaser.GameObjects.Image;
+  private base: Phaser.GameObjects.Image | undefined;
   /** The weapons, for the kinds whose pack draws them; a Bomber has none (#137), nor a Support Ship (#184). */
-  private readonly weapon: Phaser.GameObjects.Sprite | undefined;
+  private weapon: Phaser.GameObjects.Sprite | undefined;
   /** The shield bubble, for the kinds that have one (#89). */
-  private readonly shield: Phaser.GameObjects.Sprite | undefined;
+  private shield: Phaser.GameObjects.Sprite | undefined;
+  private shieldUp = false;
   private readonly scene: Phaser.Scene;
   private readonly parent: ShipParent;
   private teleporting: TeleportEffect | undefined;
 
-  constructor(scene: Phaser.Scene, parent: ShipParent, kind: EnemyKind, faction: EnemyFaction) {
+  constructor(scene: Phaser.Scene, parent: ShipParent, kind: EnemyKind, faction: EnemyFaction, sheets: FactionSheets) {
     this.scene = scene;
     this.parent = parent;
     this.kind = kind;
     this.faction = faction;
+    this.root = scene.add.container(0, 0);
+    parent.add(this.root);
+    sheets.whenLoaded(faction, () => {
+      // It may have gone before its sheets arrived.
+      if (this.root.active) {
+        this.build();
+      }
+    });
+  }
+
+  /** Whether its parts are made, so it shows: false until its faction's sheets are in, for the E2E tests. */
+  get drawn(): boolean {
+    return this.base !== undefined;
+  }
+
+  private build(): void {
+    const { scene, faction, kind } = this;
     const engine = scene.add.sprite(0, 0, keys.enemyEngine(faction, kind)).play(keys.enemyEngine(faction, kind));
     this.base = scene.add.image(0, 0, keys.enemyBase(faction, kind));
     const parts: Phaser.GameObjects.GameObject[] = [engine, this.base];
@@ -40,11 +63,10 @@ export class EnemyView {
       parts.push(weapon);
     }
     if (scene.textures.exists(keys.enemyShield(faction, kind))) {
-      this.shield = scene.add.sprite(0, 0, keys.enemyShield(faction, kind)).play(keys.enemyShield(faction, kind)).setVisible(false);
+      this.shield = scene.add.sprite(0, 0, keys.enemyShield(faction, kind)).play(keys.enemyShield(faction, kind)).setVisible(this.shieldUp);
       parts.push(this.shield);
     }
-    this.root = scene.add.container(0, 0, parts);
-    parent.add(this.root);
+    this.root.add(parts);
   }
 
   get x(): number {
@@ -61,6 +83,7 @@ export class EnemyView {
 
   /** Shows the shield bubble while the shield holds a charge. */
   setShield(up: boolean): void {
+    this.shieldUp = up;
     this.shield?.setVisible(up);
   }
 
@@ -76,17 +99,25 @@ export class EnemyView {
 
       return;
     }
-    this.base.setTint(BOMBER_WARN_TINT).setTintMode(Phaser.TintModes.ADD);
+    const base = this.base;
+    if (base === undefined) {
+      return;
+    }
+    base.setTint(BOMBER_WARN_TINT).setTintMode(Phaser.TintModes.ADD);
     this.scene.time.delayedCall(ms, () => {
-      this.base.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      base.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     });
   }
 
   /** A short white flash where a shot landed. */
   flash(): void {
-    this.base.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    const base = this.base;
+    if (base === undefined) {
+      return;
+    }
+    base.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.scene.time.delayedCall(FLASH_MS, () => {
-      this.base.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      base.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     });
   }
 
@@ -107,7 +138,7 @@ export class EnemyView {
       return false;
     }
     if (f.white) {
-      this.base.setTint(TELEPORT_WHITE).setTintMode(Phaser.TintModes.FILL);
+      this.base?.setTint(TELEPORT_WHITE).setTintMode(Phaser.TintModes.FILL);
     }
     this.root.setScale(f.hullScale).setVisible(f.hullScale > 0);
 
@@ -118,7 +149,7 @@ export class EnemyView {
   destroy(explode = false): void {
     this.teleporting?.destroy();
     this.teleporting = undefined;
-    if (!explode) {
+    if (!explode || !this.drawn) {
       this.root.destroy();
 
       return;

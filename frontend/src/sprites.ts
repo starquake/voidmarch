@@ -349,6 +349,40 @@ export const pickupFile = (part: PartId): string =>
 /** The Pickups Pack's strips: 15 frames of 32 px, a wipe that blinks the icon out and back. */
 const PICKUP_FRAMES = 15;
 
+/** The factions whose ships boot loads; the others' load when the game first needs them (#237). */
+export const BOOT_FACTIONS: readonly EnemyFaction[] = ['klaed'];
+
+/** A faction's ship sheets, by class and part; its bullets aren't among them. */
+export function factionSheets(faction: EnemyFaction): Sheet[] {
+  return ENEMY_KINDS.flatMap((kind) => {
+    const f = ENEMY_FILES[faction][kind];
+    if (f === undefined) {
+      return [];
+    }
+    const dir = `${ASSETS}/${faction}`;
+    const cut = (part: EnemyPart, sheet: Sheet): Sheet => withCut(sheet, f.cuts?.[part]);
+
+    return [
+      cut('base', still(keys.enemyBase(faction, kind), `${dir}/${kind}-base.png`, f.size)),
+      cut('engine', strip(keys.enemyEngine(faction, kind), `${dir}/${kind}-engine.png`, f.size, f.engine, 12)),
+      ...(f.weapons === undefined
+        ? []
+        : [cut('weapons', strip(keys.enemyWeapons(faction, kind), `${dir}/${kind}-weapons.png`, f.size, f.weapons, f.weaponsFps ?? WEAPONS_FPS, false))]),
+      cut('destruction', strip(keys.enemyDestruction(faction, kind), `${dir}/${kind}-destruction.png`, f.size, f.destruction, 14, false)),
+      ...(f.shield === undefined
+        ? []
+        : [cut('shield', strip(keys.enemyShield(faction, kind), `${dir}/${kind}-shield.png`, f.shieldSize ?? f.size, f.shield, 20))]),
+    ];
+  });
+}
+
+/** The sheets boot loads: every sheet but the ships of the factions not in BOOT_FACTIONS. */
+export function bootSheets(): Sheet[] {
+  const later = new Set(ENEMY_FACTIONS.filter((f) => !BOOT_FACTIONS.includes(f)).flatMap((f) => factionSheets(f).map((s) => s.key)));
+
+  return sheets().filter((s) => !later.has(s.key));
+}
+
 /** Every sheet the client loads, with its frame layout from the Void packs. */
 export function sheets(): Sheet[] {
   const ship = `${ASSETS}/mainship`;
@@ -389,28 +423,7 @@ export function sheets(): Sheet[] {
     strip(keys.planet, `${env}/planet-earth-like.png`, 76, 77, 8, true, 9),
     ...PARTS.map((part) => strip(keys.pickup(part), `${ASSETS}/pickups/${pickupFile(part)}.png`, 32, PICKUP_FRAMES, 12)),
     still(keys.asteroid, `${env}/asteroid.png`, 96),
-    ...ENEMY_FACTIONS.flatMap((faction) =>
-      ENEMY_KINDS.flatMap((kind) => {
-        const f = ENEMY_FILES[faction][kind];
-        if (f === undefined) {
-          return [];
-        }
-        const dir = `${ASSETS}/${faction}`;
-        const cut = (part: EnemyPart, sheet: Sheet): Sheet => withCut(sheet, f.cuts?.[part]);
-
-        return [
-          cut('base', still(keys.enemyBase(faction, kind), `${dir}/${kind}-base.png`, f.size)),
-          cut('engine', strip(keys.enemyEngine(faction, kind), `${dir}/${kind}-engine.png`, f.size, f.engine, 12)),
-          ...(f.weapons === undefined
-            ? []
-            : [cut('weapons', strip(keys.enemyWeapons(faction, kind), `${dir}/${kind}-weapons.png`, f.size, f.weapons, f.weaponsFps ?? WEAPONS_FPS, false))]),
-          cut('destruction', strip(keys.enemyDestruction(faction, kind), `${dir}/${kind}-destruction.png`, f.size, f.destruction, 14, false)),
-          ...(f.shield === undefined
-            ? []
-            : [cut('shield', strip(keys.enemyShield(faction, kind), `${dir}/${kind}-shield.png`, f.shieldSize ?? f.size, f.shield, 20))]),
-        ];
-      }),
-    ),
+    ...ENEMY_FACTIONS.flatMap((faction) => factionSheets(faction)),
     ...Object.values(BULLET_FRAMES).map((f) => ({
       key: `${f.faction}-${f.file}`,
       url: `${ASSETS}/${f.faction}/${f.file}${f.plain === true ? '' : `-${BULLET_VARIANT}`}.png`,

@@ -9,7 +9,7 @@ import { ENEMY_FACTIONS } from './sim/enemies.ts';
 import { WEAPONS } from './sim/loadout.ts';
 import { PROJECTILE_KINDS } from './sim/rules.gen.ts';
 import { ENEMY_FIRE_GLOW_COLOR, ENEMY_FIRE_GLOW_DISTANCE, ENEMY_FIRE_GLOW_QUALITY, ENEMY_FIRE_GLOW_STRENGTH } from './sim/tuning.ts';
-import { animationFrames, glowSheets, keys, layerSheets, sheets, weaponTiming } from './sprites.ts';
+import { animationFrames, BOOT_FACTIONS, bootSheets, factionSheets, glowSheets, keys, layerSheets, sheets, weaponTiming } from './sprites.ts';
 import { copyRect, decodePng, fingerprint } from './testutil/png.ts';
 
 const STATIC_DIR = path.join(import.meta.dirname, '../../internal/web/static');
@@ -145,6 +145,25 @@ test("each faction's fodder telegraphs a volley for about as long as the Kla'ed"
       assert.ok(sheet !== undefined);
       assert.ok(Math.abs(sheet.frames / sheet.fps - klaed.frames / klaed.fps) < 0.01, `${faction} ${kind}: ${String(sheet.frames / sheet.fps)} s`);
     }
+  }
+});
+
+test("boot loads every sheet but the later factions' ships, which load with their faction (#237)", () => {
+  const boot = bootSheets().map((s) => s.key);
+  const later = ENEMY_FACTIONS.filter((f) => !BOOT_FACTIONS.includes(f)).flatMap((f) => factionSheets(f).map((s) => s.key));
+  assert.deepEqual(BOOT_FACTIONS, ['klaed']);
+  assert.deepEqual([...boot, ...later].sort(), sheets().map((s) => s.key).sort());
+  assert.ok(later.length > 0 && later.every((key) => /^(nairan|nautolan)-/.test(key)), later.join(', '));
+  for (const sheet of factionSheets('klaed')) {
+    assert.ok(boot.includes(sheet.key), sheet.key);
+  }
+  for (const sheet of glowSheets()) {
+    assert.ok(boot.includes(sheet.key), `${sheet.key}: every bullet, and its glow, stays at boot (#235)`);
+  }
+  for (const faction of ENEMY_FACTIONS) {
+    const own = factionSheets(faction).map((s) => s.key);
+    assert.ok(own.includes(keys.enemyBase(faction, 'scout')) && own.includes(keys.enemyDestruction(faction, 'dreadnought')), faction);
+    assert.ok(own.every((key) => key.startsWith(`${faction}-`)), faction);
   }
 });
 

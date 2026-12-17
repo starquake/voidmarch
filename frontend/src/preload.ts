@@ -1,7 +1,7 @@
 import { RULES, loadRank } from './sim/loading.ts';
 import { HEADING_FONT_NAME, UI_FONT_NAME } from './sim/tuning.ts';
 import { effectFiles, type SoundFile } from './sounds.ts';
-import { keys, layerSheets, sheets, type Sheet } from './sprites.ts';
+import { bootSheets, keys, layerSheets, type Sheet } from './sprites.ts';
 
 /** What the boot scene loads before the game starts. */
 export interface BootFiles {
@@ -19,7 +19,7 @@ export const FONTS = [
 export function bootFiles(): BootFiles {
   const byRank = <T extends { key: string }>(files: T[]): T[] => files.sort((a, b) => loadRank(a.key) - loadRank(b.key));
 
-  return { sheets: byRank(sheets()), sounds: byRank(effectFiles()) };
+  return { sheets: byRank(bootSheets()), sounds: byRank(effectFiles()) };
 }
 
 /** A file loaded before play, under its key, with the URLs it can come from: a sound has one per format, best first. */

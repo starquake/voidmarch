@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser16 from "./vendor/phaser.js";
 
 // src/display.ts
 function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
@@ -810,6 +810,28 @@ function layerSheets() {
 }
 var pickupFile = (part) => `${WEAPONS.includes(part) ? "weapon" : ENGINES.includes(part) ? "engine" : "shield"}-${part.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 var PICKUP_FRAMES = 15;
+var BOOT_FACTIONS = ["klaed"];
+function factionSheets(faction) {
+  return ENEMY_KINDS.flatMap((kind) => {
+    const f = ENEMY_FILES[faction][kind];
+    if (f === void 0) {
+      return [];
+    }
+    const dir = `${ASSETS}/${faction}`;
+    const cut = (part, sheet) => withCut(sheet, f.cuts?.[part]);
+    return [
+      cut("base", still(keys.enemyBase(faction, kind), `${dir}/${kind}-base.png`, f.size)),
+      cut("engine", strip(keys.enemyEngine(faction, kind), `${dir}/${kind}-engine.png`, f.size, f.engine, 12)),
+      ...f.weapons === void 0 ? [] : [cut("weapons", strip(keys.enemyWeapons(faction, kind), `${dir}/${kind}-weapons.png`, f.size, f.weapons, f.weaponsFps ?? WEAPONS_FPS, false))],
+      cut("destruction", strip(keys.enemyDestruction(faction, kind), `${dir}/${kind}-destruction.png`, f.size, f.destruction, 14, false)),
+      ...f.shield === void 0 ? [] : [cut("shield", strip(keys.enemyShield(faction, kind), `${dir}/${kind}-shield.png`, f.shieldSize ?? f.size, f.shield, 20))]
+    ];
+  });
+}
+function bootSheets() {
+  const later = new Set(ENEMY_FACTIONS.filter((f) => !BOOT_FACTIONS.includes(f)).flatMap((f) => factionSheets(f).map((s) => s.key)));
+  return sheets().filter((s) => !later.has(s.key));
+}
 function sheets() {
   const ship = `${ASSETS}/mainship`;
   const env = `${ASSETS}/environment`;
@@ -846,23 +868,7 @@ function sheets() {
     strip(keys.planet, `${env}/planet-earth-like.png`, 76, 77, 8, true, 9),
     ...PARTS.map((part) => strip(keys.pickup(part), `${ASSETS}/pickups/${pickupFile(part)}.png`, 32, PICKUP_FRAMES, 12)),
     still(keys.asteroid, `${env}/asteroid.png`, 96),
-    ...ENEMY_FACTIONS.flatMap(
-      (faction) => ENEMY_KINDS.flatMap((kind) => {
-        const f = ENEMY_FILES[faction][kind];
-        if (f === void 0) {
-          return [];
-        }
-        const dir = `${ASSETS}/${faction}`;
-        const cut = (part, sheet) => withCut(sheet, f.cuts?.[part]);
-        return [
-          cut("base", still(keys.enemyBase(faction, kind), `${dir}/${kind}-base.png`, f.size)),
-          cut("engine", strip(keys.enemyEngine(faction, kind), `${dir}/${kind}-engine.png`, f.size, f.engine, 12)),
-          ...f.weapons === void 0 ? [] : [cut("weapons", strip(keys.enemyWeapons(faction, kind), `${dir}/${kind}-weapons.png`, f.size, f.weapons, f.weaponsFps ?? WEAPONS_FPS, false))],
-          cut("destruction", strip(keys.enemyDestruction(faction, kind), `${dir}/${kind}-destruction.png`, f.size, f.destruction, 14, false)),
-          ...f.shield === void 0 ? [] : [cut("shield", strip(keys.enemyShield(faction, kind), `${dir}/${kind}-shield.png`, f.shieldSize ?? f.size, f.shield, 20))]
-        ];
-      })
-    ),
+    ...ENEMY_FACTIONS.flatMap((faction) => factionSheets(faction)),
     ...Object.values(BULLET_FRAMES).map((f) => ({
       key: `${f.faction}-${f.file}`,
       url: `${ASSETS}/${f.faction}/${f.file}${f.plain === true ? "" : `-${BULLET_VARIANT}`}.png`,
@@ -892,7 +898,7 @@ var FONTS = [
 ];
 function bootFiles() {
   const byRank = (files) => files.sort((a, b) => loadRank(a.key) - loadRank(b.key));
-  return { sheets: byRank(sheets()), sounds: byRank(effectFiles()) };
+  return { sheets: byRank(bootSheets()), sounds: byRank(effectFiles()) };
 }
 function bootSceneUrls() {
   const { sheets: s, sounds } = bootFiles();
@@ -907,7 +913,7 @@ function bootKeys() {
 }
 
 // src/scenes/boot.ts
-import Phaser2 from "./vendor/phaser.js";
+import Phaser3 from "./vendor/phaser.js";
 
 // src/glow.ts
 var CHANNELS = 4;
@@ -1004,6 +1010,141 @@ function addDynamicTexture(textures, key, width, height) {
   return { texture, glTextures: renderer.glTextureWrappers.filter((wrapper) => !before.has(wrapper)).length };
 }
 
+// src/scenes/factionsheets.ts
+import Phaser2 from "./vendor/phaser.js";
+
+// src/factionloads.ts
+var FactionLoads = class {
+  loaded = /* @__PURE__ */ new Set();
+  /** The keys still to arrive, by faction, while its sheets load. */
+  pending = /* @__PURE__ */ new Map();
+  waiting = /* @__PURE__ */ new Map();
+  /** Starts with the factions boot loads already in. */
+  constructor(loaded2) {
+    for (const faction of loaded2) {
+      this.loaded.add(faction);
+    }
+  }
+  isLoaded(faction) {
+    return this.loaded.has(faction);
+  }
+  /** Whether faction's sheets are neither in nor on their way, so a load should start. */
+  idle(faction) {
+    return !this.loaded.has(faction) && !this.pending.has(faction);
+  }
+  /**
+   * Starts faction's load, waiting for keys: true if the caller should finish
+   * it at once, as nothing is left to arrive.
+   */
+  start(faction, keys2) {
+    this.pending.set(faction, new Set(keys2));
+    return keys2.length === 0;
+  }
+  /** Notes key has arrived; the faction whose last key it was, to finish, or undefined. */
+  fileLoaded(key) {
+    for (const [faction, keys2] of this.pending) {
+      if (keys2.delete(key) && keys2.size === 0) {
+        return faction;
+      }
+    }
+    return void 0;
+  }
+  /** Drops the load key belongs to, so the next need starts it again. */
+  fileFailed(key) {
+    for (const [faction, keys2] of this.pending) {
+      if (keys2.has(key)) {
+        this.pending.delete(faction);
+      }
+    }
+  }
+  /** Marks faction in, and runs everything that waited for it, in order. */
+  finish(faction) {
+    this.pending.delete(faction);
+    this.loaded.add(faction);
+    const waiting = this.waiting.get(faction) ?? [];
+    this.waiting.delete(faction);
+    for (const fn of waiting) {
+      fn();
+    }
+  }
+  /** Runs fn once faction's sheets are in: now, if they are. */
+  whenLoaded(faction, fn) {
+    if (this.loaded.has(faction)) {
+      fn();
+      return;
+    }
+    const waiting = this.waiting.get(faction) ?? [];
+    waiting.push(fn);
+    this.waiting.set(faction, waiting);
+  }
+};
+
+// src/scenes/factionsheets.ts
+function loadSheet(loader, sheet) {
+  loader.spritesheet(sheet.key, sheet.url, {
+    frameWidth: sheet.frameWidth,
+    frameHeight: sheet.frameHeight,
+    // A grid's last row can have empty cells.
+    endFrame: sheet.frames - 1
+  });
+}
+function addSheetAnimation(anims, sheet) {
+  if (sheet.fps > 0 && !anims.exists(sheet.key)) {
+    anims.create({
+      key: sheet.key,
+      frames: anims.generateFrameNumbers(sheet.key, { frames: animationFrames(sheet) }),
+      frameRate: sheet.fps,
+      repeat: sheet.loop ? -1 : 0
+    });
+  }
+}
+var FactionSheets = class {
+  scene;
+  loads = new FactionLoads(BOOT_FACTIONS);
+  constructor(scene) {
+    this.scene = scene;
+    scene.load.on(Phaser2.Loader.Events.FILE_COMPLETE, (key) => {
+      const faction = this.loads.fileLoaded(key);
+      if (faction !== void 0) {
+        this.finish(faction);
+      }
+    });
+    scene.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, (file) => {
+      this.loads.fileFailed(file.key);
+    });
+  }
+  /** Whether faction's ships can be drawn now. */
+  loaded(faction) {
+    return this.loads.isLoaded(faction);
+  }
+  /** Starts loading faction's sheets, unless they are in or on their way. */
+  need(faction) {
+    if (!this.loads.idle(faction)) {
+      return;
+    }
+    const missing = factionSheets(faction).filter((sheet) => !this.scene.textures.exists(sheet.key));
+    if (this.loads.start(faction, missing.map((sheet) => sheet.key))) {
+      this.finish(faction);
+      return;
+    }
+    for (const sheet of missing) {
+      loadSheet(this.scene.load, sheet);
+    }
+    this.scene.load.start();
+  }
+  /** Runs fn once faction's ships can be drawn, loading their sheets if they aren't on their way: now, if they are in. */
+  whenLoaded(faction, fn) {
+    this.need(faction);
+    this.loads.whenLoaded(faction, fn);
+  }
+  finish(faction) {
+    for (const sheet of factionSheets(faction)) {
+      addSheetAnimation(this.scene.anims, sheet);
+    }
+    this.loads.finish(faction);
+  }
+};
+
 // src/scenes/starlayer.ts
 function drawLayer(texture, sheet, layout, frame) {
   texture.clear();
@@ -1044,7 +1185,7 @@ function bakeSheet(source, sheet) {
   });
   return { canvas, frameWidth, frameHeight };
 }
-var BootScene = class extends Phaser2.Scene {
+var BootScene = class extends Phaser3.Scene {
   options;
   constructor(options) {
     super("boot");
@@ -1054,24 +1195,19 @@ var BootScene = class extends Phaser2.Scene {
     const loaded2 = (file) => {
       this.options.loaded(file.key);
     };
-    this.load.on(Phaser2.Loader.Events.FILE_PROGRESS, (file, fraction) => {
+    this.load.on(Phaser3.Loader.Events.FILE_PROGRESS, (file, fraction) => {
       this.options.loading(file.key, fraction);
     });
-    this.load.on(Phaser2.Loader.Events.FILE_LOAD, loaded2);
-    this.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, loaded2);
-    this.load.once(Phaser2.Loader.Events.COMPLETE, () => {
+    this.load.on(Phaser3.Loader.Events.FILE_LOAD, loaded2);
+    this.load.on(Phaser3.Loader.Events.FILE_LOAD_ERROR, loaded2);
+    this.load.once(Phaser3.Loader.Events.COMPLETE, () => {
       for (const key of bootKeys()) {
         this.options.loaded(key);
       }
     });
     const files = bootFiles();
     for (const sheet of files.sheets) {
-      this.load.spritesheet(sheet.key, sheet.url, {
-        frameWidth: sheet.frameWidth,
-        frameHeight: sheet.frameHeight,
-        // A grid's last row can have empty cells.
-        endFrame: sheet.frames - 1
-      });
+      loadSheet(this.load, sheet);
     }
     for (const layer of layerSheets()) {
       this.load.image(layer.key, layer.url);
@@ -1121,15 +1257,8 @@ var BootScene = class extends Phaser2.Scene {
     this.registry.set("layerTextures", glTextures);
   }
   create() {
-    for (const sheet of sheets()) {
-      if (sheet.fps > 0) {
-        this.anims.create({
-          key: sheet.key,
-          frames: this.anims.generateFrameNumbers(sheet.key, { frames: animationFrames(sheet) }),
-          frameRate: sheet.fps,
-          repeat: sheet.loop ? -1 : 0
-        });
-      }
+    for (const sheet of bootFiles().sheets) {
+      addSheetAnimation(this.anims, sheet);
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
@@ -1142,7 +1271,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser14 from "./vendor/phaser.js";
+import Phaser15 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -2464,6 +2593,12 @@ function missionArrow(ship, target, width, height, margin) {
 function sectorFaction(name) {
   const ring2 = sectorRing(name);
   return (ring2 === void 0 ? void 0 : RING_FACTIONS[ring2]) ?? "klaed";
+}
+function frontierFactions(frontier) {
+  const rings = frontier.openRings === 0 ? RING_FACTIONS : RING_FACTIONS.slice(0, frontier.openRings + 1);
+  const opened = [...frontier.opened].filter((name) => sectorRing(name) !== void 0).map(sectorFaction);
+  const needed = /* @__PURE__ */ new Set([...rings, ...opened]);
+  return RING_FACTIONS.filter((faction, i) => needed.has(faction) && RING_FACTIONS.indexOf(faction) === i);
 }
 function missionBanner(sector) {
   return [
@@ -3980,7 +4115,7 @@ var Timeline = class {
 };
 
 // src/scenes/audio.ts
-import Phaser4 from "./vendor/phaser.js";
+import Phaser5 from "./vendor/phaser.js";
 
 // src/mix.ts
 var ENGINE_IDLE_VOLUME = 0.12;
@@ -4077,10 +4212,10 @@ var ShipAudio = class {
   /** Which sound backend Phaser picked for this browser. */
   get backend() {
     const sound = this.scene.sound;
-    if (sound instanceof Phaser4.Sound.WebAudioSoundManager) {
+    if (sound instanceof Phaser5.Sound.WebAudioSoundManager) {
       return "webaudio";
     }
-    return sound instanceof Phaser4.Sound.HTML5AudioSoundManager ? "html5" : "none";
+    return sound instanceof Phaser5.Sound.HTML5AudioSoundManager ? "html5" : "none";
   }
   /** The key of the playing track, or null. */
   get playingMusic() {
@@ -4237,9 +4372,9 @@ var ShipAudio = class {
     const loaded2 = () => {
       this.playMusic();
     };
-    loader.on(Phaser4.Loader.Events.FILE_COMPLETE, loaded2);
-    loader.once(Phaser4.Loader.Events.COMPLETE, () => {
-      loader.off(Phaser4.Loader.Events.FILE_COMPLETE, loaded2);
+    loader.on(Phaser5.Loader.Events.FILE_COMPLETE, loaded2);
+    loader.once(Phaser5.Loader.Events.COMPLETE, () => {
+      loader.off(Phaser5.Loader.Events.FILE_COMPLETE, loaded2);
       this.musicLoaded = true;
       this.playMusic();
     });
@@ -4260,7 +4395,7 @@ var ShipAudio = class {
     if (this.scene.sound.locked) {
       if (!this.awaitingUnlock) {
         this.awaitingUnlock = true;
-        this.scene.sound.once(Phaser4.Sound.Events.UNLOCKED, () => {
+        this.scene.sound.once(Phaser5.Sound.Events.UNLOCKED, () => {
           this.awaitingUnlock = false;
           this.playMusic();
         });
@@ -4296,7 +4431,7 @@ var ShipAudio = class {
    */
   effect(key, config) {
     const sound = this.scene.sound;
-    if (this.settings.sound <= 0 || sound instanceof Phaser4.Sound.WebAudioSoundManager && sound.context.state !== "running") {
+    if (this.settings.sound <= 0 || sound instanceof Phaser5.Sound.WebAudioSoundManager && sound.context.state !== "running") {
       return void 0;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
@@ -4405,7 +4540,7 @@ var BossBarView = class {
 };
 
 // src/scenes/fieldglow.ts
-import Phaser6 from "./vendor/phaser.js";
+import Phaser7 from "./vendor/phaser.js";
 var DOT_KEY = "field-dot";
 var FieldGlow = class {
   scene;
@@ -4425,7 +4560,7 @@ var FieldGlow = class {
       canvas.width = size;
       canvas.height = size;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(data), size, size), 0, 0);
-      scene.textures.addCanvas(DOT_KEY, canvas)?.setFilter(Phaser6.Textures.FilterMode.LINEAR);
+      scene.textures.addCanvas(DOT_KEY, canvas)?.setFilter(Phaser7.Textures.FilterMode.LINEAR);
     }
   }
   /** Starts a frame's dots. */
@@ -4436,7 +4571,7 @@ var FieldGlow = class {
   add(x, y, scale, color, alpha) {
     let dot = this.dots[this.used];
     if (dot === void 0) {
-      dot = new Phaser6.GameObjects.Image(this.scene, 0, 0, DOT_KEY).setBlendMode(Phaser6.BlendModes.ADD);
+      dot = new Phaser7.GameObjects.Image(this.scene, 0, 0, DOT_KEY).setBlendMode(Phaser7.BlendModes.ADD);
       this.layer.addAt(dot, this.layer.getIndex(this.below));
       this.dots.push(dot);
     }
@@ -5069,10 +5204,10 @@ var TimedQueue = class {
 };
 
 // src/scenes/enemyview.ts
-import Phaser9 from "./vendor/phaser.js";
+import Phaser10 from "./vendor/phaser.js";
 
 // src/scenes/shipview.ts
-import Phaser7 from "./vendor/phaser.js";
+import Phaser8 from "./vendor/phaser.js";
 var SPRITE_FACING = Math.PI / 2;
 var HIT_FLASH_MS = 70;
 var LABEL_OFFSET = 26;
@@ -5152,7 +5287,7 @@ var ShipView = class {
   setTint(color) {
     this.tint = color;
     for (const part of [this.engine, this.flame, this.hull, this.weapon, this.shield]) {
-      part.setTint(color).setTintMode(Phaser7.TintModes.MULTIPLY);
+      part.setTint(color).setTintMode(Phaser8.TintModes.MULTIPLY);
     }
   }
   /** Fits the parts; unchanged parts keep their animation running. */
@@ -5175,7 +5310,7 @@ var ShipView = class {
   }
   /** A part's own tint: the owner's color for a companion, else its tier's (#77, decision 12). */
   restoreTint(part) {
-    part.setTintMode(Phaser7.TintModes.MULTIPLY);
+    part.setTintMode(Phaser8.TintModes.MULTIPLY);
     const l = this.loadout;
     const tier = l === void 0 ? 0 : part === this.weapon ? l.weaponTier : part === this.engine ? l.engineTier : part === this.shield ? l.shieldTier : 0;
     const color = this.tint ?? tierColor(tier);
@@ -5269,7 +5404,7 @@ var ShipView = class {
   }
   /** A short white flash of a part; the shield then shows only while charged. */
   flash(part) {
-    part.setVisible(true).setTint(16777215).setTintMode(Phaser7.TintModes.FILL);
+    part.setVisible(true).setTint(16777215).setTintMode(Phaser8.TintModes.FILL);
     this.scene.time.delayedCall(HIT_FLASH_MS, () => {
       this.restoreTint(part);
       if (part === this.shield) {
@@ -5290,7 +5425,7 @@ function drawReviveBar(bar, fill) {
 }
 
 // src/scenes/teleportview.ts
-import Phaser8 from "./vendor/phaser.js";
+import Phaser9 from "./vendor/phaser.js";
 
 // src/sim/teleport.ts
 var TELEPORT_DURATION_S = TELEPORT_CLOSE_S + TELEPORT_HOLD_S + TELEPORT_SHRINK_S + TELEPORT_FLASH_S;
@@ -5340,9 +5475,9 @@ var TeleportEffect = class {
   constructor(scene, layer, x, y, rotation, now2, size) {
     this.start = now2;
     this.size = size;
-    this.shield = scene.add.sprite(x, y, keys.shield("invincibility")).setRotation(rotation).setTint(TELEPORT_COLOR).setTintMode(Phaser8.TintModes.FILL).setBlendMode(Phaser8.BlendModes.ADD);
+    this.shield = scene.add.sprite(x, y, keys.shield("invincibility")).setRotation(rotation).setTint(TELEPORT_COLOR).setTintMode(Phaser9.TintModes.FILL).setBlendMode(Phaser9.BlendModes.ADD);
     this.shield.play(keys.shield("invincibility"));
-    this.flash = scene.add.graphics().setPosition(x, y).setBlendMode(Phaser8.BlendModes.ADD);
+    this.flash = scene.add.graphics().setPosition(x, y).setBlendMode(Phaser9.BlendModes.ADD);
     layer.add([this.shield, this.flash]);
   }
   /** Draws the shield and flash at now, in seconds, and returns the frame, for the hull to follow. */
@@ -5377,31 +5512,45 @@ var EnemyView = class {
   weapon;
   /** The shield bubble, for the kinds that have one (#89). */
   shield;
+  shieldUp = false;
   scene;
   parent;
   teleporting;
-  constructor(scene, parent, kind, faction) {
+  constructor(scene, parent, kind, faction, sheets2) {
     this.scene = scene;
     this.parent = parent;
     this.kind = kind;
     this.faction = faction;
+    this.root = scene.add.container(0, 0);
+    parent.add(this.root);
+    sheets2.whenLoaded(faction, () => {
+      if (this.root.active) {
+        this.build();
+      }
+    });
+  }
+  /** Whether its parts are made, so it shows: false until its faction's sheets are in, for the E2E tests. */
+  get drawn() {
+    return this.base !== void 0;
+  }
+  build() {
+    const { scene, faction, kind } = this;
     const engine = scene.add.sprite(0, 0, keys.enemyEngine(faction, kind)).play(keys.enemyEngine(faction, kind));
     this.base = scene.add.image(0, 0, keys.enemyBase(faction, kind));
     const parts = [engine, this.base];
     if (scene.textures.exists(keys.enemyWeapons(faction, kind))) {
       const weapon = scene.add.sprite(0, 0, keys.enemyWeapons(faction, kind), 0);
-      weapon.on(Phaser9.Animations.Events.ANIMATION_COMPLETE, () => {
+      weapon.on(Phaser10.Animations.Events.ANIMATION_COMPLETE, () => {
         weapon.setFrame(0);
       });
       this.weapon = weapon;
       parts.push(weapon);
     }
     if (scene.textures.exists(keys.enemyShield(faction, kind))) {
-      this.shield = scene.add.sprite(0, 0, keys.enemyShield(faction, kind)).play(keys.enemyShield(faction, kind)).setVisible(false);
+      this.shield = scene.add.sprite(0, 0, keys.enemyShield(faction, kind)).play(keys.enemyShield(faction, kind)).setVisible(this.shieldUp);
       parts.push(this.shield);
     }
-    this.root = scene.add.container(0, 0, parts);
-    parent.add(this.root);
+    this.root.add(parts);
   }
   get x() {
     return this.root.x;
@@ -5414,6 +5563,7 @@ var EnemyView = class {
   }
   /** Shows the shield bubble while the shield holds a charge. */
   setShield(up) {
+    this.shieldUp = up;
     this.shield?.setVisible(up);
   }
   /** Whether the shield bubble shows, for the E2E tests. */
@@ -5426,16 +5576,24 @@ var EnemyView = class {
       this.weapon.play(keys.enemyWeapons(this.faction, this.kind));
       return;
     }
-    this.base.setTint(BOMBER_WARN_TINT).setTintMode(Phaser9.TintModes.ADD);
+    const base = this.base;
+    if (base === void 0) {
+      return;
+    }
+    base.setTint(BOMBER_WARN_TINT).setTintMode(Phaser10.TintModes.ADD);
     this.scene.time.delayedCall(ms, () => {
-      this.base.clearTint().setTintMode(Phaser9.TintModes.MULTIPLY);
+      base.clearTint().setTintMode(Phaser10.TintModes.MULTIPLY);
     });
   }
   /** A short white flash where a shot landed. */
   flash() {
-    this.base.setTint(16777215).setTintMode(Phaser9.TintModes.FILL);
+    const base = this.base;
+    if (base === void 0) {
+      return;
+    }
+    base.setTint(16777215).setTintMode(Phaser10.TintModes.FILL);
     this.scene.time.delayedCall(FLASH_MS, () => {
-      this.base.clearTint().setTintMode(Phaser9.TintModes.MULTIPLY);
+      base.clearTint().setTintMode(Phaser10.TintModes.MULTIPLY);
     });
   }
   /** Starts teleporting out at now, in seconds (#223): the derelict's teleport (#190), size times as big. */
@@ -5454,7 +5612,7 @@ var EnemyView = class {
       return false;
     }
     if (f.white) {
-      this.base.setTint(TELEPORT_WHITE).setTintMode(Phaser9.TintModes.FILL);
+      this.base?.setTint(TELEPORT_WHITE).setTintMode(Phaser10.TintModes.FILL);
     }
     this.root.setScale(f.hullScale).setVisible(f.hullScale > 0);
     return f.done;
@@ -5463,14 +5621,14 @@ var EnemyView = class {
   destroy(explode = false) {
     this.teleporting?.destroy();
     this.teleporting = void 0;
-    if (!explode) {
+    if (!explode || !this.drawn) {
       this.root.destroy();
       return;
     }
     const boom = this.scene.add.sprite(this.root.x, this.root.y, keys.enemyDestruction(this.faction, this.kind)).setRotation(this.root.rotation);
     this.root.parentContainer.add(boom);
     this.root.destroy();
-    boom.once(Phaser9.Animations.Events.ANIMATION_COMPLETE, () => {
+    boom.once(Phaser10.Animations.Events.ANIMATION_COMPLETE, () => {
       boom.destroy();
     });
     boom.play(keys.enemyDestruction(this.faction, this.kind));
@@ -5478,7 +5636,7 @@ var EnemyView = class {
 };
 
 // src/scenes/derelictview.ts
-import Phaser10 from "./vendor/phaser.js";
+import Phaser11 from "./vendor/phaser.js";
 var DERELICT_TINT = 9080729;
 var DERELICT_HELD_TINT = 4869724;
 var DerelictView = class {
@@ -5492,7 +5650,7 @@ var DerelictView = class {
   constructor(scene, layer, x, y, angle, resolution) {
     this.scene = scene;
     this.layer = layer;
-    this.hull = scene.add.image(x, y, keys.hull("veryDamaged")).setRotation(angle + SPRITE_FACING).setTint(DERELICT_TINT).setTintMode(Phaser10.TintModes.MULTIPLY);
+    this.hull = scene.add.image(x, y, keys.hull("veryDamaged")).setRotation(angle + SPRITE_FACING).setTint(DERELICT_TINT).setTintMode(Phaser11.TintModes.MULTIPLY);
     this.label = scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: "8px", color: DOWN_COLOR, resolution }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
     this.bar = scene.add.graphics();
     this.place(x, y);
@@ -5544,7 +5702,7 @@ var DerelictView = class {
       return false;
     }
     if (f.white) {
-      this.hull.setTint(TELEPORT_WHITE).setTintMode(Phaser10.TintModes.FILL);
+      this.hull.setTint(TELEPORT_WHITE).setTintMode(Phaser11.TintModes.FILL);
     }
     this.hull.setScale(f.hullScale).setVisible(f.hullScale > 0);
     return f.done;
@@ -5724,6 +5882,8 @@ var NetPlay = class {
   /** Which sectors are open (#123), and a count that moves on every change, for redrawing. */
   frontier = ALL_OPEN;
   frontierVersion = 0;
+  /** The enemy factions' ship sheets, loaded as the frontier or a ship first needs them (#237). */
+  factionSheets;
   /** The season's result once it's won (#156), and whether the victory screen should open for it. */
   seasonResult;
   /** The season so far (#167): everyone's stats, when the season started, and a count that moves on every change. */
@@ -5771,6 +5931,7 @@ var NetPlay = class {
   spawned = false;
   constructor(options) {
     this.options = options;
+    this.factionSheets = new FactionSheets(options.scene);
     this.repairGraphics = options.scene.add.graphics();
     options.ships.addAt(this.repairGraphics, 0);
     this.connection = new Connection({
@@ -6035,6 +6196,9 @@ var NetPlay = class {
     this.frontier = { openRings: message.openRings, opened: new Set(message.opened) };
     this.frontierVersion++;
     this.options.sim.setFrontier(message.openRings, message.opened);
+    for (const faction of frontierFactions(this.frontier)) {
+      this.factionSheets.need(faction);
+    }
   }
   /** What the maps show (#100), with the local ship at you. */
   mapState(you) {
@@ -6193,7 +6357,8 @@ var NetPlay = class {
       faction: e.view.faction,
       x: e.view.x,
       y: e.view.y,
-      repairing: e.repairing
+      repairing: e.repairing,
+      drawn: e.view.drawn
     }));
   }
   /** The last enemies that left the page, oldest first, for the E2E tests (#231). */
@@ -6752,7 +6917,7 @@ var NetPlay = class {
       let enemy = this.enemies.get(state.enemyId);
       if (enemy === void 0) {
         enemy = {
-          view: new EnemyView(this.options.scene, this.options.ships, fromEnemyKind(state.kind), fromEnemyFaction(state.faction)),
+          view: new EnemyView(this.options.scene, this.options.ships, fromEnemyKind(state.kind), fromEnemyFaction(state.faction), this.factionSheets),
           buffer: new StateBuffer(this.tickRate),
           drawn: void 0,
           lastSeen: snapshot.tick,
@@ -6873,7 +7038,7 @@ var PickupsView = class {
 };
 
 // src/scenes/resample.ts
-import Phaser12 from "./vendor/phaser.js";
+import Phaser13 from "./vendor/phaser.js";
 var RESAMPLE_NODE = "FilterResample";
 var FRAGMENT = [
   "#pragma phaserTemplate(shaderName)",
@@ -6901,7 +7066,7 @@ var FRAGMENT = [
   "    gl_FragColor = clamp((color - threshold) / (1.0 - threshold), 0.0, 1.0);",
   "}"
 ].join("\n");
-var Resample = class extends Phaser12.Filters.Controller {
+var Resample = class extends Phaser13.Filters.Controller {
   scale;
   threshold;
   constructor(camera, scale, threshold = 0) {
@@ -6910,7 +7075,7 @@ var Resample = class extends Phaser12.Filters.Controller {
     this.threshold = threshold;
   }
 };
-var ResampleNode = class extends Phaser12.Renderer.WebGL.RenderNodes.BaseFilterShader {
+var ResampleNode = class extends Phaser13.Renderer.WebGL.RenderNodes.BaseFilterShader {
   inputSize = [1, 1];
   threshold = 0;
   constructor(manager) {
@@ -6925,7 +7090,7 @@ var ResampleNode = class extends Phaser12.Renderer.WebGL.RenderNodes.BaseFilterS
       Math.max(1, Math.round(inputDrawingContext.width * scale)),
       Math.max(1, Math.round(inputDrawingContext.height * scale))
     );
-    return super.run(controller, inputDrawingContext, output, new Phaser12.Geom.Rectangle());
+    return super.run(controller, inputDrawingContext, output, new Phaser13.Geom.Rectangle());
   }
   setupUniforms() {
     this.programManager.setUniform("inputSize", this.inputSize);
@@ -7008,7 +7173,7 @@ var TouchView = class {
 };
 
 // src/scenes/blend.ts
-import Phaser13 from "./vendor/phaser.js";
+import Phaser14 from "./vendor/phaser.js";
 var FRAGMENT2 = [
   "#pragma phaserTemplate(shaderName)",
   // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
@@ -7055,12 +7220,12 @@ var FRAGMENT2 = [
   "}"
 ].join("\n");
 function modeOf(blendMode) {
-  if (blendMode === Phaser13.BlendModes.COPY) {
+  if (blendMode === Phaser14.BlendModes.COPY) {
     return 2;
   }
-  return blendMode === Phaser13.BlendModes.ADD ? 1 : 0;
+  return blendMode === Phaser14.BlendModes.ADD ? 1 : 0;
 }
-var SmallBlendNode = class extends Phaser13.Renderer.WebGL.RenderNodes.BaseFilterShader {
+var SmallBlendNode = class extends Phaser14.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager) {
     super("FilterBlend", manager, void 0, FRAGMENT2);
   }
@@ -7216,7 +7381,7 @@ var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser14.Scene {
+var SandboxScene = class extends Phaser15.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -7369,17 +7534,17 @@ var SandboxScene = class extends Phaser14.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.softwareRenderer = renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
     this.effectsPicked = view.effects;
     if (!(view.effects ?? !this.softwareRenderer) || asked.get("effects") === "0") {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser14.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser15.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -7576,7 +7741,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser14.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser15.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -7587,7 +7752,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser14.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser15.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -7622,7 +7787,7 @@ var SandboxScene = class extends Phaser14.Scene {
       pickups: this.pickups
     });
     this.net.start();
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -7632,7 +7797,7 @@ var SandboxScene = class extends Phaser14.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -7665,7 +7830,7 @@ var SandboxScene = class extends Phaser14.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser14.BlendModes.ADD,
+      blendMode: Phaser15.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -7674,7 +7839,7 @@ var SandboxScene = class extends Phaser14.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser14.BlendModes.ADD,
+      blendMode: Phaser15.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -7686,7 +7851,7 @@ var SandboxScene = class extends Phaser14.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
@@ -7694,7 +7859,7 @@ var SandboxScene = class extends Phaser14.Scene {
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser14.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser15.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
   }
@@ -7708,7 +7873,7 @@ var SandboxScene = class extends Phaser14.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser14.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser15.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -7746,7 +7911,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser14.Input.Keyboard.KeyCodes;
+    const codes = Phaser15.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -7806,7 +7971,7 @@ var SandboxScene = class extends Phaser14.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser14.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser15.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -7822,7 +7987,7 @@ var SandboxScene = class extends Phaser14.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser14.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser15.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -7836,7 +8001,7 @@ var SandboxScene = class extends Phaser14.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -8374,7 +8539,7 @@ var SandboxScene = class extends Phaser14.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -8688,7 +8853,7 @@ var SandboxScene = class extends Phaser14.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -8696,10 +8861,10 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser14.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser15.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser14.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser15.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
@@ -8720,7 +8885,7 @@ var SandboxScene = class extends Phaser14.Scene {
    */
   checkBloom() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
       return;
     }
     if (loadBloomBroken()) {
@@ -8734,7 +8899,7 @@ var SandboxScene = class extends Phaser14.Scene {
       if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
         return;
       }
-      renderer.off(Phaser14.Renderer.Events.POST_RENDER, check);
+      renderer.off(Phaser15.Renderer.Events.POST_RENDER, check);
       const gl = renderer.gl;
       const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -8750,7 +8915,7 @@ var SandboxScene = class extends Phaser14.Scene {
         saveBloomBroken();
       }
     };
-    renderer.on(Phaser14.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser15.Renderer.Events.POST_RENDER, check);
   }
   /** The HUD's frame rate: frames a second, the worst frame of the last second, and the GPU's time where known. */
   fpsLine() {
@@ -8943,8 +9108,8 @@ function start({ door, intro, token, rules }) {
       }
     })
   });
-  const game = new Phaser15.Game({
-    type: Phaser15.AUTO,
+  const game = new Phaser16.Game({
+    type: Phaser16.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -8953,7 +9118,7 @@ function start({ door, intro, token, rules }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser15.Scale.NONE,
+      mode: Phaser16.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom
