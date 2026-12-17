@@ -66,7 +66,7 @@ Three slots, four options each = 64 loadouts:
 | Engine | 4 engine variants | Speed / acceleration / handling trade-offs |
 | Shield | 4 shield variants (incl. front, front+sides, round bubble) | Coverage vs strength trade-offs |
 
-**Each weapon has its own advantage** (#72, @starquake: "Can we make the weapons have different advantages? Like make the missiles seeking missiles? And the bomb when exploding throw bullets in a star?"):
+**Each weapon has its own advantage** (@starquake, #72: "Can we make the weapons have different advantages? Like make the missiles seeking missiles? And the bomb when exploding throw bullets in a star?"):
 
 | Weapon | Advantage | Numbers |
 |---|---|---|
@@ -431,11 +431,11 @@ Companions are AI-flown wingmates. They make playing alone, or with one friend, 
   - A player or companion hovering within 100 px for 5 s rescues it into the hangar, the way a revive works. Companions go to one within 400 px. A bar under the label shows the progress, which drains when nobody is near.
   - An unrescued derelict drifts off 2 minutes after it was freed.
   - **It teleports away** either way, rescued or drifting off (#190): the Main Ship's Invincibility Shield, tinted blue, closes round the hull, then hull and shield turn light blue and shrink into a flash that collapses to a point, over 1.2 s, with Kenney's `laserLarge_002` heard within about a view. The client needs no message for it: a derelict missing from a later snapshot has left.
-  - The fleet (hangar plus companions out) is capped at 16, the server's seats. Derelicts still come while it's full: a rescue then counts (for the stats to come) but adds no ship, and says the hangar is full (@starquake).
+  - The fleet (hangar plus companions out) is capped at 16, the server's seats. Derelicts still come while it's full: a rescue then counts (for the stats to come) but adds no ship, and says the hangar is full (@starquake, #102: "What I want is that their still there, they just won't be added to the hangar.").
   - A map can also mark derelict spots that always have one waiting; only the E2E map uses them today.
   - A won fight, a cleared sector or a finished world event, adds ships with #90.
 - **How many:** up to 3 per player, and at most 4 ships per squadron, companions included (#42 replaced the earlier "wing within one screen" cap). Companions are full seats: they count toward the 16-player cap, and a human joining a full world takes one over or displaces one, so the group, and its difficulty, stays the same whoever flies each ship.
-- **Summoning** happens at the home planet. **A companion picks its own loadout, balanced across the squadron** (#6, decision 13; @starquake: "some should have a zapper, some have missiles"; as built in #79). In each slot it takes the owner's unlocked part that the squadron's ships use least, ties going to the higher tier, at the owner's tier. So an owner with more parts has a more varied, stronger wing. G summons one inside the safe zone, and so does the touch Summon button.
+- **Summoning** happens at the home planet. **A companion picks its own loadout, balanced across the squadron** (@starquake, #6, decision 13: "some should have a zapper, some have missiles"; as built in #79). In each slot it takes the owner's unlocked part that the squadron's ships use least, ties going to the higher tier, at the owner's tier. So an owner with more parts has a more varied, stronger wing. G summons one inside the safe zone, and so does the touch Summon button.
 - **Looks:** the Main Ship sprites, tinted per owner. Names are HUD text; no new art.
 
 ### Joining and leaving

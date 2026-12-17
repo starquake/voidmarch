@@ -365,7 +365,8 @@ process Claude didn't start.
   reason in the body. The route says where the card goes when it is picked up.
   **A card in a lane carries no route label**: the lane already says where it
   stands, so the label comes off in the same step as the move out of
-  `Backlog` (@starquake). A parent carries none either.
+  `Backlog` (@starquake: "Some labels can go because the issues are in a
+  lane"). A parent carries none either.
   `question` marks a ticket with an unanswered answer block in its body, in
   any lane, `Backlog` included (#228).
 - **A ticket ported from a sibling repository goes in the lane its content puts
