@@ -275,8 +275,9 @@ version needs its old database: deploy it only after the copy is back.
    last deploy. Its name is `<UTC time>-<digest>`: when the deploy ran, and
    the image that ran on the database before it. If the bad version was
    deployed more than once, take the newest copy with the old version's
-   digest. A rollback's own deploy makes a copy too, named after the bad
-   version, since its unit is still installed then.
+   digest. A re-run deploy runs the `deploy.sh` of the old release's commit,
+   so it makes a copy of its own only if that release has this step. That
+   copy is named after the bad version, since its unit is still installed.
 
    ```bash
    ls ~/data/backups
