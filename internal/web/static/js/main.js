@@ -458,6 +458,9 @@ function effectFiles() {
 function musicFiles() {
   return Object.values(MUSIC).map((key) => both(key, `music/${key.replace(/^music-/, "")}`));
 }
+function playableUrl(urls, plays) {
+  return urls.find((url) => plays[/\.(\w+)$/.exec(url)?.[1] ?? ""] === true);
+}
 
 // src/sim/loadout.ts
 var DAMAGE_STATES = ["fullHealth", "slightDamage", "damaged", "veryDamaged"];
@@ -4030,6 +4033,99 @@ function shotDetune(random) {
   return (random() * 2 - 1) * DETUNE_CENTS;
 }
 
+// src/sim/musictracks.ts
+var MusicTracks = class {
+  wanted;
+  held = /* @__PURE__ */ new Set();
+  decoding = /* @__PURE__ */ new Set();
+  files = /* @__PURE__ */ new Map();
+  io;
+  constructor(io) {
+    this.io = io;
+  }
+  /** The tracks decoded now. */
+  get decoded() {
+    return [...this.held];
+  }
+  /** Downloads each track in turn, keeping the files; resolves to whether all arrived. */
+  async prefetch(keys2) {
+    let all = true;
+    for (const key of keys2) {
+      try {
+        await this.file(key);
+      } catch {
+        all = false;
+      }
+    }
+    return all;
+  }
+  /**
+   * Makes key the one track to decode, or none; returns whether it's decoded
+   * now, and otherwise starts decoding it and reports ready later.
+   */
+  want(key) {
+    this.wanted = key;
+    if (key === void 0 || this.held.has(key)) {
+      return key !== void 0;
+    }
+    if (!this.decoding.has(key)) {
+      void this.decodeTrack(key);
+    }
+    return false;
+  }
+  /** Drops a track that no sound plays any more, unless it's the wanted one. */
+  release(key) {
+    if (key === this.wanted || !this.held.delete(key)) {
+      return;
+    }
+    this.io.drop(key);
+  }
+  file(key) {
+    let file = this.files.get(key);
+    if (file === void 0) {
+      file = this.io.download(key);
+      this.files.set(key, file);
+      file.catch((err) => {
+        this.files.delete(key);
+        this.io.failed(key, err);
+      });
+    }
+    return file;
+  }
+  async decodeTrack(key) {
+    this.decoding.add(key);
+    try {
+      const track = await this.decodeFile(key);
+      if (track === void 0 || key !== this.wanted) {
+        return;
+      }
+      this.held.add(key);
+      this.io.hold(key, track.value);
+      this.io.ready(key);
+    } finally {
+      this.decoding.delete(key);
+    }
+  }
+  /** The decoded track, or undefined when it failed or stopped being wanted. */
+  async decodeFile(key) {
+    let bytes;
+    try {
+      bytes = await this.file(key);
+    } catch {
+      return void 0;
+    }
+    if (key !== this.wanted) {
+      return void 0;
+    }
+    try {
+      return { value: await this.io.decode(bytes.slice(0)) };
+    } catch (err) {
+      this.io.failed(key, err);
+      return void 0;
+    }
+  }
+};
+
 // src/scenes/audio.ts
 var SHOT_VOLUME = 0.35;
 var REMOTE_SHOT_VOLUME = 0.5;
@@ -4058,6 +4154,8 @@ var ShipAudio = class {
   /** Whether the next track fades in: after a place change, not at the start or when the music is switched on. */
   fadeInNext = false;
   musicLoaded = false;
+  /** Decodes only the place's track on Web Audio (#216); the other backends hold no decoded sound. */
+  tracks;
   shots = 0;
   effectsPlayed = 0;
   lastShotVolume = 0;
@@ -4068,9 +4166,15 @@ var ShipAudio = class {
     this.scene = scene;
     this.settings = settings;
     scene.sound.pauseOnBlur = true;
-    this.loadMusic();
+    if (scene.sound instanceof Phaser4.Sound.WebAudioSoundManager) {
+      this.tracks = this.downloadMusic(scene.sound);
+    } else {
+      this.tracks = void 0;
+      this.loadMusic();
+    }
+    this.playMusic();
   }
-  /** Whether the music has finished loading. */
+  /** Whether every music file has downloaded. */
   get musicReady() {
     return this.musicLoaded;
   }
@@ -4101,6 +4205,16 @@ var ShipAudio = class {
   /** The engine loop's volume as set now, 0 with none. */
   get engineLevel() {
     return this.engine?.volume ?? 0;
+  }
+  /** The music tracks held decoded (#216): in the audio cache or played by a sound. */
+  get decodedMusic() {
+    const keys2 = new Set(this.scene.cache.audio.getKeys().filter((key) => key.startsWith("music-")));
+    for (const music of [this.music, ...this.fading]) {
+      if (music !== void 0) {
+        keys2.add(music.key);
+      }
+    }
+    return [...keys2].sort();
   }
   /** How many tracks are still fading out. */
   get fadingMusic() {
@@ -4215,20 +4329,52 @@ var ShipAudio = class {
       this.music.setVolume(this.musicLevel);
     }
   }
-  /** Crossfades to the place's music when the ship moves to another place (#187). */
+  /** Crossfades to the place's music when the ship moves to another place (#187), once that track is decoded. */
   setMusicPlace(place) {
     if (place === this.place) {
       return;
     }
     this.place = place;
     this.fadeInNext = true;
-    if (this.music !== void 0) {
-      this.fadeOut(this.music);
-      this.music = void 0;
-    }
     this.playMusic();
   }
-  /** Loads the music after the game has started, so it never delays the first frame; each track plays once it's in. */
+  /**
+   * Downloads the music after the game has started, so it never delays the
+   * first frame, and keeps the files; Phaser's loader would decode every track.
+   */
+  downloadMusic(sound) {
+    const { ogg, mp3 } = this.scene.game.device.audio;
+    const files = musicFiles();
+    const urls = new Map(files.map((file) => [file.key, playableUrl(file.urls, { ogg, mp3 })]));
+    const cache = this.scene.cache.audio;
+    const tracks = new MusicTracks({
+      download: async (key) => {
+        const url = urls.get(key);
+        if (url === void 0) {
+          throw new Error("no music file this browser plays");
+        }
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`error downloading ${url}: ${String(response.status)}`);
+        }
+        return response.arrayBuffer();
+      },
+      decode: (bytes) => sound.context.decodeAudioData(bytes),
+      hold: (key, track) => cache.add(key, track),
+      drop: (key) => cache.remove(key),
+      ready: () => {
+        this.playMusic();
+      },
+      failed: (key, err) => {
+        console.warn(`error loading ${key}:`, err);
+      }
+    });
+    void tracks.prefetch(files.map((file) => file.key)).then((all) => {
+      this.musicLoaded = all;
+    });
+    return tracks;
+  }
+  /** Loads the music through Phaser's loader, after the game has started; each track plays once it's in. */
   loadMusic() {
     const loader = this.scene.load;
     for (const file of musicFiles()) {
@@ -4253,8 +4399,11 @@ var ShipAudio = class {
   get soundLevel() {
     return this.settings.sound / 100;
   }
+  /** Plays the place's track, crossfading from the one playing, once it's decoded. */
   playMusic() {
-    if (this.settings.music <= 0 || this.music !== void 0) {
+    const key = this.settings.music > 0 ? MUSIC[this.place] : void 0;
+    const decoded = this.tracks?.want(key) ?? (key !== void 0 && this.scene.cache.audio.exists(key));
+    if (key === void 0 || this.music?.key === key) {
       return;
     }
     if (this.scene.sound.locked) {
@@ -4267,18 +4416,19 @@ var ShipAudio = class {
       }
       return;
     }
-    const key = MUSIC[this.place];
     const fading = [...this.fading].find((sound) => sound.key === key);
     if (fading !== void 0) {
+      this.fadeOutMusic();
       this.fading.delete(fading);
       this.music = fading;
       this.fadeInNext = false;
       this.fadeTo(fading, this.musicLevel);
       return;
     }
-    if (!this.scene.cache.audio.exists(key)) {
+    if (!decoded) {
       return;
     }
+    this.fadeOutMusic();
     const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : this.musicLevel, loop: true });
     this.music = music;
     music.play();
@@ -4304,6 +4454,12 @@ var ShipAudio = class {
     this.effectsPlayed++;
     return volume;
   }
+  fadeOutMusic() {
+    if (this.music !== void 0) {
+      this.fadeOut(this.music);
+      this.music = void 0;
+    }
+  }
   fadeOut(music) {
     this.fading.add(music);
     this.fadeTo(music, 0, () => {
@@ -4314,19 +4470,21 @@ var ShipAudio = class {
     this.scene.tweens.killTweensOf(music);
     this.scene.tweens.add({ targets: music, volume, duration: MUSIC_FADE_MS, onComplete: () => done?.() });
   }
-  /** Drops a track that has faded out or been switched off. */
+  /** Drops a track that has faded out or been switched off, and its decoded sound once no other plays it. */
   discard(music) {
     this.scene.tweens.killTweensOf(music);
     this.fading.delete(music);
     music.destroy();
+    if (this.music?.key !== music.key && ![...this.fading].some((sound) => sound.key === music.key)) {
+      this.tracks?.release(music.key);
+    }
   }
   stopMusic() {
-    for (const music of this.fading) {
-      this.discard(music);
-    }
-    if (this.music !== void 0) {
-      this.discard(this.music);
-      this.music = void 0;
+    this.tracks?.want(void 0);
+    const music = this.music;
+    this.music = void 0;
+    for (const sound of [...this.fading, ...music === void 0 ? [] : [music]]) {
+      this.discard(sound);
     }
   }
 };
@@ -7423,7 +7581,8 @@ var SandboxScene = class extends Phaser14.Scene {
         engineVolume: 0,
         effectsPlayed: 0,
         lastShotVolume: 0,
-        fadingMusic: 0
+        fadingMusic: 0,
+        decodedMusic: []
       },
       net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0 },
       enemies: [],
@@ -8854,6 +9013,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.audio.effectsPlayed = this.audio.effects.played;
     this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
+    this.debug.audio.decodedMusic = this.audio.decodedMusic;
     this.debug.audio.backend = this.audio.backend;
     this.debug.audio.musicLoaded = this.audio.musicReady;
     this.debug.net.status = this.net?.status ?? "offline";

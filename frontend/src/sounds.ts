@@ -86,3 +86,8 @@ export function effectFiles(): SoundFile[] {
 export function musicFiles(): SoundFile[] {
   return Object.values(MUSIC).map((key) => both(key, `music/${key.replace(/^music-/, '')}`));
 }
+
+/** The first of urls whose format the browser plays, by extension, as Phaser's loader picks it. */
+export function playableUrl(urls: readonly string[], plays: Readonly<Record<string, boolean>>): string | undefined {
+  return urls.find((url) => plays[/\.(\w+)$/.exec(url)?.[1] ?? ''] === true);
+}

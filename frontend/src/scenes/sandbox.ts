@@ -393,6 +393,7 @@ export class SandboxScene extends Phaser.Scene {
         effectsPlayed: 0,
         lastShotVolume: 0,
         fadingMusic: 0,
+        decodedMusic: [],
       },
       net: { status: 'offline', playerId: undefined, others: [], delayTicks: 0, targetDelayTicks: 0 },
       enemies: [],
@@ -1992,6 +1993,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.audio.effectsPlayed = this.audio.effects.played;
     this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
+    this.debug.audio.decodedMusic = this.audio.decodedMusic;
     this.debug.audio.backend = this.audio.backend;
     this.debug.audio.musicLoaded = this.audio.musicReady;
     this.debug.net.status = this.net?.status ?? 'offline';

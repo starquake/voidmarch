@@ -4,6 +4,7 @@ import { LoopLevel, engineMix, nextVariant, randomVariant, shotDetune } from '..
 import type { AudioSettings } from '../settings.ts';
 import type { EngineId, WeaponId } from '../sim/loadout.ts';
 import type { MusicPlace } from '../sim/music.ts';
+import { MusicTracks } from '../sim/musictracks.ts';
 import { isWeapon, type FrameEvents, type Ship } from '../simwasm.ts';
 import { ENGINE_MIX_STEP, ENGINE_STATS, WEAPON_STATS } from '../sim/tuning.ts';
 import {
@@ -19,6 +20,7 @@ import {
   SHOT_SOUNDS,
   TELEPORT_SOUND,
   musicFiles,
+  playableUrl,
 } from '../sounds.ts';
 
 type Sound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
@@ -57,6 +59,8 @@ export class ShipAudio {
   /** Whether the next track fades in: after a place change, not at the start or when the music is switched on. */
   private fadeInNext = false;
   private musicLoaded = false;
+  /** Decodes only the place's track on Web Audio (#216); the other backends hold no decoded sound. */
+  private readonly tracks: MusicTracks<AudioBuffer> | undefined;
   private shots = 0;
   private effectsPlayed = 0;
   private lastShotVolume = 0;
@@ -68,10 +72,16 @@ export class ShipAudio {
     this.scene = scene;
     this.settings = settings;
     scene.sound.pauseOnBlur = true;
-    this.loadMusic();
+    if (scene.sound instanceof Phaser.Sound.WebAudioSoundManager) {
+      this.tracks = this.downloadMusic(scene.sound);
+    } else {
+      this.tracks = undefined;
+      this.loadMusic();
+    }
+    this.playMusic();
   }
 
-  /** Whether the music has finished loading. */
+  /** Whether every music file has downloaded. */
   get musicReady(): boolean {
     return this.musicLoaded;
   }
@@ -109,6 +119,18 @@ export class ShipAudio {
   /** The engine loop's volume as set now, 0 with none. */
   get engineLevel(): number {
     return this.engine?.volume ?? 0;
+  }
+
+  /** The music tracks held decoded (#216): in the audio cache or played by a sound. */
+  get decodedMusic(): string[] {
+    const keys = new Set(this.scene.cache.audio.getKeys().filter((key) => key.startsWith('music-')));
+    for (const music of [this.music, ...this.fading]) {
+      if (music !== undefined) {
+        keys.add(music.key);
+      }
+    }
+
+    return [...keys].sort();
   }
 
   /** How many tracks are still fading out. */
@@ -240,21 +262,56 @@ export class ShipAudio {
     }
   }
 
-  /** Crossfades to the place's music when the ship moves to another place (#187). */
+  /** Crossfades to the place's music when the ship moves to another place (#187), once that track is decoded. */
   setMusicPlace(place: MusicPlace): void {
     if (place === this.place) {
       return;
     }
     this.place = place;
     this.fadeInNext = true;
-    if (this.music !== undefined) {
-      this.fadeOut(this.music);
-      this.music = undefined;
-    }
     this.playMusic();
   }
 
-  /** Loads the music after the game has started, so it never delays the first frame; each track plays once it's in. */
+  /**
+   * Downloads the music after the game has started, so it never delays the
+   * first frame, and keeps the files; Phaser's loader would decode every track.
+   */
+  private downloadMusic(sound: Phaser.Sound.WebAudioSoundManager): MusicTracks<AudioBuffer> {
+    const { ogg, mp3 } = this.scene.game.device.audio;
+    const files = musicFiles();
+    const urls = new Map(files.map((file) => [file.key, playableUrl(file.urls, { ogg, mp3 })]));
+    const cache = this.scene.cache.audio;
+    const tracks = new MusicTracks<AudioBuffer>({
+      download: async (key) => {
+        const url = urls.get(key);
+        if (url === undefined) {
+          throw new Error('no music file this browser plays');
+        }
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`error downloading ${url}: ${String(response.status)}`);
+        }
+
+        return response.arrayBuffer();
+      },
+      decode: (bytes) => sound.context.decodeAudioData(bytes),
+      hold: (key, track) => cache.add(key, track),
+      drop: (key) => cache.remove(key),
+      ready: () => {
+        this.playMusic();
+      },
+      failed: (key, err) => {
+        console.warn(`error loading ${key}:`, err);
+      },
+    });
+    void tracks.prefetch(files.map((file) => file.key)).then((all) => {
+      this.musicLoaded = all;
+    });
+
+    return tracks;
+  }
+
+  /** Loads the music through Phaser's loader, after the game has started; each track plays once it's in. */
   private loadMusic(): void {
     const loader = this.scene.load;
     for (const file of musicFiles()) {
@@ -282,8 +339,12 @@ export class ShipAudio {
     return this.settings.sound / 100;
   }
 
+  /** Plays the place's track, crossfading from the one playing, once it's decoded. */
   private playMusic(): void {
-    if (this.settings.music <= 0 || this.music !== undefined) {
+    const key = this.settings.music > 0 ? MUSIC[this.place] : undefined;
+    // Asked before anything else, so the track decodes while audio is locked, and a decode for a place left behind loses.
+    const decoded = this.tracks?.want(key) ?? (key !== undefined && this.scene.cache.audio.exists(key));
+    if (key === undefined || this.music?.key === key) {
       return;
     }
     // Browsers keep audio locked until the first click or key press.
@@ -298,9 +359,9 @@ export class ShipAudio {
 
       return;
     }
-    const key = MUSIC[this.place];
     const fading = [...this.fading].find((sound) => sound.key === key);
     if (fading !== undefined) {
+      this.fadeOutMusic();
       this.fading.delete(fading);
       this.music = fading;
       this.fadeInNext = false;
@@ -308,9 +369,10 @@ export class ShipAudio {
 
       return;
     }
-    if (!this.scene.cache.audio.exists(key)) {
+    if (!decoded) {
       return;
     }
+    this.fadeOutMusic();
     const music = this.scene.sound.add(key, { volume: this.fadeInNext ? 0 : this.musicLevel, loop: true });
     this.music = music;
     music.play();
@@ -339,6 +401,13 @@ export class ShipAudio {
     return volume;
   }
 
+  private fadeOutMusic(): void {
+    if (this.music !== undefined) {
+      this.fadeOut(this.music);
+      this.music = undefined;
+    }
+  }
+
   private fadeOut(music: Sound): void {
     this.fading.add(music);
     this.fadeTo(music, 0, () => {
@@ -351,20 +420,22 @@ export class ShipAudio {
     this.scene.tweens.add({ targets: music, volume, duration: MUSIC_FADE_MS, onComplete: () => done?.() });
   }
 
-  /** Drops a track that has faded out or been switched off. */
+  /** Drops a track that has faded out or been switched off, and its decoded sound once no other plays it. */
   private discard(music: Sound): void {
     this.scene.tweens.killTweensOf(music);
     this.fading.delete(music);
     music.destroy();
+    if (this.music?.key !== music.key && ![...this.fading].some((sound) => sound.key === music.key)) {
+      this.tracks?.release(music.key);
+    }
   }
 
   private stopMusic(): void {
-    for (const music of this.fading) {
-      this.discard(music);
-    }
-    if (this.music !== undefined) {
-      this.discard(this.music);
-      this.music = undefined;
+    this.tracks?.want(undefined);
+    const music = this.music;
+    this.music = undefined;
+    for (const sound of [...this.fading, ...(music === undefined ? [] : [music])]) {
+      this.discard(sound);
     }
   }
 }

@@ -19,6 +19,9 @@ test('the victory screen shows the season result, and O and Esc close and reopen
   await expect(page.locator('#victory-took')).toHaveText(/^in (\d+ h )?\d+ min$/);
   await expect(page.locator('#victory-totals td').first()).toHaveText('Everyone');
   await expect.poll(async () => (await state(page)).audio.musicPlace, { message: 'Ending plays (#187)' }).toBe('ending');
+  await expect
+    .poll(async () => (await state(page)).audio.decodedMusic, { message: 'only Ending stays decoded (#216)', timeout: 15_000 })
+    .toEqual(['music-ending']);
 
   await page.keyboard.press('o');
   await expect.poll(async () => (await state(page)).victoryScreen).toBe(false);
@@ -27,4 +30,7 @@ test('the victory screen shows the season result, and O and Esc close and reopen
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).victoryScreen).toBe(false);
   await expect.poll(async () => (await state(page)).audio.musicPlace, { message: 'the home track comes back' }).toBe('home');
+  await expect
+    .poll(async () => (await state(page)).audio.decodedMusic, { message: 'only the home track stays decoded', timeout: 15_000 })
+    .toEqual(['music-title-screen']);
 });

@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { CHARGE_SOUNDS, ENEMY_EXPLOSION_SOUND, ENEMY_SHOT_SOUND, ENGINE_LOOPS, EXPIRE_SOUNDS, MUSIC, PART_SWITCH_SOUND, SHIELD_SOUND, SHOT_SOUNDS, TELEPORT_SOUND, effectFiles, musicFiles } from './sounds.ts';
+import { CHARGE_SOUNDS, ENEMY_EXPLOSION_SOUND, ENEMY_SHOT_SOUND, ENGINE_LOOPS, EXPIRE_SOUNDS, MUSIC, PART_SWITCH_SOUND, SHIELD_SOUND, SHOT_SOUNDS, TELEPORT_SOUND, effectFiles, musicFiles, playableUrl } from './sounds.ts';
 
 const STATIC_DIR = path.join(import.meta.dirname, '../../internal/web/static');
 
@@ -50,4 +50,12 @@ test('Title Screen plays at home, Level 1 to 3 in the rings, and Ending on the v
     ring3: 'music-level-3',
     ending: 'music-ending',
   });
+});
+
+test('the first file in a format the browser plays is picked', () => {
+  const urls = ['/static/audio/music/ending.ogg', '/static/audio/music/ending.mp3'];
+  assert.equal(playableUrl(urls, { ogg: true, mp3: true }), urls[0]);
+  assert.equal(playableUrl(urls, { ogg: false, mp3: true }), urls[1]);
+  assert.equal(playableUrl(urls, { ogg: false, mp3: false }), undefined);
+  assert.equal(playableUrl(['/static/audio/noextension'], { ogg: true }), undefined);
 });

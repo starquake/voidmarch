@@ -70,6 +70,7 @@ test('Sound and Music step through their volumes, each alone, and are remembered
   await row('Music').click();
   await expect(row('Music')).toHaveText('Musicoff');
   await expect.poll(async () => (await audio()).playingMusic, { message: 'off stops the music' }).toBeNull();
+  await expect.poll(async () => (await audio()).decodedMusic, { message: 'off lets every track go (#216)' }).toEqual([]);
   expect((await audio()).engineVolume, 'Music leaves the sound alone').toBeGreaterThan(0);
   await row('Music').click();
   await expect(row('Music')).toHaveText('Music100%');

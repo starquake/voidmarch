@@ -158,6 +158,8 @@ export interface DebugState {
     lastShotVolume: number;
     /** Tracks still fading out. */
     fadingMusic: number;
+    /** The music tracks held decoded, sorted (#216). */
+    decodedMusic: string[];
   };
 }
 
