@@ -181,6 +181,8 @@ var RING_FACTIONS = ["klaed", "klaed", "nairan", "nautolan"];
 var FRIGATE_REACH = 800;
 var FRIGATE_SHIELD = 20;
 var DREADNOUGHT_SHIELD = 120;
+var WIRE_UNITS_PER_PIXEL = 8;
+var WIRE_UNITS_PER_TURN = 4096;
 var LAYOUT = {
   ticks: 0,
   alpha: 1,
@@ -4584,21 +4586,80 @@ function fromLoadout(loadout) {
   };
 }
 var tierOf = (tier) => Math.min(tier ?? 0, MAX_TIER);
-function fromShipState(state) {
-  const loadout = state.loadout;
+var fromPixels = (units) => units / WIRE_UNITS_PER_PIXEL;
+var fromAngle = (units) => units * 2 * Math.PI / WIRE_UNITS_PER_TURN;
+function fromSeat(seat, loadout) {
   return {
-    x: state.x,
-    y: state.y,
-    vx: state.vx,
-    vy: state.vy,
-    angle: state.angle,
-    thrusting: state.thrusting,
+    x: fromPixels(seat.x),
+    y: fromPixels(seat.y),
+    vx: fromPixels(seat.vx),
+    vy: fromPixels(seat.vy),
+    angle: fromAngle(seat.angle),
+    thrusting: seat.thrusting,
     loadout: fromLoadout(loadout),
-    damage: Math.min(state.damage, DAMAGE_STATES.length - 1),
-    shield: state.shield,
-    revive: state.revive
+    damage: Math.min(seat.damage, DAMAGE_STATES.length - 1),
+    shield: seat.shield,
+    revive: seat.revive
   };
 }
+
+// src/net/snapshots.ts
+var SnapshotReader = class {
+  seats = /* @__PURE__ */ new Map();
+  enemies = /* @__PURE__ */ new Map();
+  /** Forgets everything, for a new connection: the server starts over too. */
+  reset() {
+    this.seats.clear();
+    this.enemies.clear();
+  }
+  /** The next snapshot, leaving out a seat or an enemy whose info never came. */
+  read(snapshot) {
+    const players = [];
+    for (const seat of snapshot.seats) {
+      if (seat.info !== void 0) {
+        this.seats.set(seat.seat, seat.info);
+      }
+      const info = this.seats.get(seat.seat);
+      if (info === void 0) {
+        continue;
+      }
+      players.push({
+        playerId: info.playerId,
+        name: info.name,
+        color: info.color,
+        ownerId: info.ownerId,
+        squadron: info.squadron,
+        ship: fromSeat(seat, info.loadout)
+      });
+    }
+    const enemies = [];
+    const known = /* @__PURE__ */ new Map();
+    for (const status of snapshot.enemyStatuses) {
+      const info = status.info ?? this.enemies.get(status.enemyId);
+      if (info === void 0) {
+        continue;
+      }
+      known.set(status.enemyId, info);
+      enemies.push({
+        enemyId: status.enemyId,
+        kind: info.kind,
+        faction: info.faction,
+        x: fromPixels(status.x),
+        y: fromPixels(status.y),
+        angle: fromAngle(status.angle),
+        vx: fromPixels(status.vx),
+        vy: fromPixels(status.vy),
+        hp: status.hp,
+        maxHp: info.maxHp,
+        shield: status.shield,
+        repairing: status.repairing,
+        leavesAt: status.leavesAt
+      });
+    }
+    this.enemies = known;
+    return { tick: snapshot.tick, players, enemies, derelicts: snapshot.derelicts };
+  }
+};
 
 // src/net/connection.ts
 var CLOSE_UNKNOWN_TOKEN = 4001;
@@ -4624,6 +4685,7 @@ var Connection = class {
   welcomed = false;
   stateIntervalMs = 50;
   lastStateAt = Number.NEGATIVE_INFINITY;
+  snapshots = new SnapshotReader();
   constructor(options) {
     this.options = options;
     this.makeSocket = options.socket ?? ((url) => new WebSocket(url));
@@ -4764,13 +4826,14 @@ var Connection = class {
       case "welcome":
         this.welcomed = true;
         this.attempts = 0;
+        this.snapshots.reset();
         if (message.kind.value.tickRate > 0) {
           this.stateIntervalMs = 1e3 / message.kind.value.tickRate;
         }
         events.welcome(message.kind.value);
         break;
       case "snapshot":
-        events.snapshot(message.kind.value);
+        events.snapshot(this.snapshots.read(message.kind.value));
         break;
       case "shot":
         events.shot(message.kind.value);
@@ -6671,9 +6734,6 @@ var NetPlay = class {
     this.timeline.snapshot(snapshot.tick, now());
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      if (player.state === void 0) {
-        continue;
-      }
       const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.ownerId, player.squadron);
       if (player.ownerId === "" && remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
@@ -6685,7 +6745,7 @@ var NetPlay = class {
           this.options.labelResolution()
         );
       }
-      remote.buffer.push(snapshot.tick, fromShipState(player.state));
+      remote.buffer.push(snapshot.tick, player.ship);
     }
     this.syncDerelicts(snapshot.derelicts, snapshot.tick);
     for (const state of snapshot.enemies) {

@@ -11,13 +11,14 @@ import {
   type Part,
   type PlayerStats,
   type SeasonWon,
+  type SeatState,
   type ShipState,
   type Unlock,
 } from '../gen/voidmarch/v1/messages_pb.js';
 import type { EnemyFaction, EnemyKind } from '../sim/enemies.ts';
 import { DAMAGE_STATES, DEFAULT_LOADOUT, type EngineId, type Loadout, type ShieldId, type WeaponId } from '../sim/loadout.ts';
 import type { PartId } from '../sim/parts.ts';
-import { MAX_TIER } from '../sim/rules.gen.ts';
+import { MAX_TIER, WIRE_UNITS_PER_PIXEL, WIRE_UNITS_PER_TURN } from '../sim/rules.gen.ts';
 import type { Ship } from '../simwasm.ts';
 import type { PlayerStatsRow } from '../sim/standings.ts';
 import type { SeasonResult } from '../victory.ts';
@@ -189,20 +190,24 @@ export function fromLoadout(loadout: WireLoadout | undefined): Loadout {
 /** A wire tier held to plain through Hyper. */
 export const tierOf = (tier: number | undefined): number => Math.min(tier ?? 0, MAX_TIER);
 
-/** A wire state as a remote ship, with unknown parts shown as the defaults. */
-export function fromShipState(state: ShipState): RemoteShip {
-  const loadout = state.loadout;
+/** Snapshot fixed-point units back in px, or px/s (#240). */
+export const fromPixels = (units: number): number => units / WIRE_UNITS_PER_PIXEL;
 
+/** Snapshot fixed-point units back in radians (#240). */
+export const fromAngle = (units: number): number => (units * 2 * Math.PI) / WIRE_UNITS_PER_TURN;
+
+/** A seat's state, with its loadout from the seat's info, as a remote ship; unknown parts show as the defaults. */
+export function fromSeat(seat: SeatState, loadout: WireLoadout | undefined): RemoteShip {
   return {
-    x: state.x,
-    y: state.y,
-    vx: state.vx,
-    vy: state.vy,
-    angle: state.angle,
-    thrusting: state.thrusting,
+    x: fromPixels(seat.x),
+    y: fromPixels(seat.y),
+    vx: fromPixels(seat.vx),
+    vy: fromPixels(seat.vy),
+    angle: fromAngle(seat.angle),
+    thrusting: seat.thrusting,
     loadout: fromLoadout(loadout),
-    damage: Math.min(state.damage, DAMAGE_STATES.length - 1),
-    shield: state.shield,
-    revive: state.revive,
+    damage: Math.min(seat.damage, DAMAGE_STATES.length - 1),
+    shield: seat.shield,
+    revive: seat.revive,
   };
 }
