@@ -62,10 +62,10 @@ found and let the maintainer confirm the shape first.
 
 ## The autonomy contract: do not cross
 
-- **Decide a clear design call; ask an open one** (@starquake, 2026-11-28,
-  #382). A design question you have one recommended answer for goes into the
-  ticket's *Decisions* with its reason, and the ticket moves on to its plan
-  and its build with no `Your sign-off` round. A genuinely open choice, or one
+- **Decide a clear design call; ask an open one** (@starquake, #382). A design
+  question you have one recommended answer for goes into the ticket's
+  *Decisions* with its reason, and the ticket moves on to its plan and its
+  build with no `Your sign-off` round. A genuinely open choice, or one
   that is the maintainer's by nature (their accounts, their machine, security
   settings, the merge rules), goes TO the maintainer (`Your input`) with an
   answer block. A mockup of visual work waits for their OK in
@@ -220,7 +220,7 @@ and a direct maintainer request, and they are named as exceptions.
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
-   (@starquake, 2026-11-28, #382). Replies, advancement and merges are
+   (@starquake, #382). Replies, advancement and merges are
    unlimited. Take the authorised builds in priority order (a slice with its
    plan, whether the maintainer approved it or Claude decided its calls, else
    a bug fix, else a tweak) and run up to three in parallel, each by its
@@ -259,7 +259,7 @@ Routing: Spec first — the respawn rule changes what every player sees.
 ```
 
 The route is a lane once the card is in one. **A route label exists only while
-the ticket waits in `Backlog`** (@starquake, 2026-09-15: "Some labels can go
+the ticket waits in `Backlog`** (@starquake: "Some labels can go
 because the issues are in a lane"), to say where it goes when picked up:
 
 - **`needs: spec`**: a design decision still to settle. Picked up, it goes to

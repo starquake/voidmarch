@@ -16,7 +16,8 @@ labels: 'needs: spec'
          asking something that has been settled.
        - COMMENTS: append-only. A new `> 🤖 **Next steps**` comment each time
          the state changes; never edit an old one. Answers given in chat are
-         written back into this BODY.
+         written back into this BODY, as @starquake's, quoted where the words
+         matter.
 
      Filed by Claude? It files as @starquake-bot, with no attribution line.
      `gh issue create --body-file` bypasses this template, so read it and fill
