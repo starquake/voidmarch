@@ -190,7 +190,13 @@ func TestCompanions_NeedASquadron(t *testing.T) {
 func fillSeats(t *testing.T, hub *Hub) []*Session {
 	t.Helper()
 
-	ids := []string{"a", "b", "c", "d"}
+	return fillSeatsAs(t, hub, "a", "b", "c", "d")
+}
+
+// fillSeatsAs is fillSeats with these player ids.
+func fillSeatsAs(t *testing.T, hub *Hub, ids ...string) []*Session {
+	t.Helper()
+
 	out := make([]*Session, 0, len(ids))
 	for i, id := range ids {
 		s, _ := pilot(t, hub, id)

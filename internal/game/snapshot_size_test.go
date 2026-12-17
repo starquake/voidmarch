@@ -84,8 +84,8 @@ func TestSnapshot_Size(t *testing.T) {
 		// later one must stay within.
 		first, most int
 	}{
-		{"busy", 180, 5200, 3800},
-		{"386 enemies", 386, 10000, 7800},
+		{"busy", 180, 5800, 3800},
+		{"386 enemies", 386, 10600, 7800},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -100,7 +100,16 @@ func TestSnapshot_Size(t *testing.T) {
 				crowd(tc.enemies, -1500, 450)...,
 			)
 			hub, tick := testHub(t, opts...)
-			sessions := fillSeats(t, hub)
+			// Ids as players.Store makes them, 16 hex digits, which every
+			// snapshot before #240 carried for each ship.
+			sessions := fillSeatsAs(
+				t,
+				hub,
+				"3f9a1c07e2b4d856",
+				"a0d7e4c91b3f2865",
+				"5c2e8b0f7a16d4e9",
+				"e71b9d3a04c8f25b",
+			)
 			var first, snap *snapshot
 			for n := range 3 * TickRate {
 				for i, s := range sessions {
