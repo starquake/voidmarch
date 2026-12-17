@@ -7744,6 +7744,7 @@ var SandboxScene = class extends Phaser14.Scene {
     };
     const onBlur = () => {
       this.standingsHeld = false;
+      this.dropFire();
     };
     this.input.on(Phaser14.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
@@ -8022,6 +8023,7 @@ var SandboxScene = class extends Phaser14.Scene {
       this.crosshair = this.lockStart ?? { x: this.scale.width / 2, y: this.scale.height / 2 };
       return;
     }
+    this.dropFire();
     if (this.crosshair === void 0) {
       return;
     }
@@ -8030,6 +8032,10 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     this.hudView.close();
+  }
+  /** Stops firing until the next press, for a release the page may never see. */
+  dropFire() {
+    this.input.activePointer.primaryDown = false;
   }
   drawCrosshair() {
     const g = this.crosshairView.clear();
@@ -8463,7 +8469,8 @@ var SandboxScene = class extends Phaser14.Scene {
       right: this.moveKeys.right.isDown,
       pointerX: aim.x,
       pointerY: aim.y,
-      fire: pointer.leftButtonDown() && !this.switchPressed
+      // Firefox on Linux can report no button on every move while it is held (#445).
+      fire: pointer.primaryDown && !this.switchPressed
     };
   }
   drawShip(events) {

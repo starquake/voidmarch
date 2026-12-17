@@ -145,3 +145,23 @@ test('the part list keeps the mouse in, and letting go closes it', async ({ page
   expect(Date.now() - opened, 'closed by letting go, sooner than the list closes by itself').toBeLessThan(PART_LIST_IDLE_MS);
   expect((await state(page)).settingsScreen).toBe(false);
 });
+
+test('the browser letting the mouse go stops firing, even with the button still held (#445)', async ({ page }) => {
+  const box = await page.locator('#game canvas').boundingBox();
+  if (box === null) {
+    throw new Error('canvas has no bounding box');
+  }
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(async () => (await state(page)).pointerLocked).toBe(true);
+  const shots = (await state(page)).shotsFired;
+  await expect.poll(async () => (await state(page)).shotsFired, { message: 'the ship fires' }).toBeGreaterThan(shots);
+
+  await browserLetsGo(page);
+  await ticksPass(page, 2);
+  const letGo = (await state(page)).shotsFired;
+  // A second of game time: longer than any weapon waits between shots.
+  await ticksPass(page, 60);
+  expect((await state(page)).shotsFired, 'letting the mouse go stops firing').toBe(letGo);
+  await page.mouse.up();
+});

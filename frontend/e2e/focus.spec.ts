@@ -155,6 +155,9 @@ test('sounds are dropped while the window has no focus, not played in a burst wh
   const firing = await startsSince(page, 0);
   await setFocus(page, false);
   await expect.poll(() => audioStates(page), { message: 'the audio pauses without focus' }).not.toContain('running');
+  // Losing focus stops firing, since the release may come in another window (#445); a new press fires on.
+  await page.mouse.up();
+  await page.mouse.down();
   const shotsBefore = (await state(page)).shotsFired;
   await expect
     .poll(async () => (await state(page)).shotsFired - shotsBefore, { message: 'the ship fires on without focus' })
