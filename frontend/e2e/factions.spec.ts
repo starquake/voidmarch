@@ -1,10 +1,18 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 
+import { ENEMY_FACTIONS, type EnemyFaction } from '../src/sim/enemies.ts';
+import { BOOT_FACTIONS, factionSheets } from '../src/sprites.ts';
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 
-/** The Nautolan ships' sheets, which load once ring 3 opens or a Nautolan ship shows up (#237); not their bullets, which boot loads. */
-const NAUTOLAN_SHIPS = /\/static\/v\/[0-9a-f]+\/assets\/nautolan\/[a-z]+-(base|engine|weapons|destruction|shield)\.png$/;
+/** A faction's ship sheets, which load once its ring opens or one of its ships shows up (#237); not its bullets, which boot loads. */
+const shipSheets = (faction: string): RegExp =>
+  new RegExp(String.raw`\/static\/v\/[0-9a-f]+\/assets\/${faction}\/[a-z]+-(base|engine|weapons|destruction|shield)\.png$`);
+
+const NAUTOLAN_SHIPS = shipSheets('nautolan');
+
+/** The factions boot leaves for later. */
+const LATER: EnemyFaction[] = ENEMY_FACTIONS.filter((f) => !BOOT_FACTIONS.includes(f));
 
 /** An id no server enemy reaches, for the Scout the route adds. */
 const FAKE_ID = 4_000_000_000;
@@ -27,17 +35,34 @@ function watchProblems(page: Page): string[] {
   return problems;
 }
 
-/** The Nautolan ship sheets the page asked for. */
-function watchNautolan(page: Page): string[] {
-  const asked: string[] = [];
-  page.on('request', (request) => {
-    if (NAUTOLAN_SHIPS.test(request.url())) {
-      asked.push(request.url());
+/** The later factions' ship sheets the page asked for, and those that arrived, by faction. */
+interface Sheets {
+  asked: Map<EnemyFaction, Set<string>>;
+  arrived: Map<EnemyFaction, Set<string>>;
+}
+
+function watchSheets(page: Page): Sheets {
+  const sheets: Sheets = { asked: new Map(), arrived: new Map() };
+  const note = (into: Map<EnemyFaction, Set<string>>, url: string): void => {
+    for (const faction of LATER) {
+      if (shipSheets(faction).test(url)) {
+        into.set(faction, (into.get(faction) ?? new Set()).add(url));
+      }
     }
+  };
+  page.on('request', (request) => {
+    note(sheets.asked, request.url());
+  });
+  page.on('response', (response) => {
+    note(sheets.arrived, response.url());
   });
 
-  return asked;
+  return sheets;
 }
+
+/** The factions whose every ship sheet has arrived, and those asked for at all. */
+const factionsIn = (sheets: Sheets): EnemyFaction[] => LATER.filter((f) => (sheets.arrived.get(f)?.size ?? 0) === factionSheets(f).length);
+const factionsAsked = (sheets: Sheets): EnemyFaction[] => LATER.filter((f) => (sheets.asked.get(f)?.size ?? 0) > 0);
 
 /** The world as a route makes it: the frontier the page hears, and a Nautolan Scout added at a place while one is set. */
 interface Rewrite {
@@ -86,7 +111,7 @@ async function rewriteWorld(page: Page, rewrite: Rewrite): Promise<void> {
 
 test("the E2E map's open rings draw from boot, with no ring-3 sheet loaded (#237)", async ({ page }) => {
   const problems = watchProblems(page);
-  const nautolan = watchNautolan(page);
+  const sheets = watchSheets(page);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 
@@ -98,13 +123,13 @@ test("the E2E map's open rings draw from boot, with no ring-3 sheet loaded (#237
     .poll(async () => (await state(page)).enemies.filter((e) => !e.drawn).map((e) => `${e.faction} ${e.kind}`), { message: 'every enemy is drawn' })
     .toEqual([]);
   expect((await state(page)).openRings).toBe(1);
-  expect(nautolan, 'no Nautolan ship sheet loads while ring 3 is closed').toEqual([]);
+  expect(factionsAsked(sheets), 'no Nautolan ship sheet loads while ring 3 is closed').not.toContain('nautolan');
   expect(problems).toEqual([]);
 });
 
 test('a ship seen before its sheets is drawn once they arrive (#237)', async ({ page }) => {
   const problems = watchProblems(page);
-  const nautolan = watchNautolan(page);
+  const sheets = watchSheets(page);
   let release = (): void => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -117,7 +142,7 @@ test('a ship seen before its sheets is drawn once they arrive (#237)', async ({ 
   await rewriteWorld(page, rewrite);
   await page.goto('/?wire=json');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  expect(nautolan, 'none before a Nautolan ship shows up').toEqual([]);
+  expect(factionsAsked(sheets), 'no Nautolan sheet before a Nautolan ship shows up').not.toContain('nautolan');
 
   const { ship } = await state(page);
   const asked = page.waitForRequest(NAUTOLAN_SHIPS);
@@ -140,18 +165,22 @@ test('a ship seen before its sheets is drawn once they arrive (#237)', async ({ 
 
 test("a ring opening loads its faction's ships with none in sight (#237)", async ({ page }) => {
   const problems = watchProblems(page);
-  const nautolan = watchNautolan(page);
+  const sheets = watchSheets(page);
   const rewrite: Rewrite = { frontier: { openRings: 1, opened: [] }, scout: undefined };
   await rewriteWorld(page, rewrite);
   await page.goto('/?wire=json');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  expect(nautolan, 'none while ring 3 is closed').toEqual([]);
+  expect(factionsAsked(sheets), 'none while only ring 1 is open').toEqual([]);
 
   rewrite.frontier = { openRings: 3, opened: [] };
-  const asked = page.waitForRequest(NAUTOLAN_SHIPS);
   rewrite.page?.send(JSON.stringify({ frontier: rewrite.frontier }));
-  await asked;
   await expect.poll(async () => (await state(page)).openRings).toBe(3);
-  expect((await state(page)).enemies.filter((e) => e.faction === 'nautolan'), 'no Nautolan ship in sight').toEqual([]);
+  await expect.poll(() => factionsIn(sheets), { message: 'every later faction loads' }).toEqual(LATER);
+  expect((await state(page)).enemies.filter((e) => e.faction === 'nautolan'), 'with no Nautolan ship in sight').toEqual([]);
+
+  // A Scout that shows up now is drawn at once, so the sheets are in the textures and not only downloaded.
+  const { ship } = await state(page);
+  rewrite.scout = { x: ship.x + 250, y: ship.y };
+  await expect.poll(async () => (await state(page)).enemies.find((e) => e.id === FAKE_ID)?.drawn, { message: 'the Scout is drawn' }).toBe(true);
   expect(problems).toEqual([]);
 });
