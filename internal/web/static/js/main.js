@@ -397,6 +397,8 @@ var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
 var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
+var FACTION_RETRY_FIRST_MS = 1e3;
+var FACTION_RETRY_MAX_MS = 3e4;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1019,6 +1021,8 @@ var FactionLoads = class {
   /** The keys still to arrive, by faction, while its sheets load. */
   pending = /* @__PURE__ */ new Map();
   waiting = /* @__PURE__ */ new Map();
+  /** Loads dropped in a row, by faction, for the retry's backoff. */
+  failures = /* @__PURE__ */ new Map();
   /** Starts with the factions boot loads already in. */
   constructor(loaded2) {
     for (const faction of loaded2) {
@@ -1046,25 +1050,41 @@ var FactionLoads = class {
     }
     return void 0;
   }
-  /** Drops the load key belongs to, so the next need starts it again. */
+  /** Drops the load key belongs to, so it can start again; the factions dropped. */
   fileFailed(key) {
-    for (const [faction, keys2] of this.pending) {
-      if (keys2.has(key)) {
-        this.pending.delete(faction);
-      }
-    }
+    return this.drop([...this.pending].filter(([, keys2]) => keys2.has(key)).map(([faction]) => faction));
   }
   /**
    * Drops every load still waiting for keys once the loader's pass is over,
-   * so the next need starts it again: a sheet that fails to decode reports no
-   * error of its own.
+   * so it can start again: a sheet that fails to decode reports no error of
+   * its own. The factions dropped.
    */
   settle() {
-    this.pending.clear();
+    return this.drop([...this.pending.keys()]);
+  }
+  drop(factions) {
+    for (const faction of factions) {
+      this.pending.delete(faction);
+      this.failures.set(faction, (this.failures.get(faction) ?? 0) + 1);
+    }
+    return factions;
+  }
+  /**
+   * How long to wait before asking for faction's sheets again, in ms: while
+   * its last load was dropped and ships still wait for it, doubling with each
+   * drop up to a cap. Undefined when no retry is due.
+   */
+  retryDelay(faction) {
+    const failures = this.failures.get(faction) ?? 0;
+    if (failures === 0 || !this.idle(faction) || (this.waiting.get(faction)?.length ?? 0) === 0) {
+      return void 0;
+    }
+    return Math.min(FACTION_RETRY_FIRST_MS * 2 ** (failures - 1), FACTION_RETRY_MAX_MS);
   }
   /** Marks faction in, and runs everything that waited for it, in order. */
   finish(faction) {
     this.pending.delete(faction);
+    this.failures.delete(faction);
     this.loaded.add(faction);
     const waiting = this.waiting.get(faction) ?? [];
     this.waiting.delete(faction);
@@ -1072,15 +1092,19 @@ var FactionLoads = class {
       fn();
     }
   }
-  /** Runs fn once faction's sheets are in: now, if they are. */
+  /** Runs fn once faction's sheets are in: now, if they are. Returns what stops it waiting. */
   whenLoaded(faction, fn) {
     if (this.loaded.has(faction)) {
       fn();
-      return;
+      return () => void 0;
     }
     const waiting = this.waiting.get(faction) ?? [];
     waiting.push(fn);
     this.waiting.set(faction, waiting);
+    return () => {
+      const left = (this.waiting.get(faction) ?? []).filter((f) => f !== fn);
+      this.waiting.set(faction, left);
+    };
   }
 };
 
@@ -1106,6 +1130,8 @@ function addSheetAnimation(anims, sheet) {
 var FactionSheets = class {
   scene;
   loads = new FactionLoads(BOOT_FACTIONS);
+  /** The factions with a retry timer running. */
+  retrying = /* @__PURE__ */ new Set();
   constructor(scene) {
     this.scene = scene;
     scene.load.on(Phaser2.Loader.Events.FILE_COMPLETE, (key) => {
@@ -1115,11 +1141,27 @@ var FactionSheets = class {
       }
     });
     scene.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, (file) => {
-      this.loads.fileFailed(file.key);
+      this.retry(this.loads.fileFailed(file.key));
     });
     scene.load.on(Phaser2.Loader.Events.COMPLETE, () => {
-      this.loads.settle();
+      this.retry(this.loads.settle());
     });
+  }
+  /** Asks again for each dropped faction that ships still wait for, after its backoff; one timer per faction. */
+  retry(dropped) {
+    for (const faction of dropped) {
+      const delay = this.loads.retryDelay(faction);
+      if (delay === void 0 || this.retrying.has(faction)) {
+        continue;
+      }
+      this.retrying.add(faction);
+      this.scene.time.delayedCall(delay, () => {
+        this.retrying.delete(faction);
+        if (this.loads.retryDelay(faction) !== void 0) {
+          this.need(faction);
+        }
+      });
+    }
   }
   /** Starts loading faction's sheets, unless they are in or on their way. */
   need(faction) {
@@ -1136,10 +1178,13 @@ var FactionSheets = class {
     }
     this.scene.load.start();
   }
-  /** Runs fn once faction's ships can be drawn, loading their sheets if they aren't on their way: now, if they are in. */
+  /**
+   * Runs fn once faction's ships can be drawn, loading their sheets if they
+   * aren't on their way: now, if they are in. Returns what stops it waiting.
+   */
   whenLoaded(faction, fn) {
     this.need(faction);
-    this.loads.whenLoaded(faction, fn);
+    return this.loads.whenLoaded(faction, fn);
   }
   finish(faction) {
     for (const sheet of factionSheets(faction)) {
@@ -5520,6 +5565,8 @@ var EnemyView = class {
   scene;
   parent;
   teleporting;
+  /** Stops waiting for its faction's sheets, once it goes. */
+  stopWaiting;
   constructor(scene, parent, kind, faction, sheets2) {
     this.scene = scene;
     this.parent = parent;
@@ -5527,10 +5574,8 @@ var EnemyView = class {
     this.faction = faction;
     this.root = scene.add.container(0, 0);
     parent.add(this.root);
-    sheets2.whenLoaded(faction, () => {
-      if (this.root.active) {
-        this.build();
-      }
+    this.stopWaiting = sheets2.whenLoaded(faction, () => {
+      this.build();
     });
   }
   /** Whether its parts are made, so it shows: false until its faction's sheets are in, for the E2E tests. */
@@ -5623,6 +5668,7 @@ var EnemyView = class {
   }
   /** Goes, after the pack's destruction animation in place of the ship when it explodes. */
   destroy(explode = false) {
+    this.stopWaiting();
     this.teleporting?.destroy();
     this.teleporting = void 0;
     if (!explode || !this.drawn) {

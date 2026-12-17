@@ -34,6 +34,8 @@ export function addSheetAnimation(anims: Phaser.Animations.AnimationManager, she
 export class FactionSheets {
   private readonly scene: Phaser.Scene;
   private readonly loads = new FactionLoads(BOOT_FACTIONS);
+  /** The factions with a retry timer running. */
+  private readonly retrying = new Set<EnemyFaction>();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -45,12 +47,29 @@ export class FactionSheets {
       }
     });
     scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
-      this.loads.fileFailed(file.key);
+      this.retry(this.loads.fileFailed(file.key));
     });
     // Each file's complete comes before the pass's, so anything left pending failed.
     scene.load.on(Phaser.Loader.Events.COMPLETE, () => {
-      this.loads.settle();
+      this.retry(this.loads.settle());
     });
+  }
+
+  /** Asks again for each dropped faction that ships still wait for, after its backoff; one timer per faction. */
+  private retry(dropped: readonly EnemyFaction[]): void {
+    for (const faction of dropped) {
+      const delay = this.loads.retryDelay(faction);
+      if (delay === undefined || this.retrying.has(faction)) {
+        continue;
+      }
+      this.retrying.add(faction);
+      this.scene.time.delayedCall(delay, () => {
+        this.retrying.delete(faction);
+        if (this.loads.retryDelay(faction) !== undefined) {
+          this.need(faction);
+        }
+      });
+    }
   }
 
   /** Starts loading faction's sheets, unless they are in or on their way. */
@@ -70,10 +89,14 @@ export class FactionSheets {
     this.scene.load.start();
   }
 
-  /** Runs fn once faction's ships can be drawn, loading their sheets if they aren't on their way: now, if they are in. */
-  whenLoaded(faction: EnemyFaction, fn: () => void): void {
+  /**
+   * Runs fn once faction's ships can be drawn, loading their sheets if they
+   * aren't on their way: now, if they are in. Returns what stops it waiting.
+   */
+  whenLoaded(faction: EnemyFaction, fn: () => void): () => void {
     this.need(faction);
-    this.loads.whenLoaded(faction, fn);
+
+    return this.loads.whenLoaded(faction, fn);
   }
 
   private finish(faction: EnemyFaction): void {

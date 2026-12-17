@@ -28,6 +28,8 @@ export class EnemyView {
   private readonly scene: Phaser.Scene;
   private readonly parent: ShipParent;
   private teleporting: TeleportEffect | undefined;
+  /** Stops waiting for its faction's sheets, once it goes. */
+  private readonly stopWaiting: () => void;
 
   constructor(scene: Phaser.Scene, parent: ShipParent, kind: EnemyKind, faction: EnemyFaction, sheets: FactionSheets) {
     this.scene = scene;
@@ -36,11 +38,8 @@ export class EnemyView {
     this.faction = faction;
     this.root = scene.add.container(0, 0);
     parent.add(this.root);
-    sheets.whenLoaded(faction, () => {
-      // It may have gone before its sheets arrived.
-      if (this.root.active) {
-        this.build();
-      }
+    this.stopWaiting = sheets.whenLoaded(faction, () => {
+      this.build();
     });
   }
 
@@ -147,6 +146,7 @@ export class EnemyView {
 
   /** Goes, after the pack's destruction animation in place of the ship when it explodes. */
   destroy(explode = false): void {
+    this.stopWaiting();
     this.teleporting?.destroy();
     this.teleporting = undefined;
     if (!explode || !this.drawn) {

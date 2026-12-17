@@ -189,3 +189,28 @@ test("a ring opening loads its faction's ships with none in sight (#237)", async
   await expect.poll(async () => (await state(page)).enemies.find((e) => e.id === FAKE_ID)?.drawn, { message: 'the Scout is drawn' }).toBe(true);
   expect(problems).toEqual([]);
 });
+
+test('a ship whose sheet failed to load is drawn once a retry brings it in (#237)', async ({ page }) => {
+  let failed = 0;
+  await page.route(shipSheets('nautolan'), async (route) => {
+    if (failed === 0 && route.request().url().endsWith('/scout-base.png')) {
+      failed++;
+      await route.fulfill({ status: 500, body: 'try again' });
+
+      return;
+    }
+    await route.continue();
+  });
+  const rewrite: Rewrite = { frontier: { openRings: 1, opened: [] }, scout: undefined };
+  await rewriteWorld(page, rewrite);
+  await page.goto('/?wire=json');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+
+  const { ship } = await state(page);
+  rewrite.scout = { x: ship.x + 250, y: ship.y };
+  await expect.poll(() => failed, { message: 'the first ask for its sheet fails' }).toBe(1);
+  // No other Nautolan ship comes and the frontier stays put, so only a retry can bring the sheet in.
+  await expect
+    .poll(async () => (await state(page)).enemies.find((e) => e.id === FAKE_ID)?.drawn, { message: 'the Scout is drawn after the retry', timeout: 10_000 })
+    .toBe(true);
+});

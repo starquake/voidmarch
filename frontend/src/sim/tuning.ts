@@ -230,3 +230,7 @@ export const PART_LIST_IDLE_MS = 2000;
 /** The crosshair drawn while the mouse is kept in the window (#408): the sector lines' color, with a dark edge. */
 export const CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 export const CROSSHAIR_EDGE_ALPHA = 0.55;
+
+/** How long before a faction's ship sheets that failed to load are asked for again, while its ships wait (#237): doubling from the first, up to the last. */
+export const FACTION_RETRY_FIRST_MS = 1000;
+export const FACTION_RETRY_MAX_MS = 30_000;
