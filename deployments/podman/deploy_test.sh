@@ -34,7 +34,8 @@ if [ "$2" = is-active ]; then
   [ "${SYSTEMCTL_STATE:-active}" = active ]
 fi
 STUB
-  # FAKE_NOW sets the clock; CP_FAIL makes every copy fail.
+  # FAKE_NOW sets the clock; CP_FAIL makes every copy fail. A copy logs the
+  # image the installed unit holds at that moment.
   cat > "$home/bin/date" <<STUB
 #!/bin/sh
 [ -z "\${FAKE_NOW:-}" ] || { echo "\$FAKE_NOW"; exit 0; }
@@ -42,6 +43,7 @@ exec "$real_date" "\$@"
 STUB
   cat > "$home/bin/cp" <<STUB
 #!/bin/sh
+echo "cp unit=\$(sed -n 's/^Image=//p' "\$HOME/.config/containers/systemd/voidmarch.container" 2> /dev/null)" >> "\$HOME/calls"
 [ -z "\${CP_FAIL:-}" ] || exit 1
 exec "$real_cp" "\$@"
 STUB
@@ -230,8 +232,9 @@ for env in production staging test development; do
   if [[ "$(ls -l "$home/data/backups/$name/voidmarch.db" | cut -c1-10)" != -rw-r----- ]]; then
     fail "$env: the copy did not keep the database's mode"
   fi
-  if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service' ]]; then
-    fail "$env: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, daemon-reload, restart"
+  # Copied with the game stopped and the old unit still installed.
+  if [[ "$(grep '^systemctl\|^cp' "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\ncp unit='"$old_image"$'\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service' ]]; then
+    fail "$env: calls = '$(grep '^systemctl\|^cp' "$home/calls")', want is-active, stop, cp with the old unit, daemon-reload, restart"
   fi
   if ! grep -qx "Image=$image" "$(unit)"; then
     fail "$env: the new unit was not installed after the copy"
