@@ -29,7 +29,7 @@ const settle = async (): Promise<void> => {
 };
 
 /** Fakes the downloads and decodes, each settled by the test, and records what the tracks did. */
-function harness(): {
+function harness(playing: ReadonlySet<string> = new Set()): {
   tracks: MusicTracks<string>;
   downloads: Map<string, Pending<ArrayBuffer>[]>;
   decodes: Pending<string>[];
@@ -62,6 +62,7 @@ function harness(): {
     drop: (key) => held.delete(key),
     ready: (key) => ready.push(key),
     failed: (key) => failed.push(key),
+    inUse: (key) => playing.has(key),
   });
 
   return { tracks, downloads, decodes, decodedBytes, held, ready, failed };
@@ -187,7 +188,7 @@ test('wanting nothing drops a decode still running', async () => {
 });
 
 test('release drops a track that is not wanted, and keeps the wanted one', async () => {
-  const h = harness();
+  const h = harness(new Set(['a']));
   h.tracks.want('a');
   download(h, 'a').resolve(bytes(8));
   await settle();
@@ -202,6 +203,33 @@ test('release drops a track that is not wanted, and keeps the wanted one', async
   assert.equal(h.held.size, 0);
   h.tracks.release('c');
   assert.equal(h.held.size, 0, 'releasing a track never held does nothing');
+});
+
+test('wanting another track drops a decoded one no sound plays, as before audio unlocks', async () => {
+  const h = harness();
+  h.tracks.want('a');
+  download(h, 'a').resolve(bytes(8));
+  await settle();
+  decode(h, 0).resolve('pcm-a');
+  await settle();
+  h.tracks.want('b');
+  assert.deepEqual(h.tracks.decoded, []);
+  assert.equal(h.held.size, 0);
+});
+
+test('wanting another track keeps a decoded one a sound still plays', async () => {
+  const playing = new Set(['a']);
+  const h = harness(playing);
+  h.tracks.want('a');
+  download(h, 'a').resolve(bytes(8));
+  await settle();
+  decode(h, 0).resolve('pcm-a');
+  await settle();
+  h.tracks.want('b');
+  assert.deepEqual(h.tracks.decoded, ['a']);
+  playing.clear();
+  h.tracks.release('a');
+  assert.deepEqual(h.tracks.decoded, []);
 });
 
 test('wanting nothing, then releasing, holds nothing', async () => {

@@ -4065,6 +4065,12 @@ var MusicTracks = class {
    */
   want(key) {
     this.wanted = key;
+    for (const held of this.held) {
+      if (held !== key && !this.io.inUse(held)) {
+        this.held.delete(held);
+        this.io.drop(held);
+      }
+    }
     if (key === void 0 || this.held.has(key)) {
       return key !== void 0;
     }
@@ -4367,7 +4373,8 @@ var ShipAudio = class {
       },
       failed: (key, err) => {
         console.warn(`error loading ${key}:`, err);
-      }
+      },
+      inUse: (key) => this.music?.key === key || [...this.fading].some((music) => music.key === key)
     });
     void tracks.prefetch(files.map((file) => file.key)).then((all) => {
       this.musicLoaded = all;

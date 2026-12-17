@@ -145,6 +145,7 @@ export interface DebugState {
     locked: boolean;
     /** Which Phaser sound backend runs: webaudio, html5, or none. */
     backend: string;
+    /** Every music file has downloaded; only the playing tracks are decoded (#216). */
     musicLoaded: boolean;
     /** Where the music thinks the ship is (#187). */
     musicPlace: MusicPlace;

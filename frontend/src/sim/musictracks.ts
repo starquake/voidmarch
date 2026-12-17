@@ -11,6 +11,8 @@ export interface MusicIO<T> {
   /** A wanted track is decoded and held. */
   ready: (key: string) => void;
   failed: (key: string, err: unknown) => void;
+  /** Whether a sound plays the track now, fading or not. */
+  inUse: (key: string) => boolean;
 }
 
 /**
@@ -54,6 +56,13 @@ export class MusicTracks<T> {
    */
   want(key: string | undefined): boolean {
     this.wanted = key;
+    // A track decoded while audio was locked has no sound to release it.
+    for (const held of this.held) {
+      if (held !== key && !this.io.inUse(held)) {
+        this.held.delete(held);
+        this.io.drop(held);
+      }
+    }
     if (key === undefined || this.held.has(key)) {
       return key !== undefined;
     }

@@ -303,6 +303,7 @@ export class ShipAudio {
       failed: (key, err) => {
         console.warn(`error loading ${key}:`, err);
       },
+      inUse: (key) => this.music?.key === key || [...this.fading].some((music) => music.key === key),
     });
     void tracks.prefetch(files.map((file) => file.key)).then((all) => {
       this.musicLoaded = all;
