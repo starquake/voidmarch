@@ -264,3 +264,55 @@ func TestSnapshot_ABossesNewMaxHealthComesAgain(t *testing.T) {
 		t.Errorf("the Frigate's info once b left = %v, want max hp %v", info, want)
 	}
 }
+
+func TestSnapshot_APlayerDroppedMidTickIsInNoLaterSnapshot(t *testing.T) {
+	t.Parallel()
+
+	// The members go in map order, so a few hubs make sure some reader comes
+	// after the slow player in the tick that drops them.
+	for range 5 {
+		hub, tick := testHub(t)
+		slow, _ := join(t, hub, "slow")
+		slow.Send(state(0, 0))
+		readers := make([]*Session, 0, 6)
+		for i := range cap(readers) {
+			r, _ := join(t, hub, string(rune('a'+i)))
+			readers = append(readers, r)
+		}
+		gone := make([]bool, len(readers))
+		read := func() {
+			for i, r := range readers {
+				for {
+					var msg *pb.ServerMessage
+					select {
+					case msg = <-r.Out:
+					default:
+					}
+					if msg == nil {
+						break
+					}
+					if msg.GetLeft().GetPlayerId() == "slow" {
+						gone[i] = true
+					}
+					snap := clientOf(r).message(t, msg).GetSnapshot()
+					if gone[i] && snap != nil && seatOf(snap, "slow") != nil {
+						t.Fatalf(
+							"tick %d: reader %d saw the slow player after they left",
+							snap.GetTick(),
+							i,
+						)
+					}
+				}
+			}
+		}
+		for range 2 * SendQueue {
+			tick(1)
+			read()
+		}
+		tick(1)
+		read()
+		if !closed(slow) {
+			t.Fatal("the slow player was kept")
+		}
+	}
+}

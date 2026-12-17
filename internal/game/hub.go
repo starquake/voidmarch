@@ -733,7 +733,7 @@ func (h *Hub) step() {
 		}
 		snapshot := &pb.Snapshot{Tick: h.tick, Derelicts: derelicts}
 		h.addEnemies(m, snapshot, enemies)
-		addShips(id, m, snapshot, ships)
+		h.addShips(id, m, snapshot, ships)
 		h.send(id, &pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snapshot}})
 	}
 }

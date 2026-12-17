@@ -29,9 +29,21 @@ type loadoutInfo struct {
 // seatShip is one ship in this tick's snapshots, its messages built once for
 // every member: with its info, for those who need it, and without.
 type seatShip struct {
-	id         string
-	info       playerInfo
+	id   string
+	info playerInfo
+	// owner is the member the ship is, or whose companion it is.
+	owner      *member
 	bare, told *pb.SeatState
+}
+
+// flying reports whether s is still in the world: a player dropped while
+// this tick's snapshots go out is in none after it (#240).
+func (h *Hub) flying(s *seatShip) bool {
+	if h.members[s.owner.session.Player.ID] != s.owner {
+		return false
+	}
+
+	return s.info.owner != "" || (!s.owner.gone && s.owner.state != nil)
 }
 
 // seatShips are the ships in this tick's snapshots, in seat order: every
@@ -40,6 +52,7 @@ type seatShip struct {
 func (h *Hub) seatShips() []*seatShip {
 	type ship struct {
 		info  playerInfo
+		owner *member
 		state *pb.ShipState
 	}
 	var ships []ship
@@ -52,12 +65,12 @@ func (h *Hub) seatShips() []*seatShip {
 			color:    m.color,
 		}
 		if m.state != nil {
-			ships = append(ships, ship{info, m.state})
+			ships = append(ships, ship{info, m, m.state})
 		}
 		for _, number := range slices.Sorted(maps.Keys(m.companions)) {
 			c := info
 			c.id, c.owner = seatID(id, number), id
-			ships = append(ships, ship{c, companionState(m.companions[number].flight)})
+			ships = append(ships, ship{c, m, companionState(m.companions[number].flight)})
 		}
 	}
 
@@ -72,10 +85,11 @@ func (h *Hub) seatShips() []*seatShip {
 		info := s.info
 		info.loadout = loadoutOf(s.state.GetLoadout())
 		out = append(out, &seatShip{
-			id:   info.id,
-			info: info,
-			bare: seatState(seat, s.state, nil),
-			told: seatState(seat, s.state, info.message()),
+			id:    info.id,
+			info:  info,
+			owner: s.owner,
+			bare:  seatState(seat, s.state, nil),
+			told:  seatState(seat, s.state, info.message()),
 		})
 	}
 	slices.SortFunc(
@@ -107,9 +121,9 @@ func (h *Hub) seatOf(id string) uint32 {
 
 // addShips puts every ship but the member's own in snapshot, with its info
 // where the member doesn't have it yet or it changed.
-func addShips(id string, m *member, snapshot *pb.Snapshot, ships []*seatShip) {
+func (h *Hub) addShips(id string, m *member, snapshot *pb.Snapshot, ships []*seatShip) {
 	for _, s := range ships {
-		if s.id == id {
+		if s.id == id || !h.flying(s) {
 			continue
 		}
 		seat := s.bare.GetSeat()
