@@ -4410,7 +4410,11 @@ var ShipAudio = class {
   playMusic() {
     const key = this.settings.music > 0 ? MUSIC[this.place] : void 0;
     const decoded = this.tracks?.want(key) ?? (key !== void 0 && this.scene.cache.audio.exists(key));
-    if (key === void 0 || this.music?.key === key) {
+    if (key === void 0) {
+      return;
+    }
+    if (this.music?.key === key) {
+      this.fadeInNext = false;
       return;
     }
     if (this.scene.sound.locked) {

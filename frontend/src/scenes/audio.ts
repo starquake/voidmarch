@@ -345,7 +345,13 @@ export class ShipAudio {
     const key = this.settings.music > 0 ? MUSIC[this.place] : undefined;
     // Asked before anything else, so the track decodes while audio is locked, and a decode for a place left behind loses.
     const decoded = this.tracks?.want(key) ?? (key !== undefined && this.scene.cache.audio.exists(key));
-    if (key === undefined || this.music?.key === key) {
+    if (key === undefined) {
+      return;
+    }
+    if (this.music?.key === key) {
+      // Back before the other place's track was ready: no crossfade is pending.
+      this.fadeInNext = false;
+
       return;
     }
     // Browsers keep audio locked until the first click or key press.
