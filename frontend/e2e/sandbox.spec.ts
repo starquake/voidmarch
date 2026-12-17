@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
+import { ticksPass } from './hunt.ts';
 import { changeOption } from './settings.ts';
 
 import type { DebugState } from '../src/debug.ts';
@@ -77,6 +78,75 @@ test('holding the left button fires projectiles', async ({ page }) => {
   await page.mouse.down();
   await expect.poll(async () => (await state(page)).projectiles).toBeGreaterThan(0);
   await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThanOrEqual(3);
+  await page.mouse.up();
+});
+
+/**
+ * Moves the mouse over the canvas reporting no button held, as Firefox on
+ * Linux does while the left button is down (#445), and gives the shots fired
+ * just before.
+ */
+const moveWithNoButton = (page: Page, at: { x: number; y: number }): Promise<number> =>
+  page.evaluate(({ x, y }) => {
+    const shots = window.voidmarch?.shotsFired ?? 0;
+    const canvas = document.querySelector('#game canvas');
+    for (let i = 0; i < 5; i++) {
+      canvas?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x + i, clientY: y, button: 0, buttons: 0 }));
+    }
+
+    return shots;
+  }, at);
+
+/** Checks that no shot leaves for a second of game time, longer than any weapon waits between shots. */
+const expectNoMoreShots = async (page: Page, message: string): Promise<void> => {
+  await ticksPass(page, 2);
+  const shots = (await state(page)).shotsFired;
+  await ticksPass(page, 60);
+  expect((await state(page)).shotsFired, message).toBe(shots);
+};
+
+test('holding the left button keeps firing while the mouse moves, until it is let go (#445)', async ({ page }) => {
+  const { x, y } = await center(page);
+  await page.mouse.move(x + 120, y);
+  await page.mouse.down();
+  const shots = await moveWithNoButton(page, { x: x + 120, y });
+  await expect.poll(async () => (await state(page)).shotsFired, { message: 'the ship fires on' }).toBeGreaterThanOrEqual(shots + 3);
+  await page.mouse.up();
+  await expectNoMoreShots(page, 'letting go stops firing');
+});
+
+test('letting go of the button outside the game stops firing (#445)', async ({ page }) => {
+  const { x, y } = await center(page);
+  await page.mouse.move(x + 120, y);
+  await page.mouse.down();
+  const shots = await moveWithNoButton(page, { x: x + 120, y });
+  await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(shots);
+  await page.evaluate(() => {
+    document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0 }));
+  });
+  await expectNoMoreShots(page, 'a release outside the game stops firing');
+  await page.mouse.up();
+});
+
+test('the window losing focus stops firing, and a new press fires again (#445)', async ({ page }) => {
+  const { x, y } = await center(page);
+  await page.mouse.move(x + 120, y);
+  await page.mouse.down();
+  await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(0);
+  // The button may be let go in the other window, where the page never sees it.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('blur'));
+  });
+  await expectNoMoreShots(page, 'losing focus stops firing');
+  await page.mouse.up();
+
+  await page.mouse.down({ button: 'right' });
+  await expectNoMoreShots(page, 'the right button never fires');
+  await page.mouse.up({ button: 'right' });
+
+  const shots = (await state(page)).shotsFired;
+  await page.mouse.down();
+  await expect.poll(async () => (await state(page)).shotsFired, { message: 'a new press fires' }).toBeGreaterThan(shots);
   await page.mouse.up();
 });
 

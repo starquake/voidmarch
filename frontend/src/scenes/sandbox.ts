@@ -819,9 +819,10 @@ export class SandboxScene extends Phaser.Scene {
         this.standingsHeld = false;
       }
     };
-    // Letting go of Tab in another window never reaches us.
+    // Letting go of Tab, or of the fire button, in another window never reaches us.
     const onBlur = (): void => {
       this.standingsHeld = false;
+      this.dropFire();
     };
     // A click on the open full map sends the squadron there (#100, decision 10).
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
@@ -1136,6 +1137,7 @@ export class SandboxScene extends Phaser.Scene {
 
       return;
     }
+    this.dropFire();
     if (this.crosshair === undefined) {
       return;
     }
@@ -1144,6 +1146,13 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     this.hudView.close();
+  }
+
+  /** Stops firing until the next press, for a release the page may never see. */
+  private dropFire(): void {
+    for (const pointer of this.input.manager.pointers) {
+      pointer.primaryDown = false;
+    }
   }
 
   private drawCrosshair(): void {
@@ -1629,7 +1638,8 @@ export class SandboxScene extends Phaser.Scene {
       right: this.moveKeys.right.isDown,
       pointerX: aim.x,
       pointerY: aim.y,
-      fire: pointer.leftButtonDown() && !this.switchPressed,
+      // Firefox on Linux can report no button on every move while it is held (#445).
+      fire: pointer.primaryDown && !this.switchPressed,
     };
   }
 
