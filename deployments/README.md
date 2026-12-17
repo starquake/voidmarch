@@ -293,16 +293,32 @@ version needs its old database: deploy it only after the copy is back.
    cp -a ~/data/backups/<name> ~/data/voidmarch
    ```
 
-3. Deploy the old version. The game stays stopped until then. The deploy
-   starts the old version on the copy.
+3. Start the old version on the copy, with a deploy or by hand (step 4). The
+   game stays stopped until then.
    - production: as the repository owner, re-run the old release's Deploy run
      (Actions, Deploy, the run for that `vX.Y.Z` tag, Re-run all jobs). GitHub
-     re-runs a run only for 30 days. Run workflow deploys `:latest`, the newest
-     release, so it can't go back.
+     re-runs a run only within 30 days of it. Run workflow deploys `:latest`,
+     the newest release, so it can't go back.
    - staging: Actions, Deploy, Run workflow, staging, with the old release
      candidate's tag under "Use workflow from".
    - development and test: they deploy only `main`'s `:edge`. Revert the change
      on `main`, or wipe the database (below).
+
+4. By hand, in any environment and at any time: put the old digest, from the
+   copy's name, into the installed unit and start it. This doesn't work for a
+   copy named `unknown`. The port is the environment's, from the table at the
+   top. The next deploy installs its own unit again.
+
+   ```bash
+   digest=<the 64 characters after the time in the copy's name>
+   sed -i "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$digest|" ~/.config/containers/systemd/voidmarch.container
+   systemctl --user daemon-reload
+   systemctl --user start voidmarch
+   curl -fsS http://127.0.0.1:<port>/healthz
+   curl -fsS http://127.0.0.1:<port>/version
+   ```
+
+   `/version` shows the version that runs now.
 
 `~/data/voidmarch.broken` is not used again. Delete it once the old version
 runs well.
