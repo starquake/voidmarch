@@ -309,14 +309,15 @@ version needs its old database: deploy it only after the copy is back.
 4. By hand, in any environment and at any time: put the old digest, from the
    copy's name, into the installed unit and start it. This doesn't work for a
    copy named `unknown`. The port is the environment's, from the table at the
-   top. The next deploy installs its own unit again. On test, check first
-   that the unit's `Volume=` line reads `%h/data/voidmarch`: while a preview
-   holds the slot it reads `%h/data/preview`, and the old version would start
-   on the preview's database. Deploy `main` to test first in that case.
+   top. The next deploy installs its own unit again. On test, while a preview
+   holds the slot, the unit's `Volume=` line reads `%h/data/preview`; the
+   second `sed` points it back at `%h/data/voidmarch`, so the old version
+   starts on the copy. Elsewhere it changes nothing.
 
    ```bash
    digest=<the 64 characters after the time in the copy's name>
    sed -i "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$digest|" ~/.config/containers/systemd/voidmarch.container
+   sed -i 's|^Volume=%h/data/preview:|Volume=%h/data/voidmarch:|' ~/.config/containers/systemd/voidmarch.container
    systemctl --user daemon-reload
    systemctl --user start voidmarch
    curl -fsS http://127.0.0.1:<port>/healthz
