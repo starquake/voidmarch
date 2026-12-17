@@ -79,7 +79,9 @@ unit.
    doesn't say (on test, a PR's preview runs on its own database). It keeps
    the 5 newest copies and deletes older ones. It doesn't copy a preview's
    database, or an empty or missing folder. If the copy fails, the old version
-   starts again (if it was running) and the deploy stops there.
+   starts again (if it was running) and the deploy stops there. If
+   `systemctl --user is-active` gives no clear answer, the deploy stops
+   before it stops the game: the database may be in use.
 5. It makes the data folder, installs the unit, runs
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
    to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the

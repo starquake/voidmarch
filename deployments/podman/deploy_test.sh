@@ -25,13 +25,14 @@ setup() {
   mkdir -p "$home/bin"
   # shellcheck disable=SC2016 # the stub expands its own arguments
   printf '#!/bin/sh\necho "flock $*" >> "$HOME/calls"\n' > "$home/bin/flock"
-  # The game is in the state SYSTEMCTL_STATE, active unless set.
+  # The game is in the state SYSTEMCTL_STATE, active unless set; set empty,
+  # is-active prints nothing, as when it can't reach systemd.
   cat > "$home/bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$HOME/calls"
 if [ "$2" = is-active ]; then
-  echo "${SYSTEMCTL_STATE:-active}"
-  [ "${SYSTEMCTL_STATE:-active}" = active ]
+  echo "${SYSTEMCTL_STATE-active}"
+  [ "${SYSTEMCTL_STATE-active}" = active ]
 fi
 STUB
   # FAKE_NOW sets the clock. A copy logs the image the installed unit holds at
@@ -342,6 +343,41 @@ if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmar
   fail "after a failed copy, activating: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
 fi
 rm -rf "$home"
+
+# Every state of the game but inactive and failed may have the database open:
+# stopped first. A state deploy.sh can't read ends it before the stop.
+for state in active activating reloading deactivating inactive failed "" unknown; do
+  setup
+  upload production run1
+  deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+  database
+  rm "$home/calls"
+  upload production run2
+  case "$state" in
+    inactive | failed)
+      deploy production run2 SYSTEMCTL_STATE="$state" || fail "'$state': $(cat "$home/out")"
+      ! grep -q "^systemctl --user stop" "$home/calls" || fail "'$state': the game was stopped"
+      [[ -n "$(copies)" ]] || fail "'$state': no copy was made"
+      ;;
+    "" | unknown)
+      if deploy production run2 SYSTEMCTL_STATE="$state"; then
+        fail "'$state': deploy.sh went on without knowing whether the game runs"
+      fi
+      if grep -q "^systemctl --user stop\|^cp" "$home/calls"; then
+        fail "'$state': deploy.sh stopped or copied: $(cat "$home/calls")"
+      fi
+      grep -qx "Image=$old_image" "$(unit)" || fail "'$state': the unit changed"
+      [[ -z "$(ls -A "$home/data/backups" 2> /dev/null)" ]] || fail "'$state': something was left in ~/data/backups"
+      grep -q "is-active" "$home/out" || fail "'$state': the error does not say what was asked: $(cat "$home/out")"
+      ;;
+    *)
+      deploy production run2 SYSTEMCTL_STATE="$state" || fail "'$state': $(cat "$home/out")"
+      grep -q "^systemctl --user stop" "$home/calls" || fail "'$state': the game was not stopped"
+      [[ -n "$(copies)" ]] || fail "'$state': no copy was made"
+      ;;
+  esac
+  rm -rf "$home"
+done
 
 # A failed copy on test keeps the preview's slot; a game stopped by hand is
 # not started again.

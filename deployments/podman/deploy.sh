@@ -132,12 +132,14 @@ if [ "$DEPLOY_ENV" != test-preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/
   part="$(mktemp -d "$BACKUPS/.copy.XXXXXX")"
   trap 'rm -rf "$tmp" "$SRC" "$part"' EXIT
   # A version failing its migration restarts over and over: activating, not active.
-  case "$(systemctl --user is-active voidmarch.service || true)" in
-    inactive | failed | unknown | "") was_running=false ;;
-    *)
+  state="$(systemctl --user is-active voidmarch.service || true)"
+  case "$state" in
+    inactive | failed) was_running=false ;;
+    active | activating | reloading | deactivating)
       was_running=true
       systemctl --user stop voidmarch.service
       ;;
+    *) die "systemctl --user is-active voidmarch.service says '$state': the database may be in use, so nothing was changed" ;;
   esac
   if ! cp -a "$DATA/voidmarch" "$part/voidmarch" || ! mv "$part/voidmarch" "$BACKUPS/$name"; then
     # Started again only if it ran: a rollback stops it on purpose.
