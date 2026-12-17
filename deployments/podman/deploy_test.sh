@@ -25,11 +25,14 @@ setup() {
   mkdir -p "$home/bin"
   # shellcheck disable=SC2016 # the stub expands its own arguments
   printf '#!/bin/sh\necho "flock $*" >> "$HOME/calls"\n' > "$home/bin/flock"
-  # The game runs, unless SYSTEMCTL_INACTIVE is set.
+  # The game is in the state SYSTEMCTL_STATE, active unless set.
   cat > "$home/bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$HOME/calls"
-[ "$2" != is-active ] || [ -z "${SYSTEMCTL_INACTIVE:-}" ]
+if [ "$2" = is-active ]; then
+  echo "${SYSTEMCTL_STATE:-active}"
+  [ "${SYSTEMCTL_STATE:-active}" = active ]
+fi
 STUB
   # FAKE_NOW sets the clock; CP_FAIL makes every copy fail.
   cat > "$home/bin/date" <<STUB
@@ -227,7 +230,7 @@ for env in production staging test development; do
   if [[ "$(ls -l "$home/data/backups/$name/voidmarch.db" | cut -c1-10)" != -rw-r----- ]]; then
     fail "$env: the copy did not keep the database's mode"
   fi
-  if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active --quiet voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service' ]]; then
+  if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service' ]]; then
     fail "$env: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, daemon-reload, restart"
   fi
   if ! grep -qx "Image=$image" "$(unit)"; then
@@ -243,7 +246,7 @@ deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/
 database
 rm "$home/calls"
 upload production run2
-deploy production run2 SYSTEMCTL_INACTIVE=1 || fail "production, game stopped: $(cat "$home/out")"
+deploy production run2 SYSTEMCTL_STATE=inactive || fail "production, game stopped: $(cat "$home/out")"
 if [[ ! "$(copies)" =~ ^[0-9]{8}T[0-9]{6}Z-$old_hex$ ]]; then
   fail "with the game stopped: copies = '$(copies)', want <UTC time>-$old_hex"
 fi
@@ -302,11 +305,32 @@ fi
 if ! grep -qx "Image=$old_image" "$(unit)"; then
   fail "a failed copy changed the unit"
 fi
-if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active --quiet voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
   fail "after a failed copy: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
 fi
 if [[ -n "$(ls -A "$home/data/backups" 2> /dev/null)" ]]; then
   fail "a failed copy left something in ~/data/backups: $(ls -A "$home/data/backups")"
+fi
+rm -rf "$home"
+
+# A version failing its migration restarts over and over (activating): it is
+# stopped for the copy too, and started again when the copy fails.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+deploy production run2 SYSTEMCTL_STATE=activating FAKE_NOW=20261217T120000Z || fail "production, activating: $(cat "$home/out")"
+grep -q "^systemctl --user stop voidmarch.service" "$home/calls" || fail "an activating game was not stopped for the copy"
+[[ "$(copies)" == "20261217T120000Z-$old_hex" ]] || fail "activating: copies = '$(copies)', want the copy named after run1's image"
+rm "$home/calls"
+upload production run3
+if deploy production run3 SYSTEMCTL_STATE=activating CP_FAIL=1 IMAGE="$old_image"; then
+  fail "deploy.sh went on after the copy failed, activating"
+fi
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
+  fail "after a failed copy, activating: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
 fi
 rm -rf "$home"
 
@@ -320,7 +344,7 @@ deploy test-preview pr1 PR_NUMBER=7 || fail "preview #7: $(cat "$home/out")"
 database
 rm "$home/calls"
 upload test run2
-if deploy test run2 CP_FAIL=1 SYSTEMCTL_INACTIVE=1; then
+if deploy test run2 CP_FAIL=1 SYSTEMCTL_STATE=inactive; then
   fail "test went on after the copy failed"
 fi
 [[ "$(cat "$home/.pr" 2> /dev/null)" == 7 ]] || fail "a failed copy on test emptied the preview's slot"

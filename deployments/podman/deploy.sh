@@ -13,8 +13,8 @@
 # (not for a preview), keeps the newest 5 copies, installs the unit as
 # ~/.config/containers/systemd/voidmarch.container, restarts voidmarch.service
 # and waits until the server answers on its port. Anything failing before the
-# restart leaves the server on its old version. The run's folder is removed in
-# any case.
+# copy, or the copy itself, leaves the server on its old version; a failure
+# after the copy leaves it stopped. The run's folder is removed in any case.
 # POSIX sh: the login shell is the server's.
 set -eu
 set -f
@@ -131,14 +131,17 @@ if [ "$DEPLOY_ENV" != test-preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/
   # Named unlike a copy until it is whole, so a half copy is never kept as one.
   part="$(mktemp -d "$BACKUPS/.copy.XXXXXX")"
   trap 'rm -rf "$tmp" "$SRC" "$part"' EXIT
-  was_active=false
-  if systemctl --user is-active --quiet voidmarch.service; then
-    was_active=true
-    systemctl --user stop voidmarch.service
-  fi
+  # A version failing its migration restarts over and over: activating, not active.
+  case "$(systemctl --user is-active voidmarch.service || true)" in
+    inactive | failed | unknown | "") was_running=false ;;
+    *)
+      was_running=true
+      systemctl --user stop voidmarch.service
+      ;;
+  esac
   if ! cp -a "$DATA/voidmarch" "$part/voidmarch" || ! mv "$part/voidmarch" "$BACKUPS/$name"; then
     # Started again only if it ran: a rollback stops it on purpose.
-    if [ "$was_active" = true ]; then
+    if [ "$was_running" = true ]; then
       systemctl --user start voidmarch.service || true
     fi
     die "could not copy ~/data/voidmarch to $BACKUPS/$name; the unit was not changed"
