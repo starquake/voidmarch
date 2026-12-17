@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
+	"github.com/starquake/voidmarch/internal/wire"
 )
 
 // wsPlayer is a player connected over a real WebSocket, in binary protobuf.
@@ -84,10 +85,19 @@ func TestWS_TwoPlayersSeeEachOther(t *testing.T) {
 
 	sanne.send(&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{X: 42, Y: 7}}})
 
+	// A seat's info comes once (#240): the first snapshot with Sanne has it.
+	seats := map[uint32]*pb.PlayerInfo{}
 	for {
-		for _, other := range mo.recv().GetSnapshot().GetPlayers() {
-			if other.GetPlayerId() == welcome.GetPlayerId() && other.GetState().GetX() == 42 {
-				if got, want := other.GetName(), "Sanne"; got != want {
+		for _, seat := range mo.recv().GetSnapshot().GetSeats() {
+			if info := seat.GetInfo(); info != nil {
+				seats[seat.GetSeat()] = info
+			}
+			info, ok := seats[seat.GetSeat()]
+			if !ok {
+				t.Fatalf("seat %d came without its info", seat.GetSeat())
+			}
+			if info.GetPlayerId() == welcome.GetPlayerId() && wire.FromPixels(seat.GetX()) == 42 {
+				if got, want := info.GetName(), "Sanne"; got != want {
 					t.Errorf("name = %q, want %q", got, want)
 				}
 

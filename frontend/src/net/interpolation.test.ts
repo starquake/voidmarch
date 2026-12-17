@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEFAULT_LOADOUT } from '../sim/loadout.ts';
+import { WIRE_UNITS_PER_PIXEL } from '../sim/rules.gen.ts';
 import { StateBuffer } from './interpolation.ts';
 import type { RemoteShip } from './mapping.ts';
 
@@ -137,4 +138,16 @@ test('a ship at rest is kept in every snapshot, so it starts moving when it does
   buffer.push(12, ship(10, 0));
   close(buffer.sample(11)?.x, 0);
   close(buffer.sample(11.5)?.x, 5);
+});
+
+test('a slow ship whose rounded position repeats is drawn within a quarter pixel of its path (#240)', () => {
+  // 1 px/s moves 1/20 px a tick: in 1/8 px units, most ticks repeat the last position while the velocity is not 0.
+  const rounded = (px: number): number => Math.round(px * WIRE_UNITS_PER_PIXEL) / WIRE_UNITS_PER_PIXEL;
+  const buffer = new StateBuffer<RemoteShip>(20);
+  for (let tick = 0; tick <= 60; tick++) {
+    buffer.push(tick, ship(rounded(tick / 20), 0, 0, false, rounded(1)));
+    const drawn = buffer.draw(tick - 2.5)?.x;
+    const truth = Math.max(0, (tick - 2.5) / 20);
+    assert.ok(drawn !== undefined && Math.abs(drawn - truth) < 0.25, `drawn at ${String(drawn)}, ${String(truth)} on its path, at tick ${String(tick)}`);
+  }
 });

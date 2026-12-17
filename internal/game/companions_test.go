@@ -89,13 +89,13 @@ func nextLeft(t *testing.T, s *Session) string {
 }
 
 // snapshotPlayers steps one tick and returns s's snapshot players by id.
-func snapshotPlayers(t *testing.T, s *Session, tick func(int)) map[string]*pb.PlayerSnapshot {
+func snapshotPlayers(t *testing.T, s *Session, tick func(int)) map[string]*ship {
 	t.Helper()
 
 	tick(1)
 	for {
 		if snap := next(t, s).GetSnapshot(); snap != nil {
-			out := map[string]*pb.PlayerSnapshot{}
+			out := map[string]*ship{}
 			for _, p := range snap.GetPlayers() {
 				out[p.GetPlayerId()] = p
 			}
@@ -228,10 +228,10 @@ func TestCompanions_TheHubFliesThem(t *testing.T) {
 	// An old client's companion report decodes to a message with no kind.
 	a.Send(&pb.ClientMessage{})
 
-	var snap *pb.Snapshot
-	messages := make([]*pb.ServerMessage, 0, 4*TickRate)
+	var snap *snapshot
+	messages := make([]*message, 0, 4*TickRate)
 	for range 4 * TickRate {
-		var got []*pb.ServerMessage
+		var got []*message
 		snap, got = latest(t, a, tick, 1, 0, 180)
 		messages = append(messages, got...)
 	}
@@ -240,7 +240,7 @@ func TestCompanions_TheHubFliesThem(t *testing.T) {
 			t.Fatal("a companion was dismissed while its client sent no states for it")
 		}
 	}
-	var c *pb.PlayerSnapshot
+	var c *ship
 	for _, p := range snap.GetPlayers() {
 		if p.GetPlayerId() == "a/1" {
 			c = p
@@ -444,7 +444,7 @@ func outThere(
 	t *testing.T,
 	a *Session,
 	tick func(int),
-	done func(*pb.Snapshot, []*pb.ServerMessage) bool,
+	done func(*snapshot, []*message) bool,
 ) {
 	t.Helper()
 
@@ -467,7 +467,7 @@ func TestCompanions_FightOnTheHub(t *testing.T) {
 	var shot *pb.RemoteShot
 	var ended *pb.ShotEnded
 	var destroyed *pb.EnemyDestroyed
-	outThere(t, a, tick, func(_ *pb.Snapshot, messages []*pb.ServerMessage) bool {
+	outThere(t, a, tick, func(_ *snapshot, messages []*message) bool {
 		for _, msg := range messages {
 			if s := msg.GetShot(); s != nil && s.GetPlayerId() == "a/1" {
 				shot = s
@@ -502,8 +502,8 @@ func TestCompanions_ClientsCantShootForThem(t *testing.T) {
 	a.Send(state(0, 180))
 	n := grant(t, a)
 
-	var target *pb.EnemyState
-	outThere(t, a, tick, func(snap *pb.Snapshot, _ []*pb.ServerMessage) bool {
+	var target *enemy
+	outThere(t, a, tick, func(snap *snapshot, _ []*message) bool {
 		if enemies := snap.GetEnemies(); len(enemies) > 0 {
 			target = enemies[0]
 		}
@@ -520,7 +520,7 @@ func TestCompanions_ClientsCantShootForThem(t *testing.T) {
 	snap, messages := latest(t, a, tick, 2, 0, 700)
 	if !slices.ContainsFunc(
 		snap.GetEnemies(),
-		func(e *pb.EnemyState) bool { return e.GetEnemyId() == target.GetEnemyId() },
+		func(e *enemy) bool { return e.GetEnemyId() == target.GetEnemyId() },
 	) {
 		t.Error("an enemy fell to a hit a client reported for its companion")
 	}
@@ -543,7 +543,7 @@ func TestCompanions_EnemyBulletsWearThemDown(t *testing.T) {
 	grant(t, a)
 
 	var full, worn *pb.ShipState
-	outThere(t, a, tick, func(snap *pb.Snapshot, _ []*pb.ServerMessage) bool {
+	outThere(t, a, tick, func(snap *snapshot, _ []*message) bool {
 		for _, p := range snap.GetPlayers() {
 			if p.GetPlayerId() != "a/1" {
 				continue

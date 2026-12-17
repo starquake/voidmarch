@@ -11,7 +11,7 @@ import (
 )
 
 // heavyAt is the enemy of kind in snap, or nil.
-func heavyAt(snap *pb.Snapshot, kind pb.EnemyKind) *pb.EnemyState {
+func heavyAt(snap *snapshot, kind pb.EnemyKind) *enemy {
 	for _, e := range snap.GetEnemies() {
 		if e.GetKind() == kind {
 			return e
@@ -64,7 +64,8 @@ func TestTorpedoShip_HoldsStillThroughItsLongerWarning(t *testing.T) {
 	if moved := math.Hypot(float64(later.GetX()-at[0]), float64(later.GetY()-at[1])); moved > 6 {
 		t.Errorf("moved %.1f px while lined up, want it holding still", moved)
 	}
-	if later.GetAngle() != angle || angle != fired.GetAngle() {
+	if later.GetAngle() != angle ||
+		math.Abs(sim.WrapAngle(float64(angle-fired.GetAngle()))) > angleSlack {
 		t.Errorf(
 			"turned from %v to %v while lined up along %v",
 			angle,

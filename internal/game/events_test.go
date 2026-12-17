@@ -19,11 +19,11 @@ func eventMessages(
 	tick func(int),
 	n int,
 	x, y float32,
-) (started []*pb.EventStarted, ended []*pb.EventEnded, snap *pb.Snapshot) {
+) (started []*pb.EventStarted, ended []*pb.EventEnded, snap *snapshot) {
 	t.Helper()
 
 	for range n {
-		var others []*pb.ServerMessage
+		var others []*message
 		snap, others = latest(t, s, tick, 1, x, y)
 		for _, msg := range others {
 			if e := msg.GetEventStarted(); e != nil {
@@ -271,7 +271,7 @@ func TestEvents_ADevelopmentServerMovesARunningAttackOnRequest(t *testing.T) {
 	t.Parallel()
 
 	e4, _ := sim.ParseSector("E4")
-	frigatesInE4 := func(snap *pb.Snapshot) int {
+	frigatesInE4 := func(snap *snapshot) int {
 		n := 0
 		for _, e := range snap.GetEnemies() {
 			if e.GetKind() == pb.EnemyKind_ENEMY_KIND_FRIGATE &&

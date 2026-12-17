@@ -55,8 +55,9 @@ func join(tb testing.TB, hub *Hub, id string) (*Session, *pb.Welcome) {
 	return s, w
 }
 
-// next returns the next message for s, failing if none comes.
-func next(tb testing.TB, s *Session) *pb.ServerMessage {
+// next returns the next message for s as its client reads it, failing if
+// none comes.
+func next(tb testing.TB, s *Session) *message {
 	tb.Helper()
 
 	select {
@@ -65,7 +66,7 @@ func next(tb testing.TB, s *Session) *pb.ServerMessage {
 			tb.Fatal("session closed, want a message")
 		}
 
-		return msg
+		return clientOf(s).message(tb, msg)
 	case <-time.After(time.Second):
 		tb.Fatal("no message for the session")
 
@@ -73,14 +74,15 @@ func next(tb testing.TB, s *Session) *pb.ServerMessage {
 	}
 }
 
-// drain discards queued messages for s.
+// drain discards queued messages for s, after its client read them.
 func drain(s *Session) {
 	for {
 		select {
-		case _, ok := <-s.Out:
+		case msg, ok := <-s.Out:
 			if !ok {
 				return
 			}
+			clientOf(s).skim(msg)
 		default:
 			return
 		}
@@ -90,10 +92,11 @@ func drain(s *Session) {
 func closed(s *Session) bool {
 	for {
 		select {
-		case _, ok := <-s.Out:
+		case msg, ok := <-s.Out:
 			if !ok {
 				return true
 			}
+			clientOf(s).skim(msg)
 		case <-time.After(time.Second):
 			return false
 		}

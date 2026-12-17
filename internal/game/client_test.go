@@ -1,8 +1,12 @@
 package game_test
 
 import (
+	"fmt"
+	"math"
+	"sync"
 	"testing"
 
+	. "github.com/starquake/voidmarch/internal/game"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/wire"
 )
@@ -19,11 +23,78 @@ func newClient() *client {
 	return &client{seats: map[uint32]*pb.PlayerInfo{}, enemies: map[uint32]*pb.EnemyInfo{}}
 }
 
+// The most a snapshot's fixed point moves a position, in px, or an angle,
+// in radians: half a unit.
+const (
+	pixelSlack = 0.5 / wire.UnitsPerPixel
+	angleSlack = math.Pi / wire.UnitsPerTurn
+)
+
+// clients are the sessions' clients, each reading every message its
+// session gets through next, drain or closed.
+var clients sync.Map
+
+// clientOf is s's client.
+func clientOf(s *Session) *client {
+	c, _ := clients.LoadOrStore(s, newClient())
+
+	return c.(*client) //nolint:forcetypeassert,revive // only clients are stored.
+}
+
+// message is a server message as its client reads it: a snapshot comes with
+// the info of every ship and enemy in it.
+type message struct {
+	*pb.ServerMessage
+
+	snap *snapshot
+}
+
+// GetSnapshot is the message's snapshot as its client reads it, or nil.
+func (m *message) GetSnapshot() *snapshot {
+	if m == nil {
+		return nil
+	}
+
+	return m.snap
+}
+
+// message is msg as c reads it, failing tb for a seat or an enemy whose
+// info never came.
+func (c *client) message(tb testing.TB, msg *pb.ServerMessage) *message {
+	tb.Helper()
+
+	out := &message{ServerMessage: msg}
+	if raw := msg.GetSnapshot(); raw != nil {
+		out.snap = c.read(tb, raw)
+	}
+
+	return out
+}
+
+// skim has c read msg, a message the test drops, unchecked.
+func (c *client) skim(msg *pb.ServerMessage) {
+	if raw := msg.GetSnapshot(); raw != nil {
+		c.decode(raw)
+	}
+}
+
 // read takes in raw, the next snapshot, and returns it as the client sees
 // it, failing tb for a seat or an enemy whose info never came.
 func (c *client) read(tb testing.TB, raw *pb.Snapshot) *snapshot {
 	tb.Helper()
 
+	snap, problems := c.decode(raw)
+	for _, p := range problems {
+		tb.Error(p)
+	}
+
+	return snap
+}
+
+// decode takes in raw, the next snapshot, and returns it as the client sees
+// it, with each seat or enemy whose info never came, left out.
+func (c *client) decode(raw *pb.Snapshot) (*snapshot, []string) {
+	var problems []string
 	snap := &snapshot{raw: raw}
 	for _, s := range raw.GetSeats() {
 		if info := s.GetInfo(); info != nil {
@@ -31,11 +102,11 @@ func (c *client) read(tb testing.TB, raw *pb.Snapshot) *snapshot {
 		}
 		info, ok := c.seats[s.GetSeat()]
 		if !ok {
-			tb.Errorf(
+			problems = append(problems, fmt.Sprintf(
 				"tick %d: seat %d came without its info, and none before",
 				raw.GetTick(),
 				s.GetSeat(),
-			)
+			))
 
 			continue
 		}
@@ -51,8 +122,11 @@ func (c *client) read(tb testing.TB, raw *pb.Snapshot) *snapshot {
 			info = c.enemies[e.GetEnemyId()]
 		}
 		if info == nil {
-			tb.Errorf("tick %d: enemy %d came without its info, and wasn't in the last snapshot",
-				raw.GetTick(), e.GetEnemyId())
+			problems = append(problems, fmt.Sprintf(
+				"tick %d: enemy %d came without its info, and wasn't in the last snapshot",
+				raw.GetTick(),
+				e.GetEnemyId(),
+			))
 
 			continue
 		}
@@ -61,7 +135,7 @@ func (c *client) read(tb testing.TB, raw *pb.Snapshot) *snapshot {
 	}
 	c.enemies = enemies
 
-	return snap
+	return snap, problems
 }
 
 // shipState is s as the ShipState its client sent, as near as the fixed

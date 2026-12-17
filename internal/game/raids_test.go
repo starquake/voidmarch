@@ -41,11 +41,11 @@ func raidMessages(
 	tick func(int),
 	n int,
 	x, y float32,
-) (warned []*pb.RaidWarned, ended []*pb.RaidEnded, snap *pb.Snapshot) {
+) (warned []*pb.RaidWarned, ended []*pb.RaidEnded, snap *snapshot) {
 	t.Helper()
 
 	for range n {
-		var others []*pb.ServerMessage
+		var others []*message
 		snap, others = latest(t, s, tick, 1, x, y)
 		for _, msg := range others {
 			if w := msg.GetRaidWarned(); w != nil {
@@ -80,7 +80,7 @@ func raided(
 	s *Session,
 	tick func(int),
 	x, y float32,
-) (*pb.RaidWarned, *pb.EnemyState) {
+) (*pb.RaidWarned, *enemy) {
 	t.Helper()
 
 	warned, _, _ := raidMessages(t, s, tick, 2*raidEvery+2, x, y)
@@ -246,7 +246,7 @@ func TestRaid_NoneWhileTheGateIsAwakeOrOnceItsFallen(t *testing.T) {
 }
 
 // hitRaider hits d n times from player s.
-func hitRaider(s *Session, d *pb.EnemyState, n int) {
+func hitRaider(s *Session, d *enemy, n int) {
 	for shot := range uint32(n) { //nolint:gosec // a few shots.
 		hitFrigate(s, d.GetEnemyId(), 1000+shot)
 	}
@@ -353,7 +353,7 @@ func TestRaid_EndsWhenItsDreadnoughtWakesAtTheGate(t *testing.T) {
 	a, _ := join(t, hub, "a")
 	_, raider := raided(t, a, tick, enterX, enterY)
 	hitRaider(a, raider, 20)
-	var guard *pb.EnemyState
+	var guard *enemy
 	snap := must(latest(t, a, tick, 1, enterX, enterY))
 	for _, e := range snap.GetEnemies() {
 		if e.GetKind() != pb.EnemyKind_ENEMY_KIND_DREADNOUGHT {

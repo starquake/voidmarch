@@ -29,10 +29,8 @@ type loadoutInfo struct {
 // seatShip is one ship in this tick's snapshots, its messages built once for
 // every member: with its info, for those who need it, and without.
 type seatShip struct {
-	id   string
-	info playerInfo
-	// player is the ship as the snapshots before #240 sent it.
-	player     *pb.PlayerSnapshot
+	id         string
+	info       playerInfo
 	bare, told *pb.SeatState
 }
 
@@ -76,14 +74,6 @@ func (h *Hub) seatShips() []*seatShip {
 		out = append(out, &seatShip{
 			id:   info.id,
 			info: info,
-			player: &pb.PlayerSnapshot{
-				PlayerId: info.id,
-				Name:     info.name,
-				Color:    info.color,
-				State:    s.state,
-				OwnerId:  info.owner,
-				Squadron: info.squadron,
-			},
 			bare: seatState(seat, s.state, nil),
 			told: seatState(seat, s.state, info.message()),
 		})
@@ -122,7 +112,6 @@ func addShips(id string, m *member, snapshot *pb.Snapshot, ships []*seatShip) {
 		if s.id == id {
 			continue
 		}
-		snapshot.Players = append(snapshot.Players, s.player)
 		seat := s.bare.GetSeat()
 		if told, ok := m.told[seat]; ok && told == s.info {
 			snapshot.Seats = append(snapshot.Seats, s.bare)
@@ -195,30 +184,10 @@ type enemyInfo struct {
 // enemyView is one enemy in this tick's snapshots, its messages built once
 // for every member: with its info, for those who need it, and without.
 type enemyView struct {
-	id   uint32
-	x, y float64
-	info enemyInfo
-	// state is the enemy as the snapshots before #240 sent it.
-	state      *pb.EnemyState
+	id         uint32
+	x, y       float64
+	info       enemyInfo
 	bare, told *pb.EnemyStatus
-}
-
-// enemyStatus is e in the snapshot's fixed-point units, its health and
-// repairs as in state, with info if it isn't nil.
-func enemyStatus(e *enemy, state *pb.EnemyState, info *pb.EnemyInfo) *pb.EnemyStatus {
-	return &pb.EnemyStatus{
-		EnemyId:   e.id,
-		Info:      info,
-		X:         wire.Pixels(e.x),
-		Y:         wire.Pixels(e.y),
-		Angle:     wire.Angle(e.angle),
-		Vx:        wire.Pixels(e.vx),
-		Vy:        wire.Pixels(e.vy),
-		Hp:        state.GetHp(),
-		Shield:    state.GetShield(),
-		Repairing: state.GetRepairing(),
-		LeavesAt:  state.GetLeavesAt(),
-	}
 }
 
 // message is the info as it goes out.

@@ -33,7 +33,6 @@ func (h *Hub) addEnemies(m *member, snapshot *pb.Snapshot, all []*enemyView) {
 	enter := h.interestRadius * h.interestRadius
 	leave := (h.interestRadius + sim.InterestMargin) * (h.interestRadius + sim.InterestMargin)
 	near := make(map[uint32]enemyInfo, len(m.near))
-	snapshot.Enemies = make([]*pb.EnemyState, 0, len(m.near))
 	snapshot.EnemyStatuses = make([]*pb.EnemyStatus, 0, len(m.near))
 	for _, e := range all {
 		reach := enter
@@ -45,7 +44,6 @@ func (h *Hub) addEnemies(m *member, snapshot *pb.Snapshot, all []*enemyView) {
 			continue
 		}
 		near[e.id] = e.info
-		snapshot.Enemies = append(snapshot.Enemies, e.state)
 		if sent && told == e.info {
 			snapshot.EnemyStatuses = append(snapshot.EnemyStatuses, e.bare)
 		} else {

@@ -843,54 +843,6 @@ export declare type PlayerStats = Message<"voidmarch.v1.PlayerStats"> & {
 export declare const PlayerStatsSchema: GenMessage<PlayerStats>;
 
 /**
- * PlayerSnapshot is one other player at a tick.
- *
- * @generated from message voidmarch.v1.PlayerSnapshot
- */
-export declare type PlayerSnapshot = Message<"voidmarch.v1.PlayerSnapshot"> & {
-  /**
-   * @generated from field: string player_id = 1;
-   */
-  playerId: string;
-
-  /**
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * @generated from field: uint32 color = 3;
-   */
-  color: number;
-
-  /**
-   * @generated from field: voidmarch.v1.ShipState state = 4;
-   */
-  state?: ShipState | undefined;
-
-  /**
-   * Set for a companion: the player who owns it. Its player_id is the seat,
-   * "<owner_id>/<n>", and name and color are its owner's.
-   *
-   * @generated from field: string owner_id = 5;
-   */
-  ownerId: string;
-
-  /**
-   * The squadron the player, or the companion's owner, flies in.
-   *
-   * @generated from field: string squadron = 6;
-   */
-  squadron: string;
-};
-
-/**
- * Describes the message voidmarch.v1.PlayerSnapshot.
- * Use `create(PlayerSnapshotSchema)` to create a new message.
- */
-export declare const PlayerSnapshotSchema: GenMessage<PlayerSnapshot>;
-
-/**
  * SquadronMember is one human in a squadron, with their companions.
  *
  * @generated from message voidmarch.v1.SquadronMember
@@ -1035,98 +987,8 @@ export declare type SquadronRefused = Message<"voidmarch.v1.SquadronRefused"> & 
 export declare const SquadronRefusedSchema: GenMessage<SquadronRefused>;
 
 /**
- * EnemyState is one enemy at a tick; the server moves enemies.
- *
- * @generated from message voidmarch.v1.EnemyState
- */
-export declare type EnemyState = Message<"voidmarch.v1.EnemyState"> & {
-  /**
-   * @generated from field: uint32 enemy_id = 1;
-   */
-  enemyId: number;
-
-  /**
-   * @generated from field: voidmarch.v1.EnemyKind kind = 2;
-   */
-  kind: EnemyKind;
-
-  /**
-   * @generated from field: float x = 3;
-   */
-  x: number;
-
-  /**
-   * @generated from field: float y = 4;
-   */
-  y: number;
-
-  /**
-   * Facing in radians; 0 is +x and y grows downward.
-   *
-   * @generated from field: float angle = 5;
-   */
-  angle: number;
-
-  /**
-   * Velocity in px/s, for the closing speed of a ram (#48).
-   *
-   * @generated from field: float vx = 6;
-   */
-  vx: number;
-
-  /**
-   * @generated from field: float vy = 7;
-   */
-  vy: number;
-
-  /**
-   * A boss's health bar (#89); left at zero for the rest.
-   *
-   * @generated from field: float hp = 8;
-   */
-  hp: number;
-
-  /**
-   * @generated from field: float max_hp = 9;
-   */
-  maxHp: number;
-
-  /**
-   * The shield's charge left, as damage it can still take.
-   *
-   * @generated from field: float shield = 10;
-   */
-  shield: number;
-
-  /**
-   * @generated from field: voidmarch.v1.EnemyFaction faction = 12;
-   */
-  faction: EnemyFaction;
-
-  /**
-   * The enemy a Support Ship is repairing now (#184); 0 for none.
-   *
-   * @generated from field: uint32 repairing = 13;
-   */
-  repairing: number;
-
-  /**
-   * A raiding Dreadnought's health at which it's driven off (#223); 0 for
-   * any other enemy.
-   *
-   * @generated from field: float leaves_at = 14;
-   */
-  leavesAt: number;
-};
-
-/**
- * Describes the message voidmarch.v1.EnemyState.
- * Use `create(EnemyStateSchema)` to create a new message.
- */
-export declare const EnemyStateSchema: GenMessage<EnemyState>;
-
-/**
- * Snapshot is every other player, and every enemy, at a server tick.
+ * Snapshot is every other ship, and the enemies near the player, at a
+ * server tick.
  *
  * @generated from message voidmarch.v1.Snapshot
  */
@@ -1135,20 +997,6 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
    * @generated from field: uint32 tick = 1;
    */
   tick: number;
-
-  /**
-   * @generated from field: repeated voidmarch.v1.PlayerSnapshot players = 2;
-   */
-  players: PlayerSnapshot[];
-
-  /**
-   * The enemies near this player, and every boss (#231): those within
-   * sim.InterestRadius of their ship or companions, kept until they're past it
-   * by sim.InterestMargin.
-   *
-   * @generated from field: repeated voidmarch.v1.EnemyState enemies = 3;
-   */
-  enemies: EnemyState[];
 
   /**
    * Derelict ships waiting to be rescued (#52).
@@ -1165,7 +1013,9 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
   seats: SeatState[];
 
   /**
-   * The enemies near this player, and every boss, as in enemies (#231, #240).
+   * The enemies near this player, and every boss (#231): those within
+   * sim.InterestRadius of their ship or companions, kept until they're past it
+   * by sim.InterestMargin.
    *
    * @generated from field: repeated voidmarch.v1.EnemyStatus enemy_statuses = 6;
    */

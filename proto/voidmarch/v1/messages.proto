@@ -288,19 +288,6 @@ message PlayerStats {
   uint32 sectors = 9;
 }
 
-// PlayerSnapshot is one other player at a tick.
-message PlayerSnapshot {
-  string player_id = 1;
-  string name = 2;
-  uint32 color = 3;
-  ShipState state = 4;
-  // Set for a companion: the player who owns it. Its player_id is the seat,
-  // "<owner_id>/<n>", and name and color are its owner's.
-  string owner_id = 5;
-  // The squadron the player, or the companion's owner, flies in.
-  string squadron = 6;
-}
-
 // SquadronMember is one human in a squadron, with their companions.
 message SquadronMember {
   string player_id = 1;
@@ -347,47 +334,21 @@ message SquadronRefused {
   string reason = 1;
 }
 
-// EnemyState is one enemy at a tick; the server moves enemies.
-message EnemyState {
-  uint32 enemy_id = 1;
-  EnemyKind kind = 2;
-  float x = 3;
-  float y = 4;
-  // Facing in radians; 0 is +x and y grows downward.
-  float angle = 5;
-  // Velocity in px/s, for the closing speed of a ram (#48).
-  float vx = 6;
-  float vy = 7;
-  // A boss's health bar (#89); left at zero for the rest.
-  float hp = 8;
-  float max_hp = 9;
-  // The shield's charge left, as damage it can still take.
-  float shield = 10;
-  // Was scaled_for: the players online its health was scaled for, shown on
-  // the boss bar until #223.
-  reserved 11;
-  reserved "scaled_for";
-  EnemyFaction faction = 12;
-  // The enemy a Support Ship is repairing now (#184); 0 for none.
-  uint32 repairing = 13;
-  // A raiding Dreadnought's health at which it's driven off (#223); 0 for
-  // any other enemy.
-  float leaves_at = 14;
-}
-
-// Snapshot is every other player, and every enemy, at a server tick.
+// Snapshot is every other ship, and the enemies near the player, at a
+// server tick.
 message Snapshot {
   uint32 tick = 1;
-  repeated PlayerSnapshot players = 2;
-  // The enemies near this player, and every boss (#231): those within
-  // sim.InterestRadius of their ship or companions, kept until they're past it
-  // by sim.InterestMargin.
-  repeated EnemyState enemies = 3;
+  // Were players and enemies: every number a float, and the names, colors,
+  // loadouts and enemy kinds in every snapshot, until #240.
+  reserved 2, 3;
+  reserved "players", "enemies";
   // Derelict ships waiting to be rescued (#52).
   repeated DerelictState derelicts = 4;
   // Every other ship, and the player's own companions, by seat (#240).
   repeated SeatState seats = 5;
-  // The enemies near this player, and every boss, as in enemies (#231, #240).
+  // The enemies near this player, and every boss (#231): those within
+  // sim.InterestRadius of their ship or companions, kept until they're past it
+  // by sim.InterestMargin.
   repeated EnemyStatus enemy_statuses = 6;
 }
 

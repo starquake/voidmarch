@@ -5,8 +5,11 @@ import (
 	"math"
 	"slices"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
+	"github.com/starquake/voidmarch/internal/wire"
 )
 
 // Stragglers, in world pixels and ticks. The view is 640x360 art pixels, so
@@ -580,47 +583,38 @@ func (h *Hub) enemyViews() []*enemyView {
 	out := make([]*enemyView, 0, len(h.enemies))
 	for _, id := range slices.Sorted(maps.Keys(h.enemies)) {
 		e := h.enemies[id]
-		state := &pb.EnemyState{
+		status := &pb.EnemyStatus{
 			EnemyId: e.id,
-			Kind:    e.kind,
-			Faction: pbEnemyFaction(e.faction),
-			X:       float32(e.x),
-			Y:       float32(e.y),
-			Angle:   float32(e.angle),
-			Vx:      float32(e.vx),
-			Vy:      float32(e.vy),
+			X:       wire.Pixels(e.x),
+			Y:       wire.Pixels(e.y),
+			Angle:   wire.Angle(e.angle),
+			Vx:      wire.Pixels(e.vx),
+			Vy:      wire.Pixels(e.vy),
 		}
+		info := enemyInfo{kind: e.kind, faction: pbEnemyFaction(e.faction)}
 		// The ship it repairs can go down later in the tick, to a companion's shot.
 		if _, ok := h.enemies[e.repairing]; ok {
-			state.Repairing = e.repairing
+			status.Repairing = e.repairing
 		}
 		if f := e.frigate; f != nil {
-			state.Hp = float32(e.hp)
-			state.MaxHp = float32(f.maxHP)
-			state.Shield = float32(f.shield)
+			status.Hp = float32(e.hp)
+			status.Shield = float32(f.shield)
+			info.maxHP = float32(f.maxHP)
 		}
 		if d := e.dread; d != nil {
-			state.Hp = float32(e.hp)
-			state.MaxHp = float32(d.maxHP())
-			state.Shield = float32(d.shield)
+			status.Hp = float32(e.hp)
+			status.Shield = float32(d.shield)
+			info.maxHP = float32(d.maxHP())
 			if d.raid != nil {
-				state.LeavesAt = float32(d.raid.floor * d.maxHP())
+				status.LeavesAt = float32(d.raid.floor * d.maxHP())
 			}
 		}
-		info := enemyInfo{
-			kind:    state.GetKind(),
-			faction: state.GetFaction(),
-			maxHP:   state.GetMaxHp(),
-		}
-		out = append(out, &enemyView{
-			id:    e.id,
-			x:     e.x,
-			y:     e.y,
-			info:  info,
-			state: state,
-			bare:  enemyStatus(e, state, nil),
-			told:  enemyStatus(e, state, info.message()),
-		})
+		told := proto.CloneOf(status)
+		told.Info = info.message()
+		out = append(
+			out,
+			&enemyView{id: e.id, x: e.x, y: e.y, info: info, bare: status, told: told},
+		)
 	}
 
 	return out

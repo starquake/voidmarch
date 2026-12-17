@@ -49,13 +49,6 @@ func messages() []proto.Message {
 			PlayerId: "p1", Color: 0x8fd8ff, SpawnX: 180, SpawnY: 0, Tick: 42, TickRate: 20,
 		}}},
 		&pb.ServerMessage{
-			Kind: &pb.ServerMessage_Snapshot{
-				Snapshot: &pb.Snapshot{Tick: 43, Players: []*pb.PlayerSnapshot{
-					{PlayerId: "p2", Name: "Mo", Color: 0xffb070, State: state()},
-				}},
-			},
-		},
-		&pb.ServerMessage{
 			Kind: &pb.ServerMessage_Shot{
 				Shot: &pb.RemoteShot{PlayerId: "p2", Tick: 44, Shot: shot()},
 			},
@@ -64,13 +57,6 @@ func messages() []proto.Message {
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Full{Full: &pb.Full{}}},
 		&pb.ClientMessage{
 			Kind: &pb.ClientMessage_Hit{Hit: &pb.Hit{EnemyId: 3, ShotId: 9, Damage: 4}},
-		},
-		&pb.ServerMessage{
-			Kind: &pb.ServerMessage_Snapshot{
-				Snapshot: &pb.Snapshot{Tick: 5, Enemies: []*pb.EnemyState{
-					{EnemyId: 3, Kind: pb.EnemyKind_ENEMY_KIND_FIGHTER, X: 1, Y: 2, Angle: 0.5},
-				}},
-			},
 		},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_EnemyFired{EnemyFired: &pb.EnemyFired{
 			EnemyId: 3,
@@ -106,10 +92,6 @@ func messages() []proto.Message {
 		&pb.ServerMessage{Kind: &pb.ServerMessage_CompanionDismissed{
 			CompanionDismissed: &pb.CompanionDismissed{Companion: 3},
 		}},
-		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
-			Tick:    8,
-			Players: []*pb.PlayerSnapshot{{PlayerId: "p1/1", Name: "Sanne", OwnerId: "p1"}},
-		}}},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
 			Tick: 10,
 			Seats: []*pb.SeatState{

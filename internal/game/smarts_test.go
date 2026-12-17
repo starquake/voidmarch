@@ -17,10 +17,10 @@ func stepAs(
 	tick func(int),
 	n int,
 	ship *pb.ShipState,
-) []*pb.ServerMessage {
+) []*message {
 	t.Helper()
 
-	var others []*pb.ServerMessage
+	var others []*message
 	for range n {
 		s.Send(&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: ship}})
 		tick(1)

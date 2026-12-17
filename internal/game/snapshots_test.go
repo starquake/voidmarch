@@ -20,9 +20,9 @@ func seatOf(snap *snapshot, id string) *ship {
 	return nil
 }
 
-// toldIn is the info raw carries for seat, or nil.
-func toldIn(raw *pb.Snapshot, seat uint32) *pb.PlayerInfo {
-	for _, s := range raw.GetSeats() {
+// toldIn is the info snap carries for seat, or nil.
+func toldIn(snap *snapshot, seat uint32) *pb.PlayerInfo {
+	for _, s := range snap.raw.GetSeats() {
 		if s.GetSeat() == seat {
 			return s.GetInfo()
 		}
@@ -31,9 +31,9 @@ func toldIn(raw *pb.Snapshot, seat uint32) *pb.PlayerInfo {
 	return nil
 }
 
-// enemyToldIn is the info raw carries for enemy id, or nil.
-func enemyToldIn(raw *pb.Snapshot, id uint32) *pb.EnemyInfo {
-	for _, e := range raw.GetEnemyStatuses() {
+// enemyToldIn is the info snap carries for enemy id, or nil.
+func enemyToldIn(snap *snapshot, id uint32) *pb.EnemyInfo {
+	for _, e := range snap.raw.GetEnemyStatuses() {
 		if e.GetEnemyId() == id {
 			return e.GetInfo()
 		}
@@ -55,10 +55,9 @@ func TestSnapshot_ASeatComesWithItsInfoOnce(t *testing.T) {
 	hub, tick := interestHub(t)
 	a, _ := join(t, hub, "a")
 	b, _ := join(t, hub, "b")
-	seen := newClient()
 
 	snaps, _ := stepAll(t, tick, at{a, 0, 180}, at{b, 100, 180})
-	first := seen.read(t, snaps[0])
+	first := snaps[0]
 	mate := seatOf(first, "b")
 	if mate == nil || mate.GetName() != "name-b" || mate.GetState().GetX() != 100 {
 		t.Fatalf("a's first snapshot shows b as %+v, want b at x 100 named name-b", mate)
@@ -68,7 +67,7 @@ func TestSnapshot_ASeatComesWithItsInfoOnce(t *testing.T) {
 	}
 
 	snaps, _ = stepAll(t, tick, at{a, 0, 180}, at{b, 120, 180})
-	if got := seatOf(seen.read(t, snaps[0]), "b"); got.GetState().GetX() != 120 {
+	if got := seatOf(snaps[0], "b"); got.GetState().GetX() != 120 {
 		t.Errorf("b in a's second snapshot = %+v, want at x 120", got)
 	}
 	if info := toldIn(snaps[0], mate.seat); info != nil {
@@ -91,7 +90,7 @@ func TestSnapshot_AJoinerAndAReconnectGetEveryInfo(t *testing.T) {
 		// A reconnect replaces b's session: the new one knows nothing yet.
 		b, _ := join(t, hub, "b")
 		snaps, _ := stepAll(t, tick, at{a, 0, 180}, at{b, 200, 400})
-		snap := newClient().read(t, snaps[1])
+		snap := snaps[1]
 		if got := seatOf(snap, "a"); got.GetName() != "name-a" || got.GetOwnerId() != "" {
 			t.Errorf("reconnect %t: b sees a as %+v, want a player named name-a", again, got)
 		}
@@ -156,12 +155,11 @@ func TestSnapshot_AChangedInfoComesAgain(t *testing.T) {
 			hub, tick := interestHub(t)
 			a, _ := join(t, hub, "a")
 			b, _ := join(t, hub, "b")
-			seen := newClient()
 			snaps, _ := stepAll(t, tick, at{a, 0, 180}, at{b, 100, 180})
-			seat := seatOf(seen.read(t, snaps[0]), "b").seat
+			seat := seatOf(snaps[0], "b").seat
 
 			b = tc.change(t, hub, b)
-			var raw *pb.Snapshot
+			var snap *snapshot
 			// The change can take a tick to reach the hub's state.
 			for range 2 {
 				a.Send(state(0, 180))
@@ -169,16 +167,15 @@ func TestSnapshot_AChangedInfoComesAgain(t *testing.T) {
 					b.Send(state(100, 180))
 				}
 				tick(1)
-				raw = nextSnapshot(t, a)
-				seen.read(t, raw)
-				if info := toldIn(raw, seat); info != nil && tc.check(info) {
+				snap = nextSnapshot(t, a)
+				if info := toldIn(snap, seat); info != nil && tc.check(info) {
 					break
 				}
 			}
-			if info := toldIn(raw, seat); info == nil || !tc.check(info) {
+			if info := toldIn(snap, seat); info == nil || !tc.check(info) {
 				t.Fatalf("b's seat %d after the %s changed came with info %v", seat, tc.name, info)
 			}
-			if got := seatOf(seen.read(t, nextTick(t, tick, a, b)), "b"); !tc.check(got.info) {
+			if got := seatOf(nextTick(t, tick, a, b), "b"); !tc.check(got.info) {
 				t.Errorf("b after the %s changed reads as %v", tc.name, got.info)
 			}
 		})
@@ -187,7 +184,7 @@ func TestSnapshot_AChangedInfoComesAgain(t *testing.T) {
 
 // nextTick has a report where it is, steps a tick, and returns a's
 // snapshot of it; b's is read and dropped.
-func nextTick(t *testing.T, tick func(int), a, b *Session) *pb.Snapshot {
+func nextTick(t *testing.T, tick func(int), a, b *Session) *snapshot {
 	t.Helper()
 
 	a.Send(state(0, 180))
@@ -203,14 +200,13 @@ func TestSnapshot_AFreedSeatGoesToTheNextShipWithItsInfo(t *testing.T) {
 	hub, tick := interestHub(t)
 	a, _ := join(t, hub, "a")
 	b, _ := join(t, hub, "b")
-	seen := newClient()
 	snaps, _ := stepAll(t, tick, at{a, 0, 180}, at{b, 100, 180})
-	freed := seatOf(seen.read(t, snaps[0]), "b").seat
+	freed := seatOf(snaps[0], "b").seat
 
 	b.Leave()
 	c, _ := join(t, hub, "c")
 	snaps, _ = stepAll(t, tick, at{a, 0, 180}, at{c, 300, 180})
-	snap := seen.read(t, snaps[0])
+	snap := snaps[0]
 	if got := seatOf(snap, "b"); got != nil {
 		t.Errorf("b is still in a's snapshot after leaving: %+v", got)
 	}
@@ -229,7 +225,6 @@ func TestSnapshot_AnEnemyBackInRangeComesWithItsInfo(t *testing.T) {
 	hub, tick := interestHub(t, scoutAt(0, -1600))
 	beside, _ := join(t, hub, "beside")
 	a, _ := join(t, hub, "a")
-	seen := newClient()
 	near, far := float32(-1600+sim.InterestRadius-200), float32(-1600+sim.InterestRadius+600)
 	for i, tc := range []struct {
 		y        float32
@@ -242,7 +237,7 @@ func TestSnapshot_AnEnemyBackInRangeComesWithItsInfo(t *testing.T) {
 		{near, true, true},
 	} {
 		snaps, _ := stepAll(t, tick, at{beside, 0, -1500}, at{a, 0, tc.y})
-		snap := seen.read(t, snaps[1])
+		snap := snaps[1]
 		if got := len(snap.GetEnemies()); (got == 1) != tc.sent {
 			t.Fatalf("step %d: a is sent %d enemies, want the Scout %t", i, got, tc.sent)
 		}
@@ -264,8 +259,7 @@ func TestSnapshot_ABossesNewMaxHealthComesAgain(t *testing.T) {
 	b.Leave()
 	a.Send(state(x, y))
 	tick(1)
-	raw := nextSnapshot(t, a)
-	info := enemyToldIn(raw, f.GetEnemyId())
+	info := enemyToldIn(nextSnapshot(t, a), f.GetEnemyId())
 	if got, want := info.GetMaxHp(), float32(sim.FrigateHP(1)); got != want {
 		t.Errorf("the Frigate's info once b left = %v, want max hp %v", info, want)
 	}

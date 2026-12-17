@@ -39,12 +39,12 @@ func companionDown(t *testing.T, a *Session, tick func(int)) *pb.ShipState {
 	return nil
 }
 
-func companion(snap *pb.Snapshot) *pb.ShipState {
+func companion(snap *snapshot) *pb.ShipState {
 	return shipOf(snap, "a/1")
 }
 
 // shipOf is the state of the ship id in snap, or nil.
-func shipOf(snap *pb.Snapshot, id string) *pb.ShipState {
+func shipOf(snap *snapshot, id string) *pb.ShipState {
 	for _, p := range snap.GetPlayers() {
 		if p.GetPlayerId() == id {
 			return p.GetState()
@@ -142,7 +142,7 @@ func flyOutWithCompanion(
 
 	b.Send(state(0, 180))
 	grant(t, b)
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for range 5 * TickRate {
 		b.Send(state(x, y))
 		snap, _ = latest(t, a, tick, 1, down.GetX(), down.GetY()-600)
@@ -317,7 +317,7 @@ func TestDowned_ALostCompanionGoesHome(t *testing.T) {
 					t.Error("a/1 is still in snapshots after going home")
 				}
 				// Its owner's client drops its ship on Left, like everyone else's (#129).
-				gone := slices.ContainsFunc(messages, func(m *pb.ServerMessage) bool {
+				gone := slices.ContainsFunc(messages, func(m *message) bool {
 					return m.GetLeft().GetPlayerId() == "a/1"
 				})
 				if !gone {

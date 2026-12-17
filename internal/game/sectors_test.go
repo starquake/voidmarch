@@ -25,7 +25,7 @@ func TestSectors_AJoinerIsToldTheClearedOnes(t *testing.T) {
 }
 
 // killAll has s destroy every enemy in snap, one strong hit each.
-func killAll(s *Session, snap *pb.Snapshot) {
+func killAll(s *Session, snap *snapshot) {
 	for i, e := range snap.GetEnemies() {
 		s.Send(&pb.ClientMessage{Kind: &pb.ClientMessage_Hit{Hit: &pb.Hit{
 			EnemyId: e.GetEnemyId(),
@@ -67,7 +67,7 @@ func TestFrontier_AClosedSectorsGarrisonStaysAsleep(t *testing.T) {
 
 	d2, _ := sim.ParseSector("D2")
 	c := d2.Center()
-	in := func(snap *pb.Snapshot) int {
+	in := func(snap *snapshot) int {
 		n := 0
 		for _, e := range snap.GetEnemies() {
 			if d2.Contains(float64(e.GetX()), float64(e.GetY())) {
@@ -106,7 +106,7 @@ var (
 )
 
 // inE4 is how many of snap's enemies are in E4, the sector down and right of home.
-func inE4(snap *pb.Snapshot) int {
+func inE4(snap *snapshot) int {
 	e4, _ := sim.ParseSector("E4")
 	n := 0
 	for _, e := range snap.GetEnemies() {
@@ -170,7 +170,7 @@ func TestGarrison_HoldsItsSectorAndRoamsItOnceThePlayerLeaves(t *testing.T) {
 	hub, tick := testHub(t, WithEveryEnemy())
 	a, _ := join(t, hub, "a")
 	e4, _ := sim.ParseSector("E4")
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for range 10 * TickRate {
 		snap, _ = latest(t, a, tick, 1, edgeX, edgeY)
 		for _, e := range snap.GetEnemies() {
@@ -228,7 +228,7 @@ func TestGarrison_StandsDownWithNobodyNearAndKeepsItsLosses(t *testing.T) {
 	hub, tick := testHub(t, WithEveryEnemy())
 	a, _ := join(t, hub, "a")
 	snap, _ := latest(t, a, tick, 1, enterX, enterY)
-	two := &pb.Snapshot{Enemies: snap.GetEnemies()[:2]}
+	two := &snapshot{enemies: snap.GetEnemies()[:2]}
 	killAll(a, two)
 	latest(t, a, tick, 1, enterX, enterY)
 
@@ -294,10 +294,10 @@ func TestGarrison_ABossSectorNeedsItsFrigateDown(t *testing.T) {
 	snap, _ := latest(t, a, tick, 1, 0, -1000)
 	frigate := frigateIn(snap)
 	// The garrison and the Frigate's escort: everything but the Frigate.
-	rest := slices.DeleteFunc(slices.Clone(snap.GetEnemies()), func(e *pb.EnemyState) bool {
+	rest := slices.DeleteFunc(slices.Clone(snap.GetEnemies()), func(e *enemy) bool {
 		return e.GetEnemyId() == frigate.GetEnemyId()
 	})
-	killAll(a, &pb.Snapshot{Enemies: rest})
+	killAll(a, &snapshot{enemies: rest})
 	_, others := latest(t, a, tick, 1, 0, -1000)
 	for _, msg := range others {
 		if msg.GetSectorCleared() != nil {

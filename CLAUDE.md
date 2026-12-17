@@ -117,6 +117,13 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   never streamed: `EnemyFired` carries a seed, and `internal/sim/patterns.go`,
   run in the browser as WebAssembly, expands it identically on every client. Hub tests use `WithSeed` and step the
   hub by hand, so enemy behaviour is deterministic.
+- **Snapshots send what rarely changes once** (`internal/game/snapshots.go`,
+  #240): ships go by seat number, and a seat's `PlayerInfo` or an enemy's
+  `EnemyInfo` comes only when that client doesn't have it, or it changed.
+  Positions, velocities and angles are fixed-point `sint32`
+  (`internal/wire/fixed.go`). The client keeps the infos in
+  `frontend/src/net/snapshots.ts`; hub tests read snapshots through `next`,
+  whose client (`internal/game/client_test.go`) does the same.
 - **Parts drop and unlock on the server** (`internal/game/pickups.go`, #77):
   a kill rolls `sim.DropFor` and sends `PickupDropped`; a client reports
   flying over it with `Collect`, and the hub grants the part to the
@@ -126,7 +133,7 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   chosen with `MAP`; `e2e.json` for E2E, with the Frigate near home and the
   Kla'ed Dreadnought awake from the start, #124). The
   Frigate is an enemy with a fight of its own (`internal/game/frigate.go`):
-  its health, shield and scaling go out in `EnemyState`.
+  its health and shield go out in `EnemyStatus`, its scaling in `EnemyInfo`.
 - **Companion brains are Go sim code** (`internal/sim/brain.go`): `Think`
   turns a companion's view into the same `Command` the keyboard makes, pure
   and seeded, and `sim.Wing` flies a player's companions. The view holds the

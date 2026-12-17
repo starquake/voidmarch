@@ -24,7 +24,6 @@ func crowd(n int, cx, cy float64) []HubOption {
 		pb.EnemyKind_ENEMY_KIND_SUPPORT,
 	}
 	factions := sim.EnemyFactions()
-	const goldenAngle = 2.39996
 	out := make([]HubOption, 0, n)
 	for i := range n {
 		r := 200 + 700*math.Sqrt(float64(i)/float64(n))
@@ -63,7 +62,7 @@ func flying(x, y float32, n int) *pb.ClientMessage {
 }
 
 // nextSnapshot reads s's messages up to its next snapshot.
-func nextSnapshot(t *testing.T, s *Session) *pb.Snapshot {
+func nextSnapshot(t *testing.T, s *Session) *snapshot {
 	t.Helper()
 
 	for {
@@ -102,7 +101,7 @@ func TestSnapshot_Size(t *testing.T) {
 			)
 			hub, tick := testHub(t, opts...)
 			sessions := fillSeats(t, hub)
-			var first, snap *pb.Snapshot
+			var first, snap *snapshot
 			for n := range 3 * TickRate {
 				for i, s := range sessions {
 					s.Send(flying(-1500, float32(i*300), n))
@@ -131,19 +130,16 @@ func TestSnapshot_Size(t *testing.T) {
 }
 
 // snapshotSize is the size of snap as sent, logged with what is in it.
-func snapshotSize(t *testing.T, snap *pb.Snapshot, name string) int {
+func snapshotSize(t *testing.T, snap *snapshot, name string) int {
 	t.Helper()
 
-	// Sent beside the new ones until the client reads those (#240).
-	snap = proto.CloneOf(snap)
-	snap.Players, snap.Enemies = nil, nil
-	size := proto.Size(&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snap}})
+	size := proto.Size(&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snap.raw}})
 	t.Logf(
 		"%s: %d bytes, %d ships and %d enemies",
 		name,
 		size,
-		len(snap.GetSeats()),
-		len(snap.GetEnemyStatuses()),
+		len(snap.GetPlayers()),
+		len(snap.GetEnemies()),
 	)
 
 	return size

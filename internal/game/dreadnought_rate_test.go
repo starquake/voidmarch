@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	. "github.com/starquake/voidmarch/internal/game"
-	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
 	"github.com/starquake/voidmarch/internal/world"
 )
@@ -67,7 +66,7 @@ type owner struct {
 
 // step moves the owner one tick toward a downed companion in snap, or back
 // to its stand-off point.
-func (o *owner) step(snap *pb.Snapshot) {
+func (o *owner) step(snap *snapshot) {
 	goalX, goalY := o.standX, o.standY
 	for _, p := range snap.GetPlayers() {
 		if p.GetState().GetDamage() >= sim.MaxDamage {

@@ -20,7 +20,7 @@ const rescueTicks = int(sim.ReviveSeconds*TickRate) + 1
 
 // hitAll reports a hit of the most damage a shot does on each of enemies,
 // with shot ids from first.
-func hitAll(s *Session, enemies []*pb.EnemyState, first uint32) {
+func hitAll(s *Session, enemies []*enemy, first uint32) {
 	for i, e := range enemies {
 		hitFrigate(s, e.GetEnemyId(), first+uint32(i)) //nolint:gosec // few enemies.
 	}
@@ -28,7 +28,7 @@ func hitAll(s *Session, enemies []*pb.EnemyState, first uint32) {
 
 // heldBeside is the snapshot's one derelict, which on the frigateMap (no
 // derelict spots) is its Frigate's, or nil.
-func heldBeside(snap *pb.Snapshot) *pb.DerelictState {
+func heldBeside(snap *snapshot) *pb.DerelictState {
 	if d := snap.GetDerelicts(); len(d) == 1 {
 		return d[0]
 	}
@@ -120,7 +120,7 @@ func TestDerelicts_APlayerHoveringBesideRescuesIt(t *testing.T) {
 	var rescued *pb.DerelictRescued
 	var hangar *pb.Squadrons
 	for range rescueTicks {
-		var others []*pb.ServerMessage
+		var others []*message
 		snap, others = latest(t, a, tick, 1, 60, -600)
 		for _, msg := range others {
 			rescued = cmp.Or(msg.GetDerelictRescued(), rescued)
