@@ -1150,7 +1150,9 @@ export class SandboxScene extends Phaser.Scene {
 
   /** Stops firing until the next press, for a release the page may never see. */
   private dropFire(): void {
-    this.input.activePointer.primaryDown = false;
+    for (const pointer of this.input.manager.pointers) {
+      pointer.primaryDown = false;
+    }
   }
 
   private drawCrosshair(): void {

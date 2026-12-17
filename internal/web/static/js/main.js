@@ -8035,7 +8035,9 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   /** Stops firing until the next press, for a release the page may never see. */
   dropFire() {
-    this.input.activePointer.primaryDown = false;
+    for (const pointer of this.input.manager.pointers) {
+      pointer.primaryDown = false;
+    }
   }
   drawCrosshair() {
     const g = this.crosshairView.clear();
