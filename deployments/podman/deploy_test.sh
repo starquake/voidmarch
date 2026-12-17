@@ -34,8 +34,8 @@ if [ "$2" = is-active ]; then
   [ "${SYSTEMCTL_STATE:-active}" = active ]
 fi
 STUB
-  # FAKE_NOW sets the clock; CP_FAIL makes every copy fail. A copy logs the
-  # image the installed unit holds at that moment.
+  # FAKE_NOW sets the clock. A copy logs the image the installed unit holds at
+  # that moment. CP_FAIL makes it fail after it wrote, like a full disk.
   cat > "$home/bin/date" <<STUB
 #!/bin/sh
 [ -z "\${FAKE_NOW:-}" ] || { echo "\$FAKE_NOW"; exit 0; }
@@ -44,7 +44,10 @@ STUB
   cat > "$home/bin/cp" <<STUB
 #!/bin/sh
 echo "cp unit=\$(sed -n 's/^Image=//p' "\$HOME/.config/containers/systemd/voidmarch.container" 2> /dev/null)" >> "\$HOME/calls"
-[ -z "\${CP_FAIL:-}" ] || exit 1
+if [ -n "\${CP_FAIL:-}" ]; then
+  "$real_cp" "\$@"
+  exit 1
+fi
 exec "$real_cp" "\$@"
 STUB
   # The image is never here yet, so deploy.sh pulls it.
@@ -310,6 +313,9 @@ if ! grep -qx "Image=$old_image" "$(unit)"; then
 fi
 if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
   fail "after a failed copy: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
+fi
+if [[ -n "$(copies)" ]]; then
+  fail "a failed copy was kept as a copy: $(copies)"
 fi
 if [[ -n "$(ls -A "$home/data/backups" 2> /dev/null)" ]]; then
   fail "a failed copy left something in ~/data/backups: $(ls -A "$home/data/backups")"
