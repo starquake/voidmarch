@@ -5,7 +5,6 @@ import { FactionLoads } from './factionloads.ts';
 
 test('a faction boot loaded is in, and what waits for it runs at once', () => {
   const loads = new FactionLoads(['klaed']);
-  assert.equal(loads.isLoaded('klaed'), true);
   assert.equal(loads.idle('klaed'), false);
   let ran = 0;
   loads.whenLoaded('klaed', () => ran++);
@@ -29,7 +28,10 @@ test('a ship seen before its sheets is drawn once the last of them arrives, and 
 
   loads.finish('nairan');
   assert.deepEqual(drawn, ['scout', 'fighter']);
-  assert.equal(loads.isLoaded('nairan'), true);
+  assert.equal(loads.idle('nairan'), false, 'a faction in is not loaded again');
+  let late = 0;
+  loads.whenLoaded('nairan', () => late++);
+  assert.equal(late, 1, 'what waits for a faction in runs at once');
   loads.finish('nairan');
   assert.deepEqual(drawn, ['scout', 'fighter'], 'each waits once');
 });

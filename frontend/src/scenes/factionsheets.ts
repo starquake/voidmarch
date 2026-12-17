@@ -49,11 +49,6 @@ export class FactionSheets {
     });
   }
 
-  /** Whether faction's ships can be drawn now. */
-  loaded(faction: EnemyFaction): boolean {
-    return this.loads.isLoaded(faction);
-  }
-
   /** Starts loading faction's sheets, unless they are in or on their way. */
   need(faction: EnemyFaction): void {
     if (!this.loads.idle(faction)) {

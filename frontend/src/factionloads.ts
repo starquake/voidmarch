@@ -17,10 +17,6 @@ export class FactionLoads {
     }
   }
 
-  isLoaded(faction: EnemyFaction): boolean {
-    return this.loaded.has(faction);
-  }
-
   /** Whether faction's sheets are neither in nor on their way, so a load should start. */
   idle(faction: EnemyFaction): boolean {
     return !this.loaded.has(faction) && !this.pending.has(faction);

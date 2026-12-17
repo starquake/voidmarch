@@ -1025,9 +1025,6 @@ var FactionLoads = class {
       this.loaded.add(faction);
     }
   }
-  isLoaded(faction) {
-    return this.loaded.has(faction);
-  }
   /** Whether faction's sheets are neither in nor on their way, so a load should start. */
   idle(faction) {
     return !this.loaded.has(faction) && !this.pending.has(faction);
@@ -1112,10 +1109,6 @@ var FactionSheets = class {
     scene.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, (file) => {
       this.loads.fileFailed(file.key);
     });
-  }
-  /** Whether faction's ships can be drawn now. */
-  loaded(faction) {
-    return this.loads.isLoaded(faction);
   }
   /** Starts loading faction's sheets, unless they are in or on their way. */
   need(faction) {

@@ -129,6 +129,13 @@ test('a ship seen before its sheets is drawn once they arrive (#237)', async ({ 
   release();
   await expect.poll(scout, { message: 'the Scout is drawn once its sheets are in' }).toBe(true);
   expect(problems).toEqual([]);
+
+  // Logged, not asserted: the worst frame of the second every Nautolan sheet arrived in.
+  await page.waitForTimeout(1000);
+  const { worst } = (await state(page)).frameMs;
+  const line = `worst frame ${worst.toFixed(1)} ms with the Nautolan sheets arriving`;
+  test.info().annotations.push({ type: 'late load', description: line });
+  console.log(`${test.info().project.name}: ${line}`);
 });
 
 test("a ring opening loads its faction's ships with none in sight (#237)", async ({ page }) => {
