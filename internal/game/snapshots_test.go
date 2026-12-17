@@ -268,51 +268,94 @@ func TestSnapshot_ABossesNewMaxHealthComesAgain(t *testing.T) {
 func TestSnapshot_APlayerDroppedMidTickIsInNoLaterSnapshot(t *testing.T) {
 	t.Parallel()
 
-	// The members go in map order, so a few hubs make sure some reader comes
-	// after the slow player in the tick that drops them.
-	for range 5 {
-		hub, tick := testHub(t)
-		slow, _ := join(t, hub, "slow")
-		slow.Send(state(0, 0))
-		readers := make([]*Session, 0, 6)
-		for i := range cap(readers) {
-			r, _ := join(t, hub, string(rune('a'+i)))
-			readers = append(readers, r)
-		}
-		gone := make([]bool, len(readers))
-		read := func() {
-			for i, r := range readers {
-				for {
-					var msg *pb.ServerMessage
-					select {
-					case msg = <-r.Out:
-					default:
-					}
-					if msg == nil {
-						break
-					}
-					if msg.GetLeft().GetPlayerId() == "slow" {
-						gone[i] = true
-					}
-					snap := clientOf(r).message(t, msg).GetSnapshot()
-					if gone[i] && snap != nil && seatOf(snap, "slow") != nil {
-						t.Fatalf(
-							"tick %d: reader %d saw the slow player after they left",
-							snap.GetTick(),
-							i,
-						)
-					}
+	for _, tc := range []struct {
+		name string
+		// companions are the slow player's: with one, they stay as gone
+		// while it flies home, rather than being removed.
+		companions int
+	}{
+		{"removed", 0},
+		{"gone with a companion", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// The members go in map order, so a few hubs make sure some
+			// reader comes after the slow player in the tick that drops them.
+			for range 5 {
+				droppedMidTick(t, tc.companions)
+			}
+		})
+	}
+}
+
+// droppedMidTick lets a slow player's queue fill while six others read, and
+// fails if any of them sees the slow player after being told they left, or,
+// with companions, never sees the first after that.
+func droppedMidTick(t *testing.T, companions int) {
+	t.Helper()
+
+	hub, tick := testHub(t)
+	slow, _ := pilot(t, hub, "slow")
+	slow.Send(state(0, 180))
+	for range companions {
+		grant(t, slow)
+	}
+	// Far from home, so the companion is still flying back after the drop.
+	slow.Send(state(-1500, 0))
+	readers := make([]*Session, 0, 6)
+	for i := range cap(readers) {
+		r, _ := join(t, hub, string(rune('a'+i)))
+		readers = append(readers, r)
+	}
+	gone := make([]bool, len(readers))
+	homing := make([]int, len(readers))
+	read := func() {
+		for i, r := range readers {
+			for {
+				var msg *pb.ServerMessage
+				select {
+				case msg = <-r.Out:
+				default:
+				}
+				if msg == nil {
+					break
+				}
+				if msg.GetLeft().GetPlayerId() == "slow" {
+					gone[i] = true
+				}
+				snap := clientOf(r).message(t, msg).GetSnapshot()
+				if !gone[i] || snap == nil {
+					continue
+				}
+				if seatOf(snap, "slow") != nil {
+					t.Fatalf(
+						"tick %d: reader %d saw the slow player after they left",
+						snap.GetTick(),
+						i,
+					)
+				}
+				if seatOf(snap, "slow/1") != nil {
+					homing[i]++
 				}
 			}
 		}
-		for range 2 * SendQueue {
-			tick(1)
-			read()
-		}
+	}
+	for range 2 * SendQueue {
 		tick(1)
 		read()
-		if !closed(slow) {
-			t.Fatal("the slow player was kept")
+	}
+	tick(1)
+	read()
+	if !closed(slow) {
+		t.Fatal("the slow player was kept")
+	}
+	for i := range readers {
+		if !gone[i] {
+			t.Errorf("reader %d was never told the slow player left", i)
+		}
+		if companions > 0 && homing[i] == 0 {
+			t.Errorf("reader %d saw no more of the companion after the slow player left", i)
 		}
 	}
 }
