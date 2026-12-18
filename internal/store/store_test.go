@@ -27,7 +27,7 @@ func TestOpen_MigratesAFreshFile(t *testing.T) {
 	if err = db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatalf("reading user_version: %v", err)
 	}
-	if got, want := version, 9; got != want {
+	if got, want := version, 10; got != want {
 		t.Errorf("user_version = %d, want %d", got, want)
 	}
 	var mode string
@@ -87,7 +87,8 @@ func TestOpen_TheHexGridForgetsTheSquaresClears(t *testing.T) {
 	// A version-2 file: without the tables migrations 004 onward add.
 	_, err = db.ExecContext(
 		t.Context(),
-		"DROP TABLE frontier; DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats; PRAGMA user_version = 2",
+		"DROP TABLE frontier; DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats; "+
+			"ALTER TABLE players DROP COLUMN respawn_charges; PRAGMA user_version = 2",
 	)
 	if err != nil {
 		t.Fatalf("rolling the file back to version 2: %v", err)
@@ -121,6 +122,7 @@ func TestOpen_TheDreadnoughtsHealthBecomesAShare(t *testing.T) {
 			id INTEGER PRIMARY KEY CHECK (id = 1), hp INTEGER NOT NULL, updated_at INTEGER NOT NULL
 		) STRICT;
 		INSERT INTO dreadnought (id, hp, updated_at) VALUES (1, 150000, 1700000000);
+		ALTER TABLE players DROP COLUMN respawn_charges;
 		PRAGMA user_version = 5`,
 	)
 	if err != nil {
@@ -355,6 +357,7 @@ func TestNewSeason_ResetsTheWorldButKeepsThePlayers(t *testing.T) {
 			return ps.SaveLoadout(ctx, player.ID, sim.Loadout{Weapon: sim.WeaponZapper})
 		},
 		func() error { return ps.SaveStats(ctx, player.ID, players.Stats{Kills: 4}) },
+		func() error { return ps.SaveRespawnCharges(ctx, player.ID, sim.MaxRespawnCharges) },
 	} {
 		if err = fill(); err != nil {
 			t.Fatalf("filling the season: %v", err)
@@ -391,8 +394,11 @@ func TestNewSeason_ResetsTheWorldButKeepsThePlayers(t *testing.T) {
 		t.Fatalf("ByToken() = %t, %v; want the player kept", ok, err)
 	}
 	if len(found.Unlocks) != 0 || found.Loadout != (sim.Loadout{}) ||
-		found.Stats != (players.Stats{}) {
-		t.Errorf("player after a new season = %+v, want no unlocks, loadout or stats", found)
+		found.Stats != (players.Stats{}) || found.RespawnCharges != 0 {
+		t.Errorf(
+			"player after a new season = %+v, want no unlocks, loadout, stats or respawn charges",
+			found,
+		)
 	}
 }
 

@@ -30,14 +30,15 @@ type Hangar struct {
 }
 
 type Player struct {
-	ID         string
-	Name       string
-	TokenHash  string
-	Weapon     string
-	Engine     string
-	Shield     string
-	CreatedAt  int64
-	LastSeenAt sql.NullInt64
+	ID             string
+	Name           string
+	TokenHash      string
+	Weapon         string
+	Engine         string
+	Shield         string
+	CreatedAt      int64
+	LastSeenAt     sql.NullInt64
+	RespawnCharges int64
 }
 
 type Season struct {
