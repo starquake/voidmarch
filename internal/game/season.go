@@ -52,14 +52,17 @@ func clockOf(o hubOptions) func() time.Time {
 	return o.now
 }
 
-// admit lets player join, counting their stats from what they joined with
-// the first time, and gives a joiner of a won season its result (#156).
+// admit lets player join, counting their stats and respawn charges from
+// what they joined with the first time, and gives a joiner of a won season
+// its result (#156).
 func (h *Hub) admit(player players.Player) joinResult {
 	h.keepStats(player)
+	h.keepCharges(player)
 	h.names[player.ID] = player.Name
 	res := h.handleJoin(player)
 	if res.welcome != nil {
 		res.welcome.Standings = h.standingsMessage()
+		res.welcome.RespawnCharges = wireCharges(h.charges[player.ID])
 		if h.seasonWon {
 			res.welcome.SeasonWon = h.seasonResult(h.seasonWonAt)
 		}

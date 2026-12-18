@@ -141,6 +141,7 @@ func newHub(
 		game.WithSaveUnlock(unlockSaver(ctx, logger, playerStore)),
 		game.WithSaveLoadout(loadoutSaver(ctx, logger, playerStore)),
 		game.WithSaveStats(statsSaver(ctx, logger, playerStore)),
+		game.WithSaveRespawnCharges(chargesSaver(ctx, logger, playerStore)),
 		game.WithStandings(standings),
 		game.WithClearedSectors(cleared),
 		game.WithSaveSector(sectorSaver(ctx, logger, db)),
@@ -368,6 +369,23 @@ func statsSaver(
 		defer cancel()
 		if err := playerStore.SaveStats(saveCtx, player, st); err != nil {
 			logger.ErrorContext(saveCtx, "error saving stats", slog.Any("err", err))
+		}
+	}
+}
+
+// chargesSaver saves a player's respawn charges, like loadoutSaver (#433).
+func chargesSaver(
+	ctx context.Context,
+	logger *slog.Logger,
+	playerStore *players.Store,
+) func(string, int) {
+	ctx = context.WithoutCancel(ctx)
+
+	return func(player string, charges int) {
+		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		defer cancel()
+		if err := playerStore.SaveRespawnCharges(saveCtx, player, charges); err != nil {
+			logger.ErrorContext(saveCtx, "error saving respawn charges", slog.Any("err", err))
 		}
 	}
 }
