@@ -253,6 +253,33 @@ test('the rules download once, starting when the code is in (decision 10)', asyn
   expect(rules, 'the game runs the bytes the entry module downloaded').toHaveLength(1);
 });
 
+/** The UI font, which index.html preloads (#239). */
+const UI_FONT = new RegExp(String.raw`${STATIC}fonts\/exo2\.woff2$`);
+
+test('the UI font downloads once, from its preload in index.html (#239)', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('request', (request) => {
+    if (UI_FONT.test(request.url())) {
+      fonts.push(request.url());
+    }
+  });
+  await page.goto('/');
+  await online(page);
+  const timing = await page.evaluate((source) => {
+    const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const css = entries.find((entry) => new URL(entry.name).pathname.endsWith('/css/style.css'));
+
+    return {
+      fontStarts: entries.filter((entry) => new RegExp(source).test(entry.name)).map((entry) => entry.startTime),
+      cssEnd: css?.responseEnd ?? 0,
+    };
+  }, UI_FONT.source);
+  // Firefox names no initiator for a preload, so its timing tells: only the preload asks before the stylesheet is in.
+  expect(timing.fontStarts, 'one download').toHaveLength(1);
+  expect(timing.fontStarts[0] ?? Infinity, 'started by the preload link, before the stylesheet is in').toBeLessThan(timing.cssEnd);
+  expect(fonts, 'the stylesheet reuses it').toHaveLength(1);
+});
+
 /** What a page fetched under the static paths: each URL, and the bytes that crossed the network for it (0 from the cache). */
 const staticFetches = (page: Page): Promise<{ url: string; transferSize: number }[]> =>
   page.evaluate(() =>

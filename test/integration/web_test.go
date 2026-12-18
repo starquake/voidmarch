@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	urlpath "path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -313,7 +314,7 @@ func TestWebClient_Embedded(t *testing.T) {
 		wantType    string
 		wantContain string
 	}{
-		{path: "/", wantType: "text/html", wantContain: `/wasm/wasm_exec.js"></script>`},
+		{path: "/", wantType: "text/html", wantContain: `/wasm/wasm_exec.js" defer></script>`},
 		{
 			path:        "/static/js/entry.js",
 			wantType:    "text/javascript",
@@ -366,6 +367,12 @@ func TestWebClient_EntryModule(t *testing.T) {
 	if !entryScript.MatchString(index.body) {
 		t.Errorf("index.html should load the entry module as %s", entryScript)
 	}
+	// Deferred, the Go runtime still runs before the entry module, which comes after it.
+	runtime := strings.Index(index.body, `/wasm/wasm_exec.js" defer></script>`)
+	entryAt := entryScript.FindStringIndex(index.body)
+	if runtime < 0 || entryAt == nil || runtime > entryAt[0] {
+		t.Error("index.html should load wasm_exec.js deferred, before the entry module")
+	}
 	if got, notWant := index.body, "/static/js/main.js"; strings.Contains(got, notWant) {
 		t.Errorf("index.html should not load %q: the entry module imports it", notWant)
 	}
@@ -379,6 +386,68 @@ func TestWebClient_EntryModule(t *testing.T) {
 	}
 	if got, want := entry.body, `"/static/js/vendor/phaser.js": `; !strings.Contains(got, want) {
 		t.Errorf("entry.js should contain %q, Phaser's size for the loading bar", want)
+	}
+}
+
+// preloadLink matches a preload hint in the page.
+var preloadLink = regexp.MustCompile(`<link rel="preload"[^>]*>`)
+
+// linkAttr matches an attribute of a tag, with or without a value.
+var linkAttr = regexp.MustCompile(`([a-z]+)(?:="([^"]*)")?`)
+
+// fontFace matches a @font-face rule's family and its src URL.
+var fontFace = regexp.MustCompile(
+	`@font-face\s*\{[^}]*font-family:\s*"?([^";]+)"?;[^}]*src:\s*url\("([^"]+)"\)`,
+)
+
+// tagAttrs returns a tag's attributes, an empty value for one without.
+func tagAttrs(tag string) map[string]string {
+	attrs := map[string]string{}
+	inner := strings.TrimSuffix(strings.TrimPrefix(tag, "<link"), ">")
+	for _, match := range linkAttr.FindAllStringSubmatch(inner, -1) {
+		attrs[match[1]] = match[2]
+	}
+
+	return attrs
+}
+
+func TestWebClient_FontPreload(t *testing.T) {
+	t.Parallel()
+
+	baseURL := startServer(t, nil)
+	build := pageBuild(t, baseURL)
+	page := get(t, baseURL+"/").body
+
+	links := preloadLink.FindAllString(page, -1)
+	if got, want := len(links), 1; got != want {
+		t.Fatalf("index.html has %d preload links %q, want %d, for Exo 2 alone", got, links, want)
+	}
+	attrs := tagAttrs(links[0])
+	for name, want := range map[string]string{"as": "font", "type": "font/woff2", "crossorigin": ""} {
+		if got, ok := attrs[name]; !ok || got != want {
+			t.Errorf("preload %s = %q (set %t), want %q", name, got, ok, want)
+		}
+	}
+
+	// The preload is used only when its URL is the one the stylesheet asks for.
+	css := "/static/v/" + build + "/css/style.css"
+	if !strings.Contains(page, `<link rel="stylesheet" href="`+css+`">`) {
+		t.Fatalf("index.html should load the stylesheet from %s", css)
+	}
+	faces := map[string]string{}
+	for _, match := range fontFace.FindAllStringSubmatch(get(t, baseURL+css).body, -1) {
+		faces[match[1]] = urlpath.Join(urlpath.Dir(css), match[2])
+	}
+	if got, want := attrs["href"], faces["Exo 2"]; got != want {
+		t.Errorf("preload href = %q, want the Exo 2 @font-face URL %q", got, want)
+	}
+
+	font := get(t, baseURL+attrs["href"])
+	if got, want := font.status, http.StatusOK; got != want {
+		t.Errorf("GET %s status = %d, want %d", attrs["href"], got, want)
+	}
+	if got, want := font.header.Get("Content-Type"), "font/woff2"; got != want {
+		t.Errorf("GET %s Content-Type = %q, want %q", attrs["href"], got, want)
 	}
 }
 
