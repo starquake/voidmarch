@@ -143,7 +143,10 @@ sensitive PR, or an open question).
    (*The test plan*), or saying in a few words why there is none (#435).
 3. **`## Where to look`**: the two or three judgement calls the maintainer
    might disagree with, each naming its file. None? Say so in one line.
-4. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+4. **A PR that adds or grows assets** gives the boot download size before
+   and after (#465). Waiting for the download is fine, so there is no
+   budget, but the size is on record.
+5. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -198,6 +201,10 @@ The gates prove it compiles, lints and passes its tests. They cannot see:
   changes under it; what crosses between goroutines, and between the server
   and each client (a player joining, leaving or dropping mid-game).
 - **Tests** that assert the decisions, not the current implementation.
+- **Loading**: nothing loaded, decoded or made on first use during play
+  (CLAUDE.md, #465). A file fetched after the game starts, a sound decoded
+  when it first plays, a glow, text or shader made when it is first drawn:
+  each belongs at boot.
 - **Art**: every sprite, mechanic and item the change adds exists in Foozle's
   "Void" packs, changed by recolor or tint at most, and is named in the
   ticket's *Art constraint*.

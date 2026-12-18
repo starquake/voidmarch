@@ -84,6 +84,12 @@ maintainer's.
   that needs anything the packs don't have says so here, before the work
   starts, as an open question, never as a sprite drawn or sourced elsewhere.
   New assets are committed PNGs under `internal/web/static/assets/`.
+- **Loading**: everything loads before play (CLAUDE.md, #465). A spec or
+  plan that changes when something loads says so in its *Decisions*. If the
+  change would download, decode, bake or make anything during play, it is not
+  your call: it goes to `Your input` as an open question, with "keep it loaded
+  at boot" as the `(rec)`. #237 went wrong here: it was specced to load ship
+  sheets on first use, built, reviewed, and closed unmerged.
 - **Open questions end with a copy-paste answer block.** One line per
   question, the options inline, and **every line carrying a `(rec)`**:
 
