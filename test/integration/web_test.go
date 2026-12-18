@@ -314,7 +314,7 @@ func TestWebClient_Embedded(t *testing.T) {
 		wantType    string
 		wantContain string
 	}{
-		{path: "/", wantType: "text/html", wantContain: `/wasm/wasm_exec.js"></script>`},
+		{path: "/", wantType: "text/html", wantContain: `/wasm/wasm_exec.js" defer></script>`},
 		{
 			path:        "/static/js/entry.js",
 			wantType:    "text/javascript",
@@ -366,6 +366,12 @@ func TestWebClient_EntryModule(t *testing.T) {
 	index := get(t, baseURL+"/")
 	if !entryScript.MatchString(index.body) {
 		t.Errorf("index.html should load the entry module as %s", entryScript)
+	}
+	// Deferred, the Go runtime still runs before the entry module, which comes after it.
+	runtime := strings.Index(index.body, `/wasm/wasm_exec.js" defer></script>`)
+	entryAt := entryScript.FindStringIndex(index.body)
+	if runtime < 0 || entryAt == nil || runtime > entryAt[0] {
+		t.Error("index.html should load wasm_exec.js deferred, before the entry module")
 	}
 	if got, notWant := index.body, "/static/js/main.js"; strings.Contains(got, notWant) {
 		t.Errorf("index.html should not load %q: the entry module imports it", notWant)
