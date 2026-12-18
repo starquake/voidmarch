@@ -100,10 +100,10 @@ func (h *Hub) spawnBattlecruisers() {
 	}
 }
 
-// stepBattlecruiser scales it to the players online, heals it once no ship
-// near is up, and recharges its shield. With no ship in its fire range it
-// patrols; with one it holds still, turns its broadside toward the nearest,
-// and fires its volleys in turn.
+// stepBattlecruiser scales it to the players online, heals it and starts its
+// volleys over once no ship near is up, and recharges its shield. With no
+// ship in its fire range it patrols; with one it holds still, turns its
+// broadside toward the nearest, and fires its volleys in turn.
 func (h *Hub) stepBattlecruiser(e *enemy, ships []upShip, online float64) {
 	c := e.cruiser
 	c.scale(e, online)
@@ -124,6 +124,7 @@ func (h *Hub) stepBattlecruiser(e *enemy, ships []upShip, online float64) {
 		if c.engaged {
 			c.reset(e, online)
 		}
+		c.salvo, c.step = false, 0
 
 		return
 	}

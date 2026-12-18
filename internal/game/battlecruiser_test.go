@@ -256,6 +256,39 @@ func TestBattlecruiser_HealsOnceNoShipIsNear(t *testing.T) {
 	}
 }
 
+func TestBattlecruiser_StartsItsOrderAgainOnceNoShipIsNear(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t, WithMap(cruiserMap))
+	a, _ := join(t, hub, "a")
+	x, y := nearCruiser(t, must(latest(t, a, tick, 1, 0, 0)))
+	var before []cruiserShot
+	for range 4 * TickRate {
+		_, others := latest(t, a, tick, 1, x, y)
+		if before = append(before, cruiserShots(others)...); len(before) >= 2 {
+			break
+		}
+	}
+	if len(before) < 2 || before[1].step == 0 {
+		t.Fatalf("volleys %+v before leaving, want the sweep under way", before)
+	}
+	latest(t, a, tick, 1, 0, 0)
+	var after []cruiserShot
+	for range 4 * TickRate {
+		_, others := latest(t, a, tick, 1, x, y)
+		if after = append(after, cruiserShots(others)...); len(after) > 0 {
+			break
+		}
+	}
+	want := cruiserShot{sim.BattlecruiserBroadside, 0, true, 0}
+	if len(after) == 0 {
+		t.Fatal("no volley once the ship came back")
+	}
+	if got := after[0]; got.volley != want.volley || got.step != want.step || !got.warned {
+		t.Errorf("first volley once the ship came back = %+v, want %+v", got, want)
+	}
+}
+
 // fell hits c until it falls, and is the messages a sees on the way.
 func fell(t *testing.T, a *Session, tick func(int), c *enemy, x, y float32) []*message {
 	t.Helper()
