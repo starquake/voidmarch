@@ -352,7 +352,8 @@ process Claude didn't start.
   (zx-sidekick#27).
 - **A board pass runs up to three builds at once** (#382), each in its own
   worktree and each with its own separate review. Tickets that touch the same
-  files go one after another. Cards beyond three wait in `Build` and are taken
+  files go one after another, checked against the other PR's files
+  (`work-the-board`, #464). Cards beyond three wait in `Build` and are taken
   in board order, top first (#450).
 - **The order of `Your sign-off` is the build priority; the order of
   `Backlog` is the priority for what gets picked up for a spec** (#450).
