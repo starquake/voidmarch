@@ -153,7 +153,7 @@ export interface BumpBody {
   key: number;
   /** +1 or -1: which way along x the ship goes when both sit on one point. */
   side: number;
-  /** Set when it only pushes, never rams: the player's own companions (#68). */
+  /** Set when it only pushes, never rams: another friendly ship (#68, #112). */
   gentle?: boolean;
 }
 

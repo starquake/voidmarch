@@ -196,8 +196,7 @@ export const TOUCH_BUTTON_WIDTH_PX = 96;
 export const TOUCH_WIDE_BUTTON_PX = 240;
 export const TOUCH_BUTTON_GAP_PX = 14;
 export const TOUCH_EDGE_PX = 24;
-/** Where the right-edge buttons start, and the respawn buttons sit, as a share of the screen's height. */
-export const TOUCH_BUTTONS_Y = 0.37;
+/** Where the respawn buttons sit, as a share of the screen's height. */
 export const TOUCH_RESPAWN_Y = 0.66;
 /** The screen height the touch UI is drawn full size for, and the smallest it shrinks to on a phone (#180). */
 export const TOUCH_FULL_HEIGHT_PX = 700;

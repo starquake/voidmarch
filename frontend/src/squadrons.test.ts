@@ -6,13 +6,13 @@ import { create } from '@bufbuild/protobuf';
 import { SquadronsSchema } from './gen/voidmarch/v1/messages_pb.js';
 import { moveNotice, pickFirst, squadronChoices } from './squadrons.ts';
 
-const member = (name: string, companions = 0) => ({ playerId: name, name, companions });
+const member = (name: string) => ({ playerId: name, name });
 
 const list = create(SquadronsSchema, {
   nextName: 'Epsilon',
   squadrons: [
-    { name: 'Alpha', members: [member('Sanne', 1), member('Mo', 1)] },
-    { name: 'Beta', members: [member('Ana', 2)] },
+    { name: 'Alpha', members: [member('Sanne'), member('Mo')] },
+    { name: 'Beta', members: [member('Ana')] },
     { name: 'Gamma', members: [member('A'), member('B'), member('C'), member('D')] },
     { name: 'Delta', members: [member('Kees')] },
   ],
@@ -29,12 +29,11 @@ test('squadrons with room are choices, and full ones are only named', () => {
 
 test('each choice shows its seats and what joining means', () => {
   const [alpha, beta, delta] = squadronChoices(list).choices;
-  assert.deepEqual([alpha?.seats, alpha?.note], ['■■▣▣', 'you take over one of the companions']);
-  assert.deepEqual([beta?.seats, beta?.note], ['■▣▣□', '1 seat free']);
+  assert.deepEqual([alpha?.seats, alpha?.note], ['■■□□', '2 seats free']);
+  assert.deepEqual([beta?.seats, beta?.note], ['■□□□', '3 seats free']);
   assert.deepEqual([delta?.seats, delta?.note], ['■□□□', '3 seats free']);
   assert.ok(alpha !== undefined);
   assert.deepEqual(alpha.players, ['Sanne', 'Mo']);
-  assert.equal(alpha.companions, 2);
 });
 
 test('the pick is the squadron flown last, else the first', () => {
@@ -68,14 +67,11 @@ test('a squadron with room is current too, and the others are not', () => {
     choices.filter((c) => c.current).map((c) => c.note),
     ['your squadron'],
   );
-  assert.equal(choices.find((c) => c.name === 'Alpha')?.note, 'you take over one of the companions');
+  assert.equal(choices.find((c) => c.name === 'Alpha')?.note, '2 seats free');
 });
 
-test('a move says where to, and what it cost', () => {
-  const move = { name: 'Beta', started: false, tookOver: false, sentHome: 0 };
+test('a move says where to', () => {
+  const move = { name: 'Beta', started: false };
   assert.equal(moveNotice(move), 'Moved to Beta');
   assert.equal(moveNotice({ ...move, started: true }), 'Started squadron Beta');
-  assert.equal(moveNotice({ ...move, tookOver: true }), "Moved to Beta, in a companion's seat");
-  assert.equal(moveNotice({ ...move, sentHome: 1 }), 'Moved to Beta, a companion went home, no room');
-  assert.equal(moveNotice({ ...move, tookOver: true, sentHome: 2 }), "Moved to Beta, in a companion's seat, 2 companions went home, no room");
 });

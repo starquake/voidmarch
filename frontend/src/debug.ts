@@ -5,13 +5,6 @@ import type { ControlMode } from './sim/input.ts';
 import type { DamageState, Loadout } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
 
-/** One of the player's companions as drawn: the hub flies it. */
-export interface CompanionDebug {
-  number: number;
-  x: number;
-  y: number;
-}
-
 /** Read-only state the E2E tests inspect through window.voidmarch. */
 export interface DebugState {
   ready: boolean;
@@ -88,9 +81,6 @@ export interface DebugState {
   downPanel: string | undefined;
   /** The respawns beside a squadmate this player has left (#433). */
   respawnCharges: number;
-  companions: CompanionDebug[];
-  /** Enemies the player's companions shot down. */
-  companionKills: number;
   /** The HUD's current notice, if any. */
   notice: string | undefined;
   /** Every notice said, even one replaced within a frame. */
@@ -148,8 +138,6 @@ export interface DebugState {
   sector: string;
   /** The boss health bar at the top, while it's shown (#89). */
   boss: BossBar | undefined;
-  /** Companion ships waiting in the shared hangar, once the server has listed them. */
-  hangar: number | undefined;
   audio: {
     /** The Sound and Music volumes in percent, 0 for off (#437). */
     sound: number;

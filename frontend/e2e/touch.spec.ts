@@ -29,7 +29,7 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   const view = page.viewportSize() ?? { width: 640, height: 360 };
-  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['summon', 'settings', 'help', 'fullscreen']);
+  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['settings', 'help', 'fullscreen']);
   expect((await state(page)).touch).toBe(true);
 
   // The left stick: a thumb down on the left half, pushed up.
@@ -53,11 +53,13 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
   await ticksPass(page, 60);
   expect((await state(page)).shotsFired, 'letting go stops firing').toBe(shotsAfter);
 
-  // Summon: a companion joins from the hangar at home.
-  const summon = { x: view.width - 24 - 48, y: view.height * 0.37 + 32 };
-  await touch(page, 'touchstart', 3, summon.x, summon.y);
-  await touch(page, 'touchend', 3, summon.x, summon.y);
-  await expect.poll(async () => (await state(page)).companions.length, { message: 'Summon brings a companion' }).toBeGreaterThan(0);
+  // Settings, top left, opens the settings on release, like F2.
+  const settings = { x: 24 + 20, y: 24 + 15 };
+  await touch(page, 'touchstart', 3, settings.x, settings.y);
+  await touch(page, 'touchend', 3, settings.x, settings.y);
+  await expect.poll(async () => (await state(page)).settingsScreen, { message: 'Settings opens the settings' }).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
 
   // A tap on the minimap opens the full map, and a tap beside it closes it.
   await touch(page, 'touchstart', 4, view.width - 96 - 85, 96 + 90);
@@ -74,7 +76,7 @@ test('on a phone the controls shrink, and aiming can start on the minimap', asyn
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['summon', 'settings', 'help', 'fullscreen']);
+  await expect.poll(async () => (await state(page)).touchButtons).toEqual(['settings', 'help', 'fullscreen']);
   const shotsBefore = (await state(page)).shotsFired;
   // The minimap's center at 0.6 of its size: 390 pixels tall is under the 700 the UI is full size for.
   const mini = { x: 844 - 0.6 * (96 + 85), y: 0.6 * (96 + 94) };

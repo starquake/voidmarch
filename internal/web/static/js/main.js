@@ -86,7 +86,6 @@ var SECTOR_RADIUS = 990;
 var GRID_RINGS = 3;
 var WORLD_APOTHEM = 5445;
 var WORLD_EDGE_BAND = 200;
-var SAFE_ZONE_RADIUS = 300;
 var DERELICT_HOLD_RADIUS = 600;
 var SHIP_RADIUS = 12;
 var MAX_DAMAGE = 3;
@@ -387,7 +386,6 @@ var TOUCH_BUTTON_WIDTH_PX = 96;
 var TOUCH_WIDE_BUTTON_PX = 240;
 var TOUCH_BUTTON_GAP_PX = 14;
 var TOUCH_EDGE_PX = 24;
-var TOUCH_BUTTONS_Y = 0.37;
 var TOUCH_RESPAWN_Y = 0.66;
 var TOUCH_FULL_HEIGHT_PX = 700;
 var TOUCH_SMALL_SHARE = 0.55;
@@ -2066,15 +2064,8 @@ function panelRows(state) {
   };
   const { squadron } = state;
   if (squadron !== void 0) {
-    const companions = squadron.companions === 0 ? [] : [`${String(squadron.companions)} companion${squadron.companions === 1 ? "" : "s"}`];
-    const others = [...squadron.others, ...companions];
+    const { others } = squadron;
     row("Squadron", others.length === 0 ? squadron.name : `${squadron.name}, with ${joinNames(others)}`);
-  }
-  if (state.hangar !== void 0) {
-    row("Hangar", state.hangar === 0 ? "empty" : `${String(state.hangar)} ship${state.hangar === 1 ? "" : "s"} to summon`);
-  }
-  if (state.companions !== void 0 && state.companions.limit > 0) {
-    row("Companions", `${String(state.companions.out)} of ${String(state.companions.limit)} out`);
   }
   if (state.sector !== void 0) {
     const { name, state: what } = state.sector;
@@ -2202,7 +2193,6 @@ function victoryRows(result, playerId) {
   const rows = result.players.map((p) => ({
     name: p.name,
     kills: String(p.kills),
-    companionKills: String(p.companionKills),
     hitRate: hitRate(p.hits, p.shots),
     killsDeaths: `${String(p.kills)} / ${String(p.deaths)}`,
     rescues: String(p.rescues),
@@ -2213,7 +2203,6 @@ function victoryRows(result, playerId) {
   rows.push({
     name: "Everyone",
     kills: String(kills),
-    companionKills: String(sum((p) => p.companionKills)),
     hitRate: hitRate(
       sum((p) => p.hits),
       sum((p) => p.shots)
@@ -2225,7 +2214,7 @@ function victoryRows(result, playerId) {
   });
   return rows;
 }
-var COLUMNS = ["name", "kills", "companionKills", "hitRate", "killsDeaths", "rescues", "sectors"];
+var COLUMNS = ["name", "kills", "hitRate", "killsDeaths", "rescues", "sectors"];
 var VictoryScreen = class _VictoryScreen {
   form;
   took;
@@ -2270,9 +2259,6 @@ var VictoryScreen = class _VictoryScreen {
     for (const column of COLUMNS) {
       const td = doc.createElement("td");
       td.textContent = row[column];
-      if (column === "companionKills") {
-        td.className = "dim";
-      }
       tr.append(td);
     }
     return tr;
@@ -3446,7 +3432,7 @@ function touchButtons(screen) {
   };
   const help = { ...settings, button: "help", label: "Help", x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
   const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
-  return [...playButtons(screen, dpr), settings, help, ...switcher];
+  return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
 function mouseButtons(screen) {
   const dpr = touchUnit(screen.height, screen.dpr);
@@ -3468,38 +3454,35 @@ function fullscreenSwitch(fullscreen, x, dpr) {
     }
   ];
 }
-function playButtons(screen, dpr) {
+function downButtons(screen, dpr) {
+  if (!screen.down) {
+    return [];
+  }
   const { width, height } = screen;
   const h = TOUCH_BUTTON_PX * dpr;
   const gap = TOUCH_BUTTON_GAP_PX * dpr;
-  if (screen.down) {
-    const wide = TOUCH_WIDE_BUTTON_PX * dpr;
-    const row = [];
-    if (screen.canRespawn) {
-      row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
-      if (screen.beside !== void 0) {
-        row.push(
-          screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+  const wide = TOUCH_WIDE_BUTTON_PX * dpr;
+  const row = [];
+  if (screen.canRespawn) {
+    row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
+    if (screen.beside !== void 0) {
+      row.push(
+        screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
 ${String(screen.charges)} left`, gold: false, width: wide } : { button: "respawnBeside", label: `Respawn beside ${screen.beside}
 rescue a derelict first`, gold: false, width: wide, dim: true }
-        );
-      }
+      );
     }
-    if (screen.squadron) {
-      row.push({ button: "squadron", label: "Squadron", gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
-    }
-    const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
-    let x = (width - total) / 2;
-    return row.map((b) => {
-      const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
-      x += b.width + gap;
-      return rect;
-    });
   }
-  const w = TOUCH_BUTTON_WIDTH_PX * dpr;
-  const right = width - TOUCH_EDGE_PX * dpr - w - (screen.insetRight ?? 0);
-  const top = height * TOUCH_BUTTONS_Y;
-  return [{ button: "summon", label: "Summon", x: right, y: top, width: w, height: h, gold: false }];
+  if (screen.squadron) {
+    row.push({ button: "squadron", label: "Squadron", gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
+  }
+  const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
+  let x = (width - total) / 2;
+  return row.map((b) => {
+    const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
+    x += b.width + gap;
+    return rect;
+  });
 }
 function buttonAt(buttons, x, y) {
   return buttons.find((b) => x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height);
@@ -3675,35 +3658,24 @@ function squadronChoices(list, current = "") {
   const full = [];
   for (const info of list.squadrons) {
     const players = info.members.map((m) => m.name);
-    const companions = info.members.reduce((n, m) => n + m.companions, 0);
     const own = info.name === current;
     if (players.length >= SQUADRON_CAP && !own) {
       full.push(info.name);
       continue;
     }
-    const ships = Math.min(SQUADRON_CAP, players.length + companions);
-    const shown = ships - players.length;
-    const free = SQUADRON_CAP - ships;
+    const free = Math.max(0, SQUADRON_CAP - players.length);
     choices.push({
       name: info.name,
       players,
-      companions,
-      seats: "\u25A0".repeat(players.length) + "\u25A3".repeat(shown) + "\u25A1".repeat(free),
-      note: own ? "your squadron" : free === 0 ? "you take over one of the companions" : `${String(free)} seat${free === 1 ? "" : "s"} free`,
+      seats: "\u25A0".repeat(players.length) + "\u25A1".repeat(free),
+      note: own ? "your squadron" : `${String(free)} seat${free === 1 ? "" : "s"} free`,
       current: own
     });
   }
   return { choices, full };
 }
 function moveNotice(move) {
-  const parts = [move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`];
-  if (move.tookOver) {
-    parts.push("in a companion's seat");
-  }
-  if (move.sentHome > 0) {
-    parts.push(`${move.sentHome === 1 ? "a companion" : `${String(move.sentHome)} companions`} went home, no room`);
-  }
-  return parts.join(", ");
+  return move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`;
 }
 function pickFirst(choices, last) {
   return choices.find((c) => c.name === last)?.name ?? choices[0]?.name;
@@ -3794,12 +3766,6 @@ var SquadronScreen = class {
     const who = doc.createElement("span");
     who.className = "who";
     who.textContent = c.players.join(", ");
-    if (c.companions > 0) {
-      const ai = doc.createElement("span");
-      ai.className = "ai";
-      ai.textContent = ` + ${String(c.companions)} companion${c.companions === 1 ? "" : "s"}`;
-      who.append(ai);
-    }
     const join = doc.createElement("button");
     join.type = "button";
     join.textContent = c.current ? "Stay" : "Join";
@@ -4532,7 +4498,6 @@ var fromPlayerStats = (p) => ({
   playerId: p.playerId,
   name: p.name,
   kills: p.kills,
-  companionKills: p.companionKills,
   shots: p.shots,
   hits: p.hits,
   deaths: p.deaths,
@@ -4651,7 +4616,6 @@ var SnapshotReader = class {
         playerId: info.playerId,
         name: info.name,
         color: info.color,
-        ownerId: info.ownerId,
         squadron: info.squadron,
         ship: fromSeat(seat, info.loadout)
       });
@@ -4736,7 +4700,7 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "state", value: toShipState(ship) } }));
     }
   }
-  /** Sends the ship's state at the server's tick rate; the hub flies the companions. */
+  /** Sends the ship's state at the server's tick rate. */
   sendState(ship, nowMs) {
     if (!this.welcomed || nowMs - this.lastStateAt < this.stateIntervalMs) {
       return;
@@ -4751,24 +4715,6 @@ var Connection = class {
   sendChooseSquadron(name) {
     if (this.welcomed) {
       this.send(create2(ClientMessageSchema, { kind: { case: "chooseSquadron", value: { name } } }));
-    }
-  }
-  /** Asks the server for a companion. */
-  sendSummon() {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "summon", value: {} } }));
-    }
-  }
-  /** Gives a companion's seat back. */
-  sendDismiss(companion) {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "dismiss", value: { companion } } }));
-    }
-  }
-  /** Says our ship, down, respawned at home, so the server docks our downed companions (#271). */
-  sendRespawnHome() {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "respawnHome", value: {} } }));
     }
   }
   /** Says our ship, down, respawned beside a squadmate, which uses a respawn charge (#433). */
@@ -4890,15 +4836,6 @@ var Connection = class {
         break;
       case "shotEnded":
         events.shotEnded(message.kind.value);
-        break;
-      case "companionGranted":
-        events.companionGranted(message.kind.value);
-        break;
-      case "companionRefused":
-        events.companionRefused(message.kind.value.reason);
-        break;
-      case "companionDismissed":
-        events.companionDismissed(message.kind.value.companion, message.kind.value.takenBy);
         break;
       case "squadrons":
         events.squadrons(message.kind.value);
@@ -5144,7 +5081,6 @@ var ShipView = class {
   revive = 0;
   layer;
   loadout;
-  tint;
   thrusting = false;
   /** The state last drawn, so a drop flashes; undefined until the first. */
   damage;
@@ -5189,13 +5125,6 @@ var ShipView = class {
   get labelPart() {
     return this.partLabel?.text;
   }
-  /** Tints every part, for a companion in its owner's color (0xRRGGBB). */
-  setTint(color) {
-    this.tint = color;
-    for (const part of [this.engine, this.flame, this.hull, this.weapon, this.shield]) {
-      part.setTint(color).setTintMode(Phaser7.TintModes.MULTIPLY);
-    }
-  }
   /** Fits the parts; unchanged parts keep their animation running. */
   setLoadout(loadout) {
     const old = this.loadout;
@@ -5214,12 +5143,12 @@ var ShipView = class {
       this.restoreTint(part);
     }
   }
-  /** A part's own tint: the owner's color for a companion, else its tier's (#77, decision 12). */
+  /** A part's own tint: its tier's (#77, decision 12). */
   restoreTint(part) {
     part.setTintMode(Phaser7.TintModes.MULTIPLY);
     const l = this.loadout;
     const tier = l === void 0 ? 0 : part === this.weapon ? l.weaponTier : part === this.engine ? l.engineTier : part === this.shield ? l.shieldTier : 0;
-    const color = this.tint ?? tierColor(tier);
+    const color = tierColor(tier);
     if (color === void 0) {
       part.clearTint();
     } else {
@@ -5616,8 +5545,8 @@ function heldLabel(holders2) {
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
-function rescueNotice(name, hangar, docked, charges) {
-  const rescued = docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
+function rescueNotice(name, charges) {
+  const rescued = `${name} rescued a ship`;
   return charges === void 0 ? rescued : `${rescued} \xB7 respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }
 
@@ -5703,7 +5632,7 @@ function eventStartBanner(event) {
 }
 function eventEndBanner(event, won) {
   if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} held!`, "A ship joins the hangar."] : [`Sector ${event.sector} has fallen`];
+    return won ? [`Sector ${event.sector} held!`] : [`Sector ${event.sector} has fallen`];
   }
   return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];
 }
@@ -5764,7 +5693,7 @@ var NetPlay = class {
   departingRaiders = /* @__PURE__ */ new Set();
   /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
   derelictsSeen = false;
-  /** Derelicts this player, or their companions, rescued (#52). */
+  /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
@@ -5810,14 +5739,10 @@ var NetPlay = class {
   /** Rams the local ship made or took. */
   rams = 0;
   bumpKeys = /* @__PURE__ */ new Map();
-  /** Enemies this player's companions shot down. */
-  companionKills = 0;
-  /** How many companions the server allows each player. */
-  companionLimit = 0;
   /** The squadrons as the server last listed them, and the player's own, "" before choosing. */
   squadrons;
   squadron = "";
-  /** A move to another squadron asked for and not yet answered, with the companions it sent home so far (#45). */
+  /** A move to another squadron asked for and not yet answered (#45). */
   moving;
   notice;
   /** The parts this player owns, at their tiers (#77); the server's word. */
@@ -5848,14 +5773,11 @@ var NetPlay = class {
         },
         shot: (remote) => {
           const shot = remote.shot;
-          const owner = remote.playerId.split("/")[0] ?? "";
-          if (shot === void 0 || !this.remotes.has(remote.playerId) && !this.remotes.has(owner)) {
+          const shooter = this.remotes.get(remote.playerId);
+          if (shot === void 0 || shooter === void 0) {
             return;
           }
-          const shooter = this.remotes.get(remote.playerId);
-          if (shooter !== void 0) {
-            shooter.shotsSeen++;
-          }
+          shooter.shotsSeen++;
           this.shots.add(remote.tick, {
             from: remote.playerId,
             id: shot.id,
@@ -5906,11 +5828,6 @@ var NetPlay = class {
         },
         shotEnded: (ended) => {
           this.shotEnds.add(ended.tick, { owner: ended.playerId, shotId: ended.shotId, shard: ended.shard });
-        },
-        companionGranted: () => {
-        },
-        companionRefused: (reason) => {
-          this.say(reason);
         },
         squadrons: (list) => {
           this.squadrons = list;
@@ -5976,7 +5893,7 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : void 0));
+          this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
@@ -5984,12 +5901,6 @@ var NetPlay = class {
         },
         pickupTaken: (taken) => {
           this.pickupTaken(taken);
-        },
-        companionDismissed: (number, takenBy) => {
-          if (this.moving !== void 0 && takenBy === "") {
-            this.moving.sentHome++;
-          }
-          this.say(takenBy === "" ? `companion ${String(number)} went home` : `${takenBy} took over companion ${String(number)}`);
         }
       }
     });
@@ -6017,7 +5928,7 @@ var NetPlay = class {
     this.departingRaiders.clear();
     this.raidersLeaving.clear();
   }
-  /** Other players and their companions, for the HUD and the E2E tests. */
+  /** Other players, for the HUD and the E2E tests. */
   get others() {
     return [...this.remotes.entries()].map(([id, r]) => ({
       id,
@@ -6025,7 +5936,6 @@ var NetPlay = class {
       color: r.color,
       x: r.view.root.x,
       y: r.view.root.y,
-      ownerId: r.ownerId,
       shotsSeen: r.shotsSeen
     }));
   }
@@ -6040,14 +5950,6 @@ var NetPlay = class {
   /** The latest notice for the HUD, while it lasts. */
   get noticeText() {
     return this.notice !== void 0 && now() < this.notice.untilMs ? this.notice.text : void 0;
-  }
-  /** Companion ships waiting in the shared hangar, once the server has listed them. */
-  get hangar() {
-    return this.squadrons?.hangar;
-  }
-  /** How many companions the player has out, as the server last listed them. */
-  get companionCount() {
-    return this.squadronInfo?.members.find((m) => m.playerId === this.playerId)?.companions ?? 0;
   }
   /** The player's squadron as the server last listed it. */
   get squadronInfo() {
@@ -6116,7 +6018,7 @@ var NetPlay = class {
       ),
       attack: this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : void 0,
       you,
-      squadmates: [...this.remotes.values()].filter((r) => r.ownerId === "" && this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
+      squadmates: [...this.remotes.values()].filter((r) => this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
     };
   }
   /** Sends the squadron to another sector, picked on the full map (#100). */
@@ -6172,25 +6074,6 @@ var NetPlay = class {
   sendStateNow() {
     this.connection.sendStateNow(this.options.sim.ship);
   }
-  /** Asks the server for a companion, or says why there can't be one. */
-  summon() {
-    const { ship } = this.options.sim;
-    if (this.status !== "online") {
-      this.say("companions need the server");
-    } else if (this.companionCount >= this.companionLimit) {
-      this.say("all your companions are already out");
-    } else if (Math.hypot(ship.x, ship.y) > SAFE_ZONE_RADIUS) {
-      this.say("summon companions at the home planet");
-    } else if (this.hangar === 0) {
-      this.say("the hangar is empty");
-    } else {
-      this.connection.sendSummon();
-    }
-  }
-  /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
-  respawnedHome() {
-    this.connection.sendRespawnHome();
-  }
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside() {
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
@@ -6226,7 +6109,7 @@ var NetPlay = class {
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
-          this.say("Derelict released: hover beside it to rescue it into the hangar");
+          this.say("Derelict released: hover beside it to rescue it");
         }
       }
       drawn.state = state;
@@ -6329,13 +6212,7 @@ var NetPlay = class {
         remote.animator = new WeaponAnimator(weaponTiming(remote.weapon));
       }
       remote.view.setLoadout(ship.loadout);
-      if (remote.ownerId === "") {
-        remote.view.setLabelPart(
-          partLabel(ship.loadout.weapon, ship.loadout.weaponTier),
-          tierCss(ship.loadout.weaponTier),
-          this.options.labelResolution()
-        );
-      }
+      remote.view.setLabelPart(partLabel(ship.loadout.weapon, ship.loadout.weaponTier), tierCss(ship.loadout.weaponTier), this.options.labelResolution());
       remote.view.setDamage(ship.damage);
       remote.view.setShield(ship.shield);
       remote.view.setDown(ship.damage >= MAX_DAMAGE, ship.revive, this.options.labelResolution());
@@ -6412,25 +6289,22 @@ var NetPlay = class {
       list,
       this.squadron,
       (name) => {
-        this.moving = { started: name === "", sentHome: 0 };
+        this.moving = { started: name === "" };
         this.connection.sendChooseSquadron(name);
       },
       this.squadron
     );
     return true;
   }
-  /** In a squadron now; a takeover puts the ship where the companion was, and a move says so. */
+  /** In a squadron now; a move says so. */
   squadronJoined(joined) {
     this.options.squadronScreen.hide();
     if (this.moving !== void 0 && joined.name !== this.squadron) {
-      this.say(moveNotice({ ...this.moving, name: joined.name, tookOver: joined.tookOver }));
+      this.say(moveNotice({ ...this.moving, name: joined.name }));
     }
     this.moving = void 0;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
-    if (joined.tookOver) {
-      this.options.sim.placeShip(joined.x, joined.y);
-    }
   }
   /** Shows a notice in the HUD for a few seconds. */
   say(text) {
@@ -6479,15 +6353,11 @@ var NetPlay = class {
       this.options.audio.teleported();
     }
   }
-  /** The player's companions as drawn: the hub flies them, so they come in snapshots. */
-  ownCompanions() {
-    return [...this.remotes.values()].filter((r) => r.ownerId !== "" && r.ownerId === this.playerId);
-  }
   /** The enemies as drawn, as targets for hits and seeking shots. */
   enemyTargets() {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
-  /** How far the nearest squadmate, a player or companion of the same squadron, is; Infinity for none. */
+  /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance() {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
   }
@@ -6506,15 +6376,14 @@ var NetPlay = class {
   nearestUp(which) {
     const { ship } = this.options.sim;
     let best;
-    for (const [id, r] of this.remotes) {
+    for (const r of this.remotes.values()) {
       const s = r.drawn;
       if (s === void 0 || s.damage >= MAX_DAMAGE || !which(r)) {
         continue;
       }
       const distance = Math.hypot(s.x - ship.x, s.y - ship.y);
       if (best === void 0 || distance < best.distance) {
-        const name = r.ownerId === "" ? r.name : `${r.name} ${id.slice(r.ownerId.length + 1)}`;
-        best = { x: s.x, y: s.y, name, distance };
+        best = { x: s.x, y: s.y, name: r.name, distance };
       }
     }
     return best;
@@ -6611,12 +6480,6 @@ var NetPlay = class {
     }
     return key;
   }
-  /** Whether a point is within range of the player or one of their companions. */
-  nearWing(x, y, range) {
-    const { ship } = this.options.sim;
-    const ships = [{ x: ship.x, y: ship.y }, ...this.ownCompanions().map((c) => ({ x: c.view.root.x, y: c.view.root.y }))];
-    return ships.some((s) => Math.hypot(s.x - x, s.y - y) <= range);
-  }
   /**
    * Spawns a volley's bullets from where the enemy is at its tick, unless it
    * was shot down first or is too far away to matter.
@@ -6627,16 +6490,14 @@ var NetPlay = class {
       return;
     }
     const origin = enemy.buffer.sample(volley.tick) ?? volley;
-    if (!this.nearWing(origin.x, origin.y, ENEMY_VOLLEY_RANGE)) {
+    const ship = this.options.sim.ship;
+    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) > ENEMY_VOLLEY_RANGE) {
       return;
     }
     for (const bullet of this.options.sim.enemyPattern(volley.kind, volley.faction, origin.x, origin.y, volley.angle, volley.seed)) {
       this.options.sim.projectiles.spawn(bullet, { ageSeconds, faction: "enemy", owner: String(volley.enemyId) });
     }
-    const ship = this.options.sim.ship;
-    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) <= ENEMY_VOLLEY_RANGE) {
-      this.options.audio.enemyShot();
-    }
+    this.options.audio.enemyShot();
   }
   enemyFired(fired) {
     if (fired.warnTicks > 0) {
@@ -6671,8 +6532,6 @@ var NetPlay = class {
     if (destroyed.byPlayerId === this.playerId) {
       this.enemiesDestroyed++;
       this.lastEnemyDestroyed = destroyed.enemyId;
-    } else if (this.playerId !== void 0 && destroyed.byPlayerId.startsWith(`${this.playerId}/`)) {
-      this.companionKills++;
     }
   }
   welcome(welcome) {
@@ -6710,7 +6569,6 @@ var NetPlay = class {
         this.options.pickups.add(pickup, this.unlocks);
       }
     }
-    this.companionLimit = welcome.companionLimit;
     this.development = welcome.development;
     this.squadrons = welcome.squadrons;
     this.squadron = welcome.squadron;
@@ -6811,8 +6669,8 @@ var NetPlay = class {
     this.timeline.snapshot(snapshot.tick, now());
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.ownerId, player.squadron);
-      if (player.ownerId === "" && remote.squadron !== player.squadron) {
+      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
         remote.view.setLabel(
           this.options.scene,
@@ -6848,15 +6706,11 @@ var NetPlay = class {
       enemy.buffer.push(snapshot.tick, { x: state.x, y: state.y, angle: state.angle, vx: state.vx, vy: state.vy });
     }
   }
-  /** A remote ship: another player, or (with an owner) one of their companions. */
-  add(id, name, color, ownerId, squadron) {
+  /** Another player's ship. */
+  add(id, name, color, squadron) {
     const { scene, ships } = this.options;
     const view = new ShipView(scene, ships, 0, 0);
-    const label = ownerId === "" ? playerLabel(name, squadron) : `${name} ${id.slice(ownerId.length + 1)}`;
-    if (ownerId !== "") {
-      view.setTint(color);
-    }
-    view.setLabel(scene, ships, label, color, this.options.labelResolution());
+    view.setLabel(scene, ships, playerLabel(name, squadron), color, this.options.labelResolution());
     const remote = {
       view,
       buffer: new StateBuffer(this.tickRate),
@@ -6864,7 +6718,6 @@ var NetPlay = class {
       weapon: "autoCannon",
       name,
       color,
-      ownerId,
       squadron,
       drawn: void 0,
       shotsSeen: 0
@@ -7335,7 +7188,7 @@ var SandboxScene = class extends Phaser14.Scene {
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
-  insets = { insetLeft: 0, insetRight: 0 };
+  insets = { insetLeft: 0 };
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -7523,8 +7376,6 @@ var SandboxScene = class extends Phaser14.Scene {
       revives: 0,
       downPanel: void 0,
       respawnCharges: 0,
-      companions: [],
-      companionKills: 0,
       notice: void 0,
       notices: { said: 0, recent: [] },
       hud: { panel: [], toasts: [] },
@@ -7556,8 +7407,7 @@ var SandboxScene = class extends Phaser14.Scene {
       derelicts: [],
       rescues: 0,
       teleports: 0,
-      departing: 0,
-      hangar: void 0
+      departing: 0
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
     this.ready();
@@ -8367,10 +8217,6 @@ var SandboxScene = class extends Phaser14.Scene {
       case "KeyJ":
         this.respawn(true);
         break;
-      case "KeyG":
-        this.net?.summon();
-        this.updateHud();
-        break;
       default:
     }
   }
@@ -8482,15 +8328,15 @@ var SandboxScene = class extends Phaser14.Scene {
       victory?.removeEventListener("click", closeVictory);
     });
   }
-  /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
+  /** The notch's safe area on the left, in canvas pixels, from the page's safe-area probe. */
   safeInsets() {
     const probe = document.querySelector("#safe-area");
     if (probe === null) {
-      return { insetLeft: 0, insetRight: 0 };
+      return { insetLeft: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
-    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0, insetRight: parseFloat(style.paddingRight) * toCanvas || 0 };
+    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0 };
   }
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
   touchStart(id, p) {
@@ -8527,9 +8373,6 @@ var SandboxScene = class extends Phaser14.Scene {
   /** A touch lifts: a button does its job on release, like its key. */
   touchEnd(id) {
     switch (this.touch.end(id)) {
-      case "summon":
-        this.net?.summon();
-        break;
       case "settings":
         this.openSettings();
         break;
@@ -8691,7 +8534,6 @@ var SandboxScene = class extends Phaser14.Scene {
     if (!beside) {
       if (this.sim.respawn(0, HOME_SPAWN_Y)) {
         this.respawned = true;
-        this.net?.respawnedHome();
       }
       return;
     }
@@ -8926,12 +8768,8 @@ var SandboxScene = class extends Phaser14.Scene {
       rows: panelRows({
         squadron: info === void 0 ? void 0 : {
           name: info.name,
-          others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name),
-          companions: info.members.reduce((n, m) => n + m.companions, 0)
+          others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name)
         },
-        hangar: Math.hypot(ship.x, ship.y) <= SAFE_ZONE_RADIUS ? net?.hangar : void 0,
-        // How many of your companions are out, which the loadout screen showed until #191.
-        companions: online ? { out: net.companionCount, limit: net.companionLimit } : void 0,
         sector: here === void 0 ? void 0 : { name: here, state: sectorState(here, online ? net.clearedSectors : void 0, net?.frontier) },
         mission: net?.mission,
         event: net?.eventLine(performance.now()) ?? ""
@@ -9003,12 +8841,9 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.revives = this.revives;
     this.debug.downPanel = this.downPanel.visible ? [this.downPanel.text, ...this.downPanelHint.visible ? [this.downPanelHint.text] : []].join("\n") : void 0;
     this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
-    this.debug.companions = (this.net?.others ?? []).filter((o) => o.ownerId !== "" && o.ownerId === this.net?.playerId).map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
-    this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
     this.debug.notices = this.net?.notices ?? this.debug.notices;
     this.debug.squadron = this.net?.squadron ?? "";
-    this.debug.hangar = this.net?.hangar;
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;

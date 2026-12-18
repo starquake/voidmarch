@@ -24,7 +24,7 @@ test('a starting event says what to do and to follow the red arrow', () => {
 });
 
 test('an ending event says how it went', () => {
-  assert.deepEqual(eventEndBanner(attack, true), ['Sector D3 held!', 'A ship joins the hangar.']);
+  assert.deepEqual(eventEndBanner(attack, true), ['Sector D3 held!']);
   assert.deepEqual(eventEndBanner(attack, false), ['Sector D3 has fallen']);
   assert.deepEqual(eventEndBanner(distress, true), ['Derelict rescued in sector C4']);
   assert.deepEqual(eventEndBanner(distress, false), ['The derelict in sector C4 was lost']);

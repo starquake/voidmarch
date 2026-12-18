@@ -81,7 +81,6 @@ export const fromPlayerStats = (p: PlayerStats): PlayerStatsRow => ({
   playerId: p.playerId,
   name: p.name,
   kills: p.kills,
-  companionKills: p.companionKills,
   shots: p.shots,
   hits: p.hits,
   deaths: p.deaths,

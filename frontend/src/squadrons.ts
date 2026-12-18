@@ -1,16 +1,15 @@
 import type { Squadrons } from './gen/voidmarch/v1/messages_pb.js';
 
-/** The most ships in a squadron, companions included (the server's cap). */
+/** The most players in a squadron (the server's cap). */
 export const SQUADRON_CAP = 4;
 
 /** A squadron the player can join, as the join screen lists it. */
 export interface SquadronChoice {
   name: string;
   players: string[];
-  companions: number;
-  /** One mark per seat: ■ a player, ▣ a companion, □ free. */
+  /** One mark per seat: ■ a player, □ free. */
   seats: string;
-  /** What joining means: a free seat, or taking over a companion. */
+  /** How many seats are free, or that it's the player's own. */
   note: string;
   /** Whether it's the player's own squadron, which they stay in (#45). */
   current: boolean;
@@ -26,21 +25,17 @@ export function squadronChoices(list: Pick<Squadrons, 'squadrons'>, current = ''
   const full: string[] = [];
   for (const info of list.squadrons) {
     const players = info.members.map((m) => m.name);
-    const companions = info.members.reduce((n, m) => n + m.companions, 0);
     const own = info.name === current;
     if (players.length >= SQUADRON_CAP && !own) {
       full.push(info.name);
       continue;
     }
-    const ships = Math.min(SQUADRON_CAP, players.length + companions);
-    const shown = ships - players.length;
-    const free = SQUADRON_CAP - ships;
+    const free = Math.max(0, SQUADRON_CAP - players.length);
     choices.push({
       name: info.name,
       players,
-      companions,
-      seats: '■'.repeat(players.length) + '▣'.repeat(shown) + '□'.repeat(free),
-      note: own ? 'your squadron' : free === 0 ? 'you take over one of the companions' : `${String(free)} seat${free === 1 ? '' : 's'} free`,
+      seats: '■'.repeat(players.length) + '□'.repeat(free),
+      note: own ? 'your squadron' : `${String(free)} seat${free === 1 ? '' : 's'} free`,
       current: own,
     });
   }
@@ -53,23 +48,11 @@ export interface Move {
   name: string;
   /** Whether the player started it rather than joined it. */
   started: boolean;
-  /** Whether the player took over one of its companions' seats. */
-  tookOver: boolean;
-  /** How many of the player's companions went home for lack of room. */
-  sentHome: number;
 }
 
 /** The HUD notice for a move to another squadron. */
 export function moveNotice(move: Move): string {
-  const parts = [move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`];
-  if (move.tookOver) {
-    parts.push("in a companion's seat");
-  }
-  if (move.sentHome > 0) {
-    parts.push(`${move.sentHome === 1 ? 'a companion' : `${String(move.sentHome)} companions`} went home, no room`);
-  }
-
-  return parts.join(', ');
+  return move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`;
 }
 
 /** The squadron to pick first: the one the player flew in last, else the fullest. */
@@ -178,12 +161,6 @@ export class SquadronScreen {
     const who = doc.createElement('span');
     who.className = 'who';
     who.textContent = c.players.join(', ');
-    if (c.companions > 0) {
-      const ai = doc.createElement('span');
-      ai.className = 'ai';
-      ai.textContent = ` + ${String(c.companions)} companion${c.companions === 1 ? '' : 's'}`;
-      who.append(ai);
-    }
     const join = doc.createElement('button');
     join.type = 'button';
     join.textContent = c.current ? 'Stay' : 'Join';

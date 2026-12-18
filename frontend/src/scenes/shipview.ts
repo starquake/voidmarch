@@ -51,7 +51,6 @@ export class ShipView {
   private revive = 0;
   private readonly layer: ShipParent;
   private loadout: Loadout | undefined;
-  private tint: number | undefined;
   private thrusting = false;
   /** The state last drawn, so a drop flashes; undefined until the first. */
   private damage: number | undefined;
@@ -107,14 +106,6 @@ export class ShipView {
     return this.partLabel?.text;
   }
 
-  /** Tints every part, for a companion in its owner's color (0xRRGGBB). */
-  setTint(color: number): void {
-    this.tint = color;
-    for (const part of [this.engine, this.flame, this.hull, this.weapon, this.shield]) {
-      part.setTint(color).setTintMode(Phaser.TintModes.MULTIPLY);
-    }
-  }
-
   /** Fits the parts; unchanged parts keep their animation running. */
   setLoadout(loadout: Loadout): void {
     const old = this.loadout;
@@ -134,13 +125,13 @@ export class ShipView {
     }
   }
 
-  /** A part's own tint: the owner's color for a companion, else its tier's (#77, decision 12). */
+  /** A part's own tint: its tier's (#77, decision 12). */
   private restoreTint(part: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
     part.setTintMode(Phaser.TintModes.MULTIPLY);
     const l = this.loadout;
     const tier =
       l === undefined ? 0 : part === this.weapon ? l.weaponTier : part === this.engine ? l.engineTier : part === this.shield ? l.shieldTier : 0;
-    const color = this.tint ?? tierColor(tier);
+    const color = tierColor(tier);
     if (color === undefined) {
       part.clearTint();
     } else {

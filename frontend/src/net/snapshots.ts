@@ -8,13 +8,11 @@ import type {
 } from '../gen/voidmarch/v1/messages_pb.js';
 import { fromAngle, fromPixels, fromSeat, type RemoteShip } from './mapping.ts';
 
-/** Another player's ship, or a companion, in a snapshot, with what is sent about it once. */
+/** Another player's ship in a snapshot, with what is sent about it once. */
 export interface SnapshotShip {
   playerId: string;
   name: string;
   color: number;
-  /** Set for a companion: its owner's id. */
-  ownerId: string;
   squadron: string;
   ship: RemoteShip;
 }
@@ -77,7 +75,6 @@ export class SnapshotReader {
         playerId: info.playerId,
         name: info.name,
         color: info.color,
-        ownerId: info.ownerId,
         squadron: info.squadron,
         ship: fromSeat(seat, info.loadout),
       });

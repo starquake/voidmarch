@@ -2,7 +2,6 @@ import { create } from '@bufbuild/protobuf';
 
 import {
   ClientMessageSchema,
-  type CompanionGranted,
   type EnemyDestroyed,
   type EnemyFired,
   type RemoteShot,
@@ -67,12 +66,6 @@ export interface ConnectionEvents {
   enemyDestroyed(destroyed: EnemyDestroyed): void;
   /** Another player's shot hit something; remove it. */
   shotEnded(ended: ShotEnded): void;
-  /** A summon was granted: a companion's number and where to put it. */
-  companionGranted(granted: CompanionGranted): void;
-  /** A summon was refused, with the reason to show. */
-  companionRefused(reason: string): void;
-  /** The server took a companion's seat back. */
-  companionDismissed(companion: number, takenBy: string): void;
   /** The squadrons changed. */
   squadrons(list: Squadrons): void;
   /** The player is in a squadron now. */
@@ -83,7 +76,7 @@ export interface ConnectionEvents {
   pickupDropped(dropped: PickupDropped): void;
   /** A pickup was collected, and who gained what. */
   pickupTaken(taken: PickupTaken): void;
-  /** A derelict was rescued into the hangar (#52). */
+  /** A derelict was rescued (#52). */
   derelictRescued(rescued: DerelictRescued): void;
   /** A sector's garrison is destroyed (#99). */
   sectorCleared(cleared: SectorCleared): void;
@@ -176,7 +169,7 @@ export class Connection {
     }
   }
 
-  /** Sends the ship's state at the server's tick rate; the hub flies the companions. */
+  /** Sends the ship's state at the server's tick rate. */
   sendState(ship: Ship, nowMs: number): void {
     if (!this.welcomed || nowMs - this.lastStateAt < this.stateIntervalMs) {
       return;
@@ -193,27 +186,6 @@ export class Connection {
   sendChooseSquadron(name: string): void {
     if (this.welcomed) {
       this.send(create(ClientMessageSchema, { kind: { case: 'chooseSquadron', value: { name } } }));
-    }
-  }
-
-  /** Asks the server for a companion. */
-  sendSummon(): void {
-    if (this.welcomed) {
-      this.send(create(ClientMessageSchema, { kind: { case: 'summon', value: {} } }));
-    }
-  }
-
-  /** Gives a companion's seat back. */
-  sendDismiss(companion: number): void {
-    if (this.welcomed) {
-      this.send(create(ClientMessageSchema, { kind: { case: 'dismiss', value: { companion } } }));
-    }
-  }
-
-  /** Says our ship, down, respawned at home, so the server docks our downed companions (#271). */
-  sendRespawnHome(): void {
-    if (this.welcomed) {
-      this.send(create(ClientMessageSchema, { kind: { case: 'respawnHome', value: {} } }));
     }
   }
 
@@ -347,15 +319,6 @@ export class Connection {
         break;
       case 'shotEnded':
         events.shotEnded(message.kind.value);
-        break;
-      case 'companionGranted':
-        events.companionGranted(message.kind.value);
-        break;
-      case 'companionRefused':
-        events.companionRefused(message.kind.value.reason);
-        break;
-      case 'companionDismissed':
-        events.companionDismissed(message.kind.value.companion, message.kind.value.takenBy);
         break;
       case 'squadrons':
         events.squadrons(message.kind.value);

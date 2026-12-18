@@ -5,7 +5,6 @@ export interface PlayerStatsRow {
   playerId: string;
   name: string;
   kills: number;
-  companionKills: number;
   shots: number;
   hits: number;
   deaths: number;

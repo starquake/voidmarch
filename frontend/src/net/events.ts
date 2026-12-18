@@ -46,7 +46,7 @@ export function eventStartBanner(event: WorldEvent): string[] {
 /** The banner when a world event ends, won or lost. */
 export function eventEndBanner(event: WorldEvent, won: boolean): string[] {
   if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} held!`, 'A ship joins the hangar.'] : [`Sector ${event.sector} has fallen`];
+    return won ? [`Sector ${event.sector} held!`] : [`Sector ${event.sector} has fallen`];
   }
 
   return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];

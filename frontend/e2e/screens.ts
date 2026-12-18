@@ -146,6 +146,9 @@ export async function clickThroughAnnouncement(page: Page): Promise<{ under: str
         break;
       }
     }
+    // Whole pixels: the mouse lands on one, so a point between two spans is tested where the click goes.
+    x = Math.round(x);
+    y = Math.round(y);
     banner.style.setProperty('visibility', 'hidden');
     const under = doc.elementFromPoint(x, y);
     banner.style.removeProperty('visibility');

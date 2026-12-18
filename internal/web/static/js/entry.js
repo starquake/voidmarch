@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 333268,
+  "/static/js/main.js": 325466,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -387,7 +387,7 @@ var PREMISE = [
   plain(" and "),
   gold("Nautolan"),
   plain(
-    " fleets hold the sectors around your home planet. Clear them ring by ring with your friends and your companions. Rescue derelict ships for the hangar, and bring down each ring's Dreadnought to open the next. Win the season together."
+    " fleets hold the sectors around your home planet. Clear them ring by ring with your friends. Rescue derelict ships, and bring down each ring's Dreadnought to open the next. Win the season together."
   )
 ];
 var KEYBOARD = {
@@ -395,7 +395,6 @@ var KEYBOARD = {
   style: "keys",
   rows: [
     { keys: ["W", "A", "S", "D"], text: "move" },
-    { keys: ["G"], text: "draw a companion, at home" },
     { keys: ["1", "2", "3"], text: "tap to switch weapon, engine, shield; the list shows for 2 s" },
     { keys: ["M"], text: "map" },
     { keys: ["Tab"], text: "hold for the standings" },
@@ -432,7 +431,6 @@ var BUTTONS = {
   title: "Buttons",
   style: "buttons",
   rows: [
-    { keys: ["Summon"], text: "draw a companion, at home" },
     { keys: ["Respawn"], text: "when down: at home, or beside a squadmate" },
     { keys: ["Squadron"], text: "when down: switch squadrons" },
     { keys: ["Settings"], text: "sound, controls, effects" },
@@ -457,7 +455,7 @@ var SECTORS = [
 ];
 function extras(touch) {
   return [
-    [blue("Companions"), plain(" are AI wingmates from the shared hangar, up to three. They fly beside you, fight what comes near, and revive downed squadmates.")],
+    [blue("Derelicts"), plain(" are lost ships: they wait beside Frigates, call for help, or drift in when a Dreadnought falls. Hover beside one until its bar fills to rescue it.")],
     [
       blue("Parts"),
       plain(
@@ -470,7 +468,7 @@ function extras(touch) {
         ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one.`
       )
     ],
-    [blue("Squadrons"), plain(" are up to 4 ships, companions included.")],
+    [blue("Squadrons"), plain(" are up to 4 players.")],
     [blue("The season"), plain(" is won when the Nautolan Dreadnought in ring 3 falls; the victory screen then shows everyone's stats.")]
   ];
 }

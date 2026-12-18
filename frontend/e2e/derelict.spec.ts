@@ -44,7 +44,7 @@ async function rescue(page: Page): Promise<boolean> {
   return (await state(page)).rescues > 0;
 }
 
-test('hovering beside a derelict fills its rescue bar, docks it in the hangar and earns a respawn charge', async ({ page }) => {
+test('hovering beside a derelict fills its rescue bar, rescues it and earns a respawn charge', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');

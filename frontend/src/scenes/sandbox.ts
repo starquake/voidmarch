@@ -45,7 +45,6 @@ import {
   HOME_SPAWN_Y,
   RESPAWN_DELAY,
   ROTATION_SNAP_STEPS,
-  SAFE_ZONE_RADIUS,
   EVENT_COLOR,
   DIM_CSS,
   EVENT_CSS,
@@ -223,7 +222,7 @@ export class SandboxScene extends Phaser.Scene {
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   private switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
-  private insets = { insetLeft: 0, insetRight: 0 };
+  private insets = { insetLeft: 0 };
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -416,8 +415,6 @@ export class SandboxScene extends Phaser.Scene {
       revives: 0,
       downPanel: undefined,
       respawnCharges: 0,
-      companions: [],
-      companionKills: 0,
       notice: undefined,
       notices: { said: 0, recent: [] },
       hud: { panel: [], toasts: [] },
@@ -450,7 +447,6 @@ export class SandboxScene extends Phaser.Scene {
       rescues: 0,
       teleports: 0,
       departing: 0,
-      hangar: undefined,
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
     this.ready();
@@ -1364,10 +1360,6 @@ export class SandboxScene extends Phaser.Scene {
       case 'KeyJ':
         this.respawn(true);
         break;
-      case 'KeyG':
-        this.net?.summon();
-        this.updateHud();
-        break;
       default:
     }
   }
@@ -1493,16 +1485,16 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
-  private safeInsets(): { insetLeft: number; insetRight: number } {
+  /** The notch's safe area on the left, in canvas pixels, from the page's safe-area probe. */
+  private safeInsets(): { insetLeft: number } {
     const probe = document.querySelector('#safe-area');
     if (probe === null) {
-      return { insetLeft: 0, insetRight: 0 };
+      return { insetLeft: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
 
-    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0, insetRight: parseFloat(style.paddingRight) * toCanvas || 0 };
+    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0 };
   }
 
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
@@ -1547,9 +1539,6 @@ export class SandboxScene extends Phaser.Scene {
   /** A touch lifts: a button does its job on release, like its key. */
   private touchEnd(id: number): void {
     switch (this.touch.end(id)) {
-      case 'summon':
-        this.net?.summon();
-        break;
       case 'settings':
         this.openSettings();
         break;
@@ -1731,7 +1720,6 @@ export class SandboxScene extends Phaser.Scene {
     if (!beside) {
       if (this.sim.respawn(0, HOME_SPAWN_Y)) {
         this.respawned = true;
-        this.net?.respawnedHome();
       }
 
       return;
@@ -1992,11 +1980,7 @@ export class SandboxScene extends Phaser.Scene {
             : {
                 name: info.name,
                 others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name),
-                companions: info.members.reduce((n, m) => n + m.companions, 0),
               },
-        hangar: Math.hypot(ship.x, ship.y) <= SAFE_ZONE_RADIUS ? net?.hangar : undefined,
-        // How many of your companions are out, which the loadout screen showed until #191.
-        companions: online ? { out: net.companionCount, limit: net.companionLimit } : undefined,
         sector: here === undefined ? undefined : { name: here, state: sectorState(here, online ? net.clearedSectors : undefined, net?.frontier) },
         mission: net?.mission,
         event: net?.eventLine(performance.now()) ?? '',
@@ -2071,14 +2055,9 @@ export class SandboxScene extends Phaser.Scene {
       ? [this.downPanel.text, ...(this.downPanelHint.visible ? [this.downPanelHint.text] : [])].join('\n')
       : undefined;
     this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
-    this.debug.companions = (this.net?.others ?? [])
-      .filter((o) => o.ownerId !== '' && o.ownerId === this.net?.playerId)
-      .map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
-    this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
     this.debug.notices = this.net?.notices ?? this.debug.notices;
     this.debug.squadron = this.net?.squadron ?? '';
-    this.debug.hangar = this.net?.hangar;
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;

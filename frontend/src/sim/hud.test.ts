@@ -26,9 +26,7 @@ test('names join as a sentence', () => {
 });
 
 const FULL: PanelState = {
-  squadron: { name: 'Alpha', others: ['Mira', 'Jo'], companions: 0 },
-  hangar: 13,
-  companions: { out: 2, limit: 3 },
+  squadron: { name: 'Alpha', others: ['Mira', 'Jo'] },
   sector: { name: 'D4', state: 'home' },
   mission: 'C3',
   event: 'E4 under attack · 6:34',
@@ -39,8 +37,6 @@ test('the panel labels every row, as mocked', () => {
     panelRows(FULL).map((r) => `${r.label}: ${r.value}${r.alert ? ' (alert)' : ''}`),
     [
       'Squadron: Alpha, with Mira and Jo',
-      'Hangar: 13 ships to summon',
-      'Companions: 2 of 3 out',
       "You're in: D4, the home sector",
       'Mission: Clear sector C3',
       'Alert: E4 under attack · 6:34 (alert)',
@@ -50,23 +46,20 @@ test('the panel labels every row, as mocked', () => {
 
 test('the panel leaves out what is not there, and words the rest to fit', () => {
   const alone = panelRows({
-    squadron: { name: 'Beta', others: [], companions: 1 },
-    hangar: 1,
-    companions: { out: 0, limit: 0 },
+    squadron: { name: 'Beta', others: [] },
     sector: { name: 'E3', state: 'hostile' },
     mission: '',
     event: '',
   });
   assert.deepEqual(
     alone.map((r) => `${r.label}: ${r.value}`),
-    ['Squadron: Beta, with 1 companion', 'Hangar: 1 ship to summon', "You're in: E3, hostile"],
+    ['Squadron: Beta', "You're in: E3, hostile"],
   );
   assert.deepEqual(
-    panelRows({ squadron: undefined, hangar: 0, companions: undefined, sector: { name: 'D1', state: 'unknown' }, mission: undefined, event: '' }).map((r) => r.value),
-    ['empty', 'D1'],
+    panelRows({ squadron: undefined, sector: { name: 'D1', state: 'unknown' }, mission: undefined, event: '' }).map((r) => r.value),
+    ['D1'],
   );
-  assert.deepEqual(panelRows({ squadron: undefined, hangar: undefined, companions: undefined, sector: undefined, mission: undefined, event: '' }), []);
-  assert.equal(panelRows({ ...FULL, squadron: { name: 'A', others: [], companions: 2 } })[0]?.value, 'A, with 2 companions');
+  assert.deepEqual(panelRows({ squadron: undefined, sector: undefined, mission: undefined, event: '' }), []);
 });
 
 test('the connection toasts only while it is not online', () => {
