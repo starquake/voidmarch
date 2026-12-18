@@ -39,8 +39,11 @@ var errNoHello = errors.New("the first message must be hello")
 // connection talks in the format its client uses; wireLog logs every message.
 func HandleWS(logger *slog.Logger, hub *Hub, store *players.Store, wireLog bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The default options reject other origins.
-		conn, err := websocket.Accept(w, r, nil)
+		// The default origin check rejects other origins. Deflate keeps its
+		// window across messages, since one snapshot is much like the last.
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+			CompressionMode: websocket.CompressionContextTakeover,
+		})
 		if err != nil {
 			logger.InfoContext(r.Context(), "websocket upgrade refused", slog.Any("err", err))
 
