@@ -18,7 +18,7 @@ With Docker:
 docker run -p 8080:8080 -v voidmarch-data:/data ghcr.io/starquake/voidmarch:edge
 ```
 
-Then open http://localhost:8080. Players and the hangar are kept in a SQLite
+Then open http://localhost:8080. Players and the world are kept in a SQLite
 file, `/data/voidmarch.db` in the image, so the volume keeps them across
 restarts and upgrades.
 
@@ -32,8 +32,8 @@ make server
 
 A season ends when the Nautolan Dreadnought falls, after a weekend or a single
 day, as the host likes. To start the next one, stop the server and reset its
-database: the frontier, the bosses, the hangar, and everyone's parts, loadouts,
-stats and respawn charges. Players keep their names.
+database: the frontier, the bosses, and everyone's parts, loadouts, stats and
+respawn charges. Players keep their names.
 
 ```bash
 docker run --rm -v voidmarch-data:/data ghcr.io/starquake/voidmarch:edge -new-season
@@ -49,7 +49,6 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | W / A / S / D | Move up / left / down / right on the screen |
 | Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go, and every screen lets it go too. While the mouse is free, a Fullscreen switch shows in the top left; it is the only way to fullscreen. In fullscreen, Esc also leaves fullscreen: browsers tie both to Esc |
 | Left button (hold) | Fire |
-| G | Draw a companion from the hangar (at the home planet) |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
 | Click a part slot | Bottom left: a list of that slot's parts above it; click one to fit it, Esc or a click elsewhere closes it |
 | M | Full map: click an uncleared sector to send your squadron there; M or Esc closes it |
@@ -81,8 +80,7 @@ screen is open, with a crossfade between them.
 
 The HUD shows your ship bottom left: the three fitted parts as their icons,
 in their tier's color, and the hull and shield as pips. Top left, a panel
-names your squadron, the hangar at home, how many of your
-companions are out, the sector you're in, your mission and any alert. Notices, and the connection while it isn't
+names your squadron, the sector you're in, your mission and any alert. Notices, and the connection while it isn't
 online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen and F2 for the settings. On a
 development server or offline, **F3** shows frames per second, with the
 worst frame of the last second.
@@ -97,7 +95,6 @@ turns them on anywhere, and `?touch=0` off. Play in landscape.
 |---|---|
 | Left half | A stick where your thumb lands: move that way on the screen, as far as you push |
 | Right half | A stick where your thumb lands: aim that way and fire while pushed; let go to stop (the big space gun fires on release) |
-| Summon | Draw a companion from the hangar |
 | Part slots | Bottom left: tap one for its list of parts, and tap a part to fit it |
 | Minimap | Full map: tap a sector to send your squadron there, tap beside it to close |
 | Respawn buttons | When down, respawn at home or beside a squadmate; beside a squadmate uses a respawn charge, and is gray with none left |
@@ -130,44 +127,25 @@ game keeps running on its own and reconnects when it can. The game plays in
 one tab at a time: opened in a second tab of the same browser, it moves
 there, and the first tab waits with a **Play here** button to take it back.
 
-## Companions
+## Derelicts
 
-Press **G** at the home planet to draw a companion from the hangar, up to
-three: AI wingmates that fly in formation with you, in your colour, shoot
-enemies within 300 px of you and dodge enemy fire as they fight. They take no
-orders. The hangar
-is shared by everyone on the server; the HUD shows its ships while you're at
-the home planet. A companion sent home, or one whose player leaves, docks back
-into it. A new server starts with `POOL_START` ships in it (3 unless set), and
-keeps the count across restarts. A derelict ship waits beside every Frigate,
-held while any enemy is within 600 px of it: destroy the Frigate and its
-escort, then hover beside it for 5 s, or let a companion do it, to rescue it
-into the hangar before it drifts off 2 minutes after it was freed. The fleet tops out at 16
-ships; past that a rescue still counts, but no ship joins. Every player whose
-ship is up within 100 px when the rescue is done also gets a respawn charge,
-up to 3, kept until used and until the next season. A companion
-also flies over to revive a downed squadmate, or to rescue a derelict, within
-400 px of it.
-
-Other players see your companions as ships of yours. Companions count toward
-the 16 seats, so a player joining a full world sends the newest companion
-home.
+A derelict ship waits beside every Frigate, held while any enemy is within
+600 px of it. Destroy the Frigate and its escort, then hover beside the
+derelict for 5 s to rescue it before it drifts off, 2 minutes after it was
+freed. A rescue counts in the season's stats. Every player whose ship is up
+within 100 px when the rescue is done also gets a respawn charge, up to 3,
+kept until used and until the next season.
 
 ## Squadrons
 
-Everyone flies in a squadron of up to 4 ships, companions included. Joining a
+Everyone flies in a squadron of up to 4 players. Joining a
 server with squadrons that have room, you pick one or start your own (Alpha,
-Beta, Gamma…); alone, you just start one. Joining a squadron that is at 4
-ships takes over one of its companions. Every companion in the squadron
-revives any squadmate who is down near it.
+Beta, Gamma…); alone, you just start one. A squadron of 4 is full.
 
 You move to another squadron while you're down: **C** (or the Squadron button
 on touch) opens the squadron screen again. It lists your own squadron too,
 whose Stay keeps you there, as Esc does, and it closes if you're revived. A
-move takes over a companion in a squadron at 4 ships, as joining does, and
-your companions come along as far as there's room; the rest go home, the
-downed ones first. A squadron that empties is gone, and a toast says where
-you moved.
+squadron that empties is gone, and a toast says where you moved.
 
 ## Enemies
 
@@ -188,7 +166,7 @@ and go for whoever is most damaged. A garrison is
 ship that comes in. Its ships roam the whole sector and come for anyone in
 it, and destroying all
 of it clears the sector for good. Its losses stay, so you can wear it down
-over several visits. Every cleared sector adds a ship to the hangar and gives
+over several visits. Every cleared sector gives
 everyone online a part. Your squadron has a mission, the nearest uncleared
 sector: the HUD names it, and a gold arrow at the screen's edge points the
 way. The minimap in the top right shows every sector's state, the Frigates,
@@ -210,9 +188,6 @@ and you're down: you drift until a friend hovers beside you to revive you,
 or after 3 s you respawn with **H** at home or **J** beside a squadmate.
 **J** uses a respawn charge, and the panel says how many are left; with none,
 it is gray and says that a rescue earns one.
-**H** also brings your downed companions home to the hangar, ready for **G**,
-except one that someone will come to revive: a player of your squadron up
-within 800 px, or a companion up within 400 px. A downed companion nobody revives goes home after 60 s.
 While down, **C** switches squadron, and you stay down.
 Enemies need the server, so
 offline the sandbox stays empty.
@@ -221,7 +196,7 @@ A Kla'ed Frigate with three Fighters patrols three of the six sectors around
 home (D3, E4 and C4), holding still once you're in range, and a boss sector
 is cleared only once its Frigate is down too. It fires slow
 rings of big bullets behind a shield bubble that recharges when left alone,
-and it's tougher for every player online, a companion counting half.
+and it's tougher for every player online.
 Its health bar shows at the top while you're close. If everyone near it goes
 down it heals, and once destroyed it always drops a part. It's back five
 minutes later, unless its sector has been cleared. Further out, four Nairan
@@ -289,7 +264,7 @@ The numbers say how big a change is, not what stays compatible: this is not
 Semantic Versioning. Everything merged since the last release decides which
 number goes up, and the biggest kind wins:
 
-- **BIG** (`v2.0.0`): a milestone-sized change, like mining and escorts or a
+- **BIG** (`v2.0.0`): a milestone-sized change, like escorts or a
   new ring, or anything that resets the world or forces a new season.
 - **SMALL** (`v1.1.0`): at least one new thing a player can see or use, such
   as a weapon, an enemy, a HUD change or a control. A big rebalance counts too.
@@ -321,8 +296,7 @@ Each environment is one step more stable than the one before:
 | `PORT`    | `8080`       | Port to listen on. |
 | `WEB_DIR` | (embedded)   | Serve the client from this directory instead of the embedded copy, never cached for good, so edits show on a reload. Development only. |
 | `WIRE_LOG` | `false`     | Log every WebSocket message, decoded. For debugging. |
-| `DB_PATH` | `voidmarch.db` (`/data/voidmarch.db` in the image) | The SQLite file that keeps players and the hangar. Its directory must exist. |
-| `POOL_START` | `3`       | Companion ships in the hangar on a fresh database; after that the saved count is used. |
+| `DB_PATH` | `voidmarch.db` (`/data/voidmarch.db` in the image) | The SQLite file that keeps players and the world. Its directory must exist. |
 | `REGISTER_LIMIT` | `20`  | New names one address may register a minute, enough for a full server of friends on one network; `0` lifts the limit. A name never used to play is deleted after a day. |
 | `MAP` | `frontier` | The game map: where the bosses sit. `e2e` puts the Frigate near home for the browser tests. |
 | `TRUSTED_PROXY_IPS` | (none) | Comma-separated CIDRs of reverse proxies in front of the server, such as `10.0.0.0/8`. The limit then counts the address in their `X-Forwarded-For`, not the proxy's. |
