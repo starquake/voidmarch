@@ -369,6 +369,18 @@ test("the Kla'ed heavies fire a pair of Big Bullets and a Torpedo that takes two
   assert.equal(s.ship.damage, 2);
 });
 
+test("a Battlecruiser's seed picks a broadside out of both sides or its turrets' bursts (#94)", async () => {
+  const s = await sim();
+  // Seeds 12 and 13: a broadside's first step, and a turret burst (sim.BattlecruiserSeed).
+  const broadside = s.enemyPattern('battlecruiser', 'klaed', 0, 0, 0, 12);
+  assert.equal(broadside.length, 8);
+  assert.ok(broadside.every((b) => b.kind === 'klaedBigBullet'));
+  assert.equal(broadside.filter((b) => b.y > 0).length, 4, 'four out of each side');
+  const turrets = s.enemyPattern('battlecruiser', 'klaed', 0, 0, 0, 13);
+  assert.equal(turrets.length, 6);
+  assert.ok(turrets.every((b) => b.kind === 'klaedBigBullet'));
+});
+
 test('a Frigate fires a whole ring of big bullets', async () => {
   const s = await sim();
   const ring = s.enemyPattern('frigate', 'klaed', 0, 0, 0, 7);

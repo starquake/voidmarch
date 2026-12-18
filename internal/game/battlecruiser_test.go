@@ -150,6 +150,43 @@ func TestBattlecruiser_TurnsItsBroadsideAndFiresItsVolleysInTurn(t *testing.T) {
 // quarter is a quarter turn.
 const quarter = math.Pi / 2
 
+func TestBattlecruiser_PatrolsItsSectorWhileNoShipIsInRange(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t, WithMap(cruiserMap))
+	a, _ := join(t, hub, "a")
+	e3, _ := sim.ParseSector("E3")
+	start := cruiserIn(must(latest(t, a, tick, 1, 0, 0)))
+	c := start
+	for range 30 {
+		c = cruiserIn(must(latest(t, a, tick, TickRate, 0, 0)))
+		if !e3.Inside(float64(c.GetX()), float64(c.GetY()), BattlecruiserMargin-1) {
+			t.Fatalf("Battlecruiser at (%v, %v), out of its patrol in E3", c.GetX(), c.GetY())
+		}
+	}
+	moved := math.Hypot(float64(c.GetX()-start.GetX()), float64(c.GetY()-start.GetY()))
+	if moved < 15 {
+		t.Errorf(
+			"the Battlecruiser moved %.0f px in 30 s with nobody near, want it patrolling",
+			moved,
+		)
+	}
+}
+
+func TestBattlecruiser_HoldsStillWhileAShipIsInRange(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t, WithMap(cruiserMap))
+	a, _ := join(t, hub, "a")
+	x, y := nearCruiser(t, must(latest(t, a, tick, 1, 0, 0)))
+	before := cruiserIn(must(latest(t, a, tick, 1, x, y)))
+	after := cruiserIn(must(latest(t, a, tick, 5*TickRate, x, y)))
+	if after.GetX() != before.GetX() || after.GetY() != before.GetY() {
+		t.Errorf("the Battlecruiser moved from (%v, %v) to (%v, %v) with a ship in range",
+			before.GetX(), before.GetY(), after.GetX(), after.GetY())
+	}
+}
+
 func TestBattlecruiser_HoldsFireOutOfRange(t *testing.T) {
 	t.Parallel()
 
