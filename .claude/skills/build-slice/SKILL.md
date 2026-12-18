@@ -26,7 +26,9 @@ or route it to `design-slice`. A card that went to `Your input` during its
 build goes back to `Build` once the question is answered: a go stays a go.
 Up to three builds run at once, each in its own worktree with its own review
 (`work-the-board`, the build cap); cards beyond that wait in `Build`, top
-first.
+first. A build never waits for another PR because they share files: whoever
+merges second rebases and fixes the conflicts (#464). A new test goes in a
+new file when that is easy, so the rebase stays clean.
 
 **The go (the card moved to `Build`, or a `go` / `approved` comment) holds
 even when the plan does not fit**: missing (a ticket in `Your sign-off` may

@@ -226,17 +226,36 @@ and a direct maintainer request, and they are named as exceptions.
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
    (@starquake, #382). Replies, advancement and merges are
    unlimited. Take the cards in `Build` in board order, top first (#450).
-   `board.sh list` sorts by number, so read the order with the query under
-   *Which backlog ticket is next*, with `Build` as the lane and no `head -1`.
+   Read that order from the board on every pass. `board.sh list` sorts by
+   number, so read it with the query under *Which backlog ticket is next*,
+   with `Build` as the lane and no `head -1`.
    Run up to three in parallel, each by its own agent in its own worktree,
    with its own temp-file prefix and its own separate reviewer agent
-   (`build-slice`). A build still running from an earlier pass counts toward
-   the three.
-   **Tickets that touch the same files go one after another**, never side by
-   side: the later one waits for the earlier one to merge and branches off the
-   new `main`. Once one of them merges, the others are behind `main` (the
-   ruleset is strict), so rebase each before it merges. If nothing is
-   authorised, build nothing and say so.
+   (`build-slice`). The cap counts builders at work: a build still running
+   from an earlier pass counts toward the three, and a PR that waits for
+   review is not a running build (#464).
+   **A card never waits for another PR because they share files**
+   (@starquake, #464). Every build has its own worktree, so cards start in
+   board order while the cap has room. Whoever merges second rebases onto
+   `main` (the ruleset is strict) and fixes the conflicts, then:
+
+   - runs `make check`, and `make test-e2e` too after a source conflict;
+   - gets a new review after any conflict, even one only in docs or in a
+     generated file, since the merge gate accepts only a clean replay of the
+     reviewed work (`merge-pr`, Step 1);
+   - waits for @starquake's approval again if it is sensitive and the
+     rebase changed its diff. A clean rebase usually keeps it (#431).
+
+   A conflict in a generated file is not fixed by hand: rerun the target that
+   writes it. Such files are the bundle in `internal/web/static/js/`,
+   `frontend/src/bootsizes.gen.ts`, `internal/gen/`, `frontend/src/gen/`,
+   `internal/db/`, `internal/web/static/wasm/`,
+   `frontend/src/sim/rules.gen.ts` and `THIRD-PARTY.md`.
+   A shared test file is still avoided when that is easy: the builder puts
+   its new test in a new file, which keeps the later rebase clean.
+   **A waiting card's Next-steps comment names the real reason**, which is
+   the cap. When a slot frees up, the next pass starts it.
+   If nothing is authorised, build nothing and say so.
    Never manufacture work to fill a slot.
 5. **Looks-driven work gets its mockup first** (`mockup`). Drafting a mockup
    is safe autonomous work, since it ends at a gate; so is drafting a spec.
