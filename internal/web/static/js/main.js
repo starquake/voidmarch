@@ -91,6 +91,7 @@ var DERELICT_HOLD_RADIUS = 600;
 var SHIP_RADIUS = 12;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
+var MAX_RESPAWN_CHARGES = 3;
 var HOME_SPAWN_Y = 160;
 var BRAIN_SPACING = 40;
 var RAM_DAMAGE = 2;
@@ -324,6 +325,8 @@ var MISSION_BANNER_BORDER_PX = 1;
 var ATTACK_REMINDER_SECONDS = 60;
 var EVENT_COLOR = 16734794;
 var EVENT_CSS = "#ff5a4a";
+var DIM_COLOR = 9081760;
+var DIM_CSS = "#8a93a0";
 var UI_FONT_NAME = "Exo 2";
 var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
@@ -2083,9 +2086,15 @@ function panelRows(state) {
 }
 var DOWN_PANEL_GAP = "      ";
 function downPanelText(state) {
-  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 ? [] : [`[J] respawn beside ${state.beside}`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
+  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
   const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
   return ["You're down", "", choices, "or stay: a friend close by revives you"].join("\n");
+}
+function downPanelHint(state) {
+  if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
+    return void 0;
+  }
+  return `[J] respawn beside ${state.beside}: rescue a derelict to earn a charge`;
 }
 function connectionToast(status) {
   switch (status) {
@@ -3464,7 +3473,11 @@ function playButtons(screen, dpr) {
     if (screen.canRespawn) {
       row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
       if (screen.beside !== void 0) {
-        row.push({ button: "respawnBeside", label: `Respawn beside ${screen.beside}`, gold: false, width: wide });
+        row.push(
+          screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+${String(screen.charges)} left`, gold: false, width: wide } : { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+rescue a derelict first`, gold: false, width: wide, dim: true }
+        );
       }
     }
     if (screen.squadron) {
@@ -4775,6 +4788,12 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "respawnHome", value: {} } }));
     }
   }
+  /** Says our ship, down, respawned beside a squadmate, which uses a respawn charge (#433). */
+  sendRespawnBeside() {
+    if (this.welcomed) {
+      this.send(create2(ClientMessageSchema, { kind: { case: "respawnBeside", value: {} } }));
+    }
+  }
   /** Sends a shot under its projectile-pool id, which a hit later reports. */
   sendShot(shot) {
     if (!this.welcomed) {
@@ -4942,6 +4961,9 @@ var Connection = class {
         break;
       case "raidEnded":
         events.raidEnded(message.kind.value);
+        break;
+      case "respawnCharges":
+        events.respawnCharges(message.kind.value.charges);
         break;
       default:
     }
@@ -5614,6 +5636,9 @@ function holders(x, y, enemies) {
 function rescueNotice(name, hangar, docked) {
   return docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
 }
+function chargeNotice(charges) {
+  return `Respawn charge earned \xB7 ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
+}
 
 // src/net/frontier.ts
 var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
@@ -5750,6 +5775,8 @@ var NetPlay = class {
   derelictsSeen = false;
   /** Derelicts this player, or their companions, rescued (#52). */
   rescues = 0;
+  /** The respawns beside a squadmate this player has left, as the server last said (#433). */
+  respawnCharges = 0;
   /** The world event running, as the server last said (#102). */
   worldEvent;
   attackReminder = new AttackReminder();
@@ -5936,6 +5963,12 @@ var NetPlay = class {
         },
         raidEnded: (ended) => {
           this.raidEnded(ended);
+        },
+        respawnCharges: (charges) => {
+          if (charges > this.respawnCharges) {
+            this.say(chargeNotice(charges));
+          }
+          this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
           this.worldEvent = void 0;
@@ -6163,6 +6196,11 @@ var NetPlay = class {
   /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
   respawnedHome() {
     this.connection.sendRespawnHome();
+  }
+  /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
+  respawnedBeside() {
+    this.respawnCharges = Math.max(0, this.respawnCharges - 1);
+    this.connection.sendRespawnBeside();
   }
   /** The derelicts waiting to be rescued, for the E2E tests (#52). */
   get derelictList() {
@@ -6648,6 +6686,7 @@ var NetPlay = class {
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
+    this.respawnCharges = welcome.respawnCharges;
     this.seasonResult = void 0;
     if (welcome.standings !== void 0) {
       this.setStandings(welcome.standings);
@@ -7030,7 +7069,7 @@ var TouchView = class {
       g.lineStyle(LINE_PX * unit, color, 1).strokeCircle(s.knob.x, s.knob.y, KNOB_RADIUS * unit);
     }
     while (this.labels.length < buttons.length) {
-      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT }).setOrigin(0.5).setDepth(1001);
+      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, align: "center" }).setOrigin(0.5).setDepth(1001);
       this.hide(label);
       this.labels.push(label);
     }
@@ -7040,11 +7079,11 @@ var TouchView = class {
       if (b === void 0) {
         return;
       }
-      const color = b.gold ? GOLD : UI;
+      const color = b.dim ? DIM_COLOR : b.gold ? GOLD : UI;
       const radius = b.height / 2;
       g.fillStyle(PANEL, BUTTON_ALPHA).fillRoundedRect(b.x, b.y, b.width, b.height, radius);
       g.lineStyle(LINE_PX * unit, color, BUTTON_ALPHA).strokeRoundedRect(b.x, b.y, b.width, b.height, radius);
-      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
+      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
     });
   }
 };
@@ -7342,6 +7381,8 @@ var SandboxScene = class extends Phaser14.Scene {
   /** When the announcement showing ends, or undefined while none shows. */
   announcementUntil;
   downPanel;
+  /** The gray line under the down panel: J without a respawn charge (#433). */
+  downPanelHint;
   /** Whether the ship was down last frame and was respawned since, to count revives. */
   wasDown = false;
   respawned = false;
@@ -7486,6 +7527,7 @@ var SandboxScene = class extends Phaser14.Scene {
       reviveBar: void 0,
       revives: 0,
       downPanel: void 0,
+      respawnCharges: 0,
       companions: [],
       companionKills: 0,
       notice: void 0,
@@ -7775,6 +7817,14 @@ var SandboxScene = class extends Phaser14.Scene {
       backgroundColor: "#05030acc"
     }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0).setVisible(false);
     main.ignore(this.downPanel);
+    this.downPanelHint = this.add.text(0, 0, "", {
+      fontFamily: UI_FONT,
+      fontSize: `${String(DOWN_PANEL_FONT_PX)}px`,
+      color: DIM_CSS,
+      align: "center",
+      backgroundColor: "#05030acc"
+    }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0).setVisible(false);
+    main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics();
     this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
@@ -8373,6 +8423,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
     this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPadding(DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPadding(DOWN_PANEL_PADDING_X * dpr, 0, DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr);
+    this.layoutDownPanel();
     this.announcement.layout(
       { fontPx: DOWN_PANEL_FONT_PX, paddingXPx: DOWN_PANEL_PADDING_X, paddingYPx: DOWN_PANEL_PADDING_Y },
       dpr / this.cssRatio()
@@ -8551,6 +8603,7 @@ var SandboxScene = class extends Phaser14.Scene {
       down: this.sim.downed,
       canRespawn: this.sim.canRespawn,
       beside: this.net?.nearestSquadmate()?.name,
+      charges: this.net?.respawnCharges ?? 0,
       squadron: this.net?.canSwitchSquadron === true,
       fullscreen: fullscreenState(),
       ...this.insets
@@ -8599,22 +8652,40 @@ var SandboxScene = class extends Phaser14.Scene {
   updateDownPanel() {
     if (!this.sim.downed) {
       this.downPanel.setVisible(false);
+      this.downPanelHint.setVisible(false);
       if (this.squadronScreen.reopened) {
         this.squadronScreen.hide();
       }
       return;
     }
-    const text = downPanelText({
+    const state = {
       canRespawn: this.sim.canRespawn,
       wait: RESPAWN_DELAY - this.sim.ship.downFor,
       beside: this.net?.nearestSquadmate()?.name,
+      charges: this.net?.respawnCharges ?? 0,
       touch: this.touchOn,
       squadron: this.net?.canSwitchSquadron === true
-    });
-    if (this.downPanel.text !== text) {
+    };
+    const text = downPanelText(state);
+    const hint = downPanelHint(state) ?? "";
+    if (this.downPanel.text !== text || this.downPanelHint.text !== hint) {
       this.downPanel.setText(text);
+      this.downPanelHint.setText(hint);
+      this.layoutDownPanel();
     }
     this.downPanel.setVisible(true);
+    this.downPanelHint.setVisible(hint !== "");
+  }
+  /** Puts the gray line just under the down panel, the two as wide as the wider, so they read as one box. */
+  layoutDownPanel() {
+    const panel = this.downPanel.setFixedSize(0, 0);
+    const hint = this.downPanelHint.setFixedSize(0, 0);
+    if (hint.text === "") {
+      return;
+    }
+    const width = Math.max(panel.width, hint.width);
+    panel.setFixedSize(width, 0);
+    hint.setFixedSize(width, 0).setPosition(panel.x, panel.y + panel.height);
   }
   /** Respawns at home, or beside the nearest squadmate that is up, once the ship may. */
   respawn(beside) {
@@ -8626,8 +8697,12 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     const mate = this.net?.nearestSquadmate();
-    if (mate !== void 0) {
-      this.respawned = this.sim.respawn(mate.x + BRAIN_SPACING, mate.y) || this.respawned;
+    if (mate === void 0 || this.net === void 0 || this.net.respawnCharges <= 0) {
+      return;
+    }
+    if (this.sim.respawn(mate.x + BRAIN_SPACING, mate.y)) {
+      this.respawned = true;
+      this.net.respawnedBeside();
     }
   }
   /** Counts the ship coming back up without a respawn: a friend revived it. */
@@ -8928,7 +9003,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.downLabel = this.ship.downText;
     this.debug.reviveBar = this.ship.reviveShown;
     this.debug.revives = this.revives;
-    this.debug.downPanel = this.downPanel.visible ? this.downPanel.text : void 0;
+    this.debug.downPanel = this.downPanel.visible ? [this.downPanel.text, ...this.downPanelHint.visible ? [this.downPanelHint.text] : []].join("\n") : void 0;
+    this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
     this.debug.companions = (this.net?.others ?? []).filter((o) => o.ownerId !== "" && o.ownerId === this.net?.playerId).map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
     this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
