@@ -2,7 +2,6 @@ package game_test
 
 import (
 	"fmt"
-	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -128,6 +127,7 @@ func TestNextFrame_ATickIsOneFrame(t *testing.T) {
 			reader := sessions[0]
 
 			var messages, most, apart, together int
+			var last uint32
 			const ticks = 3 * TickRate
 			shot := uint32(0)
 			for n := range ticks {
@@ -153,14 +153,17 @@ func TestNextFrame_ATickIsOneFrame(t *testing.T) {
 				if !open {
 					t.Fatalf("tick %d: the reader's session closed", n)
 				}
-				if got, want := snapshotsIn(msgs), []int{len(msgs) - 1}; !slices.Equal(got, want) {
+				snap := msgs[len(msgs)-1].GetSnapshot()
+				if snap == nil || (n > 0 && snap.GetTick() != last+1) {
 					t.Fatalf(
-						"tick %d: frame %v has snapshots at %v, want only at its end",
+						"tick %d: frame %v ends with the snapshot of tick %d, want the one after %d",
 						n,
 						kinds(msgs...),
-						got,
+						snap.GetTick(),
+						last,
 					)
 				}
+				last = snap.GetTick()
 				messages += len(msgs)
 				most = max(most, len(msgs))
 				for _, msg := range msgs {
