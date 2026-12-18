@@ -3631,10 +3631,15 @@ function worldReach(x, y) {
 }
 
 // src/sim/zoom.ts
-var MIN_ZOOM = 2;
-function integerZoom(viewportWidth, viewportHeight, targetWidth, targetHeight) {
-  const fit = Math.floor(Math.min(viewportWidth / targetWidth, viewportHeight / targetHeight));
-  return Math.max(MIN_ZOOM, fit);
+function viewZoom(width, height, pixelPerfect) {
+  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
+  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
+}
+function crosshairCell(zoom) {
+  return Math.max(1, Math.round(zoom));
+}
+function textResolution(zoom) {
+  return Math.max(1, Math.ceil(zoom));
 }
 
 // src/squadrons.ts
@@ -7640,7 +7645,7 @@ var SandboxScene = class extends Phaser14.Scene {
       url: `${scheme}://${window.location.host}/ws`,
       token,
       format: wireFormatFrom(window.location.search),
-      labelResolution: () => this.cameras.main.zoom,
+      labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
         window.location.reload();
@@ -8134,7 +8139,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (this.crosshair === void 0) {
       return;
     }
-    const cell = this.cameras.main.zoom;
+    const cell = crosshairCell(this.cameras.main.zoom);
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0, CROSSHAIR_EDGE_ALPHA);
@@ -8331,7 +8336,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   resize() {
     const { width, height } = this.scale;
-    const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
+    const zoom = viewZoom(width, height, true);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();
@@ -8571,7 +8576,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.ship.setThrusting(ship.thrusting);
     this.ship.setDamage(ship.damage);
     this.ship.setShield(ship.shield);
-    this.ship.setDown(this.sim.downed, ship.revive, this.cameras.main.zoom);
+    this.ship.setDown(this.sim.downed, ship.revive, textResolution(this.cameras.main.zoom));
     this.animateWeapon(events);
   }
   /** While the ship is down: how to get back, respawning once it may (#47). */

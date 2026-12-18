@@ -92,7 +92,7 @@ import {
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
-import { integerZoom } from '../sim/zoom.ts';
+import { crosshairCell, textResolution, viewZoom } from '../sim/zoom.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -596,7 +596,7 @@ export class SandboxScene extends Phaser.Scene {
       url: `${scheme}://${window.location.host}/ws`,
       token,
       format: wireFormatFrom(window.location.search),
-      labelResolution: () => this.cameras.main.zoom,
+      labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
         window.location.reload();
@@ -1161,7 +1161,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.crosshair === undefined) {
       return;
     }
-    const cell = this.cameras.main.zoom;
+    const cell = crosshairCell(this.cameras.main.zoom);
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0x000000, CROSSHAIR_EDGE_ALPHA);
@@ -1377,9 +1377,9 @@ export class SandboxScene extends Phaser.Scene {
 
   private resize(): void {
     const { width, height } = this.scale;
-    // width and height are device pixels (see display.ts), so the zoom makes
+    // width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
-    const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
+    const zoom = viewZoom(width, height, true);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
@@ -1651,7 +1651,7 @@ export class SandboxScene extends Phaser.Scene {
     this.ship.setThrusting(ship.thrusting);
     this.ship.setDamage(ship.damage);
     this.ship.setShield(ship.shield);
-    this.ship.setDown(this.sim.downed, ship.revive, this.cameras.main.zoom);
+    this.ship.setDown(this.sim.downed, ship.revive, textResolution(this.cameras.main.zoom));
     this.animateWeapon(events);
   }
 

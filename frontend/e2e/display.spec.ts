@@ -13,9 +13,8 @@ test('at 150% scaling the canvas has one pixel per device pixel', async ({ page 
   }));
   expect(canvas).toEqual({ width: 1440, height: 810, cssWidth: 960 });
 
-  const zoom = await page.evaluate(() => window.voidmarch?.zoom ?? 0);
-  expect(Number.isInteger(zoom)).toBe(true);
-  expect(zoom).toBeGreaterThanOrEqual(2);
+  // 1440x810 holds the 640x360 area 2.25 times; pixel-perfect rounds down (#475).
+  expect(await page.evaluate(() => window.voidmarch?.zoom)).toBe(2);
 });
 
 test('the mouse still aims where it points at 150%', async ({ page }) => {
