@@ -103,8 +103,9 @@ func (h *Hub) stepDerelicts() {
 		var done bool
 		d.rescue, done = sim.RescueStep(d.rescue, tickDuration, distance)
 		if done {
-			h.dockDerelict(id, helper)
+			// Charged first, so a rescuer's client names the charge with the rescue.
 			h.chargeRescuers(point{d.x, d.y})
+			h.dockDerelict(id, helper)
 			h.derelictRescued(id, point{d.x, d.y})
 		}
 	}

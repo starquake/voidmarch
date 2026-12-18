@@ -114,7 +114,10 @@ export function downPanelText(state: DownPanelState): string {
   // On one line with the respawns, so the panel keeps its height on a short window.
   const choices = [...respawn, ...(state.squadron && !state.touch ? ['[C] switch squadron'] : [])].join(DOWN_PANEL_GAP);
 
-  return ["You're down", '', choices, 'or stay: a friend close by revives you'].join('\n');
+  // The gray J line goes under the panel in place of the blank line, so a short window still fits it.
+  const gap = downPanelHint(state) === undefined ? [''] : [];
+
+  return ["You're down", ...gap, choices, 'or stay: a friend close by revives you'].join('\n');
 }
 
 /** The gray line under the down panel while J has no respawn charge to use: how to earn one (#433); undefined otherwise. */
@@ -123,7 +126,7 @@ export function downPanelHint(state: DownPanelState): string | undefined {
     return undefined;
   }
 
-  return `[J] respawn beside ${state.beside}: rescue a derelict to earn a charge`;
+  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
 }
 
 /** The connection's toast, which stays up while the game isn't online; undefined when it is. */

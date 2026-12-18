@@ -288,10 +288,13 @@ func joinCharged(tb testing.TB, hub *Hub, charges int) (*Session, *pb.Welcome) {
 	return s, w
 }
 
-// seen is what a session was told while stepEach stepped the hub.
+// seen is what a session was told while stepEach stepped the hub; heard
+// says whether its respawn charges came before the rescue, so the client can
+// tell the rescue earned it one.
 type seen struct {
 	charges []uint32
 	rescued bool
+	heard   bool
 }
 
 // stepEach steps the hub n ticks, each session's ship reporting the state
@@ -318,7 +321,10 @@ func stepEach(
 				if c := msg.GetRespawnCharges(); c != nil {
 					out[i].charges = append(out[i].charges, c.GetCharges())
 				}
-				out[i].rescued = out[i].rescued || msg.GetDerelictRescued() != nil
+				if msg.GetDerelictRescued() != nil {
+					out[i].rescued = true
+					out[i].heard = len(out[i].charges) > 0
+				}
 				if msg.GetSnapshot() != nil {
 					break
 				}
@@ -388,6 +394,14 @@ func TestDerelicts_ARescueGivesEveryPlayerShipUpNearARespawnCharge(t *testing.T)
 	for i, id := range ids {
 		if !slices.Equal(got[i].charges, want[i]) {
 			t.Errorf("%s was sent respawn charges %v, want %v", id, got[i].charges, want[i])
+		}
+		if heard := len(want[i]) > 0; got[i].heard != heard {
+			t.Errorf(
+				"%s was sent its charge before the rescue = %t, want %t",
+				id,
+				got[i].heard,
+				heard,
+			)
 		}
 	}
 	saved := []string{saves.next(), saves.next()}

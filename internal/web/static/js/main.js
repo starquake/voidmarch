@@ -2081,13 +2081,14 @@ var DOWN_PANEL_GAP = "      ";
 function downPanelText(state) {
   const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
   const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
-  return ["You're down", "", choices, "or stay: a friend close by revives you"].join("\n");
+  const gap = downPanelHint(state) === void 0 ? [""] : [];
+  return ["You're down", ...gap, choices, "or stay: a friend close by revives you"].join("\n");
 }
 function downPanelHint(state) {
   if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
     return void 0;
   }
-  return `[J] respawn beside ${state.beside}: rescue a derelict to earn a charge`;
+  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
 }
 function connectionToast(status) {
   switch (status) {
@@ -5593,11 +5594,9 @@ function heldLabel(holders2) {
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
-function rescueNotice(name, hangar, docked) {
-  return docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
-}
-function chargeNotice(charges) {
-  return `Respawn charge earned \xB7 ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
+function rescueNotice(name, hangar, docked, charges) {
+  const rescued = docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
+  return charges === void 0 ? rescued : `${rescued} \xB7 respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }
 
 // src/net/frontier.ts
@@ -5737,6 +5736,8 @@ var NetPlay = class {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
+  /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
+  chargeEarned = false;
   /** The world event running, as the server last said (#102). */
   worldEvent;
   attackReminder = new AttackReminder();
@@ -5925,9 +5926,7 @@ var NetPlay = class {
           this.raidEnded(ended);
         },
         respawnCharges: (charges) => {
-          if (charges > this.respawnCharges) {
-            this.say(chargeNotice(charges));
-          }
+          this.chargeEarned = charges > this.respawnCharges;
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -5943,7 +5942,8 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked));
+          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : void 0));
+          this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -6645,6 +6645,7 @@ var NetPlay = class {
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
     this.respawnCharges = welcome.respawnCharges;
+    this.chargeEarned = false;
     this.seasonResult = void 0;
     if (welcome.standings !== void 0) {
       this.setStandings(welcome.standings);
@@ -8371,8 +8372,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
-    this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPadding(DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
-    this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPadding(DOWN_PANEL_PADDING_X * dpr, 0, DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr);
+    this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr);
     this.layoutDownPanel();
     this.announcement.layout(
       { fontPx: DOWN_PANEL_FONT_PX, paddingXPx: DOWN_PANEL_PADDING_X, paddingYPx: DOWN_PANEL_PADDING_Y },
@@ -8625,11 +8626,14 @@ var SandboxScene = class extends Phaser14.Scene {
     this.downPanel.setVisible(true);
     this.downPanelHint.setVisible(hint !== "");
   }
-  /** Puts the gray line just under the down panel, the two as wide as the wider, so they read as one box. */
+  /** Puts the gray line just under the down panel, the two as wide as the wider and padded as one box. */
   layoutDownPanel() {
-    const panel = this.downPanel.setFixedSize(0, 0);
-    const hint = this.downPanelHint.setFixedSize(0, 0);
-    if (hint.text === "") {
+    const x = DOWN_PANEL_PADDING_X * this.dpr();
+    const y = DOWN_PANEL_PADDING_Y * this.dpr();
+    const hinted = this.downPanelHint.text !== "";
+    const panel = this.downPanel.setFixedSize(0, 0).setPadding(x, y, x, hinted ? 0 : y);
+    const hint = this.downPanelHint.setFixedSize(0, 0).setPadding(x, 0, x, y);
+    if (!hinted) {
       return;
     }
     const width = Math.max(panel.width, hint.width);

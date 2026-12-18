@@ -65,7 +65,11 @@ test('hovering beside a derelict fills its rescue bar, docks it in the hangar an
   expect(filled, 'the rescue bar filled on the way').toBeGreaterThan(0.5);
   // The ship still hovers at the spot, where a new derelict waits, so a second rescue can land too (#433).
   await expect.poll(async () => (await state(page)).respawnCharges, { message: 'the rescue earned a respawn charge' }).toBeGreaterThanOrEqual(1);
-  await expect.poll(() => noticesShown(page)).toContain('Respawn charge earned · 1 of 3');
+  await expect
+    .poll(async () => (await noticesShown(page)).some((n) => n.includes('rescued a ship') && n.endsWith(' · respawn charge 1 of 3')), {
+      message: 'the rescue notice names the charge',
+    })
+    .toBe(true);
   // The rescued derelict teleports away rather than vanishing (#190).
   await expect.poll(async () => (await state(page)).teleports, { message: 'the rescued derelict teleports' }).toBeGreaterThan(teleports);
   await expect.poll(async () => (await state(page)).departing, { message: 'the teleport is over' }).toBe(0);

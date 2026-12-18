@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { chargeNotice, derelictLabel, heldLabel, holders, rescueNotice } from './derelict.ts';
+import { derelictLabel, heldLabel, holders, rescueNotice } from './derelict.ts';
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES } from '../sim/rules.gen.ts';
 
 test('a derelict counts down the time it has left', () => {
@@ -27,7 +27,7 @@ test('a rescue names who did it and the hangar now', () => {
   assert.equal(rescueNotice('Sanne', 16, false), 'Sanne rescued a ship · the hangar is full');
 });
 
-test('a respawn charge earned is a notice, with how many of the most are held (#433)', () => {
-  assert.equal(chargeNotice(1), `Respawn charge earned · 1 of ${String(MAX_RESPAWN_CHARGES)}`);
-  assert.equal(chargeNotice(3), 'Respawn charge earned · 3 of 3');
+test('a rescue that earned this player a respawn charge says so, with how many of the most they hold (#433)', () => {
+  assert.equal(rescueNotice('Sanne', 4, true, 1), `Sanne rescued a ship · hangar 4 · respawn charge 1 of ${String(MAX_RESPAWN_CHARGES)}`);
+  assert.equal(rescueNotice('Mo', 16, false, 3), 'Mo rescued a ship · the hangar is full · respawn charge 3 of 3');
 });

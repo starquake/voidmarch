@@ -106,8 +106,12 @@ test('J needs a respawn charge: without one it leaves the line, and a gray line 
   assert.equal(downPanelHint(down), undefined);
 
   const none = { ...down, charges: 0 };
-  assert.equal(downPanelText(none).split('\n')[2], '[H] respawn at home');
-  assert.equal(downPanelHint(none), '[J] respawn beside Mira: rescue a derelict to earn a charge');
+  assert.equal(
+    downPanelText(none),
+    "You're down\n[H] respawn at home\nor stay: a friend close by revives you",
+    'the gray line takes the blank line\'s place, so the panel and line are as tall as the panel was',
+  );
+  assert.equal(downPanelHint(none), '[J] respawn beside Mira: rescue a derelict first');
   assert.equal(downPanelHint({ ...none, beside: undefined }), undefined, 'no squadmate up, no J');
   assert.equal(downPanelHint({ ...none, canRespawn: false }), undefined, 'not before H');
 });
