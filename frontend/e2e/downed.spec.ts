@@ -202,7 +202,7 @@ test('a downed player joins a friend\'s squadron, J waits for a respawn charge, 
     // Mo is up in the squadron now, but a new player has no respawn charge: J is gray and does nothing (#433).
     await expect
       .poll(async () => (await state(page)).downPanel ?? '', { message: 'J is gray without a charge' })
-      .toContain(': rescue a derelict to earn a charge');
+      .toContain(': rescue a derelict first');
     expect((await state(page)).respawnCharges).toBe(0);
     await page.keyboard.press('j');
     await page.waitForTimeout(500);

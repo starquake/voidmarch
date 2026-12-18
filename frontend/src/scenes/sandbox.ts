@@ -1425,13 +1425,8 @@ export class SandboxScene extends Phaser.Scene {
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
-    this.downPanel
-      .setFontSize(DOWN_PANEL_FONT_PX * dpr)
-      .setPadding(DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr)
-      .setPosition(width / 2, height * DOWN_PANEL_Y);
-    this.downPanelHint
-      .setFontSize(DOWN_PANEL_FONT_PX * dpr)
-      .setPadding(DOWN_PANEL_PADDING_X * dpr, 0, DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr);
+    this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr);
     this.layoutDownPanel();
     this.announcement.layout(
       { fontPx: DOWN_PANEL_FONT_PX, paddingXPx: DOWN_PANEL_PADDING_X, paddingYPx: DOWN_PANEL_PADDING_Y },
@@ -1716,11 +1711,14 @@ export class SandboxScene extends Phaser.Scene {
     this.downPanelHint.setVisible(hint !== '');
   }
 
-  /** Puts the gray line just under the down panel, the two as wide as the wider, so they read as one box. */
+  /** Puts the gray line just under the down panel, the two as wide as the wider and padded as one box. */
   private layoutDownPanel(): void {
-    const panel = this.downPanel.setFixedSize(0, 0);
-    const hint = this.downPanelHint.setFixedSize(0, 0);
-    if (hint.text === '') {
+    const x = DOWN_PANEL_PADDING_X * this.dpr();
+    const y = DOWN_PANEL_PADDING_Y * this.dpr();
+    const hinted = this.downPanelHint.text !== '';
+    const panel = this.downPanel.setFixedSize(0, 0).setPadding(x, y, x, hinted ? 0 : y);
+    const hint = this.downPanelHint.setFixedSize(0, 0).setPadding(x, 0, x, y);
+    if (!hinted) {
       return;
     }
     const width = Math.max(panel.width, hint.width);

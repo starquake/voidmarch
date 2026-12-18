@@ -66,7 +66,7 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
-import { chargeNotice, derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
+import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
 import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
@@ -248,6 +248,8 @@ export class NetPlay {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
+  /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
+  private chargeEarned = false;
   /** The world event running, as the server last said (#102). */
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
@@ -440,9 +442,8 @@ export class NetPlay {
           this.raidEnded(ended);
         },
         respawnCharges: (charges) => {
-          if (charges > this.respawnCharges) {
-            this.say(chargeNotice(charges));
-          }
+          // Only a rescue adds one, and the server sends it just before the rescue.
+          this.chargeEarned = charges > this.respawnCharges;
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -458,7 +459,8 @@ export class NetPlay {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked));
+          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : undefined));
+          this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -1251,6 +1253,7 @@ export class NetPlay {
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
     this.respawnCharges = welcome.respawnCharges;
+    this.chargeEarned = false;
     this.seasonResult = undefined;
     if (welcome.standings !== undefined) {
       this.setStandings(welcome.standings);
