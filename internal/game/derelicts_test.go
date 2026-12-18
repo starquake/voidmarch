@@ -5,7 +5,6 @@ import (
 	"context"
 	"log/slog"
 	"math"
-	"slices"
 	"testing"
 	"time"
 
@@ -261,7 +260,14 @@ func TestDerelicts_ARescueSavesTheBiggerFleet(t *testing.T) {
 	cancel()
 	<-done
 
-	if got, want := saves.all(), []int{3, 4}; !slices.Equal(got, want) {
-		t.Errorf("saved fleets = %v, want %v", got, want)
+	// A waiting save is replaced by a newer one, so the 3 may never be saved.
+	got := saves.all()
+	if len(got) == 0 || got[len(got)-1] != 4 {
+		t.Errorf("saved fleets = %v, want the last to be 4", got)
+	}
+	for _, ships := range got {
+		if ships != 3 && ships != 4 {
+			t.Errorf("saved fleets = %v, want only 3 and 4", got)
+		}
 	}
 }
