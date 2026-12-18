@@ -298,10 +298,12 @@ of the review.
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
 - **A PR with a test plan waits in `Your review`**, like a sensitive one,
-  until @starquake has checked it and approved. It goes on the test server:
-  label it `deploy:test` (`gh pr edit <n> --add-label deploy:test`) when it
-  moves there. The label holds the test server until the next merge to
-  `main`.
+  until @starquake has checked it and approved. It goes on the test server
+  when it is its turn, one PR at a time: label it `deploy:test`
+  (`gh pr edit <n> --add-label deploy:test`). The label holds the test server,
+  and keeps `main` off it, until it comes off (#482). After the check, label
+  the next PR first, then take the label off this one, so test doesn't go
+  back to `main` in between.
 - **Then `merge-pr`, Step 1, says who is next.** A PR that is not
   sensitive, has no thread open and no test plan: merge it now (`merge-pr`). A
   sensitive one, one with a judgement call waiting, or one with a test plan: move the card to
