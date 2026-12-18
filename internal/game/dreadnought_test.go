@@ -35,7 +35,7 @@ func ringOf(ring, n int) []string {
 }
 
 // dreadnoughtIn is the snapshot's Dreadnought, or nil.
-func dreadnoughtIn(snap *pb.Snapshot) *pb.EnemyState {
+func dreadnoughtIn(snap *snapshot) *enemy {
 	for _, e := range snap.GetEnemies() {
 		if e.GetKind() == pb.EnemyKind_ENEMY_KIND_DREADNOUGHT {
 			return e
@@ -449,7 +449,7 @@ func TestDreadnought_ItsFallRewardsThoseNearAndReleasesDerelicts(t *testing.T) {
 }
 
 // frontierIn is the last Frontier among messages, or nil.
-func frontierIn(messages []*pb.ServerMessage) *pb.Frontier {
+func frontierIn(messages []*message) *pb.Frontier {
 	var f *pb.Frontier
 	for _, msg := range messages {
 		if got := msg.GetFrontier(); got != nil {
@@ -533,7 +533,7 @@ func TestDreadnought_ReopeningTakesAFreshOne(t *testing.T) {
 }
 
 // must2 is the messages from latest, without its snapshot.
-func must2(_ *pb.Snapshot, messages []*pb.ServerMessage) []*pb.ServerMessage {
+func must2(_ *snapshot, messages []*message) []*message {
 	return messages
 }
 
@@ -793,8 +793,8 @@ func TestDreadnoughtGap_TheLaterFactionsFireMoreOften(t *testing.T) {
 
 // guardsIn are the enemies in s other than the bosses: its garrison, or an
 // attack's force.
-func guardsIn(snap *pb.Snapshot, s sim.Sector) []*pb.EnemyState {
-	var out []*pb.EnemyState
+func guardsIn(snap *snapshot, s sim.Sector) []*enemy {
+	var out []*enemy
 	for _, e := range snap.GetEnemies() {
 		boss := e.GetKind() == pb.EnemyKind_ENEMY_KIND_DREADNOUGHT ||
 			e.GetKind() == pb.EnemyKind_ENEMY_KIND_FRIGATE
@@ -807,7 +807,7 @@ func guardsIn(snap *pb.Snapshot, s sim.Sector) []*pb.EnemyState {
 }
 
 // dreadnoughtSector is the sector the snapshot's Dreadnought holds.
-func dreadnoughtSector(t *testing.T, d *pb.EnemyState) sim.Sector {
+func dreadnoughtSector(t *testing.T, d *enemy) sim.Sector {
 	t.Helper()
 
 	s, ok := sim.SectorAt(float64(d.GetX()), float64(d.GetY()))
@@ -906,7 +906,7 @@ func (s *sectorSaves) settle(name string) []string {
 
 // felled shoots down the Dreadnought d, at a sliver of its health, from
 // beside it, and returns the messages of the tick it fell in.
-func felled(t *testing.T, a *Session, tick func(int), d *pb.EnemyState) []*pb.ServerMessage {
+func felled(t *testing.T, a *Session, tick func(int), d *enemy) []*message {
 	t.Helper()
 
 	x, y := d.GetX(), d.GetY()+300
@@ -920,7 +920,7 @@ func felled(t *testing.T, a *Session, tick func(int), d *pb.EnemyState) []*pb.Se
 }
 
 // clearedIn are the sectors cleared among messages.
-func clearedIn(messages []*pb.ServerMessage) []string {
+func clearedIn(messages []*message) []string {
 	var out []string
 	for _, msg := range messages {
 		if c := msg.GetSectorCleared(); c != nil {

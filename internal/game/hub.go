@@ -138,10 +138,13 @@ type member struct {
 	// lastHitShot is the last shot counted as a hit, so a piercing shot
 	// counts once (#154).
 	lastHitShot uint32
-	// near are the enemies sent in the last snapshot, and from is where the
-	// player's interest is measured from until their first state (#231).
-	near map[uint32]bool
+	// near are the enemies sent in the last snapshot, with the info the
+	// player has of each, and from is where the player's interest is
+	// measured from until their first state (#231, #240).
+	near map[uint32]enemyInfo
 	from point
+	// told is the info the player has of the ship in each seat (#240).
+	told map[uint32]playerInfo
 }
 
 // Hub owns the shared world. All of its state is touched only by the goroutine
@@ -153,13 +156,15 @@ type Hub struct {
 	incoming chan inbound
 	done     chan struct{}
 
-	tick      uint32
-	members   map[string]*member
-	enemies   map[uint32]*enemy
-	nextEnemy uint32
-	rng       *rand.Rand
-	nextGrant uint64
-	squadrons map[string]*squadron
+	tick    uint32
+	members map[string]*member
+	// seatNumbers are the seats of the ships in the snapshots, by id (#240).
+	seatNumbers map[string]uint32
+	enemies     map[uint32]*enemy
+	nextEnemy   uint32
+	rng         *rand.Rand
+	nextGrant   uint64
+	squadrons   map[string]*squadron
 	// hangar is how many companion ships wait to be drawn (docs/design.md, section 13).
 	hangar int
 	// saveFleet keeps the fleet across restarts, off the tick goroutine
@@ -322,14 +327,15 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 	}
 
 	h := &Hub{
-		logger:   logger,
-		join:     make(chan joinRequest),
-		leave:    make(chan *Session),
-		incoming: make(chan inbound),
-		done:     make(chan struct{}),
-		members:  make(map[string]*member),
-		enemies:  make(map[uint32]*enemy),
-		rng:      newRand(o),
+		logger:      logger,
+		join:        make(chan joinRequest),
+		leave:       make(chan *Session),
+		incoming:    make(chan inbound),
+		done:        make(chan struct{}),
+		members:     make(map[string]*member),
+		seatNumbers: make(map[string]uint32),
+		enemies:     make(map[uint32]*enemy),
+		rng:         newRand(o),
 
 		squadrons: make(map[string]*squadron),
 		hangar:    o.poolStart,
@@ -564,6 +570,7 @@ func (h *Hub) handleJoin(player players.Player) joinResult {
 		unlocks:    unlocks,
 		loadout:    loadout,
 		from:       placeOr(from, spawnX, spawnY),
+		told:       make(map[uint32]playerInfo),
 	}
 	h.members[player.ID] = m
 	h.logger.Info(
@@ -716,32 +723,17 @@ func (h *Hub) step() {
 	h.bumpShips()
 	h.stepDerelicts()
 	h.stepEvents()
-	enemies := h.enemySnapshot()
+	enemies := h.enemyViews()
 	derelicts := h.derelictSnapshot()
-	companions := h.companionSnapshots()
+	ships := h.seatShips()
 
 	for id, m := range h.members {
 		if m.gone {
 			continue
 		}
-		snapshot := &pb.Snapshot{
-			Tick:      h.tick,
-			Enemies:   h.nearEnemies(m, enemies),
-			Derelicts: derelicts,
-		}
-		for otherID, other := range h.members {
-			if otherID == id || other.state == nil {
-				continue
-			}
-			snapshot.Players = append(snapshot.Players, &pb.PlayerSnapshot{
-				PlayerId: otherID,
-				Name:     other.session.Player.Name,
-				Color:    other.color,
-				State:    other.state,
-				Squadron: other.squadron,
-			})
-		}
-		snapshot.Players = append(snapshot.Players, companions...)
+		snapshot := &pb.Snapshot{Tick: h.tick, Derelicts: derelicts}
+		h.addEnemies(m, snapshot, enemies)
+		h.addShips(id, m, snapshot, ships)
 		h.send(id, &pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: snapshot}})
 	}
 }

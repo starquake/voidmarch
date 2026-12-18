@@ -202,8 +202,10 @@ func TestHandleWS_PlayersSeeEachOther(t *testing.T) {
 	t.Parallel()
 
 	s := newWSServer(t)
-	sanne, _ := joinWS(t, s, "Sanne", wire.JSON)
-	mo, _ := joinWS(t, s, "Mo", wire.Binary)
+	sanne, _ := joinWS(t, s, "Sanne", wire.Binary)
+	// Mo reads JSON: the snapshots' fixed-point numbers and infos too (#240).
+	mo, _ := joinWS(t, s, "Mo", wire.JSON)
+	seen := newClient()
 
 	sanne.send(&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{X: 42, Y: 7}}})
 	sanne.send(
@@ -221,7 +223,11 @@ func TestHandleWS_PlayersSeeEachOther(t *testing.T) {
 		if shot := msg.GetShot(); shot != nil {
 			sawShot = shot.GetShot().GetWeapon() == pb.Weapon_WEAPON_ROCKETS
 		}
-		for _, p := range msg.GetSnapshot().GetPlayers() {
+		raw := msg.GetSnapshot()
+		if raw == nil {
+			continue
+		}
+		for _, p := range seen.read(t, raw).GetPlayers() {
 			sawShip = sawShip || (p.GetName() == "Sanne" && p.GetState().GetX() == 42)
 		}
 	}

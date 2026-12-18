@@ -108,7 +108,7 @@ function setup(format: 'binary' | 'json' = 'binary'): { conn: Connection; socket
   const log: Recorded = { events: [] };
   const events: ConnectionEvents = {
     welcome: (w) => log.events.push(`welcome ${w.playerId}`),
-    snapshot: (s) => log.events.push(`snapshot ${s.tick}`),
+    snapshot: (s) => log.events.push(['snapshot', s.tick, ...s.players.map((p) => p.playerId)].join(' ')),
     shot: (s) => log.events.push(`shot ${s.playerId}`),
     left: (id) => log.events.push(`left ${id}`),
     full: () => log.events.push('full'),
@@ -371,6 +371,21 @@ test('a normal close by the server reconnects a second later', () => {
   assert.equal(conn.connected, false);
   assert.equal(timers.fire(), 1000);
   assert.equal(sockets.length, 2);
+});
+
+test('a new connection reads its snapshots afresh, as the server tells it everything again (#240)', () => {
+  const { socket, sockets, timers, log } = welcomed();
+  const seat = (tick: number, info?: { playerId: string }): ServerMessage =>
+    create(ServerMessageSchema, { kind: { case: 'snapshot', value: { tick, seats: [info === undefined ? { seat: 1 } : { seat: 1, info }] } } });
+  socket.deliver(seat(1, { playerId: 'mo' }));
+  socket.deliver(seat(2));
+  socket.drop(1006);
+  timers.fire();
+  sockets[1]?.open();
+  sockets[1]?.deliver(welcome());
+  sockets[1]?.deliver(seat(3));
+  sockets[1]?.deliver(seat(4, { playerId: 'sanne' }));
+  assert.deepEqual(log.events, ['welcome me', 'snapshot 1 mo', 'snapshot 2 mo', 'disconnected', 'welcome me', 'snapshot 3', 'snapshot 4 sanne']);
 });
 
 test('a connection replaced by another tab says so and does not reconnect', () => {

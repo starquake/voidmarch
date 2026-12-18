@@ -49,13 +49,6 @@ func messages() []proto.Message {
 			PlayerId: "p1", Color: 0x8fd8ff, SpawnX: 180, SpawnY: 0, Tick: 42, TickRate: 20,
 		}}},
 		&pb.ServerMessage{
-			Kind: &pb.ServerMessage_Snapshot{
-				Snapshot: &pb.Snapshot{Tick: 43, Players: []*pb.PlayerSnapshot{
-					{PlayerId: "p2", Name: "Mo", Color: 0xffb070, State: state()},
-				}},
-			},
-		},
-		&pb.ServerMessage{
 			Kind: &pb.ServerMessage_Shot{
 				Shot: &pb.RemoteShot{PlayerId: "p2", Tick: 44, Shot: shot()},
 			},
@@ -64,13 +57,6 @@ func messages() []proto.Message {
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Full{Full: &pb.Full{}}},
 		&pb.ClientMessage{
 			Kind: &pb.ClientMessage_Hit{Hit: &pb.Hit{EnemyId: 3, ShotId: 9, Damage: 4}},
-		},
-		&pb.ServerMessage{
-			Kind: &pb.ServerMessage_Snapshot{
-				Snapshot: &pb.Snapshot{Tick: 5, Enemies: []*pb.EnemyState{
-					{EnemyId: 3, Kind: pb.EnemyKind_ENEMY_KIND_FIGHTER, X: 1, Y: 2, Angle: 0.5},
-				}},
-			},
 		},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_EnemyFired{EnemyFired: &pb.EnemyFired{
 			EnemyId: 3,
@@ -107,8 +93,40 @@ func messages() []proto.Message {
 			CompanionDismissed: &pb.CompanionDismissed{Companion: 3},
 		}},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
-			Tick:    8,
-			Players: []*pb.PlayerSnapshot{{PlayerId: "p1/1", Name: "Sanne", OwnerId: "p1"}},
+			Tick: 10,
+			Seats: []*pb.SeatState{
+				{
+					Seat: 1,
+					Info: &pb.PlayerInfo{
+						PlayerId: "p1/1",
+						Name:     "Sanne",
+						Color:    0xffb070,
+						OwnerId:  "p1",
+						Squadron: "Alpha",
+						Loadout:  state().GetLoadout(),
+					},
+					X:     -100,
+					Y:     43562,
+					Vx:    -2400,
+					Angle: -2048,
+				},
+				{Seat: 2, X: 8, Shield: 1.5, Revive: 0.25},
+			},
+			EnemyStatuses: []*pb.EnemyStatus{
+				{
+					EnemyId: 3,
+					Info: &pb.EnemyInfo{
+						Kind:    pb.EnemyKind_ENEMY_KIND_DREADNOUGHT,
+						Faction: pb.EnemyFaction_ENEMY_FACTION_NAIRAN,
+						MaxHp:   4000,
+					},
+					X:        -7,
+					Angle:    2047,
+					Hp:       3000,
+					LeavesAt: 2000,
+				},
+				{EnemyId: 4, Vy: -1, Repairing: 3},
+			},
 		}}},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
 			Tick: 9,

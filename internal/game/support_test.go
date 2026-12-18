@@ -17,7 +17,7 @@ func hitFor(s *Session, enemy, shot, damage uint32) {
 }
 
 // enemyByID is snap's enemy with id, or nil.
-func enemyByID(snap *pb.Snapshot, id uint32) *pb.EnemyState {
+func enemyByID(snap *snapshot, id uint32) *enemy {
 	for _, e := range snap.GetEnemies() {
 		if e.GetEnemyId() == id {
 			return e
@@ -142,9 +142,9 @@ func TestSupportShip_KeepsBehindItsPackAndNeverFires(t *testing.T) {
 	)
 	a, _ := join(t, hub, "a")
 	const playerY = 450
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for range 10 {
-		var others []*pb.ServerMessage
+		var others []*message
 		snap, others = latest(t, a, tick, TickRate, 0, playerY)
 		for _, msg := range others {
 			if f := msg.GetEnemyFired(); f.GetKind() == pb.EnemyKind_ENEMY_KIND_SUPPORT {
@@ -153,7 +153,7 @@ func TestSupportShip_KeepsBehindItsPackAndNeverFires(t *testing.T) {
 		}
 	}
 	var mates [][2]float64
-	var support *pb.EnemyState
+	var support *enemy
 	for _, e := range snap.GetEnemies() {
 		if e.GetKind() == pb.EnemyKind_ENEMY_KIND_SUPPORT {
 			support = e

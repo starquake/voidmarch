@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { WIRE_UNITS_PER_PIXEL } from '../src/sim/rules.gen.ts';
 import { INTEREST_MARGIN, INTEREST_RADIUS } from '../src/sim/tuning.ts';
 import { expect, test } from './fixtures.ts';
 import { flyHome, flyOut, state } from './hunt.ts';
@@ -9,7 +10,9 @@ const FAKE_ID = 4_000_000_000;
 
 /**
  * Passes every frame between the page and the real server, adding a Scout at
- * scout's place to each snapshot while it is set.
+ * scout's place to each snapshot while it is set. Its kind comes with the
+ * first snapshot it is in, and again when it is back, as the server sends it
+ * (#240).
  */
 async function addScout(page: Page, scout: { current: { x: number; y: number } | undefined }): Promise<void> {
   await page.routeWebSocket('**/ws', (ws) => {
@@ -17,19 +20,24 @@ async function addScout(page: Page, scout: { current: { x: number; y: number } |
     ws.onMessage((message) => {
       server.send(message);
     });
+    let sent = false;
     server.onMessage((message) => {
-      const at = scout.current;
-      if (typeof message !== 'string' || at === undefined) {
+      if (typeof message !== 'string') {
         ws.send(message);
 
         return;
       }
-      const msg = JSON.parse(message) as { snapshot?: { enemies?: unknown[] } };
+      const msg = JSON.parse(message) as { snapshot?: { enemyStatuses?: unknown[] } };
+      const at = scout.current;
       if (msg.snapshot !== undefined) {
-        msg.snapshot.enemies = [
-          ...(msg.snapshot.enemies ?? []),
-          { enemyId: FAKE_ID, kind: 'ENEMY_KIND_SCOUT', faction: 'ENEMY_FACTION_KLAED', x: at.x, y: at.y },
-        ];
+        if (at !== undefined) {
+          const info = sent ? {} : { info: { kind: 'ENEMY_KIND_SCOUT', faction: 'ENEMY_FACTION_KLAED' } };
+          msg.snapshot.enemyStatuses = [
+            ...(msg.snapshot.enemyStatuses ?? []),
+            { enemyId: FAKE_ID, ...info, x: Math.round(at.x * WIRE_UNITS_PER_PIXEL), y: Math.round(at.y * WIRE_UNITS_PER_PIXEL) },
+          ];
+        }
+        sent = at !== undefined;
       }
       ws.send(JSON.stringify(msg));
     });

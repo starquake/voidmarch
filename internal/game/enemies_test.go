@@ -17,11 +17,11 @@ func latest(
 	tick func(int),
 	n int,
 	x, y float32,
-) (*pb.Snapshot, []*pb.ServerMessage) {
+) (*snapshot, []*message) {
 	t.Helper()
 
-	var snap *pb.Snapshot
-	var others []*pb.ServerMessage
+	var snap *snapshot
+	var others []*message
 	for range n {
 		s.Send(state(x, y))
 		tick(1)
@@ -106,7 +106,7 @@ func TestEnemies_HitsDestroyThem(t *testing.T) {
 
 	hits := 0
 	var destroyed *pb.EnemyDestroyed
-	var after *pb.Snapshot
+	var after *snapshot
 	for destroyed == nil && hits < 20 {
 		hits++
 		a.Send(&pb.ClientMessage{Kind: &pb.ClientMessage_Hit{Hit: &pb.Hit{
@@ -114,7 +114,7 @@ func TestEnemies_HitsDestroyThem(t *testing.T) {
 		}}})
 		// The hub handles the hit before it takes the next tick, so b's
 		// messages up to that tick's snapshot include everything it caused.
-		var messages []*pb.ServerMessage
+		var messages []*message
 		after, messages = latest(t, b, tick, 1, 1000, 100)
 		ended := false
 		for _, msg := range messages {
@@ -233,7 +233,7 @@ func TestEnemies_AStragglerFliesOffWhenEveryoneNearIsDown(t *testing.T) {
 	// it's still there.
 	var id uint32
 	straggler := func(n int) (float64, bool) {
-		var snap *pb.Snapshot
+		var snap *snapshot
 		for range n {
 			a.Send(down)
 			tick(1)

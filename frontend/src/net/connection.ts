@@ -7,7 +7,6 @@ import {
   type EnemyFired,
   type RemoteShot,
   type ShotEnded,
-  type Snapshot,
   type SquadronJoined,
   type PickupDropped,
   type PickupTaken,
@@ -27,6 +26,7 @@ import {
 import type { FiredShot, Ship } from '../simwasm.ts';
 import { decodeServer, encodeClient, type WireFormat } from './codec.ts';
 import { toShipState, toWeapon } from './mapping.ts';
+import { SnapshotReader, type ReadSnapshot } from './snapshots.ts';
 
 /** The server closes with this when it doesn't know the token (it restarted). */
 export const CLOSE_UNKNOWN_TOKEN = 4001;
@@ -51,7 +51,7 @@ export interface SocketLike {
 
 export interface ConnectionEvents {
   welcome(welcome: Welcome): void;
-  snapshot(snapshot: Snapshot): void;
+  snapshot(snapshot: ReadSnapshot): void;
   shot(shot: RemoteShot): void;
   left(playerId: string): void;
   /** The frontier is full; the connection retries on its own. */
@@ -140,6 +140,7 @@ export class Connection {
   private welcomed = false;
   private stateIntervalMs = 50;
   private lastStateAt = Number.NEGATIVE_INFINITY;
+  private readonly snapshots = new SnapshotReader();
 
   constructor(options: ConnectionOptions) {
     this.options = options;
@@ -300,13 +301,15 @@ export class Connection {
       case 'welcome':
         this.welcomed = true;
         this.attempts = 0;
+        // A new connection: the server tells this one everything again.
+        this.snapshots.reset();
         if (message.kind.value.tickRate > 0) {
           this.stateIntervalMs = 1000 / message.kind.value.tickRate;
         }
         events.welcome(message.kind.value);
         break;
       case 'snapshot':
-        events.snapshot(message.kind.value);
+        events.snapshot(this.snapshots.read(message.kind.value));
         break;
       case 'shot':
         events.shot(message.kind.value);

@@ -11,7 +11,6 @@ import type {
   SeasonWon,
   SectorCleared,
   Standings,
-  Snapshot,
   WorldEvent,
   SquadronInfo,
   SquadronJoined,
@@ -29,7 +28,6 @@ import {
   fromPart,
   fromPlayerStats,
   fromSeasonWon,
-  fromShipState,
   fromUnlocks,
   fromWeapon,
   tierOf,
@@ -40,6 +38,7 @@ import type { SeasonResult } from '../victory.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { moveNotice, squadronChoices, type Move, type SquadronScreen } from '../squadrons.ts';
 import { TimedQueue } from '../net/remoteshots.ts';
+import type { ReadSnapshot } from '../net/snapshots.ts';
 import { Timeline } from '../net/timeline.ts';
 import { weaponTiming } from '../sprites.ts';
 import { ENEMY_RADIUS, type EnemyFaction, type EnemyKind } from '../sim/enemies.ts';
@@ -1366,13 +1365,10 @@ export class NetPlay {
     this.pickupDrops = new TimedQueue<Pickup>(tickRate);
   }
 
-  private snapshot(snapshot: Snapshot): void {
+  private snapshot(snapshot: ReadSnapshot): void {
     this.timeline.snapshot(snapshot.tick, now());
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      if (player.state === undefined) {
-        continue;
-      }
       const remote =
         this.remotes.get(player.playerId) ??
         this.add(player.playerId, player.name, player.color, player.ownerId, player.squadron);
@@ -1386,7 +1382,7 @@ export class NetPlay {
           this.options.labelResolution(),
         );
       }
-      remote.buffer.push(snapshot.tick, fromShipState(player.state));
+      remote.buffer.push(snapshot.tick, player.ship);
     }
 
     this.syncDerelicts(snapshot.derelicts, snapshot.tick);

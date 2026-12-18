@@ -34,7 +34,7 @@ func TestSimEnemyKind(t *testing.T) {
 var frigateMap = &world.Map{Name: "test", Bosses: []world.Boss{{Kind: "frigate", Sector: "D3"}}}
 
 // frigateIn is the snapshot's Frigate, or nil.
-func frigateIn(snap *pb.Snapshot) *pb.EnemyState {
+func frigateIn(snap *snapshot) *enemy {
 	for _, e := range snap.GetEnemies() {
 		if e.GetKind() == pb.EnemyKind_ENEMY_KIND_FRIGATE {
 			return e
@@ -53,7 +53,7 @@ func inFrigateRange(t *testing.T, s *Session, tick func(int)) (x, y float32) {
 }
 
 // belowFrigate is inFrigateRange's point for the Frigate in snap.
-func belowFrigate(t *testing.T, snap *pb.Snapshot) (x, y float32) {
+func belowFrigate(t *testing.T, snap *snapshot) (x, y float32) {
 	t.Helper()
 
 	f := frigateIn(snap)
@@ -114,7 +114,7 @@ func TestFrigate_EscortsStayWhileItIsThere(t *testing.T) {
 
 	hub, tick := testHub(t, WithEveryEnemy(), WithMap(frigateMap))
 	s, _ := join(t, hub, "a")
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for range DespawnAfter/TickRate + 2 {
 		snap, _ = latest(t, s, tick, TickRate, 0, 0)
 	}
@@ -225,7 +225,7 @@ func TestFrigate_ResetsWhenNobodyNearIsUp(t *testing.T) {
 		X: x, Y: y, Damage: sim.MaxDamage,
 	}}})
 	tick(1)
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for snap == nil {
 		snap = next(t, a).GetSnapshot()
 	}
@@ -290,7 +290,7 @@ func TestFrigate_AlwaysDropsAndComesBack(t *testing.T) {
 }
 
 // must is the snapshot from latest, without its other messages.
-func must(snap *pb.Snapshot, _ []*pb.ServerMessage) *pb.Snapshot {
+func must(snap *snapshot, _ []*message) *snapshot {
 	return snap
 }
 
@@ -330,7 +330,8 @@ func TestFrigate_PatrolsItsSectorWhileNoShipIsInRange(t *testing.T) {
 	snap := must(latest(t, a, tick, 1, 0, 0))
 	f = frigateIn(snap)
 	if d := snap.GetDerelicts(); len(d) != 1 || !d[0].GetHeld() ||
-		d[0].GetX() != f.GetX() || d[0].GetY() != f.GetY()+FrigateDerelictOffset {
+		math.Abs(float64(d[0].GetX()-f.GetX())) > pixelSlack ||
+		math.Abs(float64(d[0].GetY()-f.GetY()-FrigateDerelictOffset)) > pixelSlack {
 		t.Errorf("derelicts %+v, want the held one towed %d px below the Frigate at (%v, %v)",
 			d, FrigateDerelictOffset, f.GetX(), f.GetY())
 	}

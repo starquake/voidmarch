@@ -37,15 +37,15 @@ type at struct {
 // each session's snapshot of it, in order, with the other messages each got.
 // Each session must have read its snapshots of the earlier ticks: a drain
 // right after a tick can miss one the hub has yet to send (#311).
-func stepAll(t *testing.T, tick func(int), ships ...at) ([]*pb.Snapshot, [][]*pb.ServerMessage) {
+func stepAll(t *testing.T, tick func(int), ships ...at) ([]*snapshot, [][]*message) {
 	t.Helper()
 
 	for _, ship := range ships {
 		ship.s.Send(state(ship.x, ship.y))
 	}
 	tick(1)
-	snaps := make([]*pb.Snapshot, len(ships))
-	others := make([][]*pb.ServerMessage, len(ships))
+	snaps := make([]*snapshot, len(ships))
+	others := make([][]*message, len(ships))
 	for i, ship := range ships {
 		for snaps[i] == nil {
 			msg := next(t, ship.s)
@@ -62,7 +62,7 @@ func stepAll(t *testing.T, tick func(int), ships ...at) ([]*pb.Snapshot, [][]*pb
 }
 
 // enemyIDs are the ids of the enemies in snap, in its order.
-func enemyIDs(snap *pb.Snapshot) []uint32 {
+func enemyIDs(snap *snapshot) []uint32 {
 	ids := make([]uint32, 0, len(snap.GetEnemies()))
 	for _, e := range snap.GetEnemies() {
 		ids = append(ids, e.GetEnemyId())
@@ -169,7 +169,7 @@ func TestInterest_BossesReachEveryone(t *testing.T) {
 		hub, tick := testHub(t, WithMap(tc.m), NoEvents)
 		a, _ := join(t, hub, "a")
 		snaps, _ := stepAll(t, tick, at{a, 0, 180})
-		if !slices.ContainsFunc(snaps[0].GetEnemies(), func(e *pb.EnemyState) bool {
+		if !slices.ContainsFunc(snaps[0].GetEnemies(), func(e *enemy) bool {
 			return e.GetKind() == tc.boss
 		}) {
 			t.Errorf("%s isn't sent to a player at home", tc.name)
@@ -211,7 +211,7 @@ func TestInterest_BeforeItsFirstStateAMemberGetsTheEnemiesNearItsSpawn(t *testin
 	hub, tick := interestHub(t, scoutAt(0, 900), scoutAt(0, 2500))
 	a, w := join(t, hub, "a")
 	tick(1)
-	var snap *pb.Snapshot
+	var snap *snapshot
 	for snap == nil {
 		snap = next(t, a).GetSnapshot()
 	}
@@ -225,8 +225,8 @@ func TestInterest_BeforeItsFirstStateAMemberGetsTheEnemiesNearItsSpawn(t *testin
 }
 
 // firedBy reports whether messages announce a volley by enemy id.
-func firedBy(messages []*pb.ServerMessage, id uint32) bool {
-	return slices.ContainsFunc(messages, func(msg *pb.ServerMessage) bool {
+func firedBy(messages []*message, id uint32) bool {
+	return slices.ContainsFunc(messages, func(msg *message) bool {
 		return msg.GetEnemyFired().GetEnemyId() == id
 	})
 }
@@ -284,11 +284,11 @@ func TestInterest_AKillGoesToThoseWhoHadTheEnemy(t *testing.T) {
 	beside, _ := join(t, hub, "beside")
 	far, _ := join(t, hub, "far")
 	stepAll(t, tick, at{beside, 0, -1500}, at{far, 2000, -1600})
-	killAll(beside, &pb.Snapshot{Enemies: []*pb.EnemyState{{EnemyId: 1}}})
+	killAll(beside, &snapshot{enemies: []*enemy{{status: &pb.EnemyStatus{EnemyId: 1}}}})
 	_, others := stepAll(t, tick, at{beside, 0, -1500}, at{far, 2000, -1600})
 
-	destroyed := func(messages []*pb.ServerMessage) bool {
-		return slices.ContainsFunc(messages, func(msg *pb.ServerMessage) bool {
+	destroyed := func(messages []*message) bool {
+		return slices.ContainsFunc(messages, func(msg *message) bool {
 			return msg.GetEnemyDestroyed().GetEnemyId() == 1
 		})
 	}
@@ -340,9 +340,9 @@ func BenchmarkHub_SnapshotBytes(b *testing.B) {
 	}
 }
 
-// benchmarkSnapshots steps the benchmark's world one tick and returns the
-// snapshot each player got.
-func benchmarkSnapshots(b *testing.B, opts ...HubOption) []*pb.ServerMessage {
+// benchmarkSnapshots steps the benchmark's world and returns the snapshot
+// each player got of its second tick.
+func benchmarkSnapshots(b *testing.B, opts ...HubOption) []*message {
 	b.Helper()
 
 	var ring2 []sim.Sector
@@ -374,18 +374,23 @@ func benchmarkSnapshots(b *testing.B, opts ...HubOption) []*pb.ServerMessage {
 			ships = append(ships, at{session, float32(c.X) + float32(p*40), float32(c.Y)})
 		}
 	}
-	for _, ship := range ships {
-		drain(ship.s)
-		ship.s.Send(state(ship.x, ship.y))
-	}
-	tick(1)
-	msgs := make([]*pb.ServerMessage, 0, len(ships))
-	for _, ship := range ships {
-		for {
-			if msg := next(b, ship.s); msg.GetSnapshot() != nil {
-				msgs = append(msgs, msg)
+	var msgs []*message
+	// The second tick's: the first comes with every ship's and enemy's info
+	// (#240).
+	for range 2 {
+		for _, ship := range ships {
+			drain(ship.s)
+			ship.s.Send(state(ship.x, ship.y))
+		}
+		tick(1)
+		msgs = make([]*message, 0, len(ships))
+		for _, ship := range ships {
+			for {
+				if msg := next(b, ship.s); msg.GetSnapshot() != nil {
+					msgs = append(msgs, msg)
 
-				break
+					break
+				}
 			}
 		}
 	}
