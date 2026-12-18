@@ -47,6 +47,18 @@ board.
   included (#254), is Exo 2 and its titles Orbitron (both SIL OFL), self-hosted in
   `internal/web/static/fonts/` (#170); Phaser text takes `UI_FONT` or
   `HEADING_FONT` from `frontend/src/sim/tuning.ts`.
+- **Everything loads before play** (#465). Sprites, sounds, music, fonts,
+  baked textures and the WebAssembly sim all load at boot. Nothing is
+  downloaded, decoded, baked or sent to the GPU during play, and what the game
+  would make on first use is made at boot. There is no lazy path and no
+  setting for one. The bar is decent phones and desktops: keep everything
+  loaded rather than save memory, and never lower asset quality (no mono).
+  Waiting for the download is fine, so there is no boot time budget, but a
+  faster boot that loads the same things is welcome. The game may be played
+  over a slow, shared link, so a returning player should download only the
+  files that changed. Not done yet: the music (#469), first-use work (#471)
+  and per-file cache URLs (#470). `design-slice` and `build-slice` say where
+  this is checked; `docs/design.md` §3 has the rest.
 - **Players are friends.** The client is trusted for its own movement and hit
   reports; griefing and cheating are not design concerns.
 - **No third-party HTTP framework or ORM.** A dependency needs a reason the
