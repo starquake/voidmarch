@@ -44,15 +44,16 @@ func (q *Queries) DeleteUnusedPlayers(ctx context.Context, createdAt int64) (int
 }
 
 const playerByTokenHash = `-- name: PlayerByTokenHash :one
-SELECT id, name, weapon, engine, shield FROM players WHERE token_hash = ?
+SELECT id, name, weapon, engine, shield, respawn_charges FROM players WHERE token_hash = ?
 `
 
 type PlayerByTokenHashRow struct {
-	ID     string
-	Name   string
-	Weapon string
-	Engine string
-	Shield string
+	ID             string
+	Name           string
+	Weapon         string
+	Engine         string
+	Shield         string
+	RespawnCharges int64
 }
 
 func (q *Queries) PlayerByTokenHash(ctx context.Context, tokenHash string) (PlayerByTokenHashRow, error) {
@@ -64,6 +65,7 @@ func (q *Queries) PlayerByTokenHash(ctx context.Context, tokenHash string) (Play
 		&i.Weapon,
 		&i.Engine,
 		&i.Shield,
+		&i.RespawnCharges,
 	)
 	return i, err
 }
@@ -86,6 +88,20 @@ func (q *Queries) SaveLoadout(ctx context.Context, arg SaveLoadoutParams) error 
 		arg.Shield,
 		arg.ID,
 	)
+	return err
+}
+
+const saveRespawnCharges = `-- name: SaveRespawnCharges :exec
+UPDATE players SET respawn_charges = ? WHERE id = ?
+`
+
+type SaveRespawnChargesParams struct {
+	RespawnCharges int64
+	ID             string
+}
+
+func (q *Queries) SaveRespawnCharges(ctx context.Context, arg SaveRespawnChargesParams) error {
+	_, err := q.db.ExecContext(ctx, saveRespawnCharges, arg.RespawnCharges, arg.ID)
 	return err
 }
 

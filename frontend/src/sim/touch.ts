@@ -25,6 +25,8 @@ export interface ButtonRect {
   width: number;
   height: number;
   gold: boolean;
+  /** Set on a button that does nothing yet, drawn gray (#433). */
+  dim?: true;
 }
 
 /**
@@ -47,6 +49,8 @@ export interface TouchScreen {
   canRespawn: boolean;
   /** The squadmate to respawn beside, if one is up. */
   beside: string | undefined;
+  /** The respawn charges left: respawning beside a squadmate needs one (#433). */
+  charges: number;
   /** Whether the player is in a squadron they can switch from, which a button offers while down (#45). */
   squadron: boolean;
   /** Whether the page is in fullscreen, or undefined where the browser can't switch (an iPhone's Safari). */
@@ -113,11 +117,15 @@ function playButtons(screen: TouchScreen, dpr: number): ButtonRect[] {
   const gap = TOUCH_BUTTON_GAP_PX * dpr;
   if (screen.down) {
     const wide = TOUCH_WIDE_BUTTON_PX * dpr;
-    const row: { button: TouchButton; label: string; gold: boolean; width: number }[] = [];
+    const row: { button: TouchButton; label: string; gold: boolean; width: number; dim?: true }[] = [];
     if (screen.canRespawn) {
       row.push({ button: 'respawnHome', label: 'Respawn at home', gold: true, width: wide });
       if (screen.beside !== undefined) {
-        row.push({ button: 'respawnBeside', label: `Respawn beside ${screen.beside}`, gold: false, width: wide });
+        row.push(
+          screen.charges > 0
+            ? { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\n${String(screen.charges)} left`, gold: false, width: wide }
+            : { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\nrescue a derelict first`, gold: false, width: wide, dim: true },
+        );
       }
     }
     if (screen.squadron) {

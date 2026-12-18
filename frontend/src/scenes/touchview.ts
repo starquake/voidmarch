@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 import type { ButtonRect, TouchControls } from '../sim/touch.ts';
-import { TOUCH_STICK_RADIUS_PX, UI_FONT } from '../sim/tuning.ts';
+import { DIM_COLOR, DIM_CSS, TOUCH_STICK_RADIUS_PX, UI_FONT } from '../sim/tuning.ts';
 
 const UI = 0x8fd8ff;
 const GOLD = 0xfff08a;
@@ -38,7 +38,7 @@ export class TouchView {
       g.lineStyle(LINE_PX * unit, color, 1).strokeCircle(s.knob.x, s.knob.y, KNOB_RADIUS * unit);
     }
     while (this.labels.length < buttons.length) {
-      const label = this.scene.add.text(0, 0, '', { fontFamily: UI_FONT }).setOrigin(0.5).setDepth(1001);
+      const label = this.scene.add.text(0, 0, '', { fontFamily: UI_FONT, align: 'center' }).setOrigin(0.5).setDepth(1001);
       this.hide(label);
       this.labels.push(label);
     }
@@ -48,14 +48,14 @@ export class TouchView {
       if (b === undefined) {
         return;
       }
-      const color = b.gold ? GOLD : UI;
+      const color = b.dim ? DIM_COLOR : b.gold ? GOLD : UI;
       const radius = b.height / 2;
       g.fillStyle(PANEL, BUTTON_ALPHA).fillRoundedRect(b.x, b.y, b.width, b.height, radius);
       g.lineStyle(LINE_PX * unit, color, BUTTON_ALPHA).strokeRoundedRect(b.x, b.y, b.width, b.height, radius);
       label
         .setText(b.label)
         .setFontSize(FONT_PX * unit)
-        .setColor(b.gold ? '#fff08a' : '#d8f8ff')
+        .setColor(b.dim ? DIM_CSS : b.gold ? '#fff08a' : '#d8f8ff')
         .setPosition(b.x + b.width / 2, b.y + b.height / 2);
     });
   }

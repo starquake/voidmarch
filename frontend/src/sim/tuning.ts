@@ -102,6 +102,9 @@ export const ATTACK_REMINDER_SECONDS = 60;
 /** A world event's arrow and label (#102), in the enemy coral. */
 export const EVENT_COLOR = 0xff5a4a;
 export const EVENT_CSS = '#ff5a4a';
+/** Gray for a choice that needs something first: J and its touch button without a respawn charge (#433). */
+export const DIM_COLOR = 0x8a93a0;
+export const DIM_CSS = '#8a93a0';
 
 /** The game's two fonts (#170): Exo 2 for its text and announcements (#254), Orbitron for titles. */
 export const UI_FONT_NAME = 'Exo 2';

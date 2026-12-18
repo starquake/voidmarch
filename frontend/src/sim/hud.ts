@@ -96,6 +96,8 @@ export interface DownPanelState {
   wait: number;
   /** The squadmate to respawn beside, if one is up. */
   beside: string | undefined;
+  /** The respawn charges left: J needs one (#433). */
+  charges: number;
   /** Whether the touch buttons stand in for the keys. */
   touch: boolean;
   /** Whether the player is in a squadron they can switch from (#45). */
@@ -107,12 +109,24 @@ export function downPanelText(state: DownPanelState): string {
   const respawn = state.canRespawn
     ? state.touch
       ? ['respawn with a button above']
-      : ['[H] respawn at home', ...(state.beside === undefined ? [] : [`[J] respawn beside ${state.beside}`])]
+      : ['[H] respawn at home', ...(state.beside === undefined || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`])]
     : [`respawn in ${String(Math.ceil(state.wait))} s`];
   // On one line with the respawns, so the panel keeps its height on a short window.
   const choices = [...respawn, ...(state.squadron && !state.touch ? ['[C] switch squadron'] : [])].join(DOWN_PANEL_GAP);
 
-  return ["You're down", '', choices, 'or stay: a friend close by revives you'].join('\n');
+  // The gray J line goes under the panel in place of the blank line, so a short window still fits it.
+  const gap = downPanelHint(state) === undefined ? [''] : [];
+
+  return ["You're down", ...gap, choices, 'or stay: a friend close by revives you'].join('\n');
+}
+
+/** The gray line under the down panel while J has no respawn charge to use: how to earn one (#433); undefined otherwise. */
+export function downPanelHint(state: DownPanelState): string | undefined {
+  if (state.touch || !state.canRespawn || state.beside === undefined || state.charges > 0) {
+    return undefined;
+  }
+
+  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
 }
 
 /** The connection's toast, which stays up while the game isn't online; undefined when it is. */

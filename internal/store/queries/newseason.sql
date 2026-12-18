@@ -16,6 +16,9 @@ DELETE FROM unlocks;
 -- name: ForgetLoadouts :exec
 UPDATE players SET weapon = '', engine = '', shield = '';
 
+-- name: ForgetRespawnCharges :exec
+UPDATE players SET respawn_charges = 0;
+
 -- name: ForgetStats :exec
 DELETE FROM season_stats;
 

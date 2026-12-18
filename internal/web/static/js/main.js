@@ -91,6 +91,7 @@ var DERELICT_HOLD_RADIUS = 600;
 var SHIP_RADIUS = 12;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
+var MAX_RESPAWN_CHARGES = 3;
 var HOME_SPAWN_Y = 160;
 var BRAIN_SPACING = 40;
 var RAM_DAMAGE = 2;
@@ -320,6 +321,8 @@ var MISSION_BANNER_BORDER_PX = 1;
 var ATTACK_REMINDER_SECONDS = 60;
 var EVENT_COLOR = 16734794;
 var EVENT_CSS = "#ff5a4a";
+var DIM_COLOR = 9081760;
+var DIM_CSS = "#8a93a0";
 var UI_FONT_NAME = "Exo 2";
 var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
@@ -1307,10 +1310,10 @@ import { fromBinary, fromJsonString, toBinary, toJsonString } from "./vendor/pro
 
 // src/gen/voidmarch/v1/messages_pb.js
 import { enumDesc, fileDesc, messageDesc, tsEnum } from "./vendor/protobuf-codegenv2.js";
-var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoUBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCEhEKCWNvbXBhbmlvbhgHIAEoDSJvCgNIaXQSEAoIZW5lbXlfaWQYASABKA0SDwoHc2hvdF9pZBgCIAEoDRIOCgZkYW1hZ2UYAyABKA0SFQoJY29tcGFuaW9uGAQgASgNQgIYARINCgVzaGFyZBgFIAEoDRIPCgdnb2VzX29uGAYgASgIIggKBlN1bW1vbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIhwKB0Rpc21pc3MSEQoJY29tcGFuaW9uGAEgASgNIpoFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASJgoGc3VtbW9uGAUgASgLMhQudm9pZG1hcmNoLnYxLlN1bW1vbkgAEigKB2Rpc21pc3MYByABKAsyFS52b2lkbWFyY2gudjEuRGlzbWlzc0gAEjcKD2Nob29zZV9zcXVhZHJvbhgIIAEoCzIcLnZvaWRtYXJjaC52MS5DaG9vc2VTcXVhZHJvbkgAEigKB2NvbGxlY3QYCiABKAsyFS52b2lkbWFyY2gudjEuQ29sbGVjdEgAEjEKDHBpY2tfbWlzc2lvbhgLIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrTWlzc2lvbkgAEjgKEGRldl9zdGFydF9hdHRhY2sYDCABKAsyHC52b2lkbWFyY2gudjEuRGV2U3RhcnRBdHRhY2tIABI0Cg5kZXZfc2Vhc29uX3dvbhgNIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTZWFzb25Xb25IABI0Cg5kZXZfc3RhcnRfcmFpZBgOIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTdGFydFJhaWRIABIxCgxyZXNwYXduX2hvbWUYDyABKAsyGS52b2lkbWFyY2gudjEuUmVzcGF3bkhvbWVIAEIGCgRraW5kSgQIBhAHSgQICRAKUgljb21wYW5pb25SDnNxdWFkcm9uX29yZGVyIg0KC1Jlc3Bhd25Ib21lIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIu0ECgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SFwoPY29tcGFuaW9uX2xpbWl0GAcgASgNEgwKBG5hbWUYCSABKAkSEgoKY29tcGFuaW9ucxgKIAMoDRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5nc0oECAgQCVIPc3VtbW9uX2FueXdoZXJlIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqUBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRIXCg9jb21wYW5pb25fa2lsbHMYBCABKA0SDQoFc2hvdHMYBSABKA0SDAoEaGl0cxgGIAEoDRIOCgZkZWF0aHMYByABKA0SDwoHcmVzY3VlcxgIIAEoDRIPCgdzZWN0b3JzGAkgASgNIkUKDlNxdWFkcm9uTWVtYmVyEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbXBhbmlvbnMYAyABKA0iaAoMU3F1YWRyb25JbmZvEgwKBG5hbWUYASABKAkSLQoHbWVtYmVycxgCIAMoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbk1lbWJlchIPCgdtaXNzaW9uGAQgASgJSgQIAxAEUgRtb2RlIl0KCVNxdWFkcm9ucxItCglzcXVhZHJvbnMYASADKAsyGi52b2lkbWFyY2gudjEuU3F1YWRyb25JbmZvEhEKCW5leHRfbmFtZRgCIAEoCRIOCgZoYW5nYXIYAyABKA0iUwoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCRIRCgl0b29rX292ZXIYAyABKAgSCQoBeBgEIAEoAhIJCgF5GAUgASgCSgQIAhADUgRtb2RlIiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIogBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCG93bmVyX2lkGAQgASgJEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dCLBAQoJU2VhdFN0YXRlEgwKBHNlYXQYASABKA0SJgoEaW5mbxgCIAEoCzIYLnZvaWRtYXJjaC52MS5QbGF5ZXJJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERIKCgJ2eBgFIAEoERIKCgJ2eRgGIAEoERINCgVhbmdsZRgHIAEoERIRCgl0aHJ1c3RpbmcYCCABKAgSDgoGZGFtYWdlGAkgASgNEg4KBnNoaWVsZBgKIAEoAhIOCgZyZXZpdmUYCyABKAIibwoJRW5lbXlJbmZvEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBm1heF9ocBgDIAEoAiLFAQoLRW5lbXlTdGF0dXMSEAoIZW5lbXlfaWQYASABKA0SJQoEaW5mbxgCIAEoCzIXLnZvaWRtYXJjaC52MS5FbmVteUluZm8SCQoBeBgDIAEoERIJCgF5GAQgASgREg0KBWFuZ2xlGAUgASgREgoKAnZ4GAYgASgREgoKAnZ5GAcgASgREgoKAmhwGAggASgCEg4KBnNoaWVsZBgJIAEoAhIRCglyZXBhaXJpbmcYCiABKA0SEQoJbGVhdmVzX2F0GAsgASgCInoKDURlcmVsaWN0U3RhdGUSEwoLZGVyZWxpY3RfaWQYASABKA0SCQoBeBgCIAEoAhIJCgF5GAMgASgCEg0KBWFuZ2xlGAQgASgCEg4KBnJlc2N1ZRgFIAEoAhIRCglnb25lX3RpY2sYBiABKA0SDAoEaGVsZBgHIAEoCCLHAQoKRW5lbXlGaXJlZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIMCgR0aWNrGAMgASgNEgwKBHNlZWQYBCABKA0SCQoBeBgFIAEoAhIJCgF5GAYgASgCEg0KBWFuZ2xlGAcgASgCEhIKCndhcm5fdGlja3MYCCABKA0SKwoHZmFjdGlvbhgJIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24igwEKDkVuZW15RGVzdHJveWVkEhAKCGVuZW15X2lkGAEgASgNEiUKBGtpbmQYAiABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEhQKDGJ5X3BsYXllcl9pZBgDIAEoCRIMCgR0aWNrGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAiJMCglTaG90RW5kZWQSEQoJcGxheWVyX2lkGAEgASgJEg8KB3Nob3RfaWQYAiABKA0SDAoEdGljaxgDIAEoDRINCgVzaGFyZBgEIAEoDSJUCgpSZW1vdGVTaG90EhEKCXBsYXllcl9pZBgBIAEoCRIMCgR0aWNrGAIgASgNEiUKBHNob3QYAyABKAsyFy52b2lkbWFyY2gudjEuU2hvdEZpcmVkIh8KClBsYXllckxlZnQSEQoJcGxheWVyX2lkGAEgASgJIjsKEENvbXBhbmlvbkdyYW50ZWQSEQoJY29tcGFuaW9uGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAiIiChBDb21wYW5pb25SZWZ1c2VkEg4KBnJlYXNvbhgBIAEoCSI5ChJDb21wYW5pb25EaXNtaXNzZWQSEQoJY29tcGFuaW9uGAEgASgNEhAKCHRha2VuX2J5GAIgASgJIgYKBEZ1bGwiywoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABI7ChFjb21wYW5pb25fZ3JhbnRlZBgJIAEoCzIeLnZvaWRtYXJjaC52MS5Db21wYW5pb25HcmFudGVkSAASOwoRY29tcGFuaW9uX3JlZnVzZWQYCiABKAsyHi52b2lkbWFyY2gudjEuQ29tcGFuaW9uUmVmdXNlZEgAEj8KE2NvbXBhbmlvbl9kaXNtaXNzZWQYCyABKAsyIC52b2lkbWFyY2gudjEuQ29tcGFuaW9uRGlzbWlzc2VkSAASLAoJc3F1YWRyb25zGAwgASgLMhcudm9pZG1hcmNoLnYxLlNxdWFkcm9uc0gAEjcKD3NxdWFkcm9uX2pvaW5lZBgNIAEoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbkpvaW5lZEgAEjkKEHNxdWFkcm9uX3JlZnVzZWQYDiABKAsyHS52b2lkbWFyY2gudjEuU3F1YWRyb25SZWZ1c2VkSAASNQoOcGlja3VwX2Ryb3BwZWQYECABKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZEgAEjEKDHBpY2t1cF90YWtlbhgRIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrdXBUYWtlbkgAEjkKEGRlcmVsaWN0X3Jlc2N1ZWQYEiABKAsyHS52b2lkbWFyY2gudjEuRGVyZWxpY3RSZXNjdWVkSAASNQoOc2VjdG9yX2NsZWFyZWQYEyABKAsyGy52b2lkbWFyY2gudjEuU2VjdG9yQ2xlYXJlZEgAEjMKDWV2ZW50X3N0YXJ0ZWQYFCABKAsyGi52b2lkbWFyY2gudjEuRXZlbnRTdGFydGVkSAASLwoLZXZlbnRfZW5kZWQYFSABKAsyGC52b2lkbWFyY2gudjEuRXZlbnRFbmRlZEgAEioKCGZyb250aWVyGBYgASgLMhYudm9pZG1hcmNoLnYxLkZyb250aWVySAASKwoJYm9zc19mZWxsGBcgASgLMhYudm9pZG1hcmNoLnYxLkJvc3NGZWxsSAASLQoKc2Vhc29uX3dvbhgYIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb25IABIsCglzdGFuZGluZ3MYGSABKAsyFy52b2lkbWFyY2gudjEuU3RhbmRpbmdzSAASLwoLcmFpZF93YXJuZWQYGiABKAsyGC52b2lkbWFyY2gudjEuUmFpZFdhcm5lZEgAEi0KCnJhaWRfZW5kZWQYGyABKAsyFy52b2lkbWFyY2gudjEuUmFpZEVuZGVkSABCBgoEa2luZEoECA8QEFIQc3F1YWRyb25fb3JkZXJlZCJXCgpSYWlkV2FybmVkEisKB2ZhY3Rpb24YASABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBnNlY3RvchgCIAEoCRIMCgR0aWNrGAMgASgNIpUBCglSYWlkRW5kZWQSEAoIZW5lbXlfaWQYASABKA0SKwoHZmFjdGlvbhgCIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SEgoKZHJpdmVuX29mZhgDIAEoCBInCgVnYWlucxgEIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYBSABKA0ilQEKCEJvc3NGZWxsEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEicKBWdhaW5zGAIgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgDIAEoDRIrCgdmYWN0aW9uGAQgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbiIuCghGcm9udGllchISCgpvcGVuX3JpbmdzGAEgASgNEg4KBm9wZW5lZBgCIAMoCSJ0Cg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0iVQoLUGlja3VwVGFrZW4SCgoCaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4iWwoKV29ybGRFdmVudBIqCgRraW5kGAEgASgOMhwudm9pZG1hcmNoLnYxLldvcmxkRXZlbnRLaW5kEg4KBnNlY3RvchgCIAEoCRIRCgllbmRzX3RpY2sYAyABKA0iSAoMRXZlbnRTdGFydGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSDwoHb25nb2luZxgCIAEoCCJCCgpFdmVudEVuZGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSCwoDd29uGAIgASgIIoIBCg1TZWN0b3JDbGVhcmVkEg4KBnNlY3RvchgBIAEoCRIMCgR0aWNrGAIgASgNEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SKgoHbWlzc2lvbhgEIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cyJnCg9EZXJlbGljdFJlc2N1ZWQSEwoLZGVyZWxpY3RfaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEgwKBHRpY2sYAyABKA0SDgoGaGFuZ2FyGAQgASgNEg4KBmRvY2tlZBgFIAEoCCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq0AEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
+var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoUBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCEhEKCWNvbXBhbmlvbhgHIAEoDSJvCgNIaXQSEAoIZW5lbXlfaWQYASABKA0SDwoHc2hvdF9pZBgCIAEoDRIOCgZkYW1hZ2UYAyABKA0SFQoJY29tcGFuaW9uGAQgASgNQgIYARINCgVzaGFyZBgFIAEoDRIPCgdnb2VzX29uGAYgASgIIggKBlN1bW1vbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIhwKB0Rpc21pc3MSEQoJY29tcGFuaW9uGAEgASgNItEFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASJgoGc3VtbW9uGAUgASgLMhQudm9pZG1hcmNoLnYxLlN1bW1vbkgAEigKB2Rpc21pc3MYByABKAsyFS52b2lkbWFyY2gudjEuRGlzbWlzc0gAEjcKD2Nob29zZV9zcXVhZHJvbhgIIAEoCzIcLnZvaWRtYXJjaC52MS5DaG9vc2VTcXVhZHJvbkgAEigKB2NvbGxlY3QYCiABKAsyFS52b2lkbWFyY2gudjEuQ29sbGVjdEgAEjEKDHBpY2tfbWlzc2lvbhgLIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrTWlzc2lvbkgAEjgKEGRldl9zdGFydF9hdHRhY2sYDCABKAsyHC52b2lkbWFyY2gudjEuRGV2U3RhcnRBdHRhY2tIABI0Cg5kZXZfc2Vhc29uX3dvbhgNIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTZWFzb25Xb25IABI0Cg5kZXZfc3RhcnRfcmFpZBgOIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTdGFydFJhaWRIABIxCgxyZXNwYXduX2hvbWUYDyABKAsyGS52b2lkbWFyY2gudjEuUmVzcGF3bkhvbWVIABI1Cg5yZXNwYXduX2Jlc2lkZRgQIAEoCzIbLnZvaWRtYXJjaC52MS5SZXNwYXduQmVzaWRlSABCBgoEa2luZEoECAYQB0oECAkQClIJY29tcGFuaW9uUg5zcXVhZHJvbl9vcmRlciINCgtSZXNwYXduSG9tZSIPCg1SZXNwYXduQmVzaWRlIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIoYFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SFwoPY29tcGFuaW9uX2xpbWl0GAcgASgNEgwKBG5hbWUYCSABKAkSEgoKY29tcGFuaW9ucxgKIAMoDRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA1KBAgIEAlSD3N1bW1vbl9hbnl3aGVyZSJHCglTdGFuZGluZ3MSKgoHcGxheWVycxgBIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIOCgZzZWFzb24YAiABKAMiaQoJU2Vhc29uV29uEg4KBnNlYXNvbhgBIAEoAxIPCgdzZWNvbmRzGAIgASgEEioKB3BsYXllcnMYAyADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMSDwoHc2VjdG9ycxgEIAEoDSKlAQoLUGxheWVyU3RhdHMSEQoJcGxheWVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFa2lsbHMYAyABKA0SFwoPY29tcGFuaW9uX2tpbGxzGAQgASgNEg0KBXNob3RzGAUgASgNEgwKBGhpdHMYBiABKA0SDgoGZGVhdGhzGAcgASgNEg8KB3Jlc2N1ZXMYCCABKA0SDwoHc2VjdG9ycxgJIAEoDSJFCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpjb21wYW5pb25zGAMgASgNImgKDFNxdWFkcm9uSW5mbxIMCgRuYW1lGAEgASgJEi0KB21lbWJlcnMYAiADKAsyHC52b2lkbWFyY2gudjEuU3F1YWRyb25NZW1iZXISDwoHbWlzc2lvbhgEIAEoCUoECAMQBFIEbW9kZSJdCglTcXVhZHJvbnMSLQoJc3F1YWRyb25zGAEgAygLMhoudm9pZG1hcmNoLnYxLlNxdWFkcm9uSW5mbxIRCgluZXh0X25hbWUYAiABKAkSDgoGaGFuZ2FyGAMgASgNIlMKDlNxdWFkcm9uSm9pbmVkEgwKBG5hbWUYASABKAkSEQoJdG9va19vdmVyGAMgASgIEgkKAXgYBCABKAISCQoBeRgFIAEoAkoECAIQA1IEbW9kZSIhCg9TcXVhZHJvblJlZnVzZWQSDgoGcmVhc29uGAEgASgJIsEBCghTbmFwc2hvdBIMCgR0aWNrGAEgASgNEi4KCWRlcmVsaWN0cxgEIAMoCzIbLnZvaWRtYXJjaC52MS5EZXJlbGljdFN0YXRlEiYKBXNlYXRzGAUgAygLMhcudm9pZG1hcmNoLnYxLlNlYXRTdGF0ZRIxCg5lbmVteV9zdGF0dXNlcxgGIAMoCzIZLnZvaWRtYXJjaC52MS5FbmVteVN0YXR1c0oECAIQA0oECAMQBFIHcGxheWVyc1IHZW5lbWllcyKIAQoKUGxheWVySW5mbxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVjb2xvchgDIAEoDRIQCghvd25lcl9pZBgEIAEoCRIQCghzcXVhZHJvbhgFIAEoCRImCgdsb2Fkb3V0GAYgASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIm8KCUVuZW15SW5mbxIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZtYXhfaHAYAyABKAIixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSI7ChBDb21wYW5pb25HcmFudGVkEhEKCWNvbXBhbmlvbhgBIAEoDRIJCgF4GAIgASgCEgkKAXkYAyABKAIiIgoQQ29tcGFuaW9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiOQoSQ29tcGFuaW9uRGlzbWlzc2VkEhEKCWNvbXBhbmlvbhgBIAEoDRIQCgh0YWtlbl9ieRgCIAEoCSIGCgRGdWxsIoQLCg1TZXJ2ZXJNZXNzYWdlEigKB3dlbGNvbWUYASABKAsyFS52b2lkbWFyY2gudjEuV2VsY29tZUgAEioKCHNuYXBzaG90GAIgASgLMhYudm9pZG1hcmNoLnYxLlNuYXBzaG90SAASKAoEc2hvdBgDIAEoCzIYLnZvaWRtYXJjaC52MS5SZW1vdGVTaG90SAASKAoEbGVmdBgEIAEoCzIYLnZvaWRtYXJjaC52MS5QbGF5ZXJMZWZ0SAASIgoEZnVsbBgFIAEoCzISLnZvaWRtYXJjaC52MS5GdWxsSAASLwoLZW5lbXlfZmlyZWQYBiABKAsyGC52b2lkbWFyY2gudjEuRW5lbXlGaXJlZEgAEjcKD2VuZW15X2Rlc3Ryb3llZBgHIAEoCzIcLnZvaWRtYXJjaC52MS5FbmVteURlc3Ryb3llZEgAEi0KCnNob3RfZW5kZWQYCCABKAsyFy52b2lkbWFyY2gudjEuU2hvdEVuZGVkSAASOwoRY29tcGFuaW9uX2dyYW50ZWQYCSABKAsyHi52b2lkbWFyY2gudjEuQ29tcGFuaW9uR3JhbnRlZEgAEjsKEWNvbXBhbmlvbl9yZWZ1c2VkGAogASgLMh4udm9pZG1hcmNoLnYxLkNvbXBhbmlvblJlZnVzZWRIABI/ChNjb21wYW5pb25fZGlzbWlzc2VkGAsgASgLMiAudm9pZG1hcmNoLnYxLkNvbXBhbmlvbkRpc21pc3NlZEgAEiwKCXNxdWFkcm9ucxgMIAEoCzIXLnZvaWRtYXJjaC52MS5TcXVhZHJvbnNIABI3Cg9zcXVhZHJvbl9qb2luZWQYDSABKAsyHC52b2lkbWFyY2gudjEuU3F1YWRyb25Kb2luZWRIABI5ChBzcXVhZHJvbl9yZWZ1c2VkGA4gASgLMh0udm9pZG1hcmNoLnYxLlNxdWFkcm9uUmVmdXNlZEgAEjUKDnBpY2t1cF9kcm9wcGVkGBAgASgLMhsudm9pZG1hcmNoLnYxLlBpY2t1cERyb3BwZWRIABIxCgxwaWNrdXBfdGFrZW4YESABKAsyGS52b2lkbWFyY2gudjEuUGlja3VwVGFrZW5IABI5ChBkZXJlbGljdF9yZXNjdWVkGBIgASgLMh0udm9pZG1hcmNoLnYxLkRlcmVsaWN0UmVzY3VlZEgAEjUKDnNlY3Rvcl9jbGVhcmVkGBMgASgLMhsudm9pZG1hcmNoLnYxLlNlY3RvckNsZWFyZWRIABIzCg1ldmVudF9zdGFydGVkGBQgASgLMhoudm9pZG1hcmNoLnYxLkV2ZW50U3RhcnRlZEgAEi8KC2V2ZW50X2VuZGVkGBUgASgLMhgudm9pZG1hcmNoLnYxLkV2ZW50RW5kZWRIABIqCghmcm9udGllchgWIAEoCzIWLnZvaWRtYXJjaC52MS5Gcm9udGllckgAEisKCWJvc3NfZmVsbBgXIAEoCzIWLnZvaWRtYXJjaC52MS5Cb3NzRmVsbEgAEi0KCnNlYXNvbl93b24YGCABKAsyFy52b2lkbWFyY2gudjEuU2Vhc29uV29uSAASLAoJc3RhbmRpbmdzGBkgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5nc0gAEi8KC3JhaWRfd2FybmVkGBogASgLMhgudm9pZG1hcmNoLnYxLlJhaWRXYXJuZWRIABItCgpyYWlkX2VuZGVkGBsgASgLMhcudm9pZG1hcmNoLnYxLlJhaWRFbmRlZEgAEjcKD3Jlc3Bhd25fY2hhcmdlcxgcIAEoCzIcLnZvaWRtYXJjaC52MS5SZXNwYXduQ2hhcmdlc0gAQgYKBGtpbmRKBAgPEBBSEHNxdWFkcm9uX29yZGVyZWQiIQoOUmVzcGF3bkNoYXJnZXMSDwoHY2hhcmdlcxgBIAEoDSJXCgpSYWlkV2FybmVkEisKB2ZhY3Rpb24YASABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBnNlY3RvchgCIAEoCRIMCgR0aWNrGAMgASgNIpUBCglSYWlkRW5kZWQSEAoIZW5lbXlfaWQYASABKA0SKwoHZmFjdGlvbhgCIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SEgoKZHJpdmVuX29mZhgDIAEoCBInCgVnYWlucxgEIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYBSABKA0ilQEKCEJvc3NGZWxsEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEicKBWdhaW5zGAIgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgDIAEoDRIrCgdmYWN0aW9uGAQgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbiIuCghGcm9udGllchISCgpvcGVuX3JpbmdzGAEgASgNEg4KBm9wZW5lZBgCIAMoCSJ0Cg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0iVQoLUGlja3VwVGFrZW4SCgoCaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4iWwoKV29ybGRFdmVudBIqCgRraW5kGAEgASgOMhwudm9pZG1hcmNoLnYxLldvcmxkRXZlbnRLaW5kEg4KBnNlY3RvchgCIAEoCRIRCgllbmRzX3RpY2sYAyABKA0iSAoMRXZlbnRTdGFydGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSDwoHb25nb2luZxgCIAEoCCJCCgpFdmVudEVuZGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSCwoDd29uGAIgASgIIoIBCg1TZWN0b3JDbGVhcmVkEg4KBnNlY3RvchgBIAEoCRIMCgR0aWNrGAIgASgNEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SKgoHbWlzc2lvbhgEIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cyJnCg9EZXJlbGljdFJlc2N1ZWQSEwoLZGVyZWxpY3RfaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEgwKBHRpY2sYAyABKA0SDgoGaGFuZ2FyGAQgASgNEg4KBmRvY2tlZBgFIAEoCCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq0AEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
 var ShipStateSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 3);
 var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 10);
-var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 41);
+var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 42);
 var WeaponSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 0);
 var Weapon = /* @__PURE__ */ tsEnum(WeaponSchema);
 var EngineSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 1);
@@ -2076,9 +2079,16 @@ function panelRows(state) {
 }
 var DOWN_PANEL_GAP = "      ";
 function downPanelText(state) {
-  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 ? [] : [`[J] respawn beside ${state.beside}`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
+  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
   const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
-  return ["You're down", "", choices, "or stay: a friend close by revives you"].join("\n");
+  const gap = downPanelHint(state) === void 0 ? [""] : [];
+  return ["You're down", ...gap, choices, "or stay: a friend close by revives you"].join("\n");
+}
+function downPanelHint(state) {
+  if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
+    return void 0;
+  }
+  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
 }
 function connectionToast(status) {
   switch (status) {
@@ -3450,7 +3460,11 @@ function playButtons(screen, dpr) {
     if (screen.canRespawn) {
       row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
       if (screen.beside !== void 0) {
-        row.push({ button: "respawnBeside", label: `Respawn beside ${screen.beside}`, gold: false, width: wide });
+        row.push(
+          screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+${String(screen.charges)} left`, gold: false, width: wide } : { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+rescue a derelict first`, gold: false, width: wide, dim: true }
+        );
       }
     }
     if (screen.squadron) {
@@ -4747,6 +4761,12 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "respawnHome", value: {} } }));
     }
   }
+  /** Says our ship, down, respawned beside a squadmate, which uses a respawn charge (#433). */
+  sendRespawnBeside() {
+    if (this.welcomed) {
+      this.send(create2(ClientMessageSchema, { kind: { case: "respawnBeside", value: {} } }));
+    }
+  }
   /** Sends a shot under its projectile-pool id, which a hit later reports. */
   sendShot(shot) {
     if (!this.welcomed) {
@@ -4906,6 +4926,9 @@ var Connection = class {
         break;
       case "raidEnded":
         events.raidEnded(message.kind.value);
+        break;
+      case "respawnCharges":
+        events.respawnCharges(message.kind.value.charges);
         break;
       default:
     }
@@ -5571,8 +5594,9 @@ function heldLabel(holders2) {
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
-function rescueNotice(name, hangar, docked) {
-  return docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
+function rescueNotice(name, hangar, docked, charges) {
+  const rescued = docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
+  return charges === void 0 ? rescued : `${rescued} \xB7 respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }
 
 // src/net/frontier.ts
@@ -5710,6 +5734,10 @@ var NetPlay = class {
   derelictsSeen = false;
   /** Derelicts this player, or their companions, rescued (#52). */
   rescues = 0;
+  /** The respawns beside a squadmate this player has left, as the server last said (#433). */
+  respawnCharges = 0;
+  /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
+  chargeEarned = false;
   /** The world event running, as the server last said (#102). */
   worldEvent;
   attackReminder = new AttackReminder();
@@ -5897,6 +5925,10 @@ var NetPlay = class {
         raidEnded: (ended) => {
           this.raidEnded(ended);
         },
+        respawnCharges: (charges) => {
+          this.chargeEarned = charges > this.respawnCharges;
+          this.respawnCharges = charges;
+        },
         eventEnded: (ended) => {
           this.worldEvent = void 0;
           const event = ended.event;
@@ -5910,7 +5942,8 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked));
+          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : void 0));
+          this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -6122,6 +6155,11 @@ var NetPlay = class {
   /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
   respawnedHome() {
     this.connection.sendRespawnHome();
+  }
+  /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
+  respawnedBeside() {
+    this.respawnCharges = Math.max(0, this.respawnCharges - 1);
+    this.connection.sendRespawnBeside();
   }
   /** The derelicts waiting to be rescued, for the E2E tests (#52). */
   get derelictList() {
@@ -6606,6 +6644,8 @@ var NetPlay = class {
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
+    this.respawnCharges = welcome.respawnCharges;
+    this.chargeEarned = false;
     this.seasonResult = void 0;
     if (welcome.standings !== void 0) {
       this.setStandings(welcome.standings);
@@ -6988,7 +7028,7 @@ var TouchView = class {
       g.lineStyle(LINE_PX * unit, color, 1).strokeCircle(s.knob.x, s.knob.y, KNOB_RADIUS * unit);
     }
     while (this.labels.length < buttons.length) {
-      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT }).setOrigin(0.5).setDepth(1001);
+      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, align: "center" }).setOrigin(0.5).setDepth(1001);
       this.hide(label);
       this.labels.push(label);
     }
@@ -6998,11 +7038,11 @@ var TouchView = class {
       if (b === void 0) {
         return;
       }
-      const color = b.gold ? GOLD : UI;
+      const color = b.dim ? DIM_COLOR : b.gold ? GOLD : UI;
       const radius = b.height / 2;
       g.fillStyle(PANEL, BUTTON_ALPHA).fillRoundedRect(b.x, b.y, b.width, b.height, radius);
       g.lineStyle(LINE_PX * unit, color, BUTTON_ALPHA).strokeRoundedRect(b.x, b.y, b.width, b.height, radius);
-      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
+      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
     });
   }
 };
@@ -7300,6 +7340,8 @@ var SandboxScene = class extends Phaser14.Scene {
   /** When the announcement showing ends, or undefined while none shows. */
   announcementUntil;
   downPanel;
+  /** The gray line under the down panel: J without a respawn charge (#433). */
+  downPanelHint;
   /** Whether the ship was down last frame and was respawned since, to count revives. */
   wasDown = false;
   respawned = false;
@@ -7441,6 +7483,7 @@ var SandboxScene = class extends Phaser14.Scene {
       reviveBar: void 0,
       revives: 0,
       downPanel: void 0,
+      respawnCharges: 0,
       companions: [],
       companionKills: 0,
       notice: void 0,
@@ -7730,6 +7773,14 @@ var SandboxScene = class extends Phaser14.Scene {
       backgroundColor: "#05030acc"
     }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0).setVisible(false);
     main.ignore(this.downPanel);
+    this.downPanelHint = this.add.text(0, 0, "", {
+      fontFamily: UI_FONT,
+      fontSize: `${String(DOWN_PANEL_FONT_PX)}px`,
+      color: DIM_CSS,
+      align: "center",
+      backgroundColor: "#05030acc"
+    }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0).setVisible(false);
+    main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics();
     this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
@@ -8321,7 +8372,9 @@ var SandboxScene = class extends Phaser14.Scene {
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
-    this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPadding(DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr);
+    this.layoutDownPanel();
     this.announcement.layout(
       { fontPx: DOWN_PANEL_FONT_PX, paddingXPx: DOWN_PANEL_PADDING_X, paddingYPx: DOWN_PANEL_PADDING_Y },
       dpr / this.cssRatio()
@@ -8500,6 +8553,7 @@ var SandboxScene = class extends Phaser14.Scene {
       down: this.sim.downed,
       canRespawn: this.sim.canRespawn,
       beside: this.net?.nearestSquadmate()?.name,
+      charges: this.net?.respawnCharges ?? 0,
       squadron: this.net?.canSwitchSquadron === true,
       fullscreen: fullscreenState(),
       ...this.insets
@@ -8548,22 +8602,43 @@ var SandboxScene = class extends Phaser14.Scene {
   updateDownPanel() {
     if (!this.sim.downed) {
       this.downPanel.setVisible(false);
+      this.downPanelHint.setVisible(false);
       if (this.squadronScreen.reopened) {
         this.squadronScreen.hide();
       }
       return;
     }
-    const text = downPanelText({
+    const state = {
       canRespawn: this.sim.canRespawn,
       wait: RESPAWN_DELAY - this.sim.ship.downFor,
       beside: this.net?.nearestSquadmate()?.name,
+      charges: this.net?.respawnCharges ?? 0,
       touch: this.touchOn,
       squadron: this.net?.canSwitchSquadron === true
-    });
-    if (this.downPanel.text !== text) {
+    };
+    const text = downPanelText(state);
+    const hint = downPanelHint(state) ?? "";
+    if (this.downPanel.text !== text || this.downPanelHint.text !== hint) {
       this.downPanel.setText(text);
+      this.downPanelHint.setText(hint);
+      this.layoutDownPanel();
     }
     this.downPanel.setVisible(true);
+    this.downPanelHint.setVisible(hint !== "");
+  }
+  /** Puts the gray line just under the down panel, the two as wide as the wider and padded as one box. */
+  layoutDownPanel() {
+    const x = DOWN_PANEL_PADDING_X * this.dpr();
+    const y = DOWN_PANEL_PADDING_Y * this.dpr();
+    const hinted = this.downPanelHint.text !== "";
+    const panel = this.downPanel.setFixedSize(0, 0).setPadding(x, y, x, hinted ? 0 : y);
+    const hint = this.downPanelHint.setFixedSize(0, 0).setPadding(x, 0, x, y);
+    if (!hinted) {
+      return;
+    }
+    const width = Math.max(panel.width, hint.width);
+    panel.setFixedSize(width, 0);
+    hint.setFixedSize(width, 0).setPosition(panel.x, panel.y + panel.height);
   }
   /** Respawns at home, or beside the nearest squadmate that is up, once the ship may. */
   respawn(beside) {
@@ -8575,8 +8650,12 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     const mate = this.net?.nearestSquadmate();
-    if (mate !== void 0) {
-      this.respawned = this.sim.respawn(mate.x + BRAIN_SPACING, mate.y) || this.respawned;
+    if (mate === void 0 || this.net === void 0 || this.net.respawnCharges <= 0) {
+      return;
+    }
+    if (this.sim.respawn(mate.x + BRAIN_SPACING, mate.y)) {
+      this.respawned = true;
+      this.net.respawnedBeside();
     }
   }
   /** Counts the ship coming back up without a respawn: a friend revived it. */
@@ -8873,7 +8952,8 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.downLabel = this.ship.downText;
     this.debug.reviveBar = this.ship.reviveShown;
     this.debug.revives = this.revives;
-    this.debug.downPanel = this.downPanel.visible ? this.downPanel.text : void 0;
+    this.debug.downPanel = this.downPanel.visible ? [this.downPanel.text, ...this.downPanelHint.visible ? [this.downPanelHint.text] : []].join("\n") : void 0;
+    this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
     this.debug.companions = (this.net?.others ?? []).filter((o) => o.ownerId !== "" && o.ownerId === this.net?.playerId).map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
     this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;

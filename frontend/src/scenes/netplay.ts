@@ -244,6 +244,10 @@ export class NetPlay {
   private derelictsSeen = false;
   /** Derelicts this player, or their companions, rescued (#52). */
   rescues = 0;
+  /** The respawns beside a squadmate this player has left, as the server last said (#433). */
+  respawnCharges = 0;
+  /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
+  private chargeEarned = false;
   /** The world event running, as the server last said (#102). */
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
@@ -435,6 +439,11 @@ export class NetPlay {
         raidEnded: (ended) => {
           this.raidEnded(ended);
         },
+        respawnCharges: (charges) => {
+          // Only a rescue adds one, and the server sends it just before the rescue.
+          this.chargeEarned = charges > this.respawnCharges;
+          this.respawnCharges = charges;
+        },
         eventEnded: (ended) => {
           this.worldEvent = undefined;
           const event = ended.event;
@@ -448,7 +457,8 @@ export class NetPlay {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked));
+          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : undefined));
+          this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -693,6 +703,12 @@ export class NetPlay {
   /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
   respawnedHome(): void {
     this.connection.sendRespawnHome();
+  }
+
+  /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
+  respawnedBeside(): void {
+    this.respawnCharges = Math.max(0, this.respawnCharges - 1);
+    this.connection.sendRespawnBeside();
   }
 
   /** The derelicts waiting to be rescued, for the E2E tests (#52). */
@@ -1232,6 +1248,8 @@ export class NetPlay {
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
+    this.respawnCharges = welcome.respawnCharges;
+    this.chargeEarned = false;
     this.seasonResult = undefined;
     if (welcome.standings !== undefined) {
       this.setStandings(welcome.standings);
