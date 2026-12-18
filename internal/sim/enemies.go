@@ -19,6 +19,8 @@ const (
 	// EnemySupport is the Support Ship, which repairs its pack from behind
 	// it and has no guns (#184).
 	EnemySupport EnemyKind = "support"
+	// EnemyBattlecruiser is the second encounter boss (#94).
+	EnemyBattlecruiser EnemyKind = "battlecruiser"
 )
 
 // EnemyFaction is the alien fleet an enemy belongs to, one per ring (#9):
@@ -84,7 +86,7 @@ const (
 func EnemyKinds() []EnemyKind {
 	return []EnemyKind{
 		EnemyScout, EnemyFighter, EnemyFrigate, EnemyDreadnought, EnemyBomber, EnemyTorpedo,
-		EnemySupport,
+		EnemySupport, EnemyBattlecruiser,
 	}
 }
 
@@ -124,6 +126,7 @@ func EnemyBullet(kind EnemyKind, faction EnemyFaction) EnemyBulletID {
 func EnemyRadius(kind EnemyKind, faction EnemyFaction) float64 {
 	const (
 		scout, fighter, frigate, dreadnought = 11, 12, 19, 44
+		battlecruiser                        = 40
 		nairanFighter, nautolanShip          = 14, 15
 		bomber, nautolanBomber               = 16, 14
 		torpedo, nautolanTorpedo             = 20, 19
@@ -148,6 +151,8 @@ func EnemyRadius(kind EnemyKind, faction EnemyFaction) float64 {
 		return frigate
 	case kind == EnemyDreadnought:
 		return dreadnought
+	case kind == EnemyBattlecruiser:
+		return battlecruiser
 	case faction == Nautolan:
 		return nautolanShip
 	case kind == EnemyFighter && faction == Nairan:
@@ -228,4 +233,11 @@ func DreadnoughtRegen(share, hours float64) float64 {
 // each player weighs 1, each companion FrigateCompanionWeight.
 func FrigateHP(weight float64) float64 {
 	return FrigateBaseHP + FrigateHPPerPlayer*weight
+}
+
+// BattlecruiserHP is the Battlecruiser's hit points for the weight of the
+// players online: each player weighs 1, each companion
+// FrigateCompanionWeight.
+func BattlecruiserHP(weight float64) float64 {
+	return BattlecruiserBaseHP + BattlecruiserHPPerPlayer*weight
 }

@@ -152,7 +152,7 @@ func DropChance(kind EnemyKind) float64 {
 	switch kind {
 	case EnemyFighter, EnemyBomber, EnemyTorpedo:
 		return FighterDropChance
-	case EnemyFrigate, EnemyDreadnought:
+	case EnemyFrigate, EnemyDreadnought, EnemyBattlecruiser:
 		return FrigateDropChance
 	case EnemyScout, EnemySupport:
 		fallthrough

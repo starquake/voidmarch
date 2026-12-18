@@ -75,7 +75,7 @@ var STATIC = staticBase(import.meta.url);
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
 var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
 var SHIELDS = ["front", "frontAndSide", "round", "invincibility"];
-var ENEMY_KINDS = ["scout", "fighter", "frigate", "dreadnought", "bomber", "torpedo", "support"];
+var ENEMY_KINDS = ["scout", "fighter", "frigate", "dreadnought", "bomber", "torpedo", "support", "battlecruiser"];
 var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
 var PROJECTILE_KINDS = ["autoCannon", "rockets", "bigSpaceGun", "zapper", "klaedBullet", "klaedBigBullet", "klaedRay", "klaedWave", "nairanBolt", "nairanRay", "nautolanBullet", "nautolanSpinningBullet", "nairanRocket", "nairanTorpedo", "nautolanBomb", "nautolanWave", "nautolanRay", "klaedTorpedo", "shard"];
 var FACTIONS = ["own", "remote", "enemy"];
@@ -156,7 +156,8 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 16,
     torpedo: 20,
-    support: 14
+    support: 14,
+    battlecruiser: 40
   },
   nairan: {
     scout: 11,
@@ -165,7 +166,8 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 16,
     torpedo: 20,
-    support: 15
+    support: 15,
+    battlecruiser: 40
   },
   nautolan: {
     scout: 15,
@@ -174,7 +176,8 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 14,
     torpedo: 19,
-    support: 16
+    support: 16,
+    battlecruiser: 40
   }
 };
 var RING_FACTIONS = ["klaed", "klaed", "nairan", "nautolan"];

@@ -147,8 +147,8 @@ func writeWireUnits(w writer) {
 	w("export const WIRE_UNITS_PER_TURN = %d;\n\n", wire.UnitsPerTurn)
 }
 
-// writeEnemies writes the enemies' hit circles and the Frigate's numbers
-// the client draws with.
+// writeEnemies writes the enemies' hit circles and the bosses' numbers the
+// client draws with.
 func writeEnemies(w writer) {
 	w("/** Hit circles in art pixels, from the sprites' opaque extent. */\n")
 	w("export const ENEMY_RADIUS = {\n")
@@ -169,6 +169,7 @@ func writeEnemies(w writer) {
 	w("export const FRIGATE_REACH = %d;\n", sim.FrigateReach)
 	w("export const FRIGATE_SHIELD = %d;\n", sim.FrigateShield)
 	w("export const DREADNOUGHT_SHIELD = %d;\n", sim.DreadnoughtShield)
+	w("export const BATTLECRUISER_SHIELD = %d;\n", sim.BattlecruiserShield)
 	w("export const DREADNOUGHT_BASE_HP = %d;\n", sim.DreadnoughtBaseHP)
 }
 

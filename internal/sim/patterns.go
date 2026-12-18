@@ -23,6 +23,9 @@ func EnemyPattern(
 	if kind == EnemyDreadnought {
 		return dreadnoughtPattern(x, y, angle, seed, random, faction)
 	}
+	if kind == EnemyBattlecruiser {
+		return battlecruiserPattern(x, y, angle, seed, EnemyBullet(kind, faction))
+	}
 	bullet := ProjectileKind(EnemyBullet(kind, faction))
 	if kind == EnemyBomber {
 		return bomberPair(bullet, x, y, angle)
