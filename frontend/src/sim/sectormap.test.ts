@@ -38,6 +38,7 @@ const state = (over: Partial<MapState> = {}): MapState => ({
   frontier: ALL_OPEN,
   frigates: [],
   dreadnoughts: [],
+  battlecruisers: [],
   missions: [
     { squadron: 'Alpha', sector: 'C3', own: true },
     { squadron: 'Beta', sector: 'C4', own: false },
@@ -86,6 +87,15 @@ test('an awake Dreadnought gets its own marker and a line in the legend', () => 
   assert.equal(drawn.frigates.length, 0);
   assert.match(mapLegend(state().missions, true)[0] ?? '', /▲ Frigate {5}▲ Dreadnought/);
   assert.doesNotMatch(mapLegend(state().missions)[0] ?? '', /Dreadnought/);
+});
+
+test('a Battlecruiser gets its own marker and a line in the legend (#94)', () => {
+  const e3 = sectorCenter('E3') ?? { x: 0, y: 0 };
+  const drawn = drawnMap(state({ battlecruisers: [{ x: e3.x - 60, y: e3.y }] }), layoutForWidth(0, 0, 170), false);
+  assert.equal(drawn.battlecruisers.length, 1);
+  assert.equal(drawn.frigates.length + drawn.dreadnoughts.length, 0);
+  assert.match(mapLegend(state().missions, true, true)[0] ?? '', /▲ Frigate {5}▲ Battlecruiser {5}▲ Dreadnought/);
+  assert.doesNotMatch(mapLegend(state().missions, true)[0] ?? '', /Battlecruiser/);
 });
 
 test('a closed sector is gray, whatever its state', () => {

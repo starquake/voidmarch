@@ -184,6 +184,7 @@ var RING_FACTIONS = ["klaed", "klaed", "nairan", "nautolan"];
 var FRIGATE_REACH = 800;
 var FRIGATE_SHIELD = 20;
 var DREADNOUGHT_SHIELD = 120;
+var BATTLECRUISER_SHIELD = 60;
 var WIRE_UNITS_PER_PIXEL = 8;
 var WIRE_UNITS_PER_TURN = 4096;
 var LAYOUT = {
@@ -665,7 +666,8 @@ var ENEMY_FILES = {
     torpedo: { size: 64, engine: 10, weapons: 16, destruction: 10, weaponsFps: 21 },
     frigate: { size: 64, engine: 12, weapons: 6, destruction: 9, shield: 40 },
     dreadnought: { size: 128, engine: 12, weapons: 60, destruction: 12, shield: 10, cuts: DREADNOUGHT_CUTS.klaed },
-    support: { size: 64, engine: 10, destruction: 10 }
+    support: { size: 64, engine: 10, destruction: 10 },
+    battlecruiser: { size: 128, engine: 12, weapons: 30, destruction: 14, shield: 16 }
   },
   nairan: {
     scout: { size: 64, engine: 8, weapons: 6, destruction: 16 },
@@ -2556,10 +2558,12 @@ function drawnMap(state, layout, flash) {
   const bySector = (points) => [...new Set(points.flatMap((p) => sectorName(p.x, p.y) ?? []))].map((name) => toScreen(layout, sectorCenter(name) ?? { x: 0, y: 0 }));
   const frigates = bySector(state.frigates);
   const dreadnoughts = bySector(state.dreadnoughts);
+  const battlecruisers = bySector(state.battlecruisers);
   return {
     sectors,
     frigates,
     dreadnoughts,
+    battlecruisers,
     you: toScreen(layout, state.you),
     squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color }))
   };
@@ -2582,10 +2586,10 @@ function mapTitle(mapName, cleared) {
 function missionsLine(missions) {
   return missions.map((m) => `${m.squadron} \u2192 ${m.sector}`).join(" \xB7 ");
 }
-function mapLegend(missions, dreadnought = false) {
+function mapLegend(missions, dreadnought = false, battlecruiser = false) {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `\u25A0 ${m.squadron}${m.own ? " (you)" : ""}: ${m.sector}`);
-  const bosses = dreadnought ? ["\u25B2 Frigate", "\u25B2 Dreadnought"] : ["\u25B2 Frigate"];
+  const bosses = ["\u25B2 Frigate", ...battlecruiser ? ["\u25B2 Battlecruiser"] : [], ...dreadnought ? ["\u25B2 Dreadnought"] : []];
   return [
     [...sent, ...bosses, "\u25CF you", "\u25CF squadmate"].join("     "),
     own === void 0 ? "" : `Click an uncleared sector to send ${own.squadron} there.`
@@ -2607,6 +2611,7 @@ var YOU_MIN_PX = 2;
 var SQUADMATE_SHARE_OF_YOU = 0.8;
 var NAME_LIFT_SHARE = 0.55;
 var DREADNOUGHT_MARKER = 1.7;
+var BATTLECRUISER_MARKER = 1.35;
 var MAP_DEPTH = 10;
 var MINIMAP_GRID_TEXTURE = "minimap-grid";
 var MINI_EDGE_PX = 1;
@@ -2718,7 +2723,7 @@ var MapView = class {
     this.drawNames(drawn);
     this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
   }
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
   onMinimap(x, y) {
@@ -2778,13 +2783,17 @@ var MapView = class {
       }
     }
   }
-  /** The Frigates, the Dreadnought, your squadmates and you, over a map's hexagons. */
+  /** The Frigates, the Battlecruisers, the Dreadnought, your squadmates and you, over a map's hexagons. */
   drawMarkers(g, drawn, layout) {
     const scale = this.dpr;
     const marker = Math.max(FRIGATE_MIN_PX * scale, SECTOR_RADIUS * layout.scale * FRIGATE_SHARE);
     g.fillStyle(MAP_FRIGATE_COLOR, 1);
     for (const f of drawn.frigates) {
       g.fillTriangle(f.x, f.y - marker, f.x - marker, f.y + marker, f.x + marker, f.y + marker);
+    }
+    const mid = marker * BATTLECRUISER_MARKER;
+    for (const b of drawn.battlecruisers) {
+      g.fillTriangle(b.x, b.y - mid, b.x - mid, b.y + mid, b.x + mid, b.y + mid);
     }
     const big = marker * DREADNOUGHT_MARKER;
     for (const d of drawn.dreadnoughts) {
@@ -3848,6 +3857,7 @@ var WeaponAnimator = class {
 // src/net/boss.ts
 var BOSSES = {
   frigate: { name: "FRIGATE", shield: FRIGATE_SHIELD },
+  battlecruiser: { name: "BATTLECRUISER", shield: BATTLECRUISER_SHIELD },
   dreadnought: { name: "DREADNOUGHT", shield: DREADNOUGHT_SHIELD }
 };
 function bossBar(bosses, x, y) {
@@ -4503,6 +4513,8 @@ var fromEnemyKind = (kind) => {
       return "torpedo";
     case EnemyKind.SUPPORT:
       return "support";
+    case EnemyKind.BATTLECRUISER:
+      return "battlecruiser";
     default:
       return "scout";
   }
@@ -5419,6 +5431,10 @@ var EnemyView = class {
   setShield(up) {
     this.shield?.setVisible(up);
   }
+  /** The texture its hull is drawn with, for the E2E tests. */
+  get texture() {
+    return this.base.texture.key;
+  }
   /** Whether the shield bubble shows, for the E2E tests. */
   get shieldShown() {
     return this.shield?.visible ?? false;
@@ -5580,9 +5596,9 @@ function rescueNotice(name, hangar, docked) {
 
 // src/net/frontier.ts
 var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
-function bossFellBanner(faction, part) {
+function bossFellBanner(kind, faction, part) {
   const ring2 = ringOpenedBy(faction);
-  const lines = [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`];
+  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser has fallen`];
   if (part !== void 0) {
     lines.push(`Your reward: ${part}`);
   }
@@ -5885,7 +5901,7 @@ var NetPlay = class {
           this.setFrontier(frontier);
         },
         bossFell: (fell) => {
-          this.bossFell(fromEnemyFaction(fell.faction), fell.gains);
+          this.bossFell(fromEnemyKind(fell.kind), fromEnemyFaction(fell.faction), fell.gains);
         },
         seasonWon: (won) => {
           this.seasonWon(won, true);
@@ -6000,8 +6016,8 @@ var NetPlay = class {
     return mission === void 0 || mission === "" ? void 0 : mission;
   }
   /** Takes the parts the fall gave this player, and announces it (#125). */
-  bossFell(faction, gains) {
-    this.banners.push(bossFellBanner(faction, this.takeGains(gains)));
+  bossFell(kind, faction, gains) {
+    this.banners.push(bossFellBanner(kind, faction, this.takeGains(gains)));
   }
   /** Announces a raid's end, takes the parts it gave this player, and lets its Dreadnought teleport out (#223). */
   raidEnded(ended) {
@@ -6046,6 +6062,7 @@ var NetPlay = class {
       frontier: this.frontier,
       frigates: this.bosses.filter((b) => b.kind === "frigate"),
       dreadnoughts: this.bosses.filter((b) => b.kind === "dreadnought"),
+      battlecruisers: this.bosses.filter((b) => b.kind === "battlecruiser"),
       missions: (this.squadrons?.squadrons ?? []).flatMap(
         (s) => s.mission === "" ? [] : [{ squadron: s.name, sector: s.mission, own: s.name === this.squadron }]
       ),
@@ -6196,7 +6213,8 @@ var NetPlay = class {
       faction: e.view.faction,
       x: e.view.x,
       y: e.view.y,
-      repairing: e.repairing
+      repairing: e.repairing,
+      texture: e.view.texture
     }));
   }
   /** The last enemies that left the page, oldest first, for the E2E tests (#231). */

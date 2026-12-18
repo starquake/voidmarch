@@ -190,6 +190,8 @@ export interface EnemyDebug {
   y: number;
   /** The enemy a Support Ship repairs (#184); 0 for none. */
   repairing: number;
+  /** The texture its hull is drawn with: Phaser's missing one where no sheet loaded. */
+  texture: string;
 }
 
 /** An enemy that left the page, and whether it exploded (#231). */
@@ -420,7 +422,7 @@ export class NetPlay {
           this.setFrontier(frontier);
         },
         bossFell: (fell) => {
-          this.bossFell(fromEnemyFaction(fell.faction), fell.gains);
+          this.bossFell(fromEnemyKind(fell.kind), fromEnemyFaction(fell.faction), fell.gains);
         },
         seasonWon: (won) => {
           this.seasonWon(won, true);
@@ -550,8 +552,8 @@ export class NetPlay {
   }
 
   /** Takes the parts the fall gave this player, and announces it (#125). */
-  private bossFell(faction: EnemyFaction, gains: readonly PickupGain[]): void {
-    this.banners.push(bossFellBanner(faction, this.takeGains(gains)));
+  private bossFell(kind: EnemyKind, faction: EnemyFaction, gains: readonly PickupGain[]): void {
+    this.banners.push(bossFellBanner(kind, faction, this.takeGains(gains)));
   }
 
   /** Announces a raid's end, takes the parts it gave this player, and lets its Dreadnought teleport out (#223). */
@@ -601,6 +603,7 @@ export class NetPlay {
       frontier: this.frontier,
       frigates: this.bosses.filter((b) => b.kind === 'frigate'),
       dreadnoughts: this.bosses.filter((b) => b.kind === 'dreadnought'),
+      battlecruisers: this.bosses.filter((b) => b.kind === 'battlecruiser'),
       missions: (this.squadrons?.squadrons ?? []).flatMap((s) =>
         s.mission === '' ? [] : [{ squadron: s.name, sector: s.mission, own: s.name === this.squadron }],
       ),
@@ -773,6 +776,7 @@ export class NetPlay {
       x: e.view.x,
       y: e.view.y,
       repairing: e.repairing,
+      texture: e.view.texture,
     }));
   }
 

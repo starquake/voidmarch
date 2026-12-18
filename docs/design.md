@@ -244,6 +244,14 @@ As built in milestone 3 (#4), Scouts and Fighters, held in garrisons since #99 a
 - **Destroyed**: it always drops a part for the players near it, and is back at its spot 5 minutes later.
 - **The bar**: within 800 px, a health bar at the top of the screen shows its name, its health, and its shield as a thin blue line. Until #223 it also showed the players online its health was scaled for; no boss bar does now. The HUD's gauge sits bottom left and its panel top left, clear of it.
 
+**The Battlecruiser, as built (#94).** The Kla'ed one, twice the Frigate's size, holds one ring-1 sector of the game map (E3), with no escorts: its sector's garrison fights beside it. Only the Kla'ed Battlecruiser has art here, and a ship's faction is its ring's, so the map allows it only in ring 1; the Nairan and Nautolan ones would need their own packs' sheets. It is built on the Frigate's machinery (`internal/game/battlecruiser.go`):
+
+- **Patrol**: it drifts at 15 px/s between random points at least 240 px in from its sector's sides. While a ship is within 380 px it holds still and turns, a quarter turn in 3 s, to put a side toward the nearest one.
+- **Guns**: its weapon sheet flashes gun ports along both sides. A broadside sweep fires all 8 out of both sides at once, 6 times 0.3 s apart, turning from the bow to the stern; during it, every second step, its two side turrets fire an aimed burst of 3 shots each that meet on the target's line 300 px out. After a 2 s wait, a salvo of 3 turret bursts follows, then another wait, and the turn starts again. Every shot is a Kla'ed big bullet in blue. The seed says which volley and which step of the sweep (`sim.BattlecruiserSeed`), so every client makes the same bullets; only a volley's first shot is warned.
+- **Health**: three Frigates' (120, plus 90 for every player online, a companion counting half), kept as a share when players log in or off, and a shield of 60 that comes back all at once after 8 s without a hit. It heals once nobody within 800 px is up.
+- **Its fall**: a part for every player up within 800 px, a derelict at the wreck, a banner that says it fell, and a part dropped on the spot. Like a Frigate, it holds its sector: the sector is cleared only once it is down, and it doesn't come back to a cleared one. Otherwise it is back 10 minutes later.
+- **The bar and the map**: its bar reads "KLA'ED BATTLECRUISER", and the map shows it with a marker between a Frigate's and the Dreadnought's.
+
 ### Siege bosses (Dreadnought)
 
 - One per faction, guarding the path to the next ring.

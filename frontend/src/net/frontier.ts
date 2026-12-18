@@ -1,13 +1,20 @@
-import { FACTION_NAMES } from '../sim/enemies.ts';
+import { FACTION_NAMES, type EnemyKind } from '../sim/enemies.ts';
 import { GRID_RINGS, RING_FACTIONS, type EnemyFaction } from '../sim/rules.gen.ts';
 
 /** The ring a faction's Dreadnought opens: the one beyond the last ring that faction holds (#140). */
 export const ringOpenedBy = (faction: EnemyFaction): number => RING_FACTIONS.lastIndexOf(faction) + 1;
 
-/** The banner when a Dreadnought falls (#125, #140): what it opened, or the season won for the finale (#153), and the part this player won, if any. */
-export function bossFellBanner(faction: EnemyFaction, part: string | undefined): string[] {
+/**
+ * The banner when a boss falls with a part for those near it: a Dreadnought
+ * says what it opened, or the season won for the finale (#125, #140, #153),
+ * a Battlecruiser only that it fell (#94); then the part this player won, if any.
+ */
+export function bossFellBanner(kind: EnemyKind, faction: EnemyFaction, part: string | undefined): string[] {
   const ring = ringOpenedBy(faction);
-  const lines = [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring > GRID_RINGS ? 'The season is won.' : `Ring ${String(ring)} is open.`];
+  const lines =
+    kind === 'dreadnought'
+      ? [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring > GRID_RINGS ? 'The season is won.' : `Ring ${String(ring)} is open.`]
+      : [`The ${FACTION_NAMES[faction]} Battlecruiser has fallen`];
   if (part !== undefined) {
     lines.push(`Your reward: ${part}`);
   }

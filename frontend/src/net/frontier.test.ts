@@ -4,13 +4,18 @@ import { test } from 'node:test';
 import { bossFellBanner, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedBanner } from './frontier.ts';
 
 test('the fall is announced with what it opened and the part won', () => {
-  assert.deepEqual(bossFellBanner('klaed', 'Mega Zapper'), [
+  assert.deepEqual(bossFellBanner('dreadnought', 'klaed', 'Mega Zapper'), [
     "The Kla'ed Dreadnought has fallen",
     'Ring 2 is open.',
     'Your reward: Mega Zapper',
   ]);
-  assert.deepEqual(bossFellBanner('nairan', undefined), ['The Nairan Dreadnought has fallen', 'Ring 3 is open.']);
-  assert.deepEqual(bossFellBanner('nautolan', undefined), ['The Nautolan Dreadnought has fallen', 'The season is won.']);
+  assert.deepEqual(bossFellBanner('dreadnought', 'nairan', undefined), ['The Nairan Dreadnought has fallen', 'Ring 3 is open.']);
+  assert.deepEqual(bossFellBanner('dreadnought', 'nautolan', undefined), ['The Nautolan Dreadnought has fallen', 'The season is won.']);
+});
+
+test("a Battlecruiser's fall opens no ring, and names the part won (#94)", () => {
+  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', 'Super Rockets'), ["The Kla'ed Battlecruiser has fallen", 'Your reward: Super Rockets']);
+  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', undefined), ["The Kla'ed Battlecruiser has fallen"]);
 });
 
 test("each faction's Dreadnought opens the ring beyond its own", () => {

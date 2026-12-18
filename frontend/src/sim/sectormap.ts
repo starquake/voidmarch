@@ -39,6 +39,8 @@ export interface MapState {
   frigates: readonly Point[];
   /** Where the Dreadnought is while it's awake (#124). */
   dreadnoughts: readonly Point[];
+  /** Where the Battlecruisers still up are (#94). */
+  battlecruisers: readonly Point[];
   missions: readonly MapMission[];
   /** The sector under attack, if any (#102). */
   attack: string | undefined;
@@ -59,6 +61,7 @@ export interface DrawnMap {
   sectors: DrawnSector[];
   frigates: Point[];
   dreadnoughts: Point[];
+  battlecruisers: Point[];
   you: Point;
   squadmates: (Point & { color: number })[];
 }
@@ -127,11 +130,13 @@ export function drawnMap(state: MapState, layout: MapLayout, flash: boolean): Dr
     [...new Set(points.flatMap((p) => sectorName(p.x, p.y) ?? []))].map((name) => toScreen(layout, sectorCenter(name) ?? { x: 0, y: 0 }));
   const frigates = bySector(state.frigates);
   const dreadnoughts = bySector(state.dreadnoughts);
+  const battlecruisers = bySector(state.battlecruisers);
 
   return {
     sectors,
     frigates,
     dreadnoughts,
+    battlecruisers,
     you: toScreen(layout, state.you),
     squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color })),
   };
@@ -167,10 +172,10 @@ export function missionsLine(missions: readonly MapMission[]): string {
 }
 
 /** The full map's legend, then how to pick a mission. */
-export function mapLegend(missions: readonly MapMission[], dreadnought = false): string[] {
+export function mapLegend(missions: readonly MapMission[], dreadnought = false, battlecruiser = false): string[] {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `■ ${m.squadron}${m.own ? ' (you)' : ''}: ${m.sector}`);
-  const bosses = dreadnought ? ['▲ Frigate', '▲ Dreadnought'] : ['▲ Frigate'];
+  const bosses = ['▲ Frigate', ...(battlecruiser ? ['▲ Battlecruiser'] : []), ...(dreadnought ? ['▲ Dreadnought'] : [])];
 
   return [
     [...sent, ...bosses, '● you', '● squadmate'].join('     '),

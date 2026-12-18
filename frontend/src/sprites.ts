@@ -142,6 +142,7 @@ const ENEMY_FILES: Record<EnemyFaction, Partial<Record<EnemyKind, EnemyFiles>>> 
     frigate: { size: 64, engine: 12, weapons: 6, destruction: 9, shield: 40 },
     dreadnought: { size: 128, engine: 12, weapons: 60, destruction: 12, shield: 10, cuts: DREADNOUGHT_CUTS.klaed },
     support: { size: 64, engine: 10, destruction: 10 },
+    battlecruiser: { size: 128, engine: 12, weapons: 30, destruction: 14, shield: 16 },
   },
   nairan: {
     scout: { size: 64, engine: 8, weapons: 6, destruction: 16 },

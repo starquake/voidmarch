@@ -50,8 +50,9 @@ const YOU_MIN_PX = 2;
 const SQUADMATE_SHARE_OF_YOU = 0.8;
 /** How high above a sector's center its name sits, as a share of its radius. */
 const NAME_LIFT_SHARE = 0.55;
-/** The Dreadnought's marker against a Frigate's (#124). */
+/** The Dreadnought's marker against a Frigate's (#124), and a Battlecruiser's, between them (#94). */
 const DREADNOUGHT_MARKER = 1.7;
+const BATTLECRUISER_MARKER = 1.35;
 /** Above the rest of the HUD; the sector names above the full map's grid. */
 const MAP_DEPTH = 10;
 /** The texture the minimap's hexagons are drawn into (#265). */
@@ -181,7 +182,7 @@ export class MapView {
     this.drawNames(drawn);
     this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0).join('\n')).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0).join('\n')).setPosition(this.fullLayout.x, legendY);
   }
 
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
@@ -249,13 +250,17 @@ export class MapView {
     }
   }
 
-  /** The Frigates, the Dreadnought, your squadmates and you, over a map's hexagons. */
+  /** The Frigates, the Battlecruisers, the Dreadnought, your squadmates and you, over a map's hexagons. */
   private drawMarkers(g: Phaser.GameObjects.Graphics, drawn: DrawnMap, layout: MapLayout): void {
     const scale = this.dpr;
     const marker = Math.max(FRIGATE_MIN_PX * scale, SECTOR_RADIUS * layout.scale * FRIGATE_SHARE);
     g.fillStyle(MAP_FRIGATE_COLOR, 1);
     for (const f of drawn.frigates) {
       g.fillTriangle(f.x, f.y - marker, f.x - marker, f.y + marker, f.x + marker, f.y + marker);
+    }
+    const mid = marker * BATTLECRUISER_MARKER;
+    for (const b of drawn.battlecruisers) {
+      g.fillTriangle(b.x, b.y - mid, b.x - mid, b.y + mid, b.x + mid, b.y + mid);
     }
     const big = marker * DREADNOUGHT_MARKER;
     for (const d of drawn.dreadnoughts) {

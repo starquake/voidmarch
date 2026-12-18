@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { bossBar, bossFallShakes, type DrawnBoss } from './boss.ts';
-import { DREADNOUGHT_BASE_HP, DREADNOUGHT_SHIELD, FRIGATE_REACH, FRIGATE_SHIELD } from '../sim/rules.gen.ts';
+import { BATTLECRUISER_SHIELD, DREADNOUGHT_BASE_HP, DREADNOUGHT_SHIELD, FRIGATE_REACH, FRIGATE_SHIELD } from '../sim/rules.gen.ts';
 import { BOSS_FALL_SHAKE_RANGE } from '../sim/tuning.ts';
 
 const frigate = (over: Partial<DrawnBoss> = {}): DrawnBoss => ({
@@ -42,6 +42,16 @@ test('the bar names the Dreadnought and fills its shield against its own size', 
   });
 });
 
+test('the bar names the Battlecruiser and fills its shield against its own size (#94)', () => {
+  const cruiser = frigate({ kind: 'battlecruiser', hp: 150, maxHp: 300, shield: BATTLECRUISER_SHIELD / 2 });
+  assert.deepEqual(bossBar([cruiser], 0, 0), {
+    name: "KLA'ED BATTLECRUISER",
+    health: 0.5,
+    shield: 0.5,
+    text: '150 / 300',
+  });
+});
+
 test("a raiding Dreadnought's bar reads RAID, and keeps where it's driven off a surprise", () => {
   const max = DREADNOUGHT_BASE_HP * 4;
   const raider = frigate({ kind: 'dreadnought', hp: max / 2, maxHp: max, shield: 0, raiding: true });
@@ -70,9 +80,10 @@ test('the fills stay between 0 and 1, and an enemy without health has no bar', (
   assert.equal(bossBar([frigate({ kind: 'fighter' })], 0, 0), undefined);
 });
 
-test('a Frigate or a Dreadnought falling on or near the screen shakes it', () => {
+test('a boss falling on or near the screen shakes it', () => {
   assert.equal(bossFallShakes('frigate', 100, 50, 0, 0), true);
   assert.equal(bossFallShakes('dreadnought', 0, BOSS_FALL_SHAKE_RANGE, 0, 0), true);
+  assert.equal(bossFallShakes('battlecruiser', 0, BOSS_FALL_SHAKE_RANGE, 0, 0), true);
   assert.equal(bossFallShakes('frigate', 1000 + BOSS_FALL_SHAKE_RANGE, 1000, 1000, 1000), true);
 });
 

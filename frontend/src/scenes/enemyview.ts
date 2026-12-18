@@ -64,6 +64,11 @@ export class EnemyView {
     this.shield?.setVisible(up);
   }
 
+  /** The texture its hull is drawn with, for the E2E tests. */
+  get texture(): string {
+    return this.base.texture.key;
+  }
+
   /** Whether the shield bubble shows, for the E2E tests. */
   get shieldShown(): boolean {
     return this.shield?.visible ?? false;
