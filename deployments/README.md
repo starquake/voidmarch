@@ -13,7 +13,7 @@ deploy keys, the ports and Caddy's sites) is set up by Ansible in
 | ----------- | ----------------------------------------------- | ----------------------- | ---- | ----------------------------------------------- | ----------------------------------------- |
 | production  | `https://voidmarch.bananajuice.net`             | `voidmarch-production`  | 8120 | CI passes on a `vX.Y.Z` tag                     | the release, e.g. `:1.0.0`                |
 | staging     | `https://voidmarch-staging.bananajuice.net`     | `voidmarch-staging`     | 8121 | CI passes on a `vX.Y.Z-rc.N` tag                | the release candidate, e.g. `:1.0.0-rc.1` |
-| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
+| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`, unless a PR holds test; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
 | development | `https://voidmarch-development.bananajuice.net` | `voidmarch-development` | 8122 | CI passes on `main`                             | `:edge`                                   |
 
 Each environment is one step more stable than the one before (the README's
@@ -83,7 +83,7 @@ unit.
 
 Development runs `main` and nothing else. Test is one slot, port 8123 and the
 user `voidmarch-test`. A PR labeled `deploy:test` holds it until the label
-comes off; while no open PR has the label, test runs `main` (#482). Of two
+comes off. While no open PR has the label, test runs `main` (#482). Of two
 labeled PRs, the last one deployed runs.
 
 - A merge to `main` installs `test.container`, on `~/data/voidmarch`, and
@@ -102,6 +102,9 @@ labeled PRs, the last one deployed runs.
 - To move test from one PR to the next, add the label to the next PR first,
   then remove it from the old one, so test doesn't go back to `main` in
   between.
+- A preview checks the label again once its image is built. If the label came
+  off or the PR closed during the build, it doesn't deploy. A labeled PR that
+  is reopened deploys again.
 
 The job runs on `pull_request_target`, so `main`'s copy of `deploy.yml`,
 `deploy-ssh.sh`, `deploy.sh` and the units runs, never the PR's: the PR's tree
@@ -178,8 +181,9 @@ Other labels don't deploy.
 Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
 production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). A Dependabot merge deploys both this
-way: `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
+`main`'s `:edge` (any other branch fails). Test is skipped while a PR holds it:
+take the PR's label off first. A Dependabot merge deploys both this way:
+`dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.
 

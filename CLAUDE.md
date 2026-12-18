@@ -557,8 +557,7 @@ A required context that no job produces blocks every PR.
 `.github/workflows/deploy.yml` deploys to one VPS, rootless Podman behind
 Caddy (`deployments/README.md` has the layout), each environment one step more
 stable (#316, #419): development from `main`'s `:edge` on every merge; test
-from the same, except while an open PR labeled `deploy:test` holds it until
-its label comes off (#482); staging
+from the same, but not while an open PR has the `deploy:test` label (#482); staging
 from a `vX.Y.Z-rc.N` release candidate tag; production from a `vX.Y.Z` tag. A
 tag doesn't rebuild: `ci.yml`'s `promote` retags main's signed image. Staging,
 production and `:edge` on development and test only run images `ci.yml` signed
