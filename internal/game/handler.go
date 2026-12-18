@@ -35,8 +35,9 @@ const (
 var errNoHello = errors.New("the first message must be hello")
 
 // HandleWS serves the game over a WebSocket: Hello with a player token, then
-// ship states and shots in, snapshots and other players' shots out. Each
-// connection talks in the format its client uses; wireLog logs every message.
+// ship states and shots in, snapshots and other players' shots out, a tick's
+// worth per message. Each connection talks in the format its client uses;
+// wireLog logs every message.
 func HandleWS(logger *slog.Logger, hub *Hub, store *players.Store, wireLog bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The default origin check rejects other origins. Deflate keeps its
@@ -151,14 +152,21 @@ func (c *connection) readAll(ctx context.Context, session *Session) {
 	}
 }
 
-// writeAll sends the session's messages until the hub closes it, then
-// closes the connection, saying why when another tab took over.
+// writeAll sends the session's messages, a frame per tick, until the hub
+// closes it, then closes the connection, saying why when another tab took
+// over.
 func (c *connection) writeAll(ctx context.Context, session *Session) {
-	for msg := range session.Out {
-		if err := c.write(ctx, msg); err != nil {
-			_ = c.conn.CloseNow()
+	for {
+		msgs, open := nextFrame(session.Out)
+		if len(msgs) > 0 {
+			if err := c.write(ctx, frame(msgs)); err != nil {
+				_ = c.conn.CloseNow()
 
-			return
+				return
+			}
+		}
+		if !open {
+			break
 		}
 	}
 	if session.Replaced() {

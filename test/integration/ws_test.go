@@ -17,6 +17,8 @@ import (
 type wsPlayer struct {
 	t    *testing.T
 	conn *websocket.Conn
+	// pending are the messages of the last frame that recv hasn't returned.
+	pending []*pb.ServerMessage
 }
 
 func connect(t *testing.T, baseURL, name string) (*wsPlayer, *pb.Welcome) {
@@ -59,7 +61,21 @@ func (p *wsPlayer) send(msg *pb.ClientMessage) {
 	}
 }
 
+// recv returns the next message, a batch's one by one.
 func (p *wsPlayer) recv() *pb.ServerMessage {
+	p.t.Helper()
+
+	for len(p.pending) == 0 {
+		p.pending = p.frame()
+	}
+	msg := p.pending[0]
+	p.pending = p.pending[1:]
+
+	return msg
+}
+
+// frame reads the next frame and returns its messages.
+func (p *wsPlayer) frame() []*pb.ServerMessage {
 	p.t.Helper()
 
 	ctx, cancel := context.WithTimeout(p.t.Context(), 5*time.Second)
@@ -72,8 +88,11 @@ func (p *wsPlayer) recv() *pb.ServerMessage {
 	if err = proto.Unmarshal(data, msg); err != nil {
 		p.t.Fatalf("Unmarshal() error = %v", err)
 	}
+	if batch := msg.GetBatch(); batch != nil {
+		return batch.GetMessages()
+	}
 
-	return msg
+	return []*pb.ServerMessage{msg}
 }
 
 func TestWS_TwoPlayersSeeEachOther(t *testing.T) {

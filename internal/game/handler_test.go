@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -84,6 +85,8 @@ type wsClient struct {
 	t      *testing.T
 	conn   *websocket.Conn
 	format wire.Format
+	// pending are the messages of the last frame that recv hasn't returned.
+	pending []*pb.ServerMessage
 }
 
 func dialWS(t *testing.T, url string, format wire.Format) *wsClient {
@@ -115,8 +118,25 @@ func (c *wsClient) send(msg *pb.ClientMessage) {
 	}
 }
 
-// recv returns the next message, or the error that ended the connection.
+// recv returns the next message, a batch's one by one, or the error that
+// ended the connection.
 func (c *wsClient) recv() (*pb.ServerMessage, error) {
+	for len(c.pending) == 0 {
+		msgs, err := c.frame()
+		if err != nil {
+			return nil, err
+		}
+		c.pending = msgs
+	}
+	msg := c.pending[0]
+	c.pending = c.pending[1:]
+
+	return msg, nil
+}
+
+// frame reads the next frame and returns its messages, or the error that
+// ended the connection.
+func (c *wsClient) frame() ([]*pb.ServerMessage, error) {
 	ctx, cancel := context.WithTimeout(c.t.Context(), 2*time.Second)
 	defer cancel()
 
@@ -135,8 +155,11 @@ func (c *wsClient) recv() (*pb.ServerMessage, error) {
 	if err = c.format.Unmarshal(data, msg); err != nil {
 		c.t.Fatalf("Unmarshal() error = %v", err)
 	}
+	if batch := msg.GetBatch(); batch != nil {
+		return batch.GetMessages(), nil
+	}
 
-	return msg, nil
+	return []*pb.ServerMessage{msg}, nil
 }
 
 func (c *wsClient) must() *pb.ServerMessage {
@@ -230,6 +253,60 @@ func TestHandleWS_PlayersSeeEachOther(t *testing.T) {
 		for _, p := range seen.read(t, raw).GetPlayers() {
 			sawShip = sawShip || (p.GetName() == "Sanne" && p.GetState().GetX() == 42)
 		}
+	}
+}
+
+func TestHandleWS_ATicksMessagesComeInOneFrame(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range []wire.Format{wire.Binary, wire.JSON} {
+		t.Run(format.String(), func(t *testing.T) {
+			t.Parallel()
+
+			s := newWSServer(t)
+			sanne, _ := joinWS(t, s, "Sanne", wire.Binary)
+			mo, _ := joinWS(t, s, "Mo", format)
+			sanne.send(
+				&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{X: 42}}},
+			)
+			for id := range uint32(3) {
+				sanne.send(
+					&pb.ClientMessage{
+						Kind: &pb.ClientMessage_Shot{Shot: &pb.ShotFired{Id: id + 1}},
+					},
+				)
+			}
+
+			var shots []uint32
+			var batched bool
+			for len(shots) < 3 {
+				s.tick(1)
+				msgs, err := mo.frame()
+				if err != nil {
+					t.Fatalf("frame() error = %v", err)
+				}
+				if got, want := snapshotsIn(msgs), []int{len(msgs) - 1}; !slices.Equal(got, want) {
+					t.Fatalf(
+						"frame %v has snapshots at %v, want one, at its end",
+						kinds(msgs...),
+						got,
+					)
+				}
+				for _, msg := range msgs {
+					if shot := msg.GetShot(); shot != nil {
+						shots = append(shots, shot.GetShot().GetId())
+					}
+				}
+				batched = batched || len(msgs) > 1
+			}
+
+			if got, want := shots, []uint32{1, 2, 3}; !slices.Equal(got, want) {
+				t.Errorf("shots = %v, want %v, in the order they were fired", got, want)
+			}
+			if !batched {
+				t.Error("no frame held more than one message")
+			}
+		})
 	}
 }
 
@@ -332,6 +409,8 @@ func TestHandleWS_LeavingTellsOthers(t *testing.T) {
 	_ = sanne.conn.Close(websocket.StatusNormalClosure, "")
 
 	for {
+		// The news goes out with the next tick's snapshot.
+		s.tick(1)
 		if mo.must().GetLeft().GetPlayerId() == welcome.GetPlayerId() {
 			return
 		}
