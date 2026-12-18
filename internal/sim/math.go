@@ -1,5 +1,5 @@
 // Package sim holds the game's rules: ship physics, weapons, projectiles,
-// enemy bullet patterns, hits and the companion brains. It is pure: time and
+// enemy bullet patterns and hits. It is pure: time and
 // seeds come in as arguments, so the server and the browser (compiled by
 // TinyGo) run the same code and get the same results.
 package sim

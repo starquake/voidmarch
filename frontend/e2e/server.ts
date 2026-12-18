@@ -32,8 +32,6 @@ function serverEnv(dbPath: string): Record<string, string> {
     HOST: '127.0.0.1',
     // Any free port: the server logs the one it got.
     PORT: '0',
-    // Room under the 16-ship fleet cap for the derelict spec's rescue (#52).
-    POOL_START: '13',
     DB_PATH: dbPath,
     // Every spec registers its players from one address.
     REGISTER_LIMIT: '0',

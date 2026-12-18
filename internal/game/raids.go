@@ -102,7 +102,7 @@ func (h *Hub) raidSector(ring int) (sim.Sector, bool) {
 	var sectors []sim.Sector
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
 		m := h.members[id]
-		if m.gone || m.state == nil || downed(m.state) {
+		if m.state == nil || downed(m.state) {
 			continue
 		}
 		s, ok := sim.SectorAt(float64(m.state.GetX()), float64(m.state.GetY()))
@@ -220,11 +220,8 @@ func (h *Hub) allNearDown(e *enemy) bool {
 		up = up || !isDown
 	}
 	for _, m := range h.members {
-		if !m.gone && m.state != nil {
+		if m.state != nil {
 			note(float64(m.state.GetX()), float64(m.state.GetY()), downed(m.state))
-		}
-		for _, c := range m.wing.Companions {
-			note(c.Ship.X, c.Ship.Y, c.Ship.Downed())
 		}
 	}
 

@@ -46,11 +46,13 @@ func (f Format) Marshal(m proto.Message) ([]byte, error) {
 	return data, nil
 }
 
-// Unmarshal decodes data in the format into m.
+// Unmarshal decodes data in the format into m. Fields it doesn't know are
+// skipped in both formats, so an old client's retired messages read as empty
+// (#433).
 func (f Format) Unmarshal(data []byte, m proto.Message) error {
 	var err error
 	if f == JSON {
-		err = protojson.Unmarshal(data, m)
+		err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(data, m)
 	} else {
 		err = proto.Unmarshal(data, m)
 	}

@@ -133,14 +133,13 @@ func pbPlayerStats(id, name string, s players.Stats) *pb.PlayerStats {
 	n := func(v int) uint32 { return uint32(max(0, v)) } //nolint:gosec // counts.
 
 	return &pb.PlayerStats{
-		PlayerId:       id,
-		Name:           name,
-		Kills:          n(s.Kills),
-		CompanionKills: n(s.CompanionKills),
-		Shots:          n(s.Shots),
-		Hits:           n(s.Hits),
-		Deaths:         n(s.Deaths),
-		Rescues:        n(s.Rescues),
-		Sectors:        n(s.Sectors),
+		PlayerId: id,
+		Name:     name,
+		Kills:    n(s.Kills),
+		Shots:    n(s.Shots),
+		Hits:     n(s.Hits),
+		Deaths:   n(s.Deaths),
+		Rescues:  n(s.Rescues),
+		Sectors:  n(s.Sectors),
 	}
 }

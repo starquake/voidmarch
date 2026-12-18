@@ -24,11 +24,6 @@ type Frontier struct {
 	OpenRings int64
 }
 
-type Hangar struct {
-	ID    int64
-	Ships int64
-}
-
 type Player struct {
 	ID             string
 	Name           string
@@ -48,14 +43,13 @@ type Season struct {
 }
 
 type SeasonStat struct {
-	PlayerID       string
-	Kills          int64
-	CompanionKills int64
-	Shots          int64
-	Hits           int64
-	Deaths         int64
-	Rescues        int64
-	Sectors        int64
+	PlayerID string
+	Kills    int64
+	Shots    int64
+	Hits     int64
+	Deaths   int64
+	Rescues  int64
+	Sectors  int64
 }
 
 type Unlock struct {

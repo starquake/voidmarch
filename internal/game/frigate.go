@@ -94,12 +94,10 @@ func (e *enemy) boss() *bossHealth {
 	}
 }
 
-// upShip is a ship that's up: its seat, where it is, and its weight, a
-// player 1 and a companion sim.FrigateCompanionWeight.
+// upShip is a player's ship that's up: the player's id and where it is.
 type upShip struct {
-	key    string
-	at     point
-	weight float64
+	key string
+	at  point
 }
 
 // WithMap lays the world out from m: where its bosses sit (#89).
@@ -313,47 +311,22 @@ func (h *Hub) frigateDestroyed(e *enemy) {
 	h.clearIfDone(spot.sector)
 }
 
-// upShips are the ships that are up, players and companions alike, with
-// their weights.
+// upShips are the players' ships that are up.
 func (h *Hub) upShips() []upShip {
 	var out []upShip
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
-		m := h.members[id]
-		if m.gone {
-			continue
-		}
-		if m.state != nil && !downed(m.state) {
-			out = append(
-				out,
-				upShip{id, point{float64(m.state.GetX()), float64(m.state.GetY())}, 1},
-			)
-		}
-		for _, c := range m.wing.Companions {
-			if !c.Ship.Downed() {
-				out = append(out, upShip{
-					seatID(id, uint32(c.Number)), //nolint:gosec // companion numbers are small.
-					point{c.Ship.X, c.Ship.Y},
-					sim.FrigateCompanionWeight,
-				})
-			}
+		if s := h.members[id].state; s != nil && !downed(s) {
+			out = append(out, upShip{id, point{float64(s.GetX()), float64(s.GetY())}})
 		}
 	}
 
 	return out
 }
 
-// onlineWeight is the weight of everyone online, downed or not, and their
-// companions: what the bosses scale for (#132).
+// onlineWeight is how many players are online, downed or not: what the
+// bosses scale for (#132).
 func (h *Hub) onlineWeight() float64 {
-	var weight float64
-	for _, m := range h.members {
-		if m.gone {
-			continue
-		}
-		weight += 1 + sim.FrigateCompanionWeight*float64(len(m.wing.Companions))
-	}
-
-	return weight
+	return float64(len(h.members))
 }
 
 func shipPoints(ships []upShip) []point {

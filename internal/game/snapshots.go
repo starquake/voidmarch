@@ -13,9 +13,9 @@ import (
 // doesn't have it yet, or it changed (#240). It is comparable, so a change
 // shows.
 type playerInfo struct {
-	id, name, owner, squadron string
-	color                     uint32
-	loadout                   loadoutInfo
+	id, name, squadron string
+	color              uint32
+	loadout            loadoutInfo
 }
 
 // loadoutInfo is a loadout as a comparable value.
@@ -31,29 +31,25 @@ type loadoutInfo struct {
 type seatShip struct {
 	id   string
 	info playerInfo
-	// owner is the member the ship is, or whose companion it is.
-	owner      *member
+	// member is the player the ship is.
+	member     *member
 	bare, told *pb.SeatState
 }
 
 // flying reports whether s is still in the world: a player dropped while
 // this tick's snapshots go out is in none after it (#240).
 func (h *Hub) flying(s *seatShip) bool {
-	if h.members[s.owner.session.Player.ID] != s.owner {
-		return false
-	}
-
-	return s.info.owner != "" || (!s.owner.gone && s.owner.state != nil)
+	return h.members[s.id] == s.member && s.member.state != nil
 }
 
 // seatShips are the ships in this tick's snapshots, in seat order: every
-// player with a state and every companion. Each keeps its seat while it's
+// player with a state. Each keeps its seat while it's
 // in them; a seat left free goes to the next new ship, the lowest first.
 func (h *Hub) seatShips() []*seatShip {
 	type ship struct {
-		info  playerInfo
-		owner *member
-		state *pb.ShipState
+		info   playerInfo
+		member *member
+		state  *pb.ShipState
 	}
 	var ships []ship
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
@@ -66,11 +62,6 @@ func (h *Hub) seatShips() []*seatShip {
 		}
 		if m.state != nil {
 			ships = append(ships, ship{info, m, m.state})
-		}
-		for _, number := range slices.Sorted(maps.Keys(m.companions)) {
-			c := info
-			c.id, c.owner = seatID(id, number), id
-			ships = append(ships, ship{c, m, companionState(m.companions[number].flight)})
 		}
 	}
 
@@ -85,11 +76,11 @@ func (h *Hub) seatShips() []*seatShip {
 		info := s.info
 		info.loadout = loadoutOf(s.state.GetLoadout())
 		out = append(out, &seatShip{
-			id:    info.id,
-			info:  info,
-			owner: s.owner,
-			bare:  seatState(seat, s.state, nil),
-			told:  seatState(seat, s.state, info.message()),
+			id:     info.id,
+			info:   info,
+			member: s.member,
+			bare:   seatState(seat, s.state, nil),
+			told:   seatState(seat, s.state, info.message()),
 		})
 	}
 	slices.SortFunc(
@@ -161,7 +152,6 @@ func (i playerInfo) message() *pb.PlayerInfo {
 		PlayerId: i.id,
 		Name:     i.name,
 		Color:    i.color,
-		OwnerId:  i.owner,
 		Squadron: i.squadron,
 		Loadout: &pb.Loadout{
 			Weapon:     i.loadout.weapon,

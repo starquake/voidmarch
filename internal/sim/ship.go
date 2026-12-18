@@ -115,11 +115,6 @@ func NewShip(x, y float64, loadout Loadout) *Ship {
 	}
 }
 
-// Mover is where a ship is and how it moves, as another ship sees it.
-func (s *Ship) Mover() Mover {
-	return Mover{X: s.X, Y: s.Y, VX: s.VX, VY: s.VY, Angle: s.Angle, Downed: s.Downed()}
-}
-
 // StepShip advances the ship's movement and aim by dt seconds.
 func StepShip(ship *Ship, cmd Command, dt float64) {
 	engine := ship.Loadout.EngineStats()

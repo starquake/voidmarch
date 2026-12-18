@@ -16,17 +16,11 @@ const tolerance = 1e-9
 
 // golden is internal/sim/testdata/golden.json, written by the TypeScript
 // sim before the port (#50); the TypeScript rules and that script are gone
-// since #53, so the file is a fixed record. The sandboxes' companion traces
-// and shots were re-recorded from Go when companions began keeping apart
-// (#48): their three companions start 30 px apart. The brain cases'
-// formation points and commands, and those traces again, were re-recorded
-// when the formation widened and companions kept clear of their owner (#68); the rockets'
-// weapon cases were, when rockets began seeking at a lower damage rate (#72);
-// brain cases 0 and 6 and the screen sandbox's trace from frame 126 were,
-// when companions began spreading over the nearest enemies (#165). When the
-// order ring went (#325), the brain cases of the other modes and orders were
-// dropped, and the sandboxes' companion traces and shots re-recorded with no
-// order given, from the code before it, which the code after must match.
+// since #53, so the file is a fixed record. The rockets' weapon cases were
+// re-recorded when rockets began seeking at a lower damage rate (#72). When
+// companions went (#433), so did the brain cases and the sandboxes'
+// companion traces and shots; the ship's own shots kept their places, and
+// their ids now count up without the companions' between them.
 type golden struct {
 	Math        goldenMath         `json:"math"`
 	Ships       []goldenShip       `json:"ships"`
@@ -35,7 +29,6 @@ type golden struct {
 	Hits        []goldenHit        `json:"hits"`
 	WorldEdge   []goldenEdge       `json:"worldEdge"`
 	Patterns    []goldenPattern    `json:"patterns"`
-	Brain       []goldenBrain      `json:"brain"`
 	Sandboxes   []goldenSandbox    `json:"sandboxes"`
 }
 
@@ -108,20 +101,6 @@ type goldenPattern struct {
 	Bullets [][]float64 `json:"bullets"`
 }
 
-type goldenBrain struct {
-	Self      []float64    `json:"self"`
-	Weapon    WeaponID     `json:"weapon"`
-	Owner     Mover        `json:"owner"`
-	Slot      int          `json:"slot"`
-	Enemies   []BrainEnemy `json:"enemies"`
-	GoingHome bool         `json:"goingHome"`
-	Seed      uint32       `json:"seed"`
-	Command   [5]float64   `json:"command"`
-	Home      bool         `json:"home"`
-	Formation [2]float64   `json:"formation"`
-	Arrive    [2]float64   `json:"arrive"`
-}
-
 type goldenSandbox struct {
 	ControlMode ControlMode   `json:"controlMode"`
 	Frames      []goldenFrame `json:"frames"`
@@ -129,16 +108,14 @@ type goldenSandbox struct {
 }
 
 type goldenFrame struct {
-	Input   Input        `json:"input"`
-	Seconds float64      `json:"seconds"`
-	Enemies []BrainEnemy `json:"enemies"`
+	Input   Input   `json:"input"`
+	Seconds float64 `json:"seconds"`
 }
 
 type goldenTrace struct {
-	Ship       []float64   `json:"ship"`
-	Companions [][]float64 `json:"companions"`
-	Shots      [][]float64 `json:"shots"`
-	Ticks      int         `json:"ticks"`
+	Ship  []float64   `json:"ship"`
+	Shots [][]float64 `json:"shots"`
+	Ticks int         `json:"ticks"`
 }
 
 func loadGolden(t *testing.T) *golden {
@@ -343,86 +320,34 @@ func TestGolden_Patterns(t *testing.T) {
 	}
 }
 
-func TestGolden_Brain(t *testing.T) {
-	t.Parallel()
-
-	for i, c := range loadGolden(t).Brain {
-		self := NewShip(
-			c.Self[0],
-			c.Self[1],
-			Loadout{Weapon: c.Weapon, Engine: EngineBase, Shield: ShieldFront},
-		)
-		self.VX, self.VY, self.Angle = c.Self[2], c.Self[3], c.Self[4]
-		self.Damage = int(c.Self[8])
-		view := BrainView{
-			Self: self, Owner: c.Owner, Slot: c.Slot, Enemies: c.Enemies, GoingHome: c.GoingHome,
-		}
-		what := "brain case " + strconv.Itoa(i)
-
-		f := FormationPoint(c.Owner, c.Slot, 1)
-		checkNear(t, what+" FormationPoint", []float64{f.X, f.Y}, c.Formation[:])
-		a := Arrive(self, Vec{}, Vec{})
-		checkNear(t, what+" Arrive", []float64{a.X, a.Y}, c.Arrive[:])
-
-		step := Think(view, NewRandom(c.Seed))
-		fire := 0.0
-		if step.Command.Fire {
-			fire = 1
-		}
-		got := []float64{
-			step.Command.MoveX,
-			step.Command.MoveY,
-			step.Command.AimX,
-			step.Command.AimY,
-			fire,
-		}
-		checkNear(t, what+" Think", got, c.Command[:])
-		if step.Home != c.Home {
-			t.Errorf("%s: Home = %t, want %t", what, step.Home, c.Home)
-		}
-	}
-}
-
 func TestGolden_Sandbox(t *testing.T) {
 	t.Parallel()
 
 	for _, c := range loadGolden(t).Sandboxes {
 		s := NewSandbox()
 		s.ControlMode = c.ControlMode
-		for n := 1; n <= 3; n++ {
-			s.AddCompanion(n, float64(n*30), 120)
-		}
-		companionShots := 0
+		shots := 0
 		for f, frame := range c.Frames {
-			events := s.Advance(frame.Seconds, frame.Input, frame.Enemies)
+			events := s.Advance(frame.Seconds, frame.Input)
 			want := c.Trace[f]
 			what := string(c.ControlMode) + " frame " + strconv.Itoa(f)
 			if events.Ticks != want.Ticks {
 				t.Fatalf("%s: %d ticks, want %d", what, events.Ticks, want.Ticks)
 			}
 			checkNear(t, what+" ship", shipState(s.Ship), want.Ship)
-			for k, comp := range s.Companions {
-				checkNear(t, what+" companion", shipState(comp.Ship), want.Companions[k])
-			}
 			if len(events.Shots) != len(want.Shots) {
 				t.Fatalf("%s: %d shots, want %d", what, len(events.Shots), len(want.Shots))
 			}
 			for k, shot := range events.Shots {
-				if shot.Companion > 0 {
-					companionShots++
+				shots++
+				if shot.ID != shots {
+					t.Errorf("%s: shot id = %d, want %d", what, shot.ID, shots)
 				}
-				got := []float64{
-					float64(shot.Companion),
-					float64(shot.ID),
-					shot.X,
-					shot.Y,
-					shot.Angle,
-				}
-				checkNear(t, what+" shot", got, want.Shots[k])
+				checkNear(t, what+" shot", []float64{shot.X, shot.Y, shot.Angle}, want.Shots[k])
 			}
 		}
-		if companionShots == 0 {
-			t.Errorf("%s: companions never fired, so the scenario proves little", c.ControlMode)
+		if shots == 0 {
+			t.Errorf("%s: the ship never fired, so the scenario proves little", c.ControlMode)
 		}
 	}
 }

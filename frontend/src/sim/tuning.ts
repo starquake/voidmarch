@@ -4,7 +4,6 @@
  * generated into rules.gen.ts and passed on here.
  */
 export {
-  BRAIN_SPACING,
   ENGINE_STATS,
   HOME_SPAWN_Y,
   INTEREST_MARGIN,
@@ -13,6 +12,7 @@ export {
   MAX_TICKS_PER_FRAME,
   RAM_DAMAGE,
   RESPAWN_DELAY,
+  RESPAWN_SPACING,
   SHARD_DAMAGE,
   SAFE_ZONE_RADIUS,
   SHIP_RADIUS,

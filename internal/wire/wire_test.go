@@ -73,7 +73,6 @@ func messages() []proto.Message {
 		&pb.ServerMessage{
 			Kind: &pb.ServerMessage_ShotEnded{ShotEnded: &pb.ShotEnded{PlayerId: "p1", ShotId: 9}},
 		},
-		&pb.ClientMessage{Kind: &pb.ClientMessage_Summon{Summon: &pb.Summon{}}},
 		&pb.ClientMessage{
 			Kind: &pb.ClientMessage_PickMission{PickMission: &pb.PickMission{Sector: "E3"}},
 		},
@@ -82,26 +81,15 @@ func messages() []proto.Message {
 				DevStartAttack: &pb.DevStartAttack{Sector: "E4"},
 			},
 		},
-		&pb.ClientMessage{Kind: &pb.ClientMessage_Dismiss{Dismiss: &pb.Dismiss{Companion: 2}}},
-		&pb.ServerMessage{Kind: &pb.ServerMessage_CompanionGranted{
-			CompanionGranted: &pb.CompanionGranted{Companion: 1, X: 3, Y: 4},
-		}},
-		&pb.ServerMessage{Kind: &pb.ServerMessage_CompanionRefused{
-			CompanionRefused: &pb.CompanionRefused{Reason: "your wing is full"},
-		}},
-		&pb.ServerMessage{Kind: &pb.ServerMessage_CompanionDismissed{
-			CompanionDismissed: &pb.CompanionDismissed{Companion: 3},
-		}},
 		&pb.ServerMessage{Kind: &pb.ServerMessage_Snapshot{Snapshot: &pb.Snapshot{
 			Tick: 10,
 			Seats: []*pb.SeatState{
 				{
 					Seat: 1,
 					Info: &pb.PlayerInfo{
-						PlayerId: "p1/1",
+						PlayerId: "p1",
 						Name:     "Sanne",
 						Color:    0xffb070,
-						OwnerId:  "p1",
 						Squadron: "Alpha",
 						Loadout:  state().GetLoadout(),
 					},
@@ -160,7 +148,6 @@ func messages() []proto.Message {
 				DerelictId: 1,
 				PlayerId:   "p1",
 				Tick:       10,
-				Hangar:     4,
 			},
 		}},
 	}

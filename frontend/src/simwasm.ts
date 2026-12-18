@@ -316,7 +316,7 @@ export class Sandbox {
     return done;
   }
 
-  /** Puts the ship at (x, y) at rest, as a spawn or a takeover does. */
+  /** Puts the ship at (x, y) at rest, as a spawn does. */
   placeShip(x: number, y: number): void {
     this.exports.placeShip(x, y);
     this.read();

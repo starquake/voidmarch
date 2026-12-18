@@ -1,13 +1,13 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 325466,
+  "/static/js/main.js": 324875,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
   "/static/js/vendor/protobuf-codegenv2.js": 7666
 };
 var FILE_BYTES = {
-  "rules": 158551,
+  "rules": 150854,
   "font-Exo 2": 40932,
   "font-Orbitron": 11768,
   "hull-fullHealth": 485,

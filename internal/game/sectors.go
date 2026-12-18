@@ -155,7 +155,7 @@ func (g *garrison) count(s upShip) {
 		return
 	}
 	g.counted[s.key] = true
-	g.shares += s.weight * sim.GarrisonPlayerShare
+	g.shares += sim.GarrisonPlayerShare
 }
 
 // newGarrisons are the garrisons of every sector but home and the cleared,

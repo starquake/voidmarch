@@ -243,14 +243,6 @@ export declare type ShotFired = Message<"voidmarch.v1.ShotFired"> & {
    * @generated from field: float angle = 6;
    */
   angle: number;
-
-  /**
-   * 0 for the player's own ship, n for their companion n. Only the hub sets
-   * it: it fires the companions' shots (#51) and ignores a client's.
-   *
-   * @generated from field: uint32 companion = 7;
-   */
-  companion: number;
 };
 
 /**
@@ -284,15 +276,6 @@ export declare type Hit = Message<"voidmarch.v1.Hit"> & {
   damage: number;
 
   /**
-   * Deprecated: the hub tests its companions' shots itself (#51); a hit with
-   * a companion set is ignored.
-   *
-   * @generated from field: uint32 companion = 4 [deprecated = true];
-   * @deprecated
-   */
-  companion: number;
-
-  /**
    * The shard of the shot's burst that hit, from 1; 0 for the shot itself
    * (#72).
    *
@@ -315,20 +298,6 @@ export declare type Hit = Message<"voidmarch.v1.Hit"> & {
 export declare const HitSchema: GenMessage<Hit>;
 
 /**
- * Summon asks for a companion seat (docs/design.md, section 13).
- *
- * @generated from message voidmarch.v1.Summon
- */
-export declare type Summon = Message<"voidmarch.v1.Summon"> & {
-};
-
-/**
- * Describes the message voidmarch.v1.Summon.
- * Use `create(SummonSchema)` to create a new message.
- */
-export declare const SummonSchema: GenMessage<Summon>;
-
-/**
  * ChooseSquadron joins the named squadron, or starts a new one when the name
  * is empty (docs/design.md, section 13).
  *
@@ -346,24 +315,6 @@ export declare type ChooseSquadron = Message<"voidmarch.v1.ChooseSquadron"> & {
  * Use `create(ChooseSquadronSchema)` to create a new message.
  */
 export declare const ChooseSquadronSchema: GenMessage<ChooseSquadron>;
-
-/**
- * Dismiss gives a companion's seat back.
- *
- * @generated from message voidmarch.v1.Dismiss
- */
-export declare type Dismiss = Message<"voidmarch.v1.Dismiss"> & {
-  /**
-   * @generated from field: uint32 companion = 1;
-   */
-  companion: number;
-};
-
-/**
- * Describes the message voidmarch.v1.Dismiss.
- * Use `create(DismissSchema)` to create a new message.
- */
-export declare const DismissSchema: GenMessage<Dismiss>;
 
 /**
  * ClientMessage is everything a browser sends.
@@ -398,18 +349,6 @@ export declare type ClientMessage = Message<"voidmarch.v1.ClientMessage"> & {
      */
     value: Hit;
     case: "hit";
-  } | {
-    /**
-     * @generated from field: voidmarch.v1.Summon summon = 5;
-     */
-    value: Summon;
-    case: "summon";
-  } | {
-    /**
-     * @generated from field: voidmarch.v1.Dismiss dismiss = 7;
-     */
-    value: Dismiss;
-    case: "dismiss";
   } | {
     /**
      * @generated from field: voidmarch.v1.ChooseSquadron choose_squadron = 8;
@@ -448,12 +387,6 @@ export declare type ClientMessage = Message<"voidmarch.v1.ClientMessage"> & {
     case: "devStartRaid";
   } | {
     /**
-     * @generated from field: voidmarch.v1.RespawnHome respawn_home = 15;
-     */
-    value: RespawnHome;
-    case: "respawnHome";
-  } | {
-    /**
      * @generated from field: voidmarch.v1.RespawnBeside respawn_beside = 16;
      */
     value: RespawnBeside;
@@ -466,22 +399,6 @@ export declare type ClientMessage = Message<"voidmarch.v1.ClientMessage"> & {
  * Use `create(ClientMessageSchema)` to create a new message.
  */
 export declare const ClientMessageSchema: GenMessage<ClientMessage>;
-
-/**
- * RespawnHome says this player, down, respawned at the home planet: the
- * server docks their downed companions in the hangar, but for any with a
- * squadmate up nearby to revive it (#271).
- *
- * @generated from message voidmarch.v1.RespawnHome
- */
-export declare type RespawnHome = Message<"voidmarch.v1.RespawnHome"> & {
-};
-
-/**
- * Describes the message voidmarch.v1.RespawnHome.
- * Use `create(RespawnHomeSchema)` to create a new message.
- */
-export declare const RespawnHomeSchema: GenMessage<RespawnHome>;
 
 /**
  * RespawnBeside says this player, down, respawned beside a squadmate: it
@@ -625,26 +542,11 @@ export declare type Welcome = Message<"voidmarch.v1.Welcome"> & {
   tickRate: number;
 
   /**
-   * How many companions the player may have at once.
-   *
-   * @generated from field: uint32 companion_limit = 7;
-   */
-  companionLimit: number;
-
-  /**
-   * The player's name, for labeling their own companions.
+   * The player's name.
    *
    * @generated from field: string name = 9;
    */
   name: string;
-
-  /**
-   * The player's companions the server kept (a reconnect), so the client can
-   * fly on with them and give back any it doesn't know.
-   *
-   * @generated from field: repeated uint32 companions = 10;
-   */
-  companions: number[];
 
   /**
    * The squadrons to choose from.
@@ -835,11 +737,6 @@ export declare type PlayerStats = Message<"voidmarch.v1.PlayerStats"> & {
   kills: number;
 
   /**
-   * @generated from field: uint32 companion_kills = 4;
-   */
-  companionKills: number;
-
-  /**
    * @generated from field: uint32 shots = 5;
    */
   shots: number;
@@ -872,7 +769,7 @@ export declare type PlayerStats = Message<"voidmarch.v1.PlayerStats"> & {
 export declare const PlayerStatsSchema: GenMessage<PlayerStats>;
 
 /**
- * SquadronMember is one human in a squadron, with their companions.
+ * SquadronMember is one player in a squadron.
  *
  * @generated from message voidmarch.v1.SquadronMember
  */
@@ -886,11 +783,6 @@ export declare type SquadronMember = Message<"voidmarch.v1.SquadronMember"> & {
    * @generated from field: string name = 2;
    */
   name: string;
-
-  /**
-   * @generated from field: uint32 companions = 3;
-   */
-  companions: number;
 };
 
 /**
@@ -948,13 +840,6 @@ export declare type Squadrons = Message<"voidmarch.v1.Squadrons"> & {
    * @generated from field: string next_name = 2;
    */
   nextName: string;
-
-  /**
-   * Companion ships waiting in the shared hangar, for anyone to draw.
-   *
-   * @generated from field: uint32 hangar = 3;
-   */
-  hangar: number;
 };
 
 /**
@@ -964,8 +849,7 @@ export declare type Squadrons = Message<"voidmarch.v1.Squadrons"> & {
 export declare const SquadronsSchema: GenMessage<Squadrons>;
 
 /**
- * SquadronJoined answers ChooseSquadron. Taking over a companion puts the
- * player where it was.
+ * SquadronJoined answers ChooseSquadron.
  *
  * @generated from message voidmarch.v1.SquadronJoined
  */
@@ -974,21 +858,6 @@ export declare type SquadronJoined = Message<"voidmarch.v1.SquadronJoined"> & {
    * @generated from field: string name = 1;
    */
   name: string;
-
-  /**
-   * @generated from field: bool took_over = 3;
-   */
-  tookOver: boolean;
-
-  /**
-   * @generated from field: float x = 4;
-   */
-  x: number;
-
-  /**
-   * @generated from field: float y = 5;
-   */
-  y: number;
 };
 
 /**
@@ -1035,7 +904,7 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
   derelicts: DerelictState[];
 
   /**
-   * Every other ship, and the player's own companions, by seat (#240).
+   * Every other player's ship, by seat (#240).
    *
    * @generated from field: repeated voidmarch.v1.SeatState seats = 5;
    */
@@ -1043,8 +912,8 @@ export declare type Snapshot = Message<"voidmarch.v1.Snapshot"> & {
 
   /**
    * The enemies near this player, and every boss (#231): those within
-   * sim.InterestRadius of their ship or companions, kept until they're past it
-   * by sim.InterestMargin.
+   * sim.InterestRadius of their ship, kept until they're past it by
+   * sim.InterestMargin.
    *
    * @generated from field: repeated voidmarch.v1.EnemyStatus enemy_statuses = 6;
    */
@@ -1064,8 +933,6 @@ export declare const SnapshotSchema: GenMessage<Snapshot>;
  */
 export declare type PlayerInfo = Message<"voidmarch.v1.PlayerInfo"> & {
   /**
-   * The player's id, or the companion's seat id "<owner_id>/<n>".
-   *
    * @generated from field: string player_id = 1;
    */
   playerId: string;
@@ -1083,15 +950,7 @@ export declare type PlayerInfo = Message<"voidmarch.v1.PlayerInfo"> & {
   color: number;
 
   /**
-   * Set for a companion: the player who owns it. Its name and color are its
-   * owner's.
-   *
-   * @generated from field: string owner_id = 4;
-   */
-  ownerId: string;
-
-  /**
-   * The squadron the player, or the companion's owner, flies in.
+   * The squadron the player flies in.
    *
    * @generated from field: string squadron = 5;
    */
@@ -1552,78 +1411,6 @@ export declare type PlayerLeft = Message<"voidmarch.v1.PlayerLeft"> & {
 export declare const PlayerLeftSchema: GenMessage<PlayerLeft>;
 
 /**
- * CompanionGranted answers Summon: the companion's number and where to put it.
- *
- * @generated from message voidmarch.v1.CompanionGranted
- */
-export declare type CompanionGranted = Message<"voidmarch.v1.CompanionGranted"> & {
-  /**
-   * @generated from field: uint32 companion = 1;
-   */
-  companion: number;
-
-  /**
-   * @generated from field: float x = 2;
-   */
-  x: number;
-
-  /**
-   * @generated from field: float y = 3;
-   */
-  y: number;
-};
-
-/**
- * Describes the message voidmarch.v1.CompanionGranted.
- * Use `create(CompanionGrantedSchema)` to create a new message.
- */
-export declare const CompanionGrantedSchema: GenMessage<CompanionGranted>;
-
-/**
- * CompanionRefused answers Summon when no companion can come.
- *
- * @generated from message voidmarch.v1.CompanionRefused
- */
-export declare type CompanionRefused = Message<"voidmarch.v1.CompanionRefused"> & {
-  /**
-   * @generated from field: string reason = 1;
-   */
-  reason: string;
-};
-
-/**
- * Describes the message voidmarch.v1.CompanionRefused.
- * Use `create(CompanionRefusedSchema)` to create a new message.
- */
-export declare const CompanionRefusedSchema: GenMessage<CompanionRefused>;
-
-/**
- * CompanionDismissed says the server took a companion's seat back: for a
- * human joining a full world, or taken over by a player joining its squadron.
- *
- * @generated from message voidmarch.v1.CompanionDismissed
- */
-export declare type CompanionDismissed = Message<"voidmarch.v1.CompanionDismissed"> & {
-  /**
-   * @generated from field: uint32 companion = 1;
-   */
-  companion: number;
-
-  /**
-   * Set when a player joining the squadron took the companion over.
-   *
-   * @generated from field: string taken_by = 2;
-   */
-  takenBy: string;
-};
-
-/**
- * Describes the message voidmarch.v1.CompanionDismissed.
- * Use `create(CompanionDismissedSchema)` to create a new message.
- */
-export declare const CompanionDismissedSchema: GenMessage<CompanionDismissed>;
-
-/**
  * Full says the frontier has no room; the server closes the connection after it.
  *
  * @generated from message voidmarch.v1.Full
@@ -1714,24 +1501,6 @@ export declare type ServerMessage = Message<"voidmarch.v1.ServerMessage"> & {
      */
     value: ShotEnded;
     case: "shotEnded";
-  } | {
-    /**
-     * @generated from field: voidmarch.v1.CompanionGranted companion_granted = 9;
-     */
-    value: CompanionGranted;
-    case: "companionGranted";
-  } | {
-    /**
-     * @generated from field: voidmarch.v1.CompanionRefused companion_refused = 10;
-     */
-    value: CompanionRefused;
-    case: "companionRefused";
-  } | {
-    /**
-     * @generated from field: voidmarch.v1.CompanionDismissed companion_dismissed = 11;
-     */
-    value: CompanionDismissed;
-    case: "companionDismissed";
   } | {
     /**
      * @generated from field: voidmarch.v1.Squadrons squadrons = 12;
@@ -2188,7 +1957,7 @@ export declare type SectorCleared = Message<"voidmarch.v1.SectorCleared"> & {
 export declare const SectorClearedSchema: GenMessage<SectorCleared>;
 
 /**
- * DerelictRescued is a derelict docked in the hangar (#52).
+ * DerelictRescued is a derelict rescued (#52).
  *
  * @generated from message voidmarch.v1.DerelictRescued
  */
@@ -2199,7 +1968,7 @@ export declare type DerelictRescued = Message<"voidmarch.v1.DerelictRescued"> & 
   derelictId: number;
 
   /**
-   * The player who finished the rescue, or whose companion did.
+   * The player who finished the rescue.
    *
    * @generated from field: string player_id = 2;
    */
@@ -2209,21 +1978,6 @@ export declare type DerelictRescued = Message<"voidmarch.v1.DerelictRescued"> & 
    * @generated from field: uint32 tick = 3;
    */
   tick: number;
-
-  /**
-   * The hangar's ships after it docked.
-   *
-   * @generated from field: uint32 hangar = 4;
-   */
-  hangar: number;
-
-  /**
-   * Whether it joined the hangar: not with the fleet full, though the rescue
-   * still counts (@starquake, 2026-10-01).
-   *
-   * @generated from field: bool docked = 5;
-   */
-  docked: boolean;
 };
 
 /**

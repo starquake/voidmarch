@@ -4,7 +4,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strings"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/players"
@@ -15,8 +14,7 @@ import (
 // derelictTicks is how long a derelict waits to be rescued, in hub ticks.
 const derelictTicks = sim.DerelictLifetime * TickRate
 
-// derelict is a ship to rescue into the hangar (#52): it drifts where it
-// was released until a ship hovers beside it long enough, or its time is up.
+// derelict is a ship to rescue (#52): it drifts where it was released until a ship hovers beside it long enough, or its time is up.
 // A held one waits, with no time running, until no enemy is near (#114).
 type derelict struct {
 	x, y, angle float64
@@ -29,8 +27,7 @@ type derelict struct {
 	frigateSpot int
 }
 
-// releaseDerelict puts a derelict at (x, y) and returns its id. It comes
-// even with the fleet full: rescuing it then counts, but docks nothing.
+// releaseDerelict puts a derelict at (x, y) and returns its id.
 func (h *Hub) releaseDerelict(x, y float64, spot int) uint32 {
 	h.nextDerelict++
 	h.derelicts[h.nextDerelict] = &derelict{
@@ -81,7 +78,7 @@ func derelictSpots(m *world.Map) []point {
 }
 
 // stepDerelicts fills or drains each derelict's rescue with the nearest ship
-// that is up, docks the rescued and lets the expired go.
+// that is up, and lets the rescued and the expired go.
 func (h *Hub) stepDerelicts() {
 	h.fillDerelictSpots()
 	if len(h.derelicts) == 0 {
@@ -105,7 +102,7 @@ func (h *Hub) stepDerelicts() {
 		if done {
 			// Charged first, so a rescuer's client names the charge with the rescue.
 			h.chargeRescuers(point{d.x, d.y})
-			h.dockDerelict(id, helper)
+			h.rescueDerelict(id, helper)
 			h.derelictRescued(id, point{d.x, d.y})
 		}
 	}
@@ -125,29 +122,18 @@ func (h *Hub) free(id uint32, d *derelict) bool {
 	return true
 }
 
-// dockDerelict docks a rescued derelict in the hangar, if the fleet has
-// room, and tells everyone who rescued it: a player, or the owner of the
-// companion that did.
-func (h *Hub) dockDerelict(id uint32, helper string) {
+// rescueDerelict takes a rescued derelict out of the world, counts the
+// rescue for the player who finished it, and tells everyone.
+func (h *Hub) rescueDerelict(id uint32, player string) {
 	delete(h.derelicts, id)
-	docked := h.fleet() < sim.MaxFleet
-	if docked {
-		h.hangar++
-	}
-	player, _, companion := strings.Cut(helper, "/")
-	if !companion {
-		h.countStat(player, func(s *players.Stats) { s.Rescues++ })
-	}
+	h.countStat(player, func(s *players.Stats) { s.Rescues++ })
 	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_DerelictRescued{
 		DerelictRescued: &pb.DerelictRescued{
 			DerelictId: id,
 			PlayerId:   player,
 			Tick:       h.tick,
-			Hangar:     uint32(max(h.hangar, 0)), //nolint:gosec // the hangar is small.
-			Docked:     docked,
 		},
 	}}, "")
-	h.broadcastSquadrons()
 }
 
 // nearestShip is the key of the ship nearest p and how far it is; infinitely
@@ -161,21 +147,6 @@ func nearestShip(p point, ships []upShip) (string, float64) {
 	}
 
 	return key, best
-}
-
-// derelictPoints are where the derelicts free to rescue are, for the
-// companions' brains.
-func (h *Hub) derelictPoints() []sim.Vec {
-	out := make([]sim.Vec, 0, len(h.derelicts))
-	for _, id := range slices.Sorted(maps.Keys(h.derelicts)) {
-		d := h.derelicts[id]
-		if d.held {
-			continue
-		}
-		out = append(out, sim.Vec{X: d.x, Y: d.y})
-	}
-
-	return out
 }
 
 func (h *Hub) derelictSnapshot() []*pb.DerelictState {

@@ -39,7 +39,7 @@ const WeaponSwapSeconds = 0.5
 // Sizes and ranges in art pixels.
 const (
 	// SafeZoneRadius is the home planet's safe zone, where enemies never go
-	// and companions are drawn from the hangar (the server's too).
+	// (the server's too).
 	SafeZoneRadius = 300
 	// ShipRadius is the player ship's hit circle.
 	ShipRadius = 12
@@ -50,10 +50,10 @@ const (
 	EnemyAimJitter = 0.08
 	// EnemyMuzzle is how far ahead of an enemy's center its bullets leave.
 	EnemyMuzzle = 14
-	// InterestRadius is how near a player's ship or companions an enemy is
-	// sent to that player (#231): past a 32:9 screen's view (half-diagonal
-	// about 990) and the client's volley range, but not past a phone's in
-	// portrait with Pixel-perfect on (about 1395); see #487.
+	// InterestRadius is how near a player's ship an enemy is sent to that
+	// player (#231): past a 32:9 screen's view (half-diagonal about 990) and
+	// the client's volley range, but not past a phone's in portrait with
+	// Pixel-perfect on (about 1395); see #487.
 	InterestRadius = 1200
 	// InterestMargin is how much farther a sent enemy goes before it stops
 	// being sent, so one at the edge doesn't come and go every tick.
@@ -62,10 +62,9 @@ const (
 
 // Garrisons (#99): each ring's faction holding its sectors until they're cleared.
 const (
-	// GarrisonPlayerShare and GarrisonCompanionShare are how much of a
-	// garrison's base size each ship that enters adds, counted once.
-	GarrisonPlayerShare    = 0.5
-	GarrisonCompanionShare = 0.25
+	// GarrisonPlayerShare is how much of a garrison's base size each ship
+	// that enters adds, counted once.
+	GarrisonPlayerShare = 0.5
 	// StragglerSeconds is the least time between stragglers in a cleared
 	// sector with someone in it.
 	StragglerSeconds = 60
@@ -124,7 +123,7 @@ func GarrisonSupport(ring, place int) bool {
 	return place%int(math.Round(1/share)) == 1
 }
 
-// Derelicts and the fleet (#52).
+// Derelicts (#52).
 const (
 	// DerelictLifetime is the seconds a derelict waits to be rescued, once
 	// freed.
@@ -132,8 +131,6 @@ const (
 	// DerelictHoldRadius is how near an enemy holds a derelict (#114): it
 	// can't be rescued, and its time doesn't run, until none is.
 	DerelictHoldRadius = 600
-	// MaxFleet caps the companion ships, docked or out: the server's seats.
-	MaxFleet = 16
 )
 
 // The Frigate, an encounter boss (#89).
@@ -142,9 +139,6 @@ const (
 	// share per player online (#132).
 	FrigateBaseHP      = 40
 	FrigateHPPerPlayer = 30
-	// FrigateCompanionWeight is what a companion counts for in a boss's
-	// scaling, where a player counts 1.
-	FrigateCompanionWeight = 0.5
 	// FrigateReach is how close a ship is to count as in the fight.
 	FrigateReach = 800
 	// FrigateRingBullets is how many bullets a Kla'ed ring has; the later
@@ -281,63 +275,6 @@ const (
 	DreadnoughtRaidClearance = 600
 )
 
-// Companion brains (docs/design.md, section 13).
-const (
-	// BrainArriveSeconds: a companion aims for the speed that would reach its
-	// goal in this long, so it brakes on arrival.
-	BrainArriveSeconds = 0.35
-	// BrainInFormation: a companion this close to its slot is in formation.
-	BrainInFormation = 16
-	// BrainSpacing is how far, center to center, a companion keeps from other
-	// friendly ships where it can: ships touch at 24 and bump (#48).
-	BrainSpacing = 40
-	// BrainOwnerSpacing is how far a companion keeps from its owner, farther
-	// than from others: they fly together and brake together (#68).
-	BrainOwnerSpacing = 70
-	// BrainSplitTurn is the turn, in radians, between the ways companions on
-	// one point leave it, by formation slot: the golden angle.
-	BrainSplitTurn = 2.39996
-	// BrainLookAhead is how far ahead along the owner's facing a companion
-	// looks when nothing needs shooting.
-	BrainLookAhead = 200
-	// BrainEscortRange: companions shoot enemies this close to their owner.
-	BrainEscortRange = 300
-	// TargetSpreadCount is how many of the best-ranked enemies a squadron's
-	// companions spread over, and TargetSpreadReach how much farther than the
-	// best one an enemy may be to count (#165).
-	TargetSpreadCount = 3
-	TargetSpreadReach = 1.5
-	// BrainFireCone: a companion fires only when facing within this many
-	// radians of its target.
-	BrainFireCone = 0.2
-	// BrainAimJitter is how far, in radians, a companion's aim wobbles from
-	// its seed.
-	BrainAimJitter = 0.04
-	// BrainHomeRadius: going home is done this close to the home planet,
-	// inside the server's safe zone.
-	BrainHomeRadius = 250
-	// BrainReactionMin and BrainReactionMax bound how late, in seconds, each
-	// companion reacts, picked per companion from its seed, so a wing doesn't
-	// move in lockstep.
-	BrainReactionMin float64 = 0.15
-	BrainReactionMax float64 = 0.5
-	// BrainDodgeReaction is how old, in seconds, an enemy bullet must be
-	// before a companion reacts to it (#249).
-	BrainDodgeReaction = 0.25
-	// BrainDodgeRadius: a companion sees enemy bullets this close to it,
-	// farther than the fastest (220 px/s) flies in the look-ahead.
-	BrainDodgeRadius = 250
-	// BrainDodgeLookAhead is how many seconds ahead a companion predicts
-	// the bullets, each flying on as it flies now.
-	BrainDodgeLookAhead = 1.0
-	// BrainDodgeMargin is the room a companion leaves between a bullet and
-	// its shield or hull.
-	BrainDodgeMargin = 6
-	// BrainDodgeWays is how many ways, evenly around, a dodging companion
-	// weighs: the way it was going and the rest.
-	BrainDodgeWays = 8
-)
-
 // Damage and recovery (docs/design.md, section 4; #46).
 const (
 	// MaxDamage is the hits a hull takes: very damaged, and down once #47
@@ -362,8 +299,7 @@ const (
 // its player respawns.
 const (
 	// ReviveRadius is how close, center to center, a friendly ship must stay
-	// to revive a downed one: about a ship and a half between hulls (#66),
-	// and past BrainSpacing, so a companion keeping its distance reaches.
+	// to revive a downed one: about a ship and a half between hulls (#66).
 	ReviveRadius = 100
 	// ReviveSeconds is how long a friend nearby takes to revive a downed
 	// ship, and how long its progress takes to drain with nobody near; a
@@ -376,17 +312,9 @@ const (
 	// MaxRespawnCharges is the most respawn charges a player holds: a rescue
 	// earns one, and respawning beside a squadmate uses one (#433).
 	MaxRespawnCharges = 3
-	// CompanionLostSeconds: a companion down this long unrevived goes home
-	// to the hangar.
-	CompanionLostSeconds float64 = 60
-	// CompanionWaitRadius: when its owner respawns at home, a downed
-	// companion with another player of the squadron up this close, or a
-	// companion that ComesToRevive, stays down to be revived; the others
-	// dock at once (#271).
-	CompanionWaitRadius float64 = 800
-	// BrainReviveRange: a companion goes to revive a downed squadmate this
-	// close to it.
-	BrainReviveRange = 400
+	// RespawnSpacing is how far beside a squadmate, center to center, a ship
+	// respawns there: ships touch at 24 and bump (#48).
+	RespawnSpacing = 40
 	// HomeSpawnY is where a ship starts and respawns, below the home planet.
 	HomeSpawnY = 160
 )
@@ -690,16 +618,6 @@ func ShieldStatsOf(id ShieldID) ShieldStats {
 		fallthrough
 	default:
 		return ShieldStats{Coverage: math.Pi * half, Strength: 3, Recharge: 5, Radius: 21}
-	}
-}
-
-// FormationSlots are the companion slots behind and beside the owner,
-// turning with the owner's facing.
-func FormationSlots() []Offset {
-	return []Offset{
-		{Forward: -68, Right: -60},
-		{Forward: -68, Right: 60},
-		{Forward: -128},
 	}
 }
 

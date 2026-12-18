@@ -1,11 +1,9 @@
 package game
 
 import (
-	"log/slog"
 	"math"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
-	"github.com/starquake/voidmarch/internal/players"
 	"github.com/starquake/voidmarch/internal/sim"
 )
 
@@ -20,19 +18,6 @@ const SilenceTicks = silenceTicks
 
 // MaxHitDamage exposes maxHitDamage for tests.
 const MaxHitDamage = maxHitDamage
-
-// WithinReach exposes withinReach for tests, with points as pairs.
-func WithinReach(x, y float64, companions [][2]float64) bool {
-	ps := make([]point, len(companions))
-	for i, c := range companions {
-		ps[i] = point{c[0], c[1]}
-	}
-
-	return withinReach(point{x, y}, ps)
-}
-
-// VolleyRange exposes volleyRange for tests.
-const VolleyRange = volleyRange
 
 // WarningTravel is the farthest any enemy moves at full speed while its
 // weapon warns.
@@ -59,14 +44,6 @@ func WarningTravel() float64 {
 func WithEveryEnemy() HubOption {
 	return func(o *hubOptions) {
 		o.setup = append(o.setup, func(h *Hub) { h.interestRadius = math.Inf(1) })
-	}
-}
-
-// WithCompanionsHoldingFire keeps every companion from turning to fire, as
-// if it saw no enemy, so the enemies around it keep shooting.
-func WithCompanionsHoldingFire() HubOption {
-	return func(o *hubOptions) {
-		o.setup = append(o.setup, func(h *Hub) { h.holdFire = true })
 	}
 }
 
@@ -291,18 +268,6 @@ const DreadnoughtVolleyGap = dreadnoughtVolleyGap
 
 // StatsSaveEvery exposes statsSaveEvery for tests.
 const StatsSaveEvery = statsSaveEvery
-
-// KillsCounted is player a's stats after kills by each of shooters, a
-// player or a companion's seat, on a hub that isn't running.
-func KillsCounted(shooters ...string) players.Stats {
-	h := NewHub(slog.New(slog.DiscardHandler))
-	h.keepStats(players.Player{ID: "a"})
-	for _, shooter := range shooters {
-		h.countKill(shooter)
-	}
-
-	return *h.stats["a"]
-}
 
 // SupportBehind exposes supportBehind for tests.
 const SupportBehind = supportBehind

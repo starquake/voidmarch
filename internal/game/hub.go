@@ -11,7 +11,6 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"slices"
 	"time"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
@@ -29,9 +28,6 @@ const (
 	// goes: long enough to ride out a reload, a short network blip, or a
 	// hidden tab whose worker the browser slows too (#57).
 	silenceTicks = 10 * TickRate
-	// homingTicks is how long a dropped player's companions fly home before
-	// they dock anyway (#28).
-	homingTicks = 60 * TickRate
 	// sendQueue is how many messages may wait for a slow client before it is
 	// dropped rather than slowing everyone down.
 	sendQueue = 64
@@ -112,25 +108,12 @@ type joinResult struct {
 }
 
 type member struct {
-	session    *Session
-	color      uint32
-	state      *pb.ShipState
-	lastSeen   uint32
-	companions map[uint32]*companion
-	// wing flies the companions, following this player's latest state.
-	wing *sim.Wing
+	session  *Session
+	color    uint32
+	state    *pb.ShipState
+	lastSeen uint32
 	// squadron is the name of the player's squadron, "" until they choose.
 	squadron string
-	// held counts the companion ships this player took the place of on
-	// joining; they go back to the hangar when the player leaves, so joining
-	// never adds ships to it.
-	held int
-	// gone is set once the player dropped while companions were out: the
-	// member stays only for them, flying home from where the player was
-	// last seen, until homeBy (#28).
-	gone   bool
-	last   sim.Mover
-	homeBy uint32
 	// unlocks are the parts the player owns, at their tiers (#77).
 	unlocks sim.Unlocks
 	// loadout is the loadout last saved for them (#78).
@@ -163,20 +146,12 @@ type Hub struct {
 	enemies     map[uint32]*enemy
 	nextEnemy   uint32
 	rng         *rand.Rand
-	nextGrant   uint64
 	squadrons   map[string]*squadron
-	// hangar is how many companion ships wait to be drawn (docs/design.md, section 13).
-	hangar int
-	// saveFleet keeps the fleet across restarts, off the tick goroutine
-	// through fleetSaves; savedFleet is the last count queued, -1 for none.
-	saveFleet  func(ships int)
-	fleetSaves chan int
-	savedFleet int
 	// pickups are the parts on the ground (#77). saves carries the unlocks
 	// and loadouts to save, in order, to the saver goroutine.
 	pickups    map[uint32]*pickup
 	nextPickup uint32
-	// derelicts wait to be rescued into the hangar (#52).
+	// derelicts wait to be rescued (#52).
 	derelicts     map[uint32]*derelict
 	nextDerelict  uint32
 	derelictSpots []point
@@ -243,23 +218,11 @@ type Hub struct {
 	frigates []frigateSpot
 	// cruisers are the map's Battlecruiser spots (#94).
 	cruisers []cruiserSpot
-	// shots are the companions' shots and the enemies' bullets in flight.
-	shots *sim.Pool
-	// bullets are the enemy bullets among shots as companions see them,
-	// kept to save allocating them every sim tick.
-	bullets []sim.Bullet
 	// relayed are players' shots in flight, for the enemies that dodge
 	// (#138).
 	relayed []relayedShot
-	// volleys are enemy volleys announced but not yet fired.
-	volleys []volley
-	// rams are the recent rams between bodies, for the cooldown.
-	rams sim.Rams[ramPair]
 	// interestRadius is how near a member's ships an enemy is sent to them.
 	interestRadius float64
-	// holdFire hides the enemies from every companion, so none turns to
-	// fire: for tests that keep a companion under fire.
-	holdFire bool
 
 	// charges are the respawn charges of every player who joined since the
 	// hub started (#433).
@@ -271,10 +234,8 @@ type Hub struct {
 type HubOption func(*hubOptions)
 
 type hubOptions struct {
-	seed      uint64
-	seeded    bool
-	poolStart int
-	saveFleet func(ships int)
+	seed   uint64
+	seeded bool
 	// dropChance replaces every kind's chance when dropChanceSet.
 	dropChance        float64
 	dropChanceSet     bool
@@ -302,23 +263,6 @@ type hubOptions struct {
 	setup []func(*Hub)
 }
 
-// WithPoolStart sets how many companion ships the hangar holds at start.
-// Without it the hangar has a ship for every seat, so it never limits.
-func WithPoolStart(ships int) HubOption {
-	return func(o *hubOptions) {
-		o.poolStart = ships
-	}
-}
-
-// WithSaveFleet has the hub call save with the fleet, every companion ship
-// in the hangar or out, when it starts and whenever that count changes, so a
-// restart can start the hangar from it. save runs off the tick goroutine.
-func WithSaveFleet(save func(ships int)) HubOption {
-	return func(o *hubOptions) {
-		o.saveFleet = save
-	}
-}
-
 // WithSeed makes the hub's randomness (spawns, steering, fire timing)
 // repeatable, for tests.
 func WithSeed(seed uint64) HubOption {
@@ -329,7 +273,7 @@ func WithSeed(seed uint64) HubOption {
 
 // NewHub returns a hub; start it with [Hub.Run].
 func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
-	o := hubOptions{poolStart: MaxPlayers, openRings: 1}
+	o := hubOptions{openRings: 1}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -346,11 +290,6 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 		rng:         newRand(o),
 
 		squadrons: make(map[string]*squadron),
-		hangar:    o.poolStart,
-		shots:     sim.NewPool(shotCapacity),
-
-		saveFleet:  o.saveFleet,
-		savedFleet: -1,
 
 		pickups:       make(map[uint32]*pickup),
 		derelicts:     make(map[uint32]*derelict),
@@ -438,26 +377,18 @@ func (h *Hub) Join(ctx context.Context, player players.Player) (*Session, *pb.We
 
 // Run steps the hub on every tick until ctx is done, then closes every session.
 func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
-	saverDone := h.startFleetSaver()
 	savesDone := h.startSaver()
 	defer func() {
-		// Saved before the members go: removing them doesn't dock their ships.
-		h.queueFleetSave()
 		h.saveChangedStats()
 		for id := range h.members {
 			h.remove(id)
 		}
-		if h.fleetSaves != nil {
-			close(h.fleetSaves)
-		}
 		if h.saves != nil {
 			close(h.saves)
 		}
-		<-saverDone
 		<-savesDone
 		close(h.done)
 	}()
-	h.queueFleetSave()
 
 	for {
 		select {
@@ -474,7 +405,6 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 		case <-ticks:
 			h.step()
 			h.expirePickups()
-			h.queueFleetSave()
 			if h.tick%statsSaveEvery == 0 {
 				h.saveChangedStats()
 				h.sendStandingsIfChanged()
@@ -483,103 +413,34 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 	}
 }
 
-// startFleetSaver starts the goroutine that saves the fleet, if there's a
-// saver, and returns a channel closed once it has stopped.
-func (h *Hub) startFleetSaver() <-chan struct{} {
-	done := make(chan struct{})
-	if h.saveFleet == nil {
-		close(done)
-
-		return done
-	}
-	h.fleetSaves = make(chan int, 1)
-	go func() {
-		defer close(done)
-		for ships := range h.fleetSaves {
-			h.saveFleet(ships)
-		}
-	}()
-
-	return done
-}
-
-// queueFleetSave hands the fleet to the saver when it changed, replacing a
-// count still waiting: only the latest matters.
-func (h *Hub) queueFleetSave() {
-	ships := h.fleet()
-	if h.fleetSaves == nil || ships == h.savedFleet {
-		return
-	}
-	h.savedFleet = ships
-	select {
-	case h.fleetSaves <- ships:
-	default:
-		select {
-		case <-h.fleetSaves:
-		default:
-		}
-		h.fleetSaves <- ships
-	}
-}
-
-// fleet is every companion ship: docked in the hangar, out with a player, or
-// held for a joiner who took one's place.
-func (h *Hub) fleet() int {
-	ships := h.hangar
-	for _, m := range h.members {
-		ships += len(m.companions) + m.held
-	}
-
-	return ships
-}
-
 func (h *Hub) handleJoin(player players.Player) joinResult {
-	// A player who is back (a reconnect, a second tab) keeps their companions
-	// and their squadron.
-	companions := make(map[uint32]*companion)
-	wing := &sim.Wing{Key: wingKey(player.ID)}
+	// A player who is back (a reconnect, a second tab) keeps their squadron.
 	var squadron string
-	var held int
 	unlocks, loadout := h.newestKept(player)
 	from := lastPlace(h.members[player.ID])
 	if old, ok := h.members[player.ID]; ok {
 		// The hub's copies are the newest: saving them may still be under way.
 		unlocks, loadout = old.unlocks, old.loadout
-		companions, wing = old.companions, old.wing
 		squadron = old.squadron
-		held = old.held
-		if old.gone {
-			// Back in time: the companions heading home turn back to them.
-			for _, c := range wing.Companions {
-				c.GoingHome = false
-			}
-		} else {
-			old.session.replaced = true
-			close(old.session.queue)
-		}
+		old.session.replaced = true
+		close(old.session.queue)
 		delete(h.members, player.ID)
-	} else if h.seats() >= MaxPlayers {
-		if !h.displaceNewestCompanion() {
-			return joinResult{err: ErrFull}
-		}
-		held = 1
+	} else if len(h.members) >= MaxPlayers {
+		return joinResult{err: ErrFull}
 	}
 
 	out := make(chan *pb.ServerMessage, sendQueue)
 	s := &Session{Player: player, Out: out, queue: out, hub: h}
 	spawnX, spawnY := h.freeSpawn()
 	m := &member{
-		session:    s,
-		color:      h.freeColor(),
-		lastSeen:   h.tick,
-		companions: companions,
-		wing:       wing,
-		squadron:   squadron,
-		held:       held,
-		unlocks:    unlocks,
-		loadout:    loadout,
-		from:       placeOr(from, spawnX, spawnY),
-		told:       make(map[uint32]playerInfo),
+		session:  s,
+		color:    h.freeColor(),
+		lastSeen: h.tick,
+		squadron: squadron,
+		unlocks:  unlocks,
+		loadout:  loadout,
+		from:     placeOr(from, spawnX, spawnY),
+		told:     make(map[uint32]playerInfo),
 	}
 	h.members[player.ID] = m
 	h.logger.Info(
@@ -602,8 +463,6 @@ func (h *Hub) welcome(player players.Player, m *member, spawnX, spawnY float32) 
 		SpawnY:         spawnY,
 		Tick:           h.tick,
 		TickRate:       TickRate,
-		CompanionLimit: companionLimit,
-		Companions:     slices.Sorted(maps.Keys(m.companions)),
 		Squadrons:      h.squadronsMessage(),
 		Squadron:       m.squadron,
 		Unlocks:        pbUnlocks(m.unlocks),
@@ -617,20 +476,14 @@ func (h *Hub) welcome(player players.Player, m *member, spawnX, spawnY float32) 
 	}
 }
 
-// lastPlace is where a player who is back last was: their latest state, or
-// where they were last seen if they dropped; nil for a new player, or one
-// who never sent a state.
+// lastPlace is where a player who is back last was: their latest state;
+// nil for a new player, or one who never sent a state.
 func lastPlace(old *member) *point {
-	switch {
-	case old == nil:
-		return nil
-	case old.state != nil:
-		return &point{float64(old.state.GetX()), float64(old.state.GetY())}
-	case old.gone:
-		return &point{old.last.X, old.last.Y}
-	default:
+	if old == nil || old.state == nil {
 		return nil
 	}
+
+	return &point{float64(old.state.GetX()), float64(old.state.GetY())}
 }
 
 // placeOr is p, or (x, y) when p is nil.
@@ -644,7 +497,7 @@ func placeOr(p *point, x, y float32) point {
 
 func (h *Hub) handleMessage(in inbound) {
 	m, ok := h.members[in.session.Player.ID]
-	if !ok || m.session != in.session || m.gone {
+	if !ok || m.session != in.session {
 		return
 	}
 	m.lastSeen = h.tick
@@ -657,23 +510,14 @@ func (h *Hub) handleMessage(in inbound) {
 		m.state = kind.State
 		h.saveFittedLoadout(in.session.Player.ID, m)
 	case *pb.ClientMessage_Hit:
-		// The hub tests its companions' shots itself; a client reports its own.
-		if kind.Hit.GetCompanion() == 0 { //nolint:staticcheck // ignoring the deprecated field is the point.
-			id := in.session.Player.ID
-			shot := shotHit{
-				id:     kind.Hit.GetShotId(),
-				shard:  kind.Hit.GetShard(),
-				goesOn: kind.Hit.GetGoesOn(),
-			}
-			h.countHit(id, m, shot)
-			h.hit(id, id, kind.Hit.GetEnemyId(), shot, kind.Hit.GetDamage())
+		id := in.session.Player.ID
+		shot := shotHit{
+			id:     kind.Hit.GetShotId(),
+			shard:  kind.Hit.GetShard(),
+			goesOn: kind.Hit.GetGoesOn(),
 		}
-	case *pb.ClientMessage_Summon:
-		h.summon(in.session.Player.ID, m)
-	case *pb.ClientMessage_Dismiss:
-		h.dismiss(in.session.Player.ID, m, kind.Dismiss.GetCompanion())
-	case *pb.ClientMessage_RespawnHome:
-		h.dockDownedCompanions(in.session.Player.ID, m)
+		h.countHit(id, m, shot)
+		h.hit(id, kind.Hit.GetEnemyId(), shot, kind.Hit.GetDamage())
 	case *pb.ClientMessage_RespawnBeside:
 		h.useCharge(in.session.Player.ID)
 	case *pb.ClientMessage_ChooseSquadron:
@@ -686,9 +530,6 @@ func (h *Hub) handleMessage(in inbound) {
 		*pb.ClientMessage_DevStartRaid:
 		h.handleDevMessage(in.session.Player.ID, in.msg)
 	case *pb.ClientMessage_Shot:
-		if kind.Shot.GetCompanion() != 0 {
-			return
-		}
 		shot := &pb.ServerMessage{Kind: &pb.ServerMessage_Shot{Shot: &pb.RemoteShot{
 			PlayerId: in.session.Player.ID,
 			Tick:     h.tick,
@@ -721,16 +562,12 @@ func (h *Hub) step() {
 	h.tick++
 
 	for id, m := range h.members {
-		if !m.gone && h.tick-m.lastSeen > silenceTicks {
+		if h.tick-m.lastSeen > silenceTicks {
 			h.drop(id, "silent")
 		}
 	}
 
 	h.stepEnemies()
-	h.fireVolleys()
-	h.flyCompanions()
-	h.sendLostCompanionsHome()
-	h.dockHomingCompanions()
 	h.bumpShips()
 	h.stepDerelicts()
 	h.stepEvents()
@@ -739,9 +576,6 @@ func (h *Hub) step() {
 	ships := h.seatShips()
 
 	for id, m := range h.members {
-		if m.gone {
-			continue
-		}
 		snapshot := &pb.Snapshot{Tick: h.tick, Derelicts: derelicts}
 		h.addEnemies(m, snapshot, enemies)
 		h.addShips(id, m, snapshot, ships)
@@ -761,7 +595,7 @@ func (h *Hub) broadcast(msg *pb.ServerMessage, except string) {
 // send queues msg for one member, dropping them if their queue is full.
 func (h *Hub) send(id string, msg *pb.ServerMessage) {
 	m, ok := h.members[id]
-	if !ok || m.gone {
+	if !ok {
 		return
 	}
 	select {
@@ -771,72 +605,29 @@ func (h *Hub) send(id string, msg *pb.ServerMessage) {
 	}
 }
 
-// drop takes a player's ship out of the world and tells everyone. Their
-// companions stay, flying home (#28): the member stays as gone until they've
-// docked, or the player is back.
+// drop takes a player's ship out of the world and tells everyone.
 func (h *Hub) drop(id, reason string) {
 	m, ok := h.members[id]
-	if !ok || m.gone {
+	if !ok {
 		return
 	}
 	h.logger.Info("player left", slog.String("playerId", id), slog.String("reason", reason))
 	h.saveStatsOf(id)
-	h.hangar += m.held
-	m.held = 0
 	h.leaveSquadron(id, m)
 	// Gone before anyone is told: telling a slow player drops them too,
 	// and they tell this one (pinned by TestHub_TwoSlowPlayersAreBothDropped).
-	if len(m.companions) == 0 {
-		h.remove(id)
-	} else {
-		h.sendHome(m)
-	}
+	h.remove(id)
 	h.broadcast(left(id), id)
 	h.broadcastSquadrons()
 }
 
-// sendHome turns a dropped player's companions home, flying on from where
-// the player was last seen.
-func (h *Hub) sendHome(m *member) {
-	close(m.session.queue)
-	m.gone = true
-	m.homeBy = h.tick + homingTicks
-	if m.state != nil {
-		m.last = mover(m.state)
-		m.last.Downed = false
-	}
-	m.state = nil
-	for _, c := range m.wing.Companions {
-		c.GoingHome = true
-	}
-}
-
-// dockHomingCompanions docks each companion of a dropped player in the
-// hangar once it's home, in the safe zone, or homingTicks after the drop,
-// and lets the player go with the last of them.
-func (h *Hub) dockHomingCompanions() {
-	for _, id := range slices.Sorted(maps.Keys(h.members)) {
-		m := h.members[id]
-		if !m.gone {
-			continue
-		}
-		for _, number := range slices.Sorted(maps.Keys(m.companions)) {
-			s := m.companions[number].flight.Ship
-			if h.tick >= m.homeBy || math.Hypot(s.X, s.Y) <= safeRadius {
-				h.dismiss(id, m, number)
-			}
-		}
-		if len(m.companions) == 0 {
-			delete(h.members, id)
-		}
-	}
+func left(id string) *pb.ServerMessage {
+	return &pb.ServerMessage{Kind: &pb.ServerMessage_Left{Left: &pb.PlayerLeft{PlayerId: id}}}
 }
 
 func (h *Hub) remove(id string) {
 	m := h.members[id]
-	if !m.gone {
-		close(m.session.queue)
-	}
+	close(m.session.queue)
 	h.departed[id] = kept{unlocks: m.unlocks, loadout: m.loadout}
 	delete(h.members, id)
 }

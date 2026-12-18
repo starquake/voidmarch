@@ -41,20 +41,12 @@ func (h *Hub) logMilestone(milestone string, ring int) {
 		}
 	}
 	h.lastMilestone, h.lastMilestoneAt = milestone, at
-	players, companions := 0, 0
-	for _, m := range h.members {
-		if !m.gone {
-			players++
-			companions += len(m.companions)
-		}
-	}
 	h.logger.Info(
 		"season milestone",
 		slog.String("milestone", milestone),
 		slog.Int("ring", ring),
 		slog.String("faction", string(sim.FactionOfRing(ring))),
-		slog.Int("players_online", players),
-		slog.Int("companions", companions),
+		slog.Int("players_online", len(h.members)),
 		slog.Duration("since_season_start", at.Sub(season)),
 		slog.Duration("since_previous", at.Sub(since)),
 		slog.String("previous", previous),

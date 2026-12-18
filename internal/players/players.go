@@ -49,17 +49,16 @@ type Player struct {
 	RespawnCharges int
 }
 
-// Stats are a player's stats for the season (#10 decision 9): their own
-// ship's kills, shots and hits, their companions' kills, how often they went
-// down, the derelicts they docked, and the sectors cleared with them in it.
+// Stats are a player's stats for the season (#10 decision 9): their kills,
+// shots and hits, how often they went down, the derelicts they rescued, and
+// the sectors cleared with them in it.
 type Stats struct {
-	Kills          int
-	CompanionKills int
-	Shots          int
-	Hits           int
-	Deaths         int
-	Rescues        int
-	Sectors        int
+	Kills   int
+	Shots   int
+	Hits    int
+	Deaths  int
+	Rescues int
+	Sectors int
 }
 
 // Standing is a player's name and season stats, for the season's result
@@ -162,13 +161,12 @@ func (s *Store) Standings(ctx context.Context) ([]Standing, error) {
 	out := make([]Standing, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, Standing{ID: row.ID, Name: row.Name, Stats: Stats{
-			Kills:          int(row.Kills),
-			CompanionKills: int(row.CompanionKills),
-			Shots:          int(row.Shots),
-			Hits:           int(row.Hits),
-			Deaths:         int(row.Deaths),
-			Rescues:        int(row.Rescues),
-			Sectors:        int(row.Sectors),
+			Kills:   int(row.Kills),
+			Shots:   int(row.Shots),
+			Hits:    int(row.Hits),
+			Deaths:  int(row.Deaths),
+			Rescues: int(row.Rescues),
+			Sectors: int(row.Sectors),
 		}})
 	}
 
@@ -178,14 +176,13 @@ func (s *Store) Standings(ctx context.Context) ([]Standing, error) {
 // SaveStats saves the player's stats for the season.
 func (s *Store) SaveStats(ctx context.Context, player string, st Stats) error {
 	err := s.queries.SaveStats(ctx, db.SaveStatsParams{
-		PlayerID:       player,
-		Kills:          int64(st.Kills),
-		CompanionKills: int64(st.CompanionKills),
-		Shots:          int64(st.Shots),
-		Hits:           int64(st.Hits),
-		Deaths:         int64(st.Deaths),
-		Rescues:        int64(st.Rescues),
-		Sectors:        int64(st.Sectors),
+		PlayerID: player,
+		Kills:    int64(st.Kills),
+		Shots:    int64(st.Shots),
+		Hits:     int64(st.Hits),
+		Deaths:   int64(st.Deaths),
+		Rescues:  int64(st.Rescues),
+		Sectors:  int64(st.Sectors),
 	})
 	if err != nil {
 		return fmt.Errorf("error saving stats of %s: %w", player, err)
@@ -273,13 +270,12 @@ func (s *Store) statsOf(ctx context.Context, player string) (Stats, error) {
 	}
 
 	return Stats{
-		Kills:          int(row.Kills),
-		CompanionKills: int(row.CompanionKills),
-		Shots:          int(row.Shots),
-		Hits:           int(row.Hits),
-		Deaths:         int(row.Deaths),
-		Rescues:        int(row.Rescues),
-		Sectors:        int(row.Sectors),
+		Kills:   int(row.Kills),
+		Shots:   int(row.Shots),
+		Hits:    int(row.Hits),
+		Deaths:  int(row.Deaths),
+		Rescues: int(row.Rescues),
+		Sectors: int(row.Sectors),
 	}, nil
 }
 

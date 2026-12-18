@@ -39,11 +39,11 @@ import { StandingsPanel } from '../standings.ts';
 import { MapView, polygon } from './mapview.ts';
 import { isWeapon, sandbox, type FrameEvents } from '../simwasm.ts';
 import {
-  BRAIN_SPACING,
   BOSS_FALL_SHAKE_INTENSITY,
   BOSS_FALL_SHAKE_MS,
   HOME_SPAWN_Y,
   RESPAWN_DELAY,
+  RESPAWN_SPACING,
   ROTATION_SNAP_STEPS,
   EVENT_COLOR,
   DIM_CSS,
@@ -1728,7 +1728,7 @@ export class SandboxScene extends Phaser.Scene {
     if (mate === undefined || this.net === undefined || this.net.respawnCharges <= 0) {
       return;
     }
-    if (this.sim.respawn(mate.x + BRAIN_SPACING, mate.y)) {
+    if (this.sim.respawn(mate.x + RESPAWN_SPACING, mate.y)) {
       this.respawned = true;
       this.net.respawnedBeside();
     }

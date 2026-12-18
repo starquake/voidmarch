@@ -406,7 +406,7 @@ func TestDreadnought_ItsFallRewardsThoseNearAndReleasesDerelicts(t *testing.T) {
 	t.Parallel()
 
 	m := &world.Map{Name: "test", DreadnoughtAwake: true, NoEvents: true}
-	hub, tick := testHub(t, WithMap(m), WithDreadnought(sim.Klaed, 0.0005), WithPoolStart(3))
+	hub, tick := testHub(t, WithMap(m), WithDreadnought(sim.Klaed, 0.0005))
 	near, _ := join(t, hub, "near")
 	far, _ := join(t, hub, "far")
 	d := dreadnoughtIn(must(latest(t, near, tick, 1, 0, 0)))
@@ -549,7 +549,6 @@ func TestDreadnought_TheNairanOneWakesInRingThreeAndItsFallOpensIt(t *testing.T)
 		WithDreadnought(sim.Klaed, 0.4),
 		WithSaveDreadnought(saves.share),
 		WithSaveOpenRings(saves.ring),
-		WithPoolStart(3),
 		NoEvents,
 	)
 	a, _ := join(t, hub, "a")
@@ -639,7 +638,6 @@ func TestDreadnought_TheNautolanOneIsTheFinale(t *testing.T) {
 		WithClearedSectors(finaleCleared()),
 		WithDreadnought(sim.Nautolan, 0.0005),
 		WithSaveSeasonWon(func(time.Time) { won.Store(true) }),
-		WithPoolStart(3),
 		NoEvents,
 	)
 	a, _ := join(t, hub, "a")
@@ -941,7 +939,6 @@ func TestDreadnought_ItsFallClearsItsSectorTowardTheNextWake(t *testing.T) {
 		WithClearedBesideDreadnought(sim.DreadnoughtWakesAt-1),
 		WithDreadnought(sim.Klaed, 0.0005),
 		WithSaveSector(saves.save),
-		WithPoolStart(3),
 		NoEvents,
 	)
 	a, _ := join(t, hub, "a")

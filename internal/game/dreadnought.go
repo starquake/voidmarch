@@ -5,7 +5,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strings"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
@@ -59,7 +58,7 @@ type dreadnoughtFight struct {
 	share    float64
 	weight   float64
 	// dealt is each ship's damage to it in its current minute of fighting,
-	// by player id or companion seat, for the log (#223).
+	// by player id, for the log (#223).
 	dealt map[string]*dealing
 	// raid is the raid it's on, nil for the gate fight (#223).
 	raid *raid
@@ -383,12 +382,11 @@ func (h *Hub) logDreadnoughtDamage(e *enemy, all bool) {
 			continue
 		}
 		delete(e.dread.dealt, ship)
-		player, _, _ := strings.Cut(ship, "/")
 		l := h.shipLoadout(ship)
 		h.logger.Info(
 			"dreadnought damage",
 			slog.String("ship", ship),
-			slog.String("name", h.names[player]),
+			slog.String("name", h.names[ship]),
 			slog.String("faction", string(e.faction)),
 			slog.String("weapon", string(l.Weapon)),
 			slog.Int("tier", int(l.WeaponTier)),
@@ -398,24 +396,15 @@ func (h *Hub) logDreadnoughtDamage(e *enemy, all bool) {
 	}
 }
 
-// shipLoadout is the loadout of a player's ship or a companion's seat, or
-// the default loadout once it's gone.
-func (h *Hub) shipLoadout(ship string) sim.Loadout {
-	player, _, seat := strings.Cut(ship, "/")
+// shipLoadout is the loadout of a player's ship, or the default loadout once
+// they're gone.
+func (h *Hub) shipLoadout(player string) sim.Loadout {
 	m := h.members[player]
 	if m == nil {
 		return sim.DefaultLoadout()
 	}
-	if !seat {
-		return simLoadout(m.state.GetLoadout())
-	}
-	for _, c := range m.companions {
-		if seatID(player, c.number) == ship {
-			return c.flight.Ship.Loadout
-		}
-	}
 
-	return sim.DefaultLoadout()
+	return simLoadout(m.state.GetLoadout())
 }
 
 // dreadnoughtFallen rewards the players near e, releases its derelicts and
@@ -459,7 +448,7 @@ func (h *Hub) partsNear(e *enemy) []*pb.PickupGain {
 	var gains []*pb.PickupGain
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
 		m := h.members[id]
-		if m.gone || m.state == nil || downed(m.state) {
+		if m.state == nil || downed(m.state) {
 			continue
 		}
 		if math.Hypot(float64(m.state.GetX())-e.x, float64(m.state.GetY())-e.y) > sim.FrigateReach {

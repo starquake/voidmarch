@@ -27,7 +27,7 @@ func TestOpen_MigratesAFreshFile(t *testing.T) {
 	if err = db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatalf("reading user_version: %v", err)
 	}
-	if got, want := version, 10; got != want {
+	if got, want := version, 11; got != want {
 		t.Errorf("user_version = %d, want %d", got, want)
 	}
 	var mode string
@@ -37,7 +37,7 @@ func TestOpen_MigratesAFreshFile(t *testing.T) {
 	if got, want := mode, "wal"; got != want {
 		t.Errorf("journal_mode = %q, want %q", got, want)
 	}
-	for _, table := range []string{"players", "unlocks", "hangar", "cleared_sectors", "frontier", "dreadnoughts", "season", "season_stats"} {
+	for _, table := range []string{"players", "unlocks", "cleared_sectors", "frontier", "dreadnoughts", "season", "season_stats"} {
 		var n int
 		row := db.QueryRowContext(t.Context(), "SELECT count(*) FROM "+table)
 		if err = row.Scan(&n); err != nil {
@@ -54,8 +54,8 @@ func TestOpen_ReopeningKeepsRowsAndMigratesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
-	if err = SaveHangar(t.Context(), db, 4); err != nil {
-		t.Fatalf("SaveHangar() error = %v", err)
+	if err = SaveOpenRings(t.Context(), db, 2); err != nil {
+		t.Fatalf("SaveOpenRings() error = %v", err)
 	}
 	_ = db.Close()
 
@@ -64,12 +64,12 @@ func TestOpen_ReopeningKeepsRowsAndMigratesNothing(t *testing.T) {
 		t.Fatalf("Open() again error = %v", err)
 	}
 	defer func() { _ = db.Close() }()
-	ships, ok, err := Hangar(t.Context(), db)
+	rings, ok, err := OpenRings(t.Context(), db)
 	if err != nil {
-		t.Fatalf("Hangar() error = %v", err)
+		t.Fatalf("OpenRings() error = %v", err)
 	}
-	if !ok || ships != 4 {
-		t.Errorf("Hangar() = %d, %t, want 4, true", ships, ok)
+	if !ok || rings != 2 {
+		t.Errorf("OpenRings() = %d, %t, want 2, true", rings, ok)
 	}
 }
 
@@ -189,30 +189,6 @@ func TestOpen_MissingDirectory(t *testing.T) {
 
 	if _, err := Open(t.Context(), filepath.Join(t.TempDir(), "nope", "voidmarch.db")); err == nil {
 		t.Error("Open() in a missing directory error = nil, want an error")
-	}
-}
-
-func TestHangar(t *testing.T) {
-	t.Parallel()
-
-	db, err := Open(t.Context(), filepath.Join(t.TempDir(), "voidmarch.db"))
-	if err != nil {
-		t.Fatalf("Open() error = %v", err)
-	}
-	defer func() { _ = db.Close() }()
-
-	_, ok, err := Hangar(t.Context(), db)
-	if err != nil || ok {
-		t.Errorf("Hangar() on a fresh file = _, %t, %v, want false, nil", ok, err)
-	}
-	for _, ships := range []int{3, 0, 7} {
-		if err = SaveHangar(t.Context(), db, ships); err != nil {
-			t.Fatalf("SaveHangar(%d) error = %v", ships, err)
-		}
-		got, ok, err := Hangar(t.Context(), db)
-		if err != nil || !ok || got != ships {
-			t.Errorf("Hangar() = %d, %t, %v, want %d, true, nil", got, ok, err, ships)
-		}
 	}
 }
 
@@ -350,7 +326,6 @@ func TestNewSeason_ResetsTheWorldButKeepsThePlayers(t *testing.T) {
 		func() error { return ClearSector(ctx, db, "E3", then) },
 		func() error { return SaveOpenRings(ctx, db, 3) },
 		func() error { return SaveDreadnoughtHealth(ctx, db, "klaed", 0.5, then) },
-		func() error { return SaveHangar(ctx, db, 9) },
 		func() error { return SaveSeasonWon(ctx, db, then) },
 		func() error { return ps.SaveUnlock(ctx, player.ID, sim.Part(sim.WeaponZapper), sim.TierMega) },
 		func() error {
@@ -380,10 +355,6 @@ func TestNewSeason_ResetsTheWorldButKeepsThePlayers(t *testing.T) {
 	dreadnoughts, err := Dreadnoughts(ctx, db)
 	if err != nil || len(dreadnoughts) != 0 {
 		t.Errorf("Dreadnoughts() = %v, %v; want none saved, so whole", dreadnoughts, err)
-	}
-	ships, saved, err := Hangar(ctx, db)
-	if err != nil || saved {
-		t.Errorf("Hangar() = %d, %t, %v; want none saved, so POOL_START", ships, saved, err)
 	}
 	season, err := CurrentSeason(ctx, db)
 	if err != nil || !season.Started.Equal(at) || !season.Won.IsZero() {

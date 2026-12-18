@@ -33,7 +33,7 @@ func (h *Hub) keepCharges(player players.Player) {
 func (h *Hub) chargeRescuers(p point) {
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
 		m := h.members[id]
-		if m.gone || m.state == nil || downed(m.state) {
+		if m.state == nil || downed(m.state) {
 			continue
 		}
 		x, y := float64(m.state.GetX()), float64(m.state.GetY())

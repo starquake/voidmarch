@@ -5,7 +5,6 @@ import (
 
 	. "github.com/starquake/voidmarch/internal/game"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
-	"github.com/starquake/voidmarch/internal/sim"
 	"github.com/starquake/voidmarch/internal/world"
 )
 
@@ -74,7 +73,7 @@ func TestMissions_AClearedSectorRewardsEveryoneAndMovesTheMissionOn(t *testing.T
 	t.Parallel()
 
 	m := &world.Map{Name: "test", Garrisons: map[string]int{"E4": 1}}
-	hub, tick := testHub(t, WithEveryEnemy(), WithMap(m), WithPoolStart(3))
+	hub, tick := testHub(t, WithEveryEnemy(), WithMap(m))
 	a, _ := join(t, hub, "a")
 	b, _ := join(t, hub, "b")
 	j := chooseAndWait(t, a, "")
@@ -103,29 +102,7 @@ func TestMissions_AClearedSectorRewardsEveryoneAndMovesTheMissionOn(t *testing.T
 	if !gained["a"] || !gained["b"] {
 		t.Errorf("gains for %v, want a part for a and for b, who was at home", gained)
 	}
-	if got := list.GetHangar(); got != 4 {
-		t.Errorf("hangar = %d after the clear, want one more than 3", got)
-	}
 	if got := missionOf(list, j.GetName()); got == "E4" || got == "" {
 		t.Errorf("mission = %q after E4 was cleared, want the next sector", got)
-	}
-}
-
-func TestMissions_AFullFleetGetsNoShip(t *testing.T) {
-	t.Parallel()
-
-	m := &world.Map{Name: "test", Garrisons: map[string]int{"E4": 1}}
-	hub, tick := testHub(t, WithEveryEnemy(), WithMap(m), WithPoolStart(sim.MaxFleet))
-	a, _ := join(t, hub, "a")
-	snap, _ := latest(t, a, tick, 1, enterX, enterY)
-	killAll(a, snap)
-	for {
-		if l := next(t, a).GetSquadrons(); l != nil {
-			if got := l.GetHangar(); got != sim.MaxFleet {
-				t.Errorf("hangar = %d, want it kept at the cap, %d", got, sim.MaxFleet)
-			}
-
-			return
-		}
 	}
 }

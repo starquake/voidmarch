@@ -120,8 +120,8 @@ const (
 	MaxTargets = 128
 	// BumpSize is the numbers per body Bump reads: x, y, radius, vx, vy, a
 	// key naming it for the ram cooldown, the side it pushes the ship to when
-	// they sit on the same point, and 1 when it only pushes, never rams (the
-	// player's own companions, #68).
+	// they sit on the same point, and 1 when it only pushes, never rams
+	// (friendly ships, #68, #112).
 	BumpSize   = 8
 	bumpX      = 0
 	bumpY      = 1
@@ -262,7 +262,7 @@ func (b *Bridge) OpenSector(q, r int) {
 	f.Opened[sim.Sector{Q: q, R: r}] = true
 }
 
-// PlaceShip puts the ship at (x, y) at rest, as a spawn or a takeover does.
+// PlaceShip puts the ship at (x, y) at rest, as a spawn does.
 func (b *Bridge) PlaceShip(x, y float64) {
 	s := b.sandbox.Ship
 	s.X, s.Y, s.VX, s.VY = x, y, 0, 0

@@ -14,19 +14,6 @@ import (
 	"github.com/starquake/voidmarch/internal/world"
 )
 
-func TestVolleyRange_InsideInterest(t *testing.T) {
-	t.Parallel()
-
-	// A volley the hub flies for a companion comes from an enemy its owner is sent.
-	if got, limit := VolleyRange+WarningTravel(), float64(sim.InterestRadius); got >= limit {
-		t.Errorf(
-			"VolleyRange + WarningTravel() = %v, should stay under sim.InterestRadius %v",
-			got,
-			limit,
-		)
-	}
-}
-
 // at is where a session's ship is for one tick of stepAll.
 type at struct {
 	s    *Session
@@ -185,23 +172,6 @@ func TestInterest_BossesReachEveryone(t *testing.T) {
 				)
 			}
 		}
-	}
-}
-
-func TestInterest_ACompanionExtendsTheRange(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := interestHub(t, scoutAt(0, -500))
-	a, _ := pilot(t, hub, "a")
-	a.Send(state(0, 180))
-	grant(t, a)
-	snaps, _ := stepAll(t, tick, at{a, 3000, 0})
-
-	if !slices.Contains(enemyIDs(snaps[0]), 1) {
-		t.Errorf(
-			"enemies = %v with the companion at home and the player 3000 px out, want the one near home",
-			enemyIDs(snaps[0]),
-		)
 	}
 }
 

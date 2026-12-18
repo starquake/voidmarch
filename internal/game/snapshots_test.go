@@ -78,10 +78,9 @@ func TestSnapshot_ASeatComesWithItsInfoOnce(t *testing.T) {
 func TestSnapshot_AJoinerAndAReconnectGetEveryInfo(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := interestHub(t, scoutAt(400, 600), WithCompanionsHoldingFire())
+	hub, tick := interestHub(t, scoutAt(400, 600))
 	a, _ := pilot(t, hub, "a")
 	a.Send(state(0, 180))
-	grant(t, a)
 	for range 3 {
 		stepAll(t, tick, at{a, 0, 180})
 	}
@@ -91,11 +90,8 @@ func TestSnapshot_AJoinerAndAReconnectGetEveryInfo(t *testing.T) {
 		b, _ := join(t, hub, "b")
 		snaps, _ := stepAll(t, tick, at{a, 0, 180}, at{b, 200, 400})
 		snap := snaps[1]
-		if got := seatOf(snap, "a"); got.GetName() != "name-a" || got.GetOwnerId() != "" {
-			t.Errorf("reconnect %t: b sees a as %+v, want a player named name-a", again, got)
-		}
-		if got := seatOf(snap, "a/1"); got.GetName() != "name-a" || got.GetOwnerId() != "a" {
-			t.Errorf("reconnect %t: b sees a/1 as %+v, want a's companion", again, got)
+		if got := seatOf(snap, "a"); got.GetName() != "name-a" || got.GetSquadron() == "" {
+			t.Errorf("reconnect %t: b sees a as %+v, want name-a in a squadron", again, got)
 		}
 		if got := snap.GetEnemies(); len(got) != 1 ||
 			got[0].GetKind() != pb.EnemyKind_ENEMY_KIND_SCOUT {
@@ -268,40 +264,20 @@ func TestSnapshot_ABossesNewMaxHealthComesAgain(t *testing.T) {
 func TestSnapshot_APlayerDroppedMidTickIsInNoLaterSnapshot(t *testing.T) {
 	t.Parallel()
 
-	for _, tc := range []struct {
-		name string
-		// companions are the slow player's: with one, they stay as gone
-		// while it flies home, rather than being removed.
-		companions int
-	}{
-		{"removed", 0},
-		{"gone with a companion", 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			// The members go in map order, so a few hubs make sure some
-			// reader comes after the slow player in the tick that drops them.
-			for range 5 {
-				droppedMidTick(t, tc.companions)
-			}
-		})
+	// The members go in map order, so a few hubs make sure some reader
+	// comes after the slow player in the tick that drops them.
+	for range 5 {
+		droppedMidTick(t)
 	}
 }
 
 // droppedMidTick lets a slow player's queue fill while six others read, and
-// fails if any of them sees the slow player after being told they left, or,
-// with companions, never sees the first after that.
-func droppedMidTick(t *testing.T, companions int) {
+// fails if any of them sees the slow player after being told they left.
+func droppedMidTick(t *testing.T) {
 	t.Helper()
 
 	hub, tick := testHub(t)
 	slow, _ := pilot(t, hub, "slow")
-	slow.Send(state(0, 180))
-	for range companions {
-		grant(t, slow)
-	}
-	// Far from home, so the companion is still flying back after the drop.
 	slow.Send(state(-1500, 0))
 	readers := make([]*Session, 0, 6)
 	for i := range cap(readers) {
@@ -309,7 +285,6 @@ func droppedMidTick(t *testing.T, companions int) {
 		readers = append(readers, r)
 	}
 	gone := make([]bool, len(readers))
-	homing := make([]int, len(readers))
 	read := func() {
 		for i, r := range readers {
 			for {
@@ -335,9 +310,6 @@ func droppedMidTick(t *testing.T, companions int) {
 						i,
 					)
 				}
-				if seatOf(snap, "slow/1") != nil {
-					homing[i]++
-				}
 			}
 		}
 	}
@@ -353,9 +325,6 @@ func droppedMidTick(t *testing.T, companions int) {
 	for i := range readers {
 		if !gone[i] {
 			t.Errorf("reader %d was never told the slow player left", i)
-		}
-		if companions > 0 && homing[i] == 0 {
-			t.Errorf("reader %d saw no more of the companion after the slow player left", i)
 		}
 	}
 }

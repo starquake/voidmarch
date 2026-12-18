@@ -1,4 +1,4 @@
-// Package store opens the SQLite database that keeps players and the hangar
+// Package store opens the SQLite database that keeps players and the world
 // across restarts (docs/design.md, section 9).
 package store
 
@@ -171,28 +171,6 @@ func step(ctx context.Context, db *sql.DB, files []string) (bool, error) {
 	return false, nil
 }
 
-// Hangar returns the saved hangar count, and false on a fresh database.
-func Hangar(ctx context.Context, conn *sql.DB) (int, bool, error) {
-	ships, err := queries.New(conn).Hangar(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
-	if err != nil {
-		return 0, false, fmt.Errorf("error reading hangar: %w", err)
-	}
-
-	return int(ships), true, nil
-}
-
-// SaveHangar saves the hangar count.
-func SaveHangar(ctx context.Context, conn *sql.DB, ships int) error {
-	if err := queries.New(conn).SaveHangar(ctx, int64(ships)); err != nil {
-		return fmt.Errorf("error saving hangar: %w", err)
-	}
-
-	return nil
-}
-
 // OpenRings returns how many rings around home are open (#123), and false
 // before any was saved.
 func OpenRings(ctx context.Context, conn *sql.DB) (int, bool, error) {
@@ -249,9 +227,9 @@ func SaveSeasonWon(ctx context.Context, conn *sql.DB, at time.Time) error {
 
 // NewSeason resets the world for a new season starting at, in one
 // transaction (#10 decisions 5-7, #155): the frontier, the cleared sectors,
-// the Dreadnoughts' health, the hangar, and every player's unlocks, loadout,
-// stats and respawn charges (#433). Players stay registered. What it deletes, the server reads as a
-// fresh file's: ring 1 open, the Dreadnoughts whole, POOL_START ships.
+// the Dreadnoughts' health, and every player's unlocks, loadout, stats and
+// respawn charges (#433). Players stay registered. What it deletes, the
+// server reads as a fresh file's: ring 1 open, the Dreadnoughts whole.
 func NewSeason(ctx context.Context, conn *sql.DB, at time.Time) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
@@ -264,7 +242,6 @@ func NewSeason(ctx context.Context, conn *sql.DB, at time.Time) error {
 		q.ForgetClearedSectors,
 		q.ForgetFrontier,
 		q.ForgetDreadnoughts,
-		q.ForgetHangar,
 		q.ForgetUnlocks,
 		q.ForgetLoadouts,
 		q.ForgetRespawnCharges,

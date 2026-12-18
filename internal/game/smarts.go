@@ -33,15 +33,14 @@ type quarry struct {
 	damage int
 }
 
-// relayedShot is a player's shot the hub has relayed, for dodging: the hub
-// flies its companions' shots itself.
+// relayedShot is a player's shot the hub has relayed, for dodging.
 type relayedShot struct {
 	shot sim.Projectile
 	tick uint32
 }
 
-// quarries are the ships enemies go for: players and their companions
-// alike, while they're up (#47), outside the safe zone.
+// quarries are the ships enemies go for: players' ships while they're up
+// (#47), outside the safe zone.
 func (h *Hub) quarries() []quarry {
 	var out []quarry
 	add := func(q quarry) {
@@ -58,19 +57,6 @@ func (h *Hub) quarries() []quarry {
 				vy:     float64(s.GetVy()),
 				damage: int(s.GetDamage()),
 			})
-		}
-		for _, c := range m.wing.Companions {
-			if !c.Ship.Downed() {
-				add(quarry{
-					at: point{
-						c.Ship.X,
-						c.Ship.Y,
-					},
-					vx:     c.Ship.VX,
-					vy:     c.Ship.VY,
-					damage: c.Ship.Damage,
-				})
-			}
 		}
 	}
 
@@ -157,8 +143,8 @@ func (h *Hub) noteShot(shot *pb.ShotFired) {
 }
 
 // threats are the shots in flight an enemy can react to: players' shots at
-// least dodgeReaction old, and the hub's companions' shots, as projectiles
-// placed where they are now. Spent players' shots are forgotten.
+// least dodgeReaction old, as projectiles placed where they are now. Spent
+// shots are forgotten.
 func (h *Hub) threats() []sim.Projectile {
 	var out []sim.Projectile
 	kept := h.relayed[:0]
@@ -176,11 +162,6 @@ func (h *Hub) threats() []sim.Projectile {
 		}
 	}
 	h.relayed = kept
-	for _, p := range h.shots.Items() {
-		if p.Active && p.Faction == sim.FactionOwn {
-			out = append(out, p)
-		}
-	}
 
 	return out
 }

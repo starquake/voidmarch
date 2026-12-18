@@ -159,24 +159,6 @@ func TestFrigate_HealthScalesWithPlayersOnline(t *testing.T) {
 	}
 }
 
-func TestFrigate_ACompanionCountsHalf(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := testHub(t, WithMap(frigateMap))
-	a, _ := pilot(t, hub, "a")
-	must(latest(t, a, tick, 1, 0, 0))
-	grant(t, a)
-	x, y := inFrigateRange(t, a, tick)
-	want := float32(sim.FrigateHP(1 + sim.FrigateCompanionWeight))
-	for range 20 * TickRate {
-		snap, _ := latest(t, a, tick, 1, x, y)
-		if frigateIn(snap).GetMaxHp() == want {
-			return
-		}
-	}
-	t.Errorf("the Frigate never scaled for a player and their companion (max hp %v)", want)
-}
-
 func TestFrigate_ShieldTakesHitsFirstAndRecharges(t *testing.T) {
 	t.Parallel()
 

@@ -10,21 +10,20 @@ import (
 )
 
 const allStats = `-- name: AllStats :many
-SELECT p.id, p.name, s.kills, s.companion_kills, s.shots, s.hits, s.deaths, s.rescues, s.sectors
+SELECT p.id, p.name, s.kills, s.shots, s.hits, s.deaths, s.rescues, s.sectors
 FROM season_stats s JOIN players p ON p.id = s.player_id
 ORDER BY p.id
 `
 
 type AllStatsRow struct {
-	ID             string
-	Name           string
-	Kills          int64
-	CompanionKills int64
-	Shots          int64
-	Hits           int64
-	Deaths         int64
-	Rescues        int64
-	Sectors        int64
+	ID      string
+	Name    string
+	Kills   int64
+	Shots   int64
+	Hits    int64
+	Deaths  int64
+	Rescues int64
+	Sectors int64
 }
 
 func (q *Queries) AllStats(ctx context.Context) ([]AllStatsRow, error) {
@@ -40,7 +39,6 @@ func (q *Queries) AllStats(ctx context.Context) ([]AllStatsRow, error) {
 			&i.ID,
 			&i.Name,
 			&i.Kills,
-			&i.CompanionKills,
 			&i.Shots,
 			&i.Hits,
 			&i.Deaths,
@@ -62,11 +60,10 @@ func (q *Queries) AllStats(ctx context.Context) ([]AllStatsRow, error) {
 
 const saveStats = `-- name: SaveStats :exec
 INSERT INTO season_stats (
-    player_id, kills, companion_kills, shots, hits, deaths, rescues, sectors
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    player_id, kills, shots, hits, deaths, rescues, sectors
+) VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (player_id) DO UPDATE SET
     kills = excluded.kills,
-    companion_kills = excluded.companion_kills,
     shots = excluded.shots,
     hits = excluded.hits,
     deaths = excluded.deaths,
@@ -75,21 +72,19 @@ ON CONFLICT (player_id) DO UPDATE SET
 `
 
 type SaveStatsParams struct {
-	PlayerID       string
-	Kills          int64
-	CompanionKills int64
-	Shots          int64
-	Hits           int64
-	Deaths         int64
-	Rescues        int64
-	Sectors        int64
+	PlayerID string
+	Kills    int64
+	Shots    int64
+	Hits     int64
+	Deaths   int64
+	Rescues  int64
+	Sectors  int64
 }
 
 func (q *Queries) SaveStats(ctx context.Context, arg SaveStatsParams) error {
 	_, err := q.db.ExecContext(ctx, saveStats,
 		arg.PlayerID,
 		arg.Kills,
-		arg.CompanionKills,
 		arg.Shots,
 		arg.Hits,
 		arg.Deaths,
@@ -100,18 +95,17 @@ func (q *Queries) SaveStats(ctx context.Context, arg SaveStatsParams) error {
 }
 
 const statsOf = `-- name: StatsOf :one
-SELECT kills, companion_kills, shots, hits, deaths, rescues, sectors
+SELECT kills, shots, hits, deaths, rescues, sectors
 FROM season_stats WHERE player_id = ?
 `
 
 type StatsOfRow struct {
-	Kills          int64
-	CompanionKills int64
-	Shots          int64
-	Hits           int64
-	Deaths         int64
-	Rescues        int64
-	Sectors        int64
+	Kills   int64
+	Shots   int64
+	Hits    int64
+	Deaths  int64
+	Rescues int64
+	Sectors int64
 }
 
 func (q *Queries) StatsOf(ctx context.Context, playerID string) (StatsOfRow, error) {
@@ -119,7 +113,6 @@ func (q *Queries) StatsOf(ctx context.Context, playerID string) (StatsOfRow, err
 	var i StatsOfRow
 	err := row.Scan(
 		&i.Kills,
-		&i.CompanionKills,
 		&i.Shots,
 		&i.Hits,
 		&i.Deaths,

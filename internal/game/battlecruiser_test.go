@@ -305,7 +305,7 @@ func fell(t *testing.T, a *Session, tick func(int), c *enemy, x, y float32) []*m
 func TestBattlecruiser_ItsFallRewardsThoseNearAndComesBack(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithMap(cruiserMap), WithPoolStart(3))
+	hub, tick := testHub(t, WithMap(cruiserMap))
 	near, _ := join(t, hub, "near")
 	far, _ := join(t, hub, "far")
 	x, y := nearCruiser(t, must(latest(t, near, tick, 1, 0, 0)))

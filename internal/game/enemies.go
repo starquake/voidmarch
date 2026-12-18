@@ -493,11 +493,6 @@ func (h *Hub) fireUnwarned(e *enemy, angle float64, seed uint32) {
 // launch fires e's pattern along angle with seed ahead ticks from now,
 // its weapon animating for the last warning of them.
 func (h *Hub) launch(e *enemy, angle float64, seed, ahead, warning uint32) {
-	// The hub flies the bullets too, against its companions (#46).
-	h.volleys = append(
-		h.volleys,
-		volley{tick: h.tick + ahead, enemyID: e.id, angle: angle, seed: seed},
-	)
 	h.sendNear(
 		e.id,
 		&pb.ServerMessage{Kind: &pb.ServerMessage_EnemyFired{EnemyFired: &pb.EnemyFired{
@@ -514,11 +509,10 @@ func (h *Hub) launch(e *enemy, angle float64, seed, ahead, warning uint32) {
 	)
 }
 
-// hit applies shooter's shot hitting enemyID: a player's, as their client
-// reports it (except is that player, who ended it already), or a companion's,
-// as the hub tests it. The shot ends everywhere else, and the enemy is
-// destroyed once its hit points run out.
-func (h *Hub) hit(except, shooter string, enemyID uint32, shot shotHit, damage uint32) {
+// hit applies shooter's shot hitting enemyID, as their client reports it.
+// The shot ends everywhere else, and the enemy is destroyed once its hit
+// points run out.
+func (h *Hub) hit(shooter string, enemyID uint32, shot shotHit, damage uint32) {
 	e, ok := h.enemies[enemyID]
 	if !ok {
 		return
@@ -531,7 +525,7 @@ func (h *Hub) hit(except, shooter string, enemyID uint32, shot shotHit, damage u
 			ShotId:   shot.id,
 			Shard:    shot.shard,
 			Tick:     h.tick,
-		}}}, except)
+		}}}, shooter)
 	}
 
 	switch {
@@ -605,7 +599,7 @@ func (h *Hub) enemyViews() []*enemyView {
 			Vy:      wire.Pixels(e.vy),
 		}
 		info := enemyInfo{kind: e.kind, faction: pbEnemyFaction(e.faction)}
-		// The ship it repairs can go down later in the tick, to a companion's shot.
+		// The ship it repairs may be gone since it was picked.
 		if _, ok := h.enemies[e.repairing]; ok {
 			status.Repairing = e.repairing
 		}
@@ -645,7 +639,7 @@ func (h *Hub) flyOff(e *enemy, stats enemyStats) bool {
 	from, found := point{}, false
 	best := math.Inf(1)
 	for _, m := range h.members {
-		if m.gone || m.state == nil || !downed(m.state) {
+		if m.state == nil || !downed(m.state) {
 			continue
 		}
 		p := point{float64(m.state.GetX()), float64(m.state.GetY())}
@@ -673,7 +667,7 @@ func (h *Hub) flyOff(e *enemy, stats enemyStats) bool {
 // player, up or down.
 func (h *Hub) outOfView(e *enemy) bool {
 	for _, m := range h.members {
-		if m.gone || m.state == nil {
+		if m.state == nil {
 			continue
 		}
 		if math.Hypot(e.x-float64(m.state.GetX()), e.y-float64(m.state.GetY())) <= despawnRadius {

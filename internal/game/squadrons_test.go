@@ -105,36 +105,6 @@ func TestSquadrons_FullOnesRefuse(t *testing.T) {
 	}
 }
 
-func TestSquadrons_JoiningAFullSquadronTakesOverACompanion(t *testing.T) {
-	t.Parallel()
-
-	hub, _ := testHub(t)
-	a, _ := pilot(t, hub, "a")
-	a.Send(state(0, 180))
-	for range 3 {
-		grant(t, a)
-	}
-	b, _ := join(t, hub, "b")
-
-	// No tick has run, so the newest companion is still where it was granted, at a.
-	joined := chooseAndWait(t, b, "Alpha")
-	if !joined.GetTookOver() || joined.GetX() != 0 || joined.GetY() != 180 {
-		t.Errorf("joined = %v, want a takeover where the newest companion is, (0, 180)", joined)
-	}
-	for {
-		if d := next(t, a).GetCompanionDismissed(); d != nil {
-			if got, want := d.GetCompanion(), uint32(3); got != want {
-				t.Errorf("a lost companion %d, want the newest, %d", got, want)
-			}
-			if got, want := d.GetTakenBy(), "name-b"; got != want {
-				t.Errorf("taken by %q, want %q", got, want)
-			}
-
-			return
-		}
-	}
-}
-
 func TestSquadrons_KeptOnReconnectAndLeftOnDrop(t *testing.T) {
 	t.Parallel()
 
@@ -231,82 +201,5 @@ func TestSquadrons_MovingToAFullOneIsRefused(t *testing.T) {
 	a.Send(state(0, 180))
 	if got, want := snapshotPlayers(t, b, tick)["a"].GetSquadron(), "Alpha"; got != want {
 		t.Errorf("a's squadron after the refusal = %q, want %q", got, want)
-	}
-}
-
-func TestSquadrons_MovingBringsCompanionsAsFarAsThereIsRoom(t *testing.T) {
-	t.Parallel()
-
-	hub, _ := testHub(t)
-	a, _ := pilot(t, hub, "a")
-	b, _ := pilot(t, hub, "b")
-	a.Send(state(0, 180))
-	b.Send(state(0, -180))
-	grant(t, a)
-	grant(t, a)
-	grant(t, b)
-
-	// Beta has b and a companion: a and one of a's two fit, and the newest goes home.
-	a.Send(chooseSquadron("Beta"))
-	var sentHome []uint32
-	for {
-		msg := next(t, a)
-		if d := msg.GetCompanionDismissed(); d != nil {
-			sentHome = append(sentHome, d.GetCompanion())
-		}
-		if j := msg.GetSquadronJoined(); j != nil {
-			if j.GetName() != "Beta" || j.GetTookOver() {
-				t.Errorf("joined = %v, want Beta without a takeover", j)
-			}
-
-			break
-		}
-	}
-	if want := []uint32{2}; !slices.Equal(sentHome, want) {
-		t.Errorf("companions sent home = %v, want %v", sentHome, want)
-	}
-	for {
-		for _, sq := range nextSquadrons(t, b).GetSquadrons() {
-			if sq.GetName() != "Beta" || len(sq.GetMembers()) < 2 {
-				continue
-			}
-			if got, want := sq.GetMembers()[1].GetCompanions(), uint32(1); got != want {
-				t.Errorf("a's companions in Beta = %d, want %d", got, want)
-			}
-
-			return
-		}
-	}
-}
-
-func TestSquadrons_MovingDocksDownedCompanionsFirst(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := testHub(t, WithMap(underFire), WithCompanionsHoldingFire())
-	a, _ := pilot(t, hub, "a")
-	a.Send(state(0, 180))
-	grant(t, a)
-	companionDown(t, a, tick)
-	// a is back home for a second companion, newer and up, while a/1 is down out there.
-	a.Send(state(0, 180))
-	grant(t, a)
-	b, _ := pilot(t, hub, "b")
-	b.Send(state(0, -180))
-	grant(t, b)
-
-	// Beta has b and a companion: a and one of a's two fit, and the downed one goes home.
-	a.Send(chooseSquadron("Beta"))
-	var sentHome []uint32
-	for {
-		msg := next(t, a)
-		if d := msg.GetCompanionDismissed(); d != nil {
-			sentHome = append(sentHome, d.GetCompanion())
-		}
-		if msg.GetSquadronJoined() != nil {
-			break
-		}
-	}
-	if want := []uint32{1}; !slices.Equal(sentHome, want) {
-		t.Errorf("companions sent home = %v, want %v, the downed one", sentHome, want)
 	}
 }

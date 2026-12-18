@@ -277,7 +277,7 @@ func TestStore_SaveStats(t *testing.T) {
 	}
 	for _, want := range []Stats{
 		{Kills: 1, Shots: 4, Hits: 2},
-		{Kills: 9, CompanionKills: 3, Shots: 40, Hits: 17, Deaths: 2, Rescues: 1, Sectors: 5},
+		{Kills: 9, Shots: 40, Hits: 17, Deaths: 2, Rescues: 1, Sectors: 5},
 	} {
 		if err = store.SaveStats(t.Context(), player.ID, want); err != nil {
 			t.Fatalf("SaveStats(%+v) error = %v", want, err)

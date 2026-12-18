@@ -7,8 +7,7 @@ import (
 	"github.com/starquake/voidmarch/internal/sim"
 )
 
-// squadronCap is the most ships in a squadron, companions included
-// (docs/design.md, section 13).
+// squadronCap is the most players in a squadron (docs/design.md, section 13).
 const squadronCap = 4
 
 // squadronNames are handed out in order: a new squadron gets the first free.
@@ -20,7 +19,7 @@ func squadronNames() []string {
 	}
 }
 
-// squadron is a group of up to squadronCap ships flying together.
+// squadron is a group of up to squadronCap players flying together.
 type squadron struct {
 	name string
 	// members are player ids, in the order they joined.
@@ -41,19 +40,6 @@ func (h *Hub) nextSquadronName() string {
 	return ""
 }
 
-// squadronShips counts a squadron's players and their companions.
-func (h *Hub) squadronShips(sq *squadron) int {
-	n := 0
-	for _, id := range sq.members {
-		n++
-		if m := h.members[id]; m != nil {
-			n += len(m.companions)
-		}
-	}
-
-	return n
-}
-
 // squadronsMessage lists every squadron, the most players first, so a
 // joining player sees where people are.
 func (h *Hub) squadronsMessage() *pb.Squadrons {
@@ -65,10 +51,7 @@ func (h *Hub) squadronsMessage() *pb.Squadrons {
 	}
 	slices.SortStableFunc(list, func(a, b *squadron) int { return len(b.members) - len(a.members) })
 
-	out := &pb.Squadrons{
-		NextName: h.nextSquadronName(),
-		Hangar:   uint32(max(h.hangar, 0)), //nolint:gosec // never negative.
-	}
+	out := &pb.Squadrons{NextName: h.nextSquadronName()}
 	for _, sq := range list {
 		info := &pb.SquadronInfo{Name: sq.name}
 		if sq.hasMission {
@@ -80,9 +63,8 @@ func (h *Hub) squadronsMessage() *pb.Squadrons {
 				continue
 			}
 			info.Members = append(info.Members, &pb.SquadronMember{
-				PlayerId:   id,
-				Name:       m.session.Player.Name,
-				Companions: uint32(len(m.companions)), //nolint:gosec // at most MaxPlayers.
+				PlayerId: id,
+				Name:     m.session.Player.Name,
 			})
 		}
 		out.Squadrons = append(out.Squadrons, info)
@@ -100,8 +82,7 @@ func (h *Hub) broadcastSquadrons() {
 }
 
 // chooseSquadron moves a player into the named squadron, or into a new one
-// when the name is empty. A squadron at its cap makes room by giving the
-// joiner its newest companion's seat, and place.
+// when the name is empty. A squadron at its cap refuses them.
 func (h *Hub) chooseSquadron(id string, m *member, name string) {
 	refuse := func(reason string) {
 		h.send(id, &pb.ServerMessage{Kind: &pb.ServerMessage_SquadronRefused{
@@ -138,27 +119,13 @@ func (h *Hub) chooseSquadron(id string, m *member, name string) {
 		h.leaveSquadron(id, m)
 	}
 
-	joined := &pb.SquadronJoined{Name: sq.name}
 	if !slices.Contains(sq.members, id) {
-		if h.squadronShips(sq) >= squadronCap {
-			if owner, c := h.newestCompanionIn(sq); c != nil {
-				joined.TookOver = true
-				joined.X, joined.Y = float32(c.flight.Ship.X), float32(c.flight.Ship.Y)
-				h.takeCompanion(owner, h.members[owner], c.number)
-				m.held++
-				takenOver := dismissed(c.number)
-				takenOver.GetCompanionDismissed().TakenBy = m.session.Player.Name
-				h.send(owner, takenOver)
-			}
-		}
-		// The joiner's own companions come along as far as there's room.
-		for len(m.companions) > 0 && h.squadronShips(sq)+1+len(m.companions) > squadronCap {
-			h.dockCompanion(id, m, nextToDock(m).number)
-		}
 		sq.members = append(sq.members, id)
 		m.squadron = sq.name
 	}
-	h.send(id, &pb.ServerMessage{Kind: &pb.ServerMessage_SquadronJoined{SquadronJoined: joined}})
+	h.send(id, &pb.ServerMessage{Kind: &pb.ServerMessage_SquadronJoined{
+		SquadronJoined: &pb.SquadronJoined{Name: sq.name},
+	}})
 	h.broadcastSquadrons()
 }
 
@@ -174,53 +141,4 @@ func (h *Hub) leaveSquadron(id string, m *member) {
 	if len(sq.members) == 0 {
 		delete(h.squadrons, sq.name)
 	}
-}
-
-// newestCompanionIn is the squadron's most recently granted companion and
-// its owner, or nil.
-func (h *Hub) newestCompanionIn(sq *squadron) (string, *companion) {
-	var owner string
-	var newest *companion
-	for _, id := range sq.members {
-		m := h.members[id]
-		if m == nil {
-			continue
-		}
-		if c := newestCompanionOf(m); c != nil && (newest == nil || c.granted > newest.granted) {
-			owner, newest = id, c
-		}
-	}
-
-	return owner, newest
-}
-
-func newestCompanionOf(m *member) *companion {
-	var newest *companion
-	for _, c := range m.companions {
-		if newest == nil || c.granted > newest.granted {
-			newest = c
-		}
-	}
-
-	return newest
-}
-
-// nextToDock is the companion of m's to dock first when there's too little
-// room: the newest that is down, so the ones that can fly come along, else
-// the newest.
-func nextToDock(m *member) *companion {
-	var newest *companion
-	for _, c := range m.companions {
-		if !c.flight.Ship.Downed() {
-			continue
-		}
-		if newest == nil || c.granted > newest.granted {
-			newest = c
-		}
-	}
-	if newest == nil {
-		return newestCompanionOf(m)
-	}
-
-	return newest
 }

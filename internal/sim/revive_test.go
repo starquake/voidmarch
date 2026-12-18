@@ -131,22 +131,6 @@ func TestReviveStep_UpShipsReset(t *testing.T) {
 	}
 }
 
-func TestHelpers(t *testing.T) {
-	t.Parallel()
-
-	friend, squadmate := Helpers(0, 0, []Friend{
-		{X: 10, Downed: true, Squadmate: true},
-		{X: 30},
-		{X: 50, Squadmate: true},
-	})
-	if friend != 30 || squadmate != 50 {
-		t.Errorf("Helpers() = %v, %v, want 30, 50: downed ships don't help", friend, squadmate)
-	}
-	if f, s := Helpers(0, 0, nil); f != NoSquadmate || s != NoSquadmate {
-		t.Errorf("Helpers() of nobody = %v, %v, want NoSquadmate twice", f, s)
-	}
-}
-
 func TestRespawn(t *testing.T) {
 	t.Parallel()
 
@@ -181,7 +165,6 @@ func TestSandbox_ADownedShipDrifts(t *testing.T) {
 	events := s.Advance(
 		TickSeconds*3,
 		Input{Up: true, Fire: true, PointerX: 500, PointerY: HomeSpawnY},
-		nil,
 	)
 	if len(events.Shots) != 0 || s.Ship.Thrusting || s.Ship.Angle != angle {
 		t.Errorf("down: %d shots, thrusting %v, angle %v; want none, no thrust, facing %v kept",
@@ -204,7 +187,7 @@ func TestSandbox_ASquadmateNearRevives(t *testing.T) {
 	}
 	s.SquadmateDistance, s.FriendDistance = 30, 30
 	for range int(ReviveSquadmateSeconds/TickSeconds) + 1 {
-		s.Advance(TickSeconds, Input{}, nil)
+		s.Advance(TickSeconds, Input{})
 	}
 	if s.Ship.Downed() {
 		t.Errorf(
@@ -212,49 +195,6 @@ func TestSandbox_ASquadmateNearRevives(t *testing.T) {
 			30,
 			ReviveSquadmateSeconds,
 			s.Ship.Revive,
-		)
-	}
-}
-
-func TestWing_CompanionsReviveADownedOwner(t *testing.T) {
-	t.Parallel()
-
-	var w Wing
-	c := w.Add(1, 250, 0)
-	owner := Mover{Angle: -math.Pi / 2, Downed: true}
-	for range 4 * TickRate {
-		w.Observe(owner)
-		w.Step(nil, nil)
-	}
-	// Coming over means hovering BrainSpacing out, closer than its slot.
-	if d := dist(c.Ship.X, c.Ship.Y, 0, 0); d > BrainSpacing+5 {
-		t.Errorf("%v from its downed owner, want beside them", d)
-	}
-}
-
-func TestWing_ADownedCompanionDriftsUntilRevived(t *testing.T) {
-	t.Parallel()
-
-	var w Wing
-	c := w.Add(1, 0, 30)
-	for range MaxDamage {
-		TakeHit(c.Ship, c.Ship.Angle+math.Pi)
-	}
-	// Its owner right beside it: a squadmate.
-	owner := Mover{Angle: -math.Pi / 2}
-	for range int(ReviveSquadmateSeconds/TickSeconds) + 1 {
-		w.Observe(owner)
-		if len(
-			w.Step([]BrainEnemy{{ID: 1, Y: -100}}, nil),
-		) != 0 {
-			t.Fatal("a downed companion fired")
-		}
-	}
-	if c.Ship.Downed() {
-		t.Errorf(
-			"beside its owner for %v s: still down at %v",
-			ReviveSquadmateSeconds,
-			c.Ship.Revive,
 		)
 	}
 }
@@ -280,98 +220,5 @@ func TestRescueStep(t *testing.T) {
 		if !closeTo(got, tc.want) || done != tc.done {
 			t.Errorf("%s: RescueStep() = %v, %t; want %v, %t", tc.name, got, done, tc.want, tc.done)
 		}
-	}
-}
-
-func TestWing_CompanionsRescueADerelict(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name     string
-		derelict Vec
-		want     bool
-	}{
-		{name: "in range", derelict: Vec{X: 250, Y: 60}, want: true},
-		{name: "out of range", derelict: Vec{X: 600, Y: 60}, want: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			var w Wing
-			c := w.Add(1, 0, 60)
-			w.Derelicts = []Vec{tc.derelict}
-			owner := Mover{Angle: -math.Pi / 2}
-			for range 4 * TickRate {
-				w.Observe(owner)
-				w.Step(nil, nil)
-			}
-			d := dist(c.Ship.X, c.Ship.Y, tc.derelict.X, tc.derelict.Y)
-			if came := d <= ReviveRadius; came != tc.want {
-				t.Errorf("%v from the derelict; in rescue reach %v, want %v", d, came, tc.want)
-			}
-		})
-	}
-}
-
-func TestComesToRevive(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name string
-		// from is how far the companion starts from the downed squadmate.
-		from   float64
-		downed bool
-		want   bool
-	}{
-		{name: "up in range", from: 250, want: true},
-		{name: "up at the edge of range", from: BrainReviveRange, want: true},
-		{name: "up out of range", from: 500},
-		{name: "down in range", from: 250, downed: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			// The owner is far below, so only a revive brings it over.
-			const downX, downY = 1000.0, 1000.0
-			var w Wing
-			c := w.Add(1, downX+tc.from, downY)
-			if tc.downed {
-				for range MaxDamage {
-					TakeHit(c.Ship, c.Ship.Angle+math.Pi)
-				}
-			}
-			if got := ComesToRevive(c.Ship, downX, downY); got != tc.want {
-				t.Errorf("ComesToRevive() = %v, want %v", got, tc.want)
-			}
-			if tc.downed {
-				return
-			}
-			owner := Mover{X: downX + tc.from, Y: downY + 2000, Angle: -math.Pi / 2}
-			down := []Friend{{X: downX, Y: downY, Squadmate: true, Downed: true}}
-			for range 4 * TickRate {
-				w.Observe(owner)
-				w.Step(nil, down)
-			}
-			if came := dist(c.Ship.X, c.Ship.Y, downX, downY) <= BrainSpacing+5; came != tc.want {
-				t.Errorf("%v from the downed squadmate; came over %v, want %v",
-					dist(c.Ship.X, c.Ship.Y, downX, downY), came, tc.want)
-			}
-		})
-	}
-}
-
-func TestWing_ADownedSquadmateComesBeforeADerelict(t *testing.T) {
-	t.Parallel()
-
-	var w Wing
-	c := w.Add(1, 0, 60)
-	w.Derelicts = []Vec{{X: -250, Y: 60}}
-	owner := Mover{Angle: -math.Pi / 2, Downed: true}
-	for range 4 * TickRate {
-		w.Observe(owner)
-		w.Step(nil, nil)
-	}
-	if d := dist(c.Ship.X, c.Ship.Y, 0, 0); d > BrainSpacing+5 {
-		t.Errorf("%v from its downed owner, want beside them, not at the derelict", d)
 	}
 }

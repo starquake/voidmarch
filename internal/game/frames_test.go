@@ -88,8 +88,7 @@ func TestNextFrame_ATickIsOneFrame(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		// fight is 16 players, all but the reader firing auto cannons;
-		// otherwise four players with three companions each, holding fire,
-		// as TestSnapshot_Size has.
+		// otherwise 16 players flying apart, as TestSnapshot_Size has.
 		fight bool
 	}{
 		{"busy", false},
@@ -101,25 +100,11 @@ func TestNextFrame_ATickIsOneFrame(t *testing.T) {
 			opts := append(
 				[]HubOption{WithMap(emptyMap()), NoEvents, WithEveryEnemy()},
 				crowd(180, -1500, 450)...)
-			if !tc.fight {
-				opts = append(opts, WithCompanionsHoldingFire())
-			}
 			hub, tick := testHub(t, opts...)
-			var sessions []*Session
-			if tc.fight {
-				for i := range MaxPlayers {
-					s, _ := pilot(t, hub, fmt.Sprintf("%016x", i+1))
-					sessions = append(sessions, s)
-				}
-			} else {
-				sessions = fillSeatsAs(
-					t,
-					hub,
-					"3f9a1c07e2b4d856",
-					"a0d7e4c91b3f2865",
-					"5c2e8b0f7a16d4e9",
-					"e71b9d3a04c8f25b",
-				)
+			sessions := make([]*Session, 0, MaxPlayers)
+			for i := range MaxPlayers {
+				s, _ := pilot(t, hub, fmt.Sprintf("%016x", 0x3f9a1c07e2b4d856+i))
+				sessions = append(sessions, s)
 			}
 			for _, s := range sessions {
 				drain(s)

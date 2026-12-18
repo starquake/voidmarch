@@ -29,7 +29,6 @@ func raidHub(t *testing.T, opts ...HubOption) (*Hub, func(int)) {
 		WithMap(emptyMap()),
 		WithRaidEvery(raidEvery, raidEvery),
 		WithClearedSectors(ringOne(1)),
-		WithPoolStart(3),
 	}, opts...)...)
 }
 
@@ -126,7 +125,7 @@ func TestRaid_ComesOutOfSightInTheHostileSectorAPlayerIsIn(t *testing.T) {
 func TestRaid_ComesTenToFifteenMinutesApart(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithMap(emptyMap()), WithClearedSectors(ringOne(1)), WithPoolStart(3))
+	hub, tick := testHub(t, WithMap(emptyMap()), WithClearedSectors(ringOne(1)))
 	a, _ := join(t, hub, "a")
 	if warned, _, _ := raidMessages(t, a, tick, RaidEveryMin-1, enterX, enterY); len(warned) != 0 {
 		t.Fatalf(
@@ -407,4 +406,14 @@ func TestRaid_ADevelopmentServerSendsOneOnRequest(t *testing.T) {
 			t.Errorf("development %t: %d raids sent on request", dev, len(warned))
 		}
 	}
+}
+
+// noGarrisons is a map's garrisons with none in any sector.
+func noGarrisons() map[string]int {
+	out := map[string]int{}
+	for _, s := range sim.Sectors() {
+		out[s.Name()] = 0
+	}
+
+	return out
 }
