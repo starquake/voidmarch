@@ -240,12 +240,14 @@ and a direct maintainer request, and they are named as exceptions.
    `main` (the ruleset is strict) and fixes the conflicts, then:
 
    - runs `make check`, and `make test-e2e` too after a source conflict;
-   - gets a new review when the conflict changed code (`merge-pr`);
+   - gets a new review after any conflict, even one only in docs or in a
+     generated file, since the merge gate accepts only a clean replay of the
+     reviewed work (`merge-pr`, Step 1);
    - waits for @starquake's approval again if it is sensitive and the
      rebase changed its diff. A clean rebase usually keeps it (#431).
 
    A conflict in a generated file is not fixed by hand: rerun the target that
-   writes it. Those are the bundle in `internal/web/static/js/`,
+   writes it. Such files are the bundle in `internal/web/static/js/`,
    `frontend/src/bootsizes.gen.ts`, `internal/gen/`, `frontend/src/gen/`,
    `internal/db/`, `internal/web/static/wasm/`,
    `frontend/src/sim/rules.gen.ts` and `THIRD-PARTY.md`.
