@@ -63,8 +63,25 @@ test('a canvas smaller than the area zooms out to fit it, in both modes', () => 
   assert.equal(viewZoom(320, 1000, true), 0.5);
 });
 
-test('the crosshair cell is a whole number of pixels, at least 1', () => {
-  assert.deepEqual([0.6, 1, 1.5, 2.25, 3, 4.5].map(crosshairCell), [1, 1, 2, 2, 3, 5]);
+test('the crosshair cell is about an art pixel, in whole canvas pixels', () => {
+  assert.deepEqual([0.6, 1, 1.5, 2.25, 3, 4.5].map((zoom) => crosshairCell(zoom, 1)), [1, 1, 2, 2, 3, 5]);
+  assert.equal(crosshairCell(2, 1.5), 2, 'a 150% display at zoom 2');
+  assert.equal(crosshairCell(8, 2), 8, 'a 2x display at zoom 8');
+});
+
+test('the crosshair keeps its size on screen at both resolutions (#475)', () => {
+  for (const screen of SCREENS) {
+    const full = deviceSize(screen.css.width, screen.css.height, screen.ratio);
+    const low = deviceSize(screen.css.width, screen.css.height, 1);
+    for (const pixelPerfect of [true, false]) {
+      const fullZoom = viewZoom(full.width, full.height, pixelPerfect);
+      const lowZoom = viewZoom(low.width, low.height, pixelPerfect);
+      if (pixelPerfect && Math.round(fullZoom / screen.ratio) !== Math.round(lowZoom)) {
+        continue; // the art itself is drawn at another size there
+      }
+      assert.equal(crosshairCell(fullZoom, screen.ratio) / screen.ratio, crosshairCell(lowZoom, 1), `${screen.name}, pixel-perfect ${String(pixelPerfect)}`);
+    }
+  }
 });
 
 test('world text renders at a whole resolution of at least 1', () => {

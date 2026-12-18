@@ -13,9 +13,13 @@ export function viewZoom(width: number, height: number, pixelPerfect: boolean): 
   return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
 }
 
-/** The crosshair's cell in canvas pixels at zoom: about an art pixel, but whole, so its cells stay even. */
-export function crosshairCell(zoom: number): number {
-  return Math.max(1, Math.round(zoom));
+/**
+ * The crosshair's cell in canvas pixels: about an art pixel, in whole CSS
+ * pixels so it keeps its size on screen at both resolutions, and in whole
+ * canvas pixels so its cells stay even. ratio is canvas pixels per CSS pixel.
+ */
+export function crosshairCell(zoom: number, ratio: number): number {
+  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
 }
 
 /** The resolution world text renders at, so it stays crisp at zoom. */

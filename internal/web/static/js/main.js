@@ -3637,8 +3637,8 @@ function viewZoom(width, height, pixelPerfect) {
   const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
   return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
 }
-function crosshairCell(zoom) {
-  return Math.max(1, Math.round(zoom));
+function crosshairCell(zoom, ratio) {
+  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
 }
 function textResolution(zoom) {
   return Math.max(1, Math.ceil(zoom));
@@ -8143,7 +8143,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (this.crosshair === void 0) {
       return;
     }
-    const cell = crosshairCell(this.cameras.main.zoom);
+    const cell = crosshairCell(this.cameras.main.zoom, this.cssRatio());
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0, CROSSHAIR_EDGE_ALPHA);

@@ -1163,7 +1163,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.crosshair === undefined) {
       return;
     }
-    const cell = crosshairCell(this.cameras.main.zoom);
+    const cell = crosshairCell(this.cameras.main.zoom, this.cssRatio());
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0x000000, CROSSHAIR_EDGE_ALPHA);
