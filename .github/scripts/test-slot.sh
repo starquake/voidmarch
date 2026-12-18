@@ -4,8 +4,10 @@
 # held_by=<the PRs' numbers>. Needs GH_TOKEN and GITHUB_REPOSITORY.
 set -euo pipefail
 
-prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label deploy:test \
-  --json number --jq '[.[].number | tostring] | join(" ")')"
+# The issues endpoint reads labels as they are now; `gh pr list --label` asks
+# the search index, which can lag behind a label that just came off.
+prs="$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=deploy:test&per_page=100" \
+  --jq '[.[] | select(.pull_request) | .number | tostring] | join(" ")')"
 if [[ -z "$prs" ]]; then
   echo "free=true"
 else
