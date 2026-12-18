@@ -32,8 +32,8 @@ make server
 
 A season ends when the Nautolan Dreadnought falls, after a weekend or a single
 day, as the host likes. To start the next one, stop the server and reset its
-database: the frontier, the bosses, the hangar, and everyone's parts, loadouts
-and stats. Players keep their names.
+database: the frontier, the bosses, the hangar, and everyone's parts, loadouts,
+stats and respawn charges. Players keep their names.
 
 ```bash
 docker run --rm -v voidmarch-data:/data ghcr.io/starquake/voidmarch:edge -new-season
@@ -100,7 +100,7 @@ turns them on anywhere, and `?touch=0` off. Play in landscape.
 | Summon | Draw a companion from the hangar |
 | Part slots | Bottom left: tap one for its list of parts, and tap a part to fit it |
 | Minimap | Full map: tap a sector to send your squadron there, tap beside it to close |
-| Respawn buttons | When down, respawn at home or beside a squadmate |
+| Respawn buttons | When down, respawn at home or beside a squadmate; beside a squadmate uses a respawn charge, and is gray with none left |
 | Squadron button | When down, beside the respawn buttons: the squadron screen |
 | Settings | Top left: the settings screen; tap a row to change it, tap beside it to close |
 | Help | Beside Settings: the intro screen, with these controls; tap beside it to close |
@@ -143,7 +143,9 @@ keeps the count across restarts. A derelict ship waits beside every Frigate,
 held while any enemy is within 600 px of it: destroy the Frigate and its
 escort, then hover beside it for 5 s, or let a companion do it, to rescue it
 into the hangar before it drifts off 2 minutes after it was freed. The fleet tops out at 16
-ships; past that a rescue still counts, but no ship joins. A companion
+ships; past that a rescue still counts, but no ship joins. Every player whose
+ship is up within 100 px when the rescue is done also gets a respawn charge,
+up to 3, kept until used and until the next season. A companion
 also flies over to revive a downed squadmate, or to rescue a derelict, within
 400 px of it.
 
@@ -206,6 +208,8 @@ apart. A fast collision with an enemy is a ram that hurts both sides;
 friendly ships only push each other. Three hull hits
 and you're down: you drift until a friend hovers beside you to revive you,
 or after 3 s you respawn with **H** at home or **J** beside a squadmate.
+**J** uses a respawn charge, and the panel says how many are left; with none,
+it is gray and says that a rescue earns one.
 **H** also brings your downed companions home to the hangar, ready for **G**,
 except one that someone will come to revive: a player of your squadron up
 within 800 px, or a companion up within 400 px. A downed companion nobody revives goes home after 60 s.
