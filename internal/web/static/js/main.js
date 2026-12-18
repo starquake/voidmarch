@@ -4835,9 +4835,17 @@ var Connection = class {
     this.socket = socket;
   }
   receive(data) {
-    const message = decodeServer(data);
+    this.dispatch(decodeServer(data));
+  }
+  /** Hands a message to its event; a batch's messages in the order the server made them (#242). */
+  dispatch(message) {
     const events = this.options.events;
     switch (message.kind.case) {
+      case "batch":
+        for (const inner of message.kind.value.messages) {
+          this.dispatch(inner);
+        }
+        break;
       case "welcome":
         this.welcomed = true;
         this.attempts = 0;

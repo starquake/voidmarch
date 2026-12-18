@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { create, fromBinary, fromJsonString, toBinary } from '@bufbuild/protobuf';
+import { create, fromBinary, fromJsonString, toBinary, toJsonString } from '@bufbuild/protobuf';
 
 import {
   ClientMessageSchema,
@@ -64,6 +64,11 @@ class FakeSocket implements SocketLike {
   deliver(message: ServerMessage): void {
     const bytes = toBinary(ServerMessageSchema, message);
     this.onmessage?.({ data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) } as MessageEvent);
+  }
+
+  /** Delivers message as a text frame, as the server answers a ?wire=json page. */
+  deliverJson(message: ServerMessage): void {
+    this.onmessage?.({ data: toJsonString(ServerMessageSchema, message) } as MessageEvent);
   }
 
   drop(code: number): void {
@@ -234,6 +239,36 @@ test('server messages reach their events', () => {
     'raider 8 driven off',
   ]);
   assert.equal(conn.connected, true);
+});
+
+test("a batch's messages reach their events in the order they come, in either wire format", () => {
+  for (const format of ['binary', 'json'] as const) {
+    const { socket, log } = welcomed(format);
+    const batch = create(ServerMessageSchema, {
+      kind: {
+        case: 'batch',
+        value: {
+          messages: [
+            create(ServerMessageSchema, { kind: { case: 'shot', value: { playerId: 'mo' } } }),
+            create(ServerMessageSchema, { kind: { case: 'left', value: { playerId: 'mo' } } }),
+            create(ServerMessageSchema, { kind: { case: 'enemyFired', value: { enemyId: 3 } } }),
+            create(ServerMessageSchema, { kind: { case: 'snapshot', value: { tick: 8 } } }),
+          ],
+        },
+      },
+    });
+    if (format === 'json') {
+      socket.deliverJson(batch);
+    } else {
+      socket.deliver(batch);
+    }
+    socket.deliver(create(ServerMessageSchema, { kind: { case: 'snapshot', value: { tick: 9 } } }));
+    assert.deepEqual(
+      log.events,
+      ['welcome me', 'shot mo', 'left mo', 'enemy fired 3', 'snapshot 8', 'snapshot 9'],
+      format,
+    );
+  }
 });
 
 test('state is sent at most at the tick rate, and only once welcomed', () => {
