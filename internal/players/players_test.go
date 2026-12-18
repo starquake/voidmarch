@@ -289,6 +289,32 @@ func TestStore_SaveStats(t *testing.T) {
 	}
 }
 
+func TestStore_SaveRespawnCharges(t *testing.T) {
+	t.Parallel()
+
+	store := newStore(t)
+	player, token, err := store.Register(t.Context(), "Mo")
+	if err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+	if found, _, _ := store.ByToken(t.Context(), token); found.RespawnCharges != 0 {
+		t.Errorf(
+			"ByToken().RespawnCharges before any were saved = %d, want 0",
+			found.RespawnCharges,
+		)
+	}
+	for _, want := range []int{sim.MaxRespawnCharges, 1} {
+		if err = store.SaveRespawnCharges(t.Context(), player.ID, want); err != nil {
+			t.Fatalf("SaveRespawnCharges(%d) error = %v", want, err)
+		}
+		var found Player
+		found, _, err = store.ByToken(t.Context(), token)
+		if err != nil || found.RespawnCharges != want {
+			t.Errorf("ByToken().RespawnCharges = %d, %v; want %d", found.RespawnCharges, err, want)
+		}
+	}
+}
+
 func TestStore_Standings(t *testing.T) {
 	t.Parallel()
 

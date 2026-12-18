@@ -334,6 +334,9 @@ const (
 	// RespawnDelay is the seconds after going down before its player may
 	// respawn.
 	RespawnDelay float64 = 3
+	// MaxRespawnCharges is the most respawn charges a player holds: a rescue
+	// earns one, and respawning beside a squadmate uses one (#433).
+	MaxRespawnCharges = 3
 	// CompanionLostSeconds: a companion down this long unrevived goes home
 	// to the hangar.
 	CompanionLostSeconds float64 = 60
