@@ -100,6 +100,8 @@ export interface ConnectionEvents {
   /** A Dreadnought is coming to raid a sector, or has left one (#223). */
   raidWarned(warned: RaidWarned): void;
   raidEnded(ended: RaidEnded): void;
+  /** This player's respawn charges changed (#433). */
+  respawnCharges(charges: number): void;
 }
 
 export interface Timers {
@@ -211,6 +213,13 @@ export class Connection {
   sendRespawnHome(): void {
     if (this.welcomed) {
       this.send(create(ClientMessageSchema, { kind: { case: 'respawnHome', value: {} } }));
+    }
+  }
+
+  /** Says our ship, down, respawned beside a squadmate, which uses a respawn charge (#433). */
+  sendRespawnBeside(): void {
+    if (this.welcomed) {
+      this.send(create(ClientMessageSchema, { kind: { case: 'respawnBeside', value: {} } }));
     }
   }
 
@@ -382,6 +391,9 @@ export class Connection {
         break;
       case 'raidEnded':
         events.raidEnded(message.kind.value);
+        break;
+      case 'respawnCharges':
+        events.respawnCharges(message.kind.value.charges);
         break;
       default:
     }

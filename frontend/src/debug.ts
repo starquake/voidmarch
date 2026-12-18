@@ -77,7 +77,10 @@ export interface DebugState {
   reviveBar: number | undefined;
   /** Times a friend revived the ship. */
   revives: number;
+  /** The down panel's text, with its gray line under it while that shows (#433). */
   downPanel: string | undefined;
+  /** The respawns beside a squadmate this player has left (#433). */
+  respawnCharges: number;
   companions: CompanionDebug[];
   /** Enemies the player's companions shot down. */
   companionKills: number;

@@ -66,7 +66,7 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
-import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
+import { chargeNotice, derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
 import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
@@ -244,6 +244,8 @@ export class NetPlay {
   private derelictsSeen = false;
   /** Derelicts this player, or their companions, rescued (#52). */
   rescues = 0;
+  /** The respawns beside a squadmate this player has left, as the server last said (#433). */
+  respawnCharges = 0;
   /** The world event running, as the server last said (#102). */
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
@@ -434,6 +436,12 @@ export class NetPlay {
         },
         raidEnded: (ended) => {
           this.raidEnded(ended);
+        },
+        respawnCharges: (charges) => {
+          if (charges > this.respawnCharges) {
+            this.say(chargeNotice(charges));
+          }
+          this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
           this.worldEvent = undefined;
@@ -693,6 +701,12 @@ export class NetPlay {
   /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
   respawnedHome(): void {
     this.connection.sendRespawnHome();
+  }
+
+  /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
+  respawnedBeside(): void {
+    this.respawnCharges = Math.max(0, this.respawnCharges - 1);
+    this.connection.sendRespawnBeside();
   }
 
   /** The derelicts waiting to be rescued, for the E2E tests (#52). */
@@ -1232,6 +1246,7 @@ export class NetPlay {
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
     this.mapName = welcome.mapName;
+    this.respawnCharges = welcome.respawnCharges;
     this.seasonResult = undefined;
     if (welcome.standings !== undefined) {
       this.setStandings(welcome.standings);

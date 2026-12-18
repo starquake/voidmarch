@@ -1,4 +1,4 @@
-import { DERELICT_HOLD_RADIUS } from '../sim/rules.gen.ts';
+import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES } from '../sim/rules.gen.ts';
 
 /** A derelict's label (#52): DERELICT and the time left before it drifts off, as m:ss. */
 export function derelictLabel(goneTick: number, tick: number, tickRate: number): string {
@@ -22,4 +22,9 @@ export function holders(x: number, y: number, enemies: readonly { x: number; y: 
 /** The HUD notice for a rescue: who did it, and the hangar now, or that it's full and the ship didn't join. */
 export function rescueNotice(name: string, hangar: number, docked: boolean): string {
   return docked ? `${name} rescued a ship · hangar ${String(hangar)}` : `${name} rescued a ship · the hangar is full`;
+}
+
+/** The notice for a respawn charge a rescue gave this player, now holding charges (#433). */
+export function chargeNotice(charges: number): string {
+  return `Respawn charge earned · ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }

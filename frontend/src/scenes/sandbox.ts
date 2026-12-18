@@ -30,7 +30,7 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { AnnouncementView } from '../announcement.ts';
-import { connectionToast, downPanelText, hullPips, panelRows, shieldPips } from '../sim/hud.ts';
+import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, shieldPips } from '../sim/hud.ts';
 import { ENGINES, SHIELD_STATS, SHIELDS, WEAPONS, damageState, type Loadout } from '../sim/loadout.ts';
 import { PART_HINTS, defaultUnlocks, nextPart, ownedParts, partLabel, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import { PartListTimer } from '../sim/partkeys.ts';
@@ -47,6 +47,7 @@ import {
   ROTATION_SNAP_STEPS,
   SAFE_ZONE_RADIUS,
   EVENT_COLOR,
+  DIM_CSS,
   EVENT_CSS,
   MISSION_ARROW_MARGIN_PX,
   MISSION_ARROW_SIZE_PX,
@@ -264,6 +265,8 @@ export class SandboxScene extends Phaser.Scene {
   /** When the announcement showing ends, or undefined while none shows. */
   private announcementUntil: number | undefined;
   private downPanel!: Phaser.GameObjects.Text;
+  /** The gray line under the down panel: J without a respawn charge (#433). */
+  private downPanelHint!: Phaser.GameObjects.Text;
   /** Whether the ship was down last frame and was respawned since, to count revives. */
   private wasDown = false;
   private respawned = false;
@@ -410,6 +413,7 @@ export class SandboxScene extends Phaser.Scene {
       reviveBar: undefined,
       revives: 0,
       downPanel: undefined,
+      respawnCharges: 0,
       companions: [],
       companionKills: 0,
       notice: undefined,
@@ -734,6 +738,18 @@ export class SandboxScene extends Phaser.Scene {
       .setShadow(1, 1, '#000000', 0)
       .setVisible(false);
     main.ignore(this.downPanel);
+    this.downPanelHint = this.add
+      .text(0, 0, '', {
+        fontFamily: UI_FONT,
+        fontSize: `${String(DOWN_PANEL_FONT_PX)}px`,
+        color: DIM_CSS,
+        align: 'center',
+        backgroundColor: '#05030acc',
+      })
+      .setOrigin(0.5, 0)
+      .setShadow(1, 1, '#000000', 0)
+      .setVisible(false);
+    main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics();
     this.missionLabel = this.add
@@ -1402,6 +1418,10 @@ export class SandboxScene extends Phaser.Scene {
       .setFontSize(DOWN_PANEL_FONT_PX * dpr)
       .setPadding(DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr)
       .setPosition(width / 2, height * DOWN_PANEL_Y);
+    this.downPanelHint
+      .setFontSize(DOWN_PANEL_FONT_PX * dpr)
+      .setPadding(DOWN_PANEL_PADDING_X * dpr, 0, DOWN_PANEL_PADDING_X * dpr, DOWN_PANEL_PADDING_Y * dpr);
+    this.layoutDownPanel();
     this.announcement.layout(
       { fontPx: DOWN_PANEL_FONT_PX, paddingXPx: DOWN_PANEL_PADDING_X, paddingYPx: DOWN_PANEL_PADDING_Y },
       dpr / this.cssRatio(),
@@ -1600,6 +1620,7 @@ export class SandboxScene extends Phaser.Scene {
           down: this.sim.downed,
           canRespawn: this.sim.canRespawn,
           beside: this.net?.nearestSquadmate()?.name,
+          charges: this.net?.respawnCharges ?? 0,
           squadron: this.net?.canSwitchSquadron === true,
           fullscreen: fullscreenState(),
           ...this.insets,
@@ -1657,6 +1678,7 @@ export class SandboxScene extends Phaser.Scene {
   private updateDownPanel(): void {
     if (!this.sim.downed) {
       this.downPanel.setVisible(false);
+      this.downPanelHint.setVisible(false);
       // Revived under the reopened join screen: moving is for the downed only.
       if (this.squadronScreen.reopened) {
         this.squadronScreen.hide();
@@ -1664,17 +1686,35 @@ export class SandboxScene extends Phaser.Scene {
 
       return;
     }
-    const text = downPanelText({
+    const state = {
       canRespawn: this.sim.canRespawn,
       wait: RESPAWN_DELAY - this.sim.ship.downFor,
       beside: this.net?.nearestSquadmate()?.name,
+      charges: this.net?.respawnCharges ?? 0,
       touch: this.touchOn,
       squadron: this.net?.canSwitchSquadron === true,
-    });
-    if (this.downPanel.text !== text) {
+    };
+    const text = downPanelText(state);
+    const hint = downPanelHint(state) ?? '';
+    if (this.downPanel.text !== text || this.downPanelHint.text !== hint) {
       this.downPanel.setText(text);
+      this.downPanelHint.setText(hint);
+      this.layoutDownPanel();
     }
     this.downPanel.setVisible(true);
+    this.downPanelHint.setVisible(hint !== '');
+  }
+
+  /** Puts the gray line just under the down panel, the two as wide as the wider, so they read as one box. */
+  private layoutDownPanel(): void {
+    const panel = this.downPanel.setFixedSize(0, 0);
+    const hint = this.downPanelHint.setFixedSize(0, 0);
+    if (hint.text === '') {
+      return;
+    }
+    const width = Math.max(panel.width, hint.width);
+    panel.setFixedSize(width, 0);
+    hint.setFixedSize(width, 0).setPosition(panel.x, panel.y + panel.height);
   }
 
   /** Respawns at home, or beside the nearest squadmate that is up, once the ship may. */
@@ -1688,8 +1728,12 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     const mate = this.net?.nearestSquadmate();
-    if (mate !== undefined) {
-      this.respawned = this.sim.respawn(mate.x + BRAIN_SPACING, mate.y) || this.respawned;
+    if (mate === undefined || this.net === undefined || this.net.respawnCharges <= 0) {
+      return;
+    }
+    if (this.sim.respawn(mate.x + BRAIN_SPACING, mate.y)) {
+      this.respawned = true;
+      this.net.respawnedBeside();
     }
   }
 
@@ -2011,7 +2055,10 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.downLabel = this.ship.downText;
     this.debug.reviveBar = this.ship.reviveShown;
     this.debug.revives = this.revives;
-    this.debug.downPanel = this.downPanel.visible ? this.downPanel.text : undefined;
+    this.debug.downPanel = this.downPanel.visible
+      ? [this.downPanel.text, ...(this.downPanelHint.visible ? [this.downPanelHint.text] : [])].join('\n')
+      : undefined;
+    this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
     this.debug.companions = (this.net?.others ?? [])
       .filter((o) => o.ownerId !== '' && o.ownerId === this.net?.playerId)
       .map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));

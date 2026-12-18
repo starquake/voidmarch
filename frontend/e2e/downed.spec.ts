@@ -91,6 +91,7 @@ test('a downed player switches squadron with C, stays down, then respawns at hom
     expect([down.downLabel, down.reviveBar]).toEqual(['DOWN', undefined]);
     expect(down.downPanel).toContain("You're down");
     expect(down.downPanel).toContain('[C] switch squadron');
+    expect(down.downPanel, 'no squadmate up, so no J (#433)').not.toContain('[J]');
     // The HUD's panel and gauge step aside for the down panel (#221).
     await expect(page.locator('#hud-gauge')).toBeHidden();
     await expect(page.locator('#hud-panel')).toBeHidden();
@@ -163,9 +164,21 @@ test('a downed player switches squadron with C, stays down, then respawns at hom
   });
 });
 
-test('a downed player joins a friend\'s squadron, and a revive closes the screen (#45)', async ({ page, browser, baseURL }) => {
+test('a downed player joins a friend\'s squadron, J waits for a respawn charge, and a revive closes the screen (#45)', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   test.setTimeout(240_000);
-  await page.goto('/');
+  let respawnBesides = 0;
+  page.on('websocket', (ws) => {
+    ws.on('framesent', ({ payload }) => {
+      if (typeof payload === 'string' && 'respawnBeside' in (JSON.parse(payload) as object)) {
+        respawnBesides++;
+      }
+    });
+  });
+  await page.goto('/?wire=json');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
   await goDown(page);
 
@@ -185,6 +198,15 @@ test('a downed player joins a friend\'s squadron, and a revive closes the screen
     const moved = await state(page);
     expect([moved.squadronScreen, moved.downed]).toEqual([false, true]);
     await expect.poll(() => noticesShown(page)).toContain(`Moved to ${theirs}`);
+
+    // Mo is up in the squadron now, but a new player has no respawn charge: J is gray and does nothing (#433).
+    await expect
+      .poll(async () => (await state(page)).downPanel ?? '', { message: 'J is gray without a charge' })
+      .toContain(': rescue a derelict to earn a charge');
+    expect((await state(page)).respawnCharges).toBe(0);
+    await page.keyboard.press('j');
+    await page.waitForTimeout(500);
+    expect([(await state(page)).downed, respawnBesides], 'J left the ship down and told the server nothing').toEqual([true, 0]);
 
     // Mo flies over and revives them under the reopened screen, which closes: moving is for the downed.
     // The burst engine stops within a few pixels, so Mo stays beside on a slow runner.
