@@ -56,6 +56,8 @@ export interface DebugState {
   /** Whether the game loop caps the frame rate (V), and whether P picked CSS pixels (#143). */
   fpsCap: boolean;
   cssPixels: boolean;
+  /** Whether the zoom is a whole number (#475). */
+  pixelPerfect: boolean;
   weaponFrame: number;
   /** Where the game is with the server; how far in the past others are drawn, and the delay it heads for, in ticks (#232). */
   net: { status: NetStatus; playerId: string | undefined; others: RemoteDebug[]; delayTicks: number; targetDelayTicks: number };

@@ -1424,7 +1424,7 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
@@ -1446,6 +1446,7 @@ function optionRows(options) {
     effects: ["Effects", onOff(options.effects)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
     lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
     mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
@@ -1522,7 +1523,7 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true };
+var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1533,7 +1534,8 @@ function loadDisplaySettings(store = browserStorage()) {
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
       cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
-      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock
+      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
+      pixelPerfect: typeof saved.pixelPerfect === "boolean" ? saved.pixelPerfect : DEFAULT_DISPLAY.pixelPerfect
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -7444,6 +7446,7 @@ var SandboxScene = class extends Phaser14.Scene {
       frameMs: { average: 0, worst: 0 },
       fpsCap: false,
       cssPixels: false,
+      pixelPerfect: true,
       gpuMs: void 0,
       weaponFrame: 0,
       audio: {
@@ -8177,6 +8180,7 @@ var SandboxScene = class extends Phaser14.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
+      pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock
     };
   }
@@ -8212,6 +8216,11 @@ var SandboxScene = class extends Phaser14.Scene {
         this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
         saveDisplaySettings(this.displaySettings);
         window.dispatchEvent(new Event("resize"));
+        break;
+      case "pixelPerfect":
+        this.displaySettings = { ...this.displaySettings, pixelPerfect: next.pixelPerfect };
+        saveDisplaySettings(this.displaySettings);
+        this.resize();
         break;
       case "mouseLock":
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
@@ -8336,7 +8345,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   resize() {
     const { width, height } = this.scale;
-    const zoom = viewZoom(width, height, true);
+    const zoom = viewZoom(width, height, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();
@@ -8864,6 +8873,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
     this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
     const distance = nearestSide(this.closedSides, this.sim.ship);

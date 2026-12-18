@@ -379,6 +379,7 @@ export class SandboxScene extends Phaser.Scene {
       frameMs: { average: 0, worst: 0 },
       fpsCap: false,
       cssPixels: false,
+      pixelPerfect: true,
       gpuMs: undefined,
       weaponFrame: 0,
       audio: {
@@ -1202,6 +1203,7 @@ export class SandboxScene extends Phaser.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
+      pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
     };
   }
@@ -1239,6 +1241,12 @@ export class SandboxScene extends Phaser.Scene {
         saveDisplaySettings(this.displaySettings);
         // The window fit in main.ts reads the setting and resizes the canvas.
         window.dispatchEvent(new Event('resize'));
+        break;
+      case 'pixelPerfect':
+        this.displaySettings = { ...this.displaySettings, pixelPerfect: next.pixelPerfect };
+        saveDisplaySettings(this.displaySettings);
+        // The canvas keeps its size, so no resize event comes.
+        this.resize();
         break;
       case 'mouseLock':
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
@@ -1379,7 +1387,7 @@ export class SandboxScene extends Phaser.Scene {
     const { width, height } = this.scale;
     // width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
-    const zoom = viewZoom(width, height, true);
+    const zoom = viewZoom(width, height, this.displaySettings.pixelPerfect);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
@@ -1969,6 +1977,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
     this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
     const distance = nearestSide(this.closedSides, this.sim.ship);
