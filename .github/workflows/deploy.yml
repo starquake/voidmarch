@@ -20,7 +20,7 @@ on:
   # Runs main's copy of this file, so a PR can't change the job that holds the SSH key.
   pull_request_target:
     branches: [main]
-    types: [labeled, synchronize]
+    types: [labeled, synchronize, unlabeled, closed]
 
 permissions: {}
 
@@ -213,9 +213,10 @@ jobs:
       - name: Health check
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
-  # As deploy-development, for test. A deploy:test PR's preview takes test's
-  # slot until this job's next run takes it back.
-  deploy-test:
+  # Whether test is free for main: no open PR has deploy:test (#482). It runs
+  # for main's CI and a manual run, and when the label comes off a PR or a
+  # labeled PR closes without merging, so test goes back to main then.
+  test-slot:
     if: >-
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -223,7 +224,37 @@ jobs:
           github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test')
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test') ||
+      (github.event_name == 'pull_request_target' &&
+        ((github.event.action == 'unlabeled' && github.event.label.name == 'deploy:test') ||
+          (github.event.action == 'closed' && !github.event.pull_request.merged &&
+            contains(github.event.pull_request.labels.*.name, 'deploy:test'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      free: ${{ steps.slot.outputs.free }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is test free?
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          slot="$(.github/scripts/test-slot.sh)"
+          echo "$slot" | tee -a "$GITHUB_OUTPUT"
+          held_by="$(echo "$slot" | sed -n 's/^held_by=//p')"
+          if [ -n "$held_by" ]; then
+            echo "Test keeps PR #${held_by// /, #}, which has deploy:test; main is not deployed to test." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # As deploy-development, for test, but only while no PR holds test (#482).
+  deploy-test:
+    needs: test-slot
+    if: needs.test-slot.outputs.free == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -272,6 +303,7 @@ jobs:
   deploy-test-preview:
     if: >-
       github.event_name == 'pull_request_target' &&
+      (github.event.action == 'labeled' || github.event.action == 'synchronize') &&
       contains(github.event.pull_request.labels.*.name, 'deploy:test') &&
       (github.event.action != 'labeled' || github.event.label.name == 'deploy:test') &&
       github.event.pull_request.head.repo.full_name == github.repository
