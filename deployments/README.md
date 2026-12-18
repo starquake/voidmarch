@@ -181,8 +181,8 @@ Other labels don't deploy.
 Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
 production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). Test is skipped while a PR holds it:
-take the PR's label off first. A Dependabot merge deploys both this way:
+`main`'s `:edge` (any other branch fails). Test is skipped while a PR holds it.
+Taking the PR's label off deploys `main` to test by itself. A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.

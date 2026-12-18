@@ -232,7 +232,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      pull-requests: read
+      issues: read
     outputs:
       free: ${{ steps.slot.outputs.free }}
     steps:
@@ -248,7 +248,7 @@ jobs:
           echo "$slot" | tee -a "$GITHUB_OUTPUT"
           held_by="$(echo "$slot" | sed -n 's/^held_by=//p')"
           if [ -n "$held_by" ]; then
-            echo "PR #${held_by// /, #} has deploy:test, so main is not deployed to test." >> "$GITHUB_STEP_SUMMARY"
+            echo "deploy:test is on PR #${held_by// /, #}, so main is not deployed to test." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   # As deploy-development, for test, but only while no PR holds test (#482).
