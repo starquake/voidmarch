@@ -7441,6 +7441,7 @@ var SandboxScene = class extends Phaser14.Scene {
       shotsFired: 0,
       simTicks: 0,
       zoom: 1,
+      view: { x: 0, y: 0, width: 0, height: 0 },
       fps: 0,
       layerTextures: this.registry.get("layerTextures") ?? [],
       frameMs: { average: 0, worst: 0 },
@@ -8886,6 +8887,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.simTicks = this.sim.ticks;
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
+    this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };

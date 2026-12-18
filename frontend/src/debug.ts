@@ -47,6 +47,8 @@ export interface DebugState {
   /** The fixed ticks the local sim has run: the game's own clock, for timing a rule (#383). */
   simTicks: number;
   zoom: number;
+  /** The world area the main camera shows (#475). */
+  view: { x: number; y: number; width: number; height: number };
   fps: number;
   /** The WebGL textures each stars layer's DynamicTexture holds: 1, or 0 on a canvas (#260). */
   layerTextures: number[];
