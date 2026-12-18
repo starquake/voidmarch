@@ -52,7 +52,7 @@ board.
   downloaded, decoded, baked or sent to the GPU during play, and what the game
   would make on first use is made at boot. There is no lazy path and no
   setting for one. The bar is decent phones and desktops: keep everything
-  loaded rather than save memory, and never lower asset quality (no mono).
+  loaded rather than save memory, and never lower asset quality (no mono music).
   Waiting for the download is fine, so there is no boot time budget, but a
   faster boot that loads the same things is welcome. The game may be played
   over a slow, shared link, so a returning player should download only the
