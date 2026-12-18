@@ -104,6 +104,7 @@ func (h *Hub) stepDerelicts() {
 		d.rescue, done = sim.RescueStep(d.rescue, tickDuration, distance)
 		if done {
 			h.dockDerelict(id, helper)
+			h.chargeRescuers(point{d.x, d.y})
 			h.derelictRescued(id, point{d.x, d.y})
 		}
 	}
