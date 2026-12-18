@@ -116,9 +116,10 @@ func (e *enemy) wear() float64 {
 
 		return (most - have) / most
 	}
+	b := e.boss()
 	switch {
-	case e.frigate != nil:
-		return lost(float64(e.hp+e.frigate.shield), float64(e.frigate.maxHP+sim.FrigateShield))
+	case b != nil:
+		return lost(float64(e.hp+b.shield), float64(b.maxHP+b.fullShield))
 	case e.dread != nil:
 		d := e.dread
 
@@ -131,13 +132,14 @@ func (e *enemy) wear() float64 {
 // repair gives e a point back: its shield's first while that is down, then
 // its health's, never past the most.
 func (e *enemy) repair() {
+	b := e.boss()
 	switch {
-	case e.frigate != nil && e.frigate.shield < sim.FrigateShield:
-		e.frigate.shield++
+	case b != nil && b.shield < b.fullShield:
+		b.shield++
 	case e.dread != nil && e.dread.shield < sim.DreadnoughtShield:
 		e.dread.shield++
-	case e.frigate != nil:
-		e.hp = min(e.hp+1, e.frigate.maxHP)
+	case b != nil:
+		e.hp = min(e.hp+1, b.maxHP)
 	case e.dread != nil:
 		e.dread.share = math.Min(1, e.dread.share+1/e.dread.maxHP())
 		e.hp = e.dread.hp()

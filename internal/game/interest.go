@@ -66,7 +66,8 @@ func (h *Hub) sendNear(id uint32, msg *pb.ServerMessage) {
 // boss reports whether kind is a boss, which every member is sent: the maps
 // and the boss bar show them from afar.
 func boss(kind pb.EnemyKind) bool {
-	return kind == pb.EnemyKind_ENEMY_KIND_FRIGATE || kind == pb.EnemyKind_ENEMY_KIND_DREADNOUGHT
+	return kind == pb.EnemyKind_ENEMY_KIND_FRIGATE || kind == pb.EnemyKind_ENEMY_KIND_DREADNOUGHT ||
+		kind == pb.EnemyKind_ENEMY_KIND_BATTLECRUISER
 }
 
 // within reports whether (x, y) is within the square root of squared of any

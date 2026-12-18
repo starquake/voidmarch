@@ -342,6 +342,8 @@ func simEnemyKind(kind pb.EnemyKind) sim.EnemyKind {
 		return sim.EnemyFrigate
 	case pb.EnemyKind_ENEMY_KIND_DREADNOUGHT:
 		return sim.EnemyDreadnought
+	case pb.EnemyKind_ENEMY_KIND_BATTLECRUISER:
+		return sim.EnemyBattlecruiser
 	case pb.EnemyKind_ENEMY_KIND_BOMBER:
 		return sim.EnemyBomber
 	case pb.EnemyKind_ENEMY_KIND_TORPEDO:

@@ -4,6 +4,7 @@
     { "kind": "frigate", "sector": "D3" },
     { "kind": "frigate", "sector": "E4" },
     { "kind": "frigate", "sector": "C4" },
+    { "kind": "battlecruiser", "sector": "E3" },
     { "kind": "frigate", "sector": "E2" },
     { "kind": "frigate", "sector": "F5" },
     { "kind": "frigate", "sector": "C5" },

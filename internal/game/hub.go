@@ -241,6 +241,8 @@ type Hub struct {
 	// frigates are the map's Frigate spots and the tick each may next have a
 	// Frigate again (#89).
 	frigates []frigateSpot
+	// cruisers are the map's Battlecruiser spots (#94).
+	cruisers []cruiserSpot
 	// shots are the companions' shots and the enemies' bullets in flight.
 	shots *sim.Pool
 	// bullets are the enemy bullets among shots as companions see them,
@@ -355,6 +357,7 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 		saveLoadout:   o.saveLoadout,
 		development:   o.development,
 		frigates:      frigateSpots(o.worldMap),
+		cruisers:      battlecruiserSpots(o.worldMap),
 
 		interestRadius: sim.InterestRadius,
 	}

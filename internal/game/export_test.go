@@ -111,6 +111,16 @@ const (
 	FrigatePatrolSpeed = frigatePatrolSpeed
 )
 
+// The Battlecruiser's timings and sizes (#94), exposed for tests.
+const (
+	BattlecruiserMargin       = battlecruiserMargin
+	BattlecruiserStepGap      = battlecruiserStepGap
+	BattlecruiserVolleyGap    = battlecruiserVolleyGap
+	BattlecruiserShieldTicks  = battlecruiserShieldTicks
+	BattlecruiserRespawnTicks = battlecruiserRespawnTicks
+	BattlecruiserFireRange    = battlecruiserFireRange
+)
+
 // FrigateDerelictOffset is how far below its Frigate a held derelict waits.
 const FrigateDerelictOffset = frigateDerelictOffset
 

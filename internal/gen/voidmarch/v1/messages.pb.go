@@ -208,6 +208,8 @@ const (
 	EnemyKind_ENEMY_KIND_TORPEDO EnemyKind = 6
 	// A Support Ship repairs its pack from behind it, with no guns (#184).
 	EnemyKind_ENEMY_KIND_SUPPORT EnemyKind = 7
+	// The Kla'ed Battlecruiser, the second encounter boss (#94).
+	EnemyKind_ENEMY_KIND_BATTLECRUISER EnemyKind = 8
 )
 
 // Enum value maps for EnemyKind.
@@ -221,16 +223,18 @@ var (
 		5: "ENEMY_KIND_BOMBER",
 		6: "ENEMY_KIND_TORPEDO",
 		7: "ENEMY_KIND_SUPPORT",
+		8: "ENEMY_KIND_BATTLECRUISER",
 	}
 	EnemyKind_value = map[string]int32{
-		"ENEMY_KIND_UNSPECIFIED": 0,
-		"ENEMY_KIND_SCOUT":       1,
-		"ENEMY_KIND_FIGHTER":     2,
-		"ENEMY_KIND_FRIGATE":     3,
-		"ENEMY_KIND_DREADNOUGHT": 4,
-		"ENEMY_KIND_BOMBER":      5,
-		"ENEMY_KIND_TORPEDO":     6,
-		"ENEMY_KIND_SUPPORT":     7,
+		"ENEMY_KIND_UNSPECIFIED":   0,
+		"ENEMY_KIND_SCOUT":         1,
+		"ENEMY_KIND_FIGHTER":       2,
+		"ENEMY_KIND_FRIGATE":       3,
+		"ENEMY_KIND_DREADNOUGHT":   4,
+		"ENEMY_KIND_BOMBER":        5,
+		"ENEMY_KIND_TORPEDO":       6,
+		"ENEMY_KIND_SUPPORT":       7,
+		"ENEMY_KIND_BATTLECRUISER": 8,
 	}
 )
 
@@ -5152,7 +5156,7 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\fSHIELD_FRONT\x10\x01\x12\x19\n" +
 	"\x15SHIELD_FRONT_AND_SIDE\x10\x02\x12\x10\n" +
 	"\fSHIELD_ROUND\x10\x03\x12\x18\n" +
-	"\x14SHIELD_INVINCIBILITY\x10\x04*\xd0\x01\n" +
+	"\x14SHIELD_INVINCIBILITY\x10\x04*\xee\x01\n" +
 	"\tEnemyKind\x12\x1a\n" +
 	"\x16ENEMY_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ENEMY_KIND_SCOUT\x10\x01\x12\x16\n" +
@@ -5161,7 +5165,8 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\x16ENEMY_KIND_DREADNOUGHT\x10\x04\x12\x15\n" +
 	"\x11ENEMY_KIND_BOMBER\x10\x05\x12\x16\n" +
 	"\x12ENEMY_KIND_TORPEDO\x10\x06\x12\x16\n" +
-	"\x12ENEMY_KIND_SUPPORT\x10\a*|\n" +
+	"\x12ENEMY_KIND_SUPPORT\x10\a\x12\x1c\n" +
+	"\x18ENEMY_KIND_BATTLECRUISER\x10\b*|\n" +
 	"\fEnemyFaction\x12\x1d\n" +
 	"\x19ENEMY_FACTION_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13ENEMY_FACTION_KLAED\x10\x01\x12\x18\n" +

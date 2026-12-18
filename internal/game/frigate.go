@@ -47,19 +47,51 @@ type frigateSpot struct {
 	once bool
 }
 
-// frigateFight is a Frigate's state beyond an enemy's: its health follows
-// the weight of the players online (#132), and its shield recharges all at
-// once after a while without a hit.
-type frigateFight struct {
-	spot int
-	// goal is the point in its sector it patrols toward (#121).
-	goal    point
-	maxHP   int
-	shield  int
-	lastHit uint32
-	weight  float64
+// bossHealth is an encounter boss's health and shield (#89, #94): its
+// health follows the weight of the players online (#132), and its shield
+// recharges all at once after a while without a hit.
+type bossHealth struct {
+	// full is its maximum health for a weight, fullShield its shield's.
+	full       func(weight float64) float64
+	fullShield int
+	// shieldTicks is how long it goes without a hit before the shield is back.
+	shieldTicks uint32
+	maxHP       int
+	shield      int
+	lastHit     uint32
+	weight      float64
 	// engaged is whether a ship has been near since it last healed.
 	engaged bool
+}
+
+// frigateFight is a Frigate's state beyond an enemy's.
+type frigateFight struct {
+	bossHealth
+
+	spot int
+	// goal is the point in its sector it patrols toward (#121).
+	goal point
+}
+
+// frigateHealth is a fresh Frigate's health and shield, before reset.
+func frigateHealth() bossHealth {
+	return bossHealth{
+		full:        sim.FrigateHP,
+		fullShield:  sim.FrigateShield,
+		shieldTicks: frigateShieldTicks,
+	}
+}
+
+// boss is e's health and shield if it's an encounter boss, or nil.
+func (e *enemy) boss() *bossHealth {
+	switch {
+	case e.frigate != nil:
+		return &e.frigate.bossHealth
+	case e.cruiser != nil:
+		return &e.cruiser.bossHealth
+	default:
+		return nil
+	}
 }
 
 // upShip is a ship that's up: its seat, where it is, and its weight, a
@@ -114,7 +146,7 @@ func (h *Hub) spawnFrigates() {
 			angle:    quarterTurn,
 			cooldown: frigateRingEvery,
 			lastNear: h.tick,
-			frigate:  &frigateFight{spot: i, goal: at},
+			frigate:  &frigateFight{bossHealth: frigateHealth(), spot: i, goal: at},
 		}
 		f.frigate.reset(f, h.onlineWeight())
 		h.enemies[f.id] = f
@@ -159,25 +191,32 @@ func (h *Hub) holdDerelictBeside(i int, at point) {
 	h.derelicts[id].frigateSpot = i + 1
 }
 
-// reset heals the Frigate fully, scaled for weight.
-func (f *frigateFight) reset(e *enemy, weight float64) {
-	f.maxHP = int(sim.FrigateHP(weight))
-	f.shield = sim.FrigateShield
-	f.weight = weight
-	f.engaged = false
-	e.hp = f.maxHP
+// reset heals the boss fully, scaled for weight.
+func (b *bossHealth) reset(e *enemy, weight float64) {
+	b.maxHP = int(b.full(weight))
+	b.shield = b.fullShield
+	b.weight = weight
+	b.engaged = false
+	e.hp = b.maxHP
 }
 
-// scale rescales the Frigate to weight, keeping its share of health left.
-func (f *frigateFight) scale(e *enemy, weight float64) {
-	if weight == f.weight {
+// scale rescales the boss to weight, keeping its share of health left.
+func (b *bossHealth) scale(e *enemy, weight float64) {
+	if weight == b.weight {
 		return
 	}
-	maxHP := int(sim.FrigateHP(weight))
+	maxHP := int(b.full(weight))
 	if e.hp > 0 {
-		e.hp = max(1, int(math.Round(float64(e.hp)*float64(maxHP)/float64(f.maxHP))))
+		e.hp = max(1, int(math.Round(float64(e.hp)*float64(maxHP)/float64(b.maxHP))))
 	}
-	f.maxHP, f.weight = maxHP, weight
+	b.maxHP, b.weight = maxHP, weight
+}
+
+// recharge puts the shield back once it's gone long enough without a hit.
+func (b *bossHealth) recharge(tick uint32) {
+	if b.shield < b.fullShield && tick-b.lastHit >= b.shieldTicks {
+		b.shield = b.fullShield
+	}
 }
 
 // stepFrigate scales it to the players online, heals it once no ship near
@@ -207,9 +246,7 @@ func (h *Hub) stepFrigate(e *enemy, ships []upShip, online float64) {
 		return
 	}
 	f.engaged = true
-	if f.shield < sim.FrigateShield && h.tick-f.lastHit >= frigateShieldTicks {
-		f.shield = sim.FrigateShield
-	}
+	f.recharge(h.tick)
 
 	target, distance, _ := nearest(e, shipPoints(near))
 	e.angle = math.Atan2(target.y-e.y, target.x-e.x)
@@ -226,16 +263,14 @@ func (h *Hub) stepFrigate(e *enemy, ships []upShip, online float64) {
 // tows its held derelict along (#121).
 func (h *Hub) patrol(e *enemy) {
 	f := e.frigate
-	dx, dy := f.goal.x-e.x, f.goal.y-e.y
-	step := frigatePatrolSpeed * tickDuration
-	e.angle = turnToward(e.angle, math.Atan2(dy, dx), frigatePatrolTurn)
-	if d := math.Hypot(dx, dy); d <= step {
-		e.x, e.y = f.goal.x, f.goal.y
-		f.goal = h.roamPoint(h.frigates[f.spot].sector, frigateMargin)
-	} else {
-		e.x += dx / d * step
-		e.y += dy / d * step
-	}
+	h.drift(
+		e,
+		&f.goal,
+		h.frigates[f.spot].sector,
+		frigateMargin,
+		frigatePatrolSpeed,
+		frigatePatrolTurn,
+	)
 	for _, d := range h.derelicts {
 		if d.held && d.frigateSpot == f.spot+1 {
 			d.x, d.y = e.x, e.y+frigateDerelictOffset
@@ -243,11 +278,26 @@ func (h *Hub) patrol(e *enemy) {
 	}
 }
 
+// drift moves e at speed toward goal, turning by at most turn a tick, and
+// picks the next goal in s, margin in from its sides, once there (#121).
+func (h *Hub) drift(e *enemy, goal *point, s sim.Sector, margin, speed, turn float64) {
+	dx, dy := goal.x-e.x, goal.y-e.y
+	step := speed * tickDuration
+	e.angle = turnToward(e.angle, math.Atan2(dy, dx), turn)
+	if d := math.Hypot(dx, dy); d <= step {
+		e.x, e.y = goal.x, goal.y
+		*goal = h.roamPoint(s, margin)
+	} else {
+		e.x += dx / d * step
+		e.y += dy / d * step
+	}
+}
+
 // takeHit is the damage left after the shield takes what it can.
-func (f *frigateFight) takeHit(damage int, tick uint32) int {
-	f.lastHit = tick
-	absorbed := min(f.shield, damage)
-	f.shield -= absorbed
+func (b *bossHealth) takeHit(damage int, tick uint32) int {
+	b.lastHit = tick
+	absorbed := min(b.shield, damage)
+	b.shield -= absorbed
 
 	return damage - absorbed
 }

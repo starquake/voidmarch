@@ -311,8 +311,8 @@ func (h *Hub) garrisonLost(e *enemy) {
 	h.clearIfDone(e.garrison.sector)
 }
 
-// clearIfDone clears s once its garrison and its Frigate, if any, are
-// destroyed.
+// clearIfDone clears s once its garrison and its Frigate and Battlecruiser,
+// if any, are destroyed.
 func (h *Hub) clearIfDone(s sim.Sector) {
 	if h.cleared[s] || s == sim.HomeSector() {
 		return
@@ -321,6 +321,11 @@ func (h *Hub) clearIfDone(s sim.Sector) {
 		return
 	}
 	for _, spot := range h.frigates {
+		if spot.sector == s && spot.enemyID != 0 {
+			return
+		}
+	}
+	for _, spot := range h.cruisers {
 		if spot.sector == s && spot.enemyID != 0 {
 			return
 		}
