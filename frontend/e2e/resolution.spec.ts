@@ -114,6 +114,8 @@ interface Shown {
   view: { x: number; y: number; width: number; height: number };
   ship: { x: number; y: number };
   canvas: { width: number; height: number };
+  /** The display's device pixels per CSS pixel. */
+  dpr: number;
 }
 
 /** The two display settings that decide the zoom. */
@@ -129,9 +131,10 @@ async function shownAt(page: Page, want: Display): Promise<Shown> {
     .poll(async () => {
       const s = await state(page);
       const canvas = await page.locator('#game canvas').evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height }));
-      const ratio = want.low ? 1 : await page.evaluate(() => window.devicePixelRatio);
+      const dpr = await page.evaluate(() => window.devicePixelRatio);
+      const ratio = want.low ? 1 : dpr;
       const css = page.viewportSize() ?? { width: 0, height: 0 };
-      shown = { zoom: s.zoom, view: s.view, ship: { x: s.ship.x, y: s.ship.y }, canvas };
+      shown = { zoom: s.zoom, view: s.view, ship: { x: s.ship.x, y: s.ship.y }, canvas, dpr };
 
       return (
         s.cssPixels === want.low &&
@@ -153,21 +156,42 @@ async function shownAt(page: Page, want: Display): Promise<Shown> {
   return { ...shown, zoom: s.zoom, view: s.view, ship: { x: s.ship.x, y: s.ship.y } };
 }
 
-/** Checks that shown holds the whole area, centered on the ship, at the zoom the mode asks for. */
-function holdsTheArea(shown: Shown, pixelPerfect: boolean, what: string): void {
-  const { view, ship, zoom, canvas } = shown;
+/**
+ * Checks that shown holds the whole area, centered on the ship, at the zoom
+ * the mode asks for. Pixel-perfect's whole zoom is the full-resolution
+ * canvas's, which low resolution shares over the display's ratio (#475).
+ */
+function holdsTheArea(shown: Shown, want: Display, what: string): void {
+  const { view, ship, zoom, canvas, dpr } = shown;
   expect(view.width, `${what}: the view's width`).toBeGreaterThanOrEqual(AREA.width - 0.01);
   expect(view.height, `${what}: the view's height`).toBeGreaterThanOrEqual(AREA.height - 0.01);
   expect(Math.abs(view.x + view.width / 2 - ship.x), `${what}: the ship across`).toBeLessThanOrEqual(2);
   expect(Math.abs(view.y + view.height / 2 - ship.y), `${what}: the ship down`).toBeLessThanOrEqual(2);
-  const fill = Math.min(view.width / AREA.width, view.height / AREA.height);
-  if (pixelPerfect && Math.min(canvas.width / AREA.width, canvas.height / AREA.height) >= 1) {
-    expect(Number.isInteger(zoom), `${what}: a whole zoom, not ${String(zoom)}`).toBe(true);
-    const next = Math.min(canvas.width / (zoom + 1) / AREA.width, canvas.height / (zoom + 1) / AREA.height);
+  const scale = want.low ? dpr : 1;
+  const full = { zoom: zoom * scale, width: canvas.width * scale, height: canvas.height * scale };
+  if (want.pixelPerfect && Math.min(full.width / AREA.width, full.height / AREA.height) >= 1) {
+    expect(full.zoom, `${what}: a whole zoom at full resolution, not ${String(full.zoom)}`).toBeCloseTo(Math.round(full.zoom), 9);
+    const next = Math.min(full.width / (full.zoom + 1) / AREA.width, full.height / (full.zoom + 1) / AREA.height);
     expect(next, `${what}: the next whole zoom would hide part of the area`).toBeLessThan(1);
   } else {
-    expect(fill, `${what}: the area fills the tighter side`).toBeCloseTo(1, 2);
+    expect(Math.min(view.width / AREA.width, view.height / AREA.height), `${what}: the area fills the tighter side`).toBeCloseTo(1, 2);
   }
+}
+
+/** Clicks the settings row with label on the open settings screen, and reads the zoom two frames later: before any easing (#475). */
+async function zoomRightAfter(page: Page, label: string): Promise<number | undefined> {
+  return await page.evaluate(async (text) => {
+    const frame = (): Promise<number> => new Promise(requestAnimationFrame);
+    const row = [...document.querySelectorAll<HTMLElement>('#settings-rows .settings-row')].find((r) => r.textContent.includes(text));
+    if (row === undefined) {
+      throw new Error(`no ${text} row`);
+    }
+    row.click();
+    await frame();
+    await frame();
+
+    return window.voidmarch?.zoom;
+  }, label);
 }
 
 /** Clicks the settings rows until Resolution and Pixel-perfect read as in want. */
@@ -189,11 +213,9 @@ async function setDisplay(page: Page, want: Display): Promise<void> {
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
 }
 
+// The unit tests in src/sim/zoom.test.ts cover the other screen shapes.
 const SCREENS = [
-  { name: 'a 16:9 desktop', viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 },
-  { name: 'a 16:10 laptop', viewport: { width: 720, height: 450 }, deviceScaleFactor: 2 },
-  { name: 'an ultrawide', viewport: { width: 860, height: 360 }, deviceScaleFactor: 2 },
-  { name: 'a phone in landscape', viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 },
+  { name: 'a 2x laptop between two whole zooms', viewport: { width: 720, height: 450 }, deviceScaleFactor: 2 },
   { name: 'a phone in portrait', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 },
 ];
 
@@ -219,12 +241,13 @@ for (const screen of SCREENS) {
           await setDisplay(page, display);
         }
         const shown = await shownAt(page, display);
-        holdsTheArea(shown, display.pixelPerfect, JSON.stringify(display));
+        holdsTheArea(shown, display, JSON.stringify(display));
         seen.push(shown);
       }
-      const [, fullOff, lowOff] = seen;
-      expect(lowOff?.view.width, 'with pixel-perfect off, low shows as wide a view as full').toBeCloseTo(fullOff?.view.width ?? 0, 0);
-      expect(lowOff?.view.height, 'and as tall').toBeCloseTo(fullOff?.view.height ?? 0, 0);
+      const [fullOn, fullOff, lowOff, lowOn] = seen;
+      const size = (shown: Shown | undefined): { width: number; height: number } => ({ width: Math.round(shown?.view.width ?? 0), height: Math.round(shown?.view.height ?? 0) });
+      expect(size(lowOff), 'with pixel-perfect off, low shows the view full does').toEqual(size(fullOff));
+      expect(size(lowOn), 'with pixel-perfect on, too: only the sharpness changes').toEqual(size(fullOn));
     });
   });
 }
@@ -237,13 +260,16 @@ test.describe('on a 1x screen between two whole zooms', () => {
     await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
     expect((await shownAt(page, { low: false, pixelPerfect: true })).zoom).toBe(1);
 
-    await setDisplay(page, { low: false, pixelPerfect: false });
-    expect((await shownAt(page, { low: false, pixelPerfect: false })).zoom).toBe(1.25);
+    await page.keyboard.press('F2');
+    await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+    expect(await zoomRightAfter(page, 'Pixel-perfect'), 'off, two frames after the click').toBe(1.25);
+    await page.keyboard.press('Escape');
 
     await page.reload();
     await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-    expect((await shownAt(page, { low: false, pixelPerfect: false })).zoom).toBe(1.25);
-    await setDisplay(page, { low: false, pixelPerfect: true });
-    expect((await shownAt(page, { low: false, pixelPerfect: true })).zoom).toBe(1);
+    expect((await shownAt(page, { low: false, pixelPerfect: false })).zoom, 'off after a reload').toBe(1.25);
+    await page.keyboard.press('F2');
+    await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+    expect(await zoomRightAfter(page, 'Pixel-perfect'), 'on, two frames after the click').toBe(1);
   });
 });

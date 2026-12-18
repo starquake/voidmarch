@@ -3637,6 +3637,12 @@ function viewZoom(width, height, pixelPerfect) {
   const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
   return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
 }
+function sceneZoom(width, height, devicePixelRatio, cssPixels, pixelPerfect) {
+  if (!cssPixels) {
+    return viewZoom(width, height, pixelPerfect);
+  }
+  return viewZoom(Math.floor(width * devicePixelRatio), Math.floor(height * devicePixelRatio), pixelPerfect) / devicePixelRatio;
+}
 function crosshairCell(zoom, ratio) {
   return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
 }
@@ -8346,7 +8352,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   resize() {
     const { width, height } = this.scale;
-    const zoom = viewZoom(width, height, this.displaySettings.pixelPerfect);
+    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();

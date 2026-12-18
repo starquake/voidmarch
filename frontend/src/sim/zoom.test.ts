@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { deviceSize, renderRatio } from '../display.ts';
-import { crosshairCell, textResolution, viewZoom } from './zoom.ts';
+import { crosshairCell, sceneZoom, textResolution, viewZoom } from './zoom.ts';
 
 const VIEW = { width: 640, height: 360 };
 
@@ -10,18 +10,22 @@ interface Screen {
   name: string;
   css: { width: number; height: number };
   ratio: number;
-  /** The zoom with pixel-perfect on and off, at full resolution and at low. */
-  full: { on: number; off: number };
-  low: { on: number; off: number };
+  /** The zoom at full resolution with pixel-perfect on and off; low takes the same view (#475, decision 3). */
+  on: number;
+  off: number;
 }
 
 const SCREENS: Screen[] = [
-  { name: '1080p desktop', css: { width: 1920, height: 1080 }, ratio: 1, full: { on: 3, off: 3 }, low: { on: 3, off: 3 } },
-  { name: '1440p desktop', css: { width: 2560, height: 1440 }, ratio: 1, full: { on: 4, off: 4 }, low: { on: 4, off: 4 } },
-  { name: '16:10 Retina', css: { width: 1440, height: 900 }, ratio: 2, full: { on: 4, off: 4.5 }, low: { on: 2, off: 2.25 } },
-  { name: 'ultrawide', css: { width: 3440, height: 1440 }, ratio: 1, full: { on: 4, off: 4 }, low: { on: 4, off: 4 } },
-  { name: 'phone, landscape', css: { width: 844, height: 390 }, ratio: 3, full: { on: 3, off: 1170 / 360 }, low: { on: 1, off: 390 / 360 } },
-  { name: 'phone, portrait', css: { width: 390, height: 844 }, ratio: 3, full: { on: 1, off: 1170 / 640 }, low: { on: 390 / 640, off: 390 / 640 } },
+  { name: '1080p desktop', css: { width: 1920, height: 1080 }, ratio: 1, on: 3, off: 3 },
+  { name: '1440p desktop', css: { width: 2560, height: 1440 }, ratio: 1, on: 4, off: 4 },
+  { name: '16:10 Retina', css: { width: 1440, height: 900 }, ratio: 2, on: 4, off: 4.5 },
+  { name: 'ultrawide', css: { width: 3440, height: 1440 }, ratio: 1, on: 4, off: 4 },
+  { name: 'phone, landscape', css: { width: 844, height: 390 }, ratio: 3, on: 3, off: 1170 / 360 },
+  { name: 'phone, portrait', css: { width: 390, height: 844 }, ratio: 3, on: 1, off: 1170 / 640 },
+  { name: '2x laptop window', css: { width: 1728, height: 1000 }, ratio: 2, on: 5, off: 5.4 },
+  { name: '4K screen at 2x', css: { width: 1920, height: 1000 }, ratio: 2, on: 5, off: 2000 / 360 },
+  { name: '1.25x Windows laptop', css: { width: 1536, height: 730 }, ratio: 1.25, on: 2, off: 912 / 360 },
+  { name: '2x window between two zooms', css: { width: 1200, height: 700 }, ratio: 2, on: 3, off: 3.75 },
 ];
 
 /** The world pixels a canvas of width by height shows at zoom. */
@@ -29,19 +33,49 @@ function shown(width: number, height: number, zoom: number): { width: number; he
   return { width: width / zoom, height: height / zoom };
 }
 
-for (const screen of SCREENS) {
-  for (const resolution of ['full', 'low'] as const) {
-    test(`a ${screen.name} at ${resolution} resolution shows the whole 640x360 area (#475)`, () => {
-      const canvas = deviceSize(screen.css.width, screen.css.height, renderRatio(screen.ratio, resolution === 'low'));
-      for (const pixelPerfect of [true, false]) {
-        const zoom = viewZoom(canvas.width, canvas.height, pixelPerfect);
-        assert.ok(Math.abs(zoom - screen[resolution][pixelPerfect ? 'on' : 'off']) < 1e-9, `pixel-perfect ${String(pixelPerfect)}: zoom ${String(zoom)}`);
-        const view = shown(canvas.width, canvas.height, zoom);
-        assert.ok(view.width >= VIEW.width - 1e-9 && view.height >= VIEW.height - 1e-9, `pixel-perfect ${String(pixelPerfect)}: ${JSON.stringify(view)}`);
-      }
-    });
-  }
+/** The canvas and the zoom for screen at a resolution. */
+function scene(screen: Screen, low: boolean, pixelPerfect: boolean): { canvas: { width: number; height: number }; zoom: number } {
+  const canvas = deviceSize(screen.css.width, screen.css.height, renderRatio(screen.ratio, low));
+
+  return { canvas, zoom: sceneZoom(canvas.width, canvas.height, screen.ratio, low, pixelPerfect) };
 }
+
+const close = (a: number, b: number, within: number): boolean => Math.abs(a - b) <= within;
+
+for (const screen of SCREENS) {
+  test(`a ${screen.name} shows the whole 640x360 area, the same at both resolutions (#475)`, () => {
+    for (const pixelPerfect of [true, false]) {
+      const mode = `pixel-perfect ${pixelPerfect ? 'on' : 'off'}`;
+      const full = scene(screen, false, pixelPerfect);
+      const low = scene(screen, true, pixelPerfect);
+      const want = pixelPerfect ? screen.on : screen.off;
+      assert.ok(close(full.zoom, want, 1e-9), `${mode}: full zoom ${String(full.zoom)}, want ${String(want)}`);
+      assert.ok(close(low.zoom, want / screen.ratio, 1e-9), `${mode}: low zoom ${String(low.zoom)}, want ${String(want / screen.ratio)}`);
+      const fullView = shown(full.canvas.width, full.canvas.height, full.zoom);
+      const lowView = shown(low.canvas.width, low.canvas.height, low.zoom);
+      assert.ok(fullView.width >= VIEW.width - 1e-9 && fullView.height >= VIEW.height - 1e-9, `${mode}: ${JSON.stringify(fullView)}`);
+      assert.ok(close(lowView.width, fullView.width, 1) && close(lowView.height, fullView.height, 1), `${mode}: low shows ${JSON.stringify(lowView)}, full ${JSON.stringify(fullView)}`);
+    }
+  });
+}
+
+test('Resolution changes only the sharpness, with pixel-perfect on too (#475, decision 3)', () => {
+  const views = (screen: Screen | undefined): string[] =>
+    [false, true].map((low) => {
+      if (screen === undefined) {
+        return 'missing';
+      }
+      const { canvas, zoom } = scene(screen, low, true);
+      const view = shown(canvas.width, canvas.height, zoom);
+
+      return `${String(Math.round(view.width))}x${String(Math.round(view.height))}`;
+    });
+  const byName = (name: string): Screen | undefined => SCREENS.find((s) => s.name === name);
+  assert.deepEqual(views(byName('2x laptop window')), ['691x400', '691x400']);
+  assert.deepEqual(views(byName('4K screen at 2x')), ['768x400', '768x400']);
+  assert.deepEqual(views(byName('1.25x Windows laptop')), ['960x456', '960x456']);
+  assert.deepEqual(views(byName('2x window between two zooms')), ['800x467', '800x467']);
+});
 
 test('with pixel-perfect on, the zoom is the largest whole number that shows the area', () => {
   assert.equal(viewZoom(1920, 1080, true), 3);
@@ -69,17 +103,15 @@ test('the crosshair cell is about an art pixel, in whole canvas pixels', () => {
   assert.equal(crosshairCell(8, 2), 8, 'a 2x display at zoom 8');
 });
 
-test('the crosshair keeps its size on screen at both resolutions (#475)', () => {
+test('the crosshair keeps its size on screen at both resolutions, within a canvas pixel (#475)', () => {
   for (const screen of SCREENS) {
-    const full = deviceSize(screen.css.width, screen.css.height, screen.ratio);
-    const low = deviceSize(screen.css.width, screen.css.height, 1);
     for (const pixelPerfect of [true, false]) {
-      const fullZoom = viewZoom(full.width, full.height, pixelPerfect);
-      const lowZoom = viewZoom(low.width, low.height, pixelPerfect);
-      if (pixelPerfect && Math.round(fullZoom / screen.ratio) !== Math.round(lowZoom)) {
-        continue; // the art itself is drawn at another size there
+      const full = crosshairCell(scene(screen, false, pixelPerfect).zoom, screen.ratio) / screen.ratio;
+      const low = crosshairCell(scene(screen, true, pixelPerfect).zoom, 1);
+      assert.ok(close(full, low, 0.5 / screen.ratio), `${screen.name}, pixel-perfect ${String(pixelPerfect)}: ${String(full)} and ${String(low)} CSS pixels`);
+      if (Number.isInteger(screen.ratio)) {
+        assert.equal(full, low, `${screen.name}, pixel-perfect ${String(pixelPerfect)}: the same on a whole-number ratio`);
       }
-      assert.equal(crosshairCell(fullZoom, screen.ratio) / screen.ratio, crosshairCell(lowZoom, 1), `${screen.name}, pixel-perfect ${String(pixelPerfect)}`);
     }
   }
 });

@@ -92,7 +92,7 @@ import {
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
-import { crosshairCell, textResolution, viewZoom } from '../sim/zoom.ts';
+import { crosshairCell, sceneZoom, textResolution } from '../sim/zoom.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -1386,9 +1386,9 @@ export class SandboxScene extends Phaser.Scene {
 
   private resize(): void {
     const { width, height } = this.scale;
-    // width and height are device pixels (see display.ts), so a whole zoom makes
+    // At full resolution width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
-    const zoom = viewZoom(width, height, this.displaySettings.pixelPerfect);
+    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
