@@ -271,7 +271,8 @@ process Claude didn't start.
   `mcr.microsoft.com/playwright:v<version>-noble`) moved to the same version
   on its branch: the image carries the browsers that version expects. A bump
   whose rebuilt bundle changes is user-facing, so it waits for @starquake's
-  approval (#406). A bump
+  approving review on GitHub (#406): it has no card, so it isn't tried on
+  test. A bump
   that touches `.github/` (the actions bumps, and that image tag) waits for
   @starquake's approval as code owner, and Claude merges it through
   `merge-pr`, not auto-merge: a late approval would merge it as
@@ -339,8 +340,9 @@ process Claude didn't start.
   the test order, and @starquake can drag cards to change it. Its top card is
   the one on test, and its PR is the only one with the `deploy:test` label,
   which keeps test until it comes off (#482). When @starquake says it works,
-  Claude adds the label to the next card's PR before taking it off the tested
-  one, records their approval on the tested PR, and merges it. When they find
+  Claude first records their approval on the tested PR (moving the label
+  redeploys test). Then it adds the label to the next card's PR before taking
+  it off the tested one, and merges the tested PR. When they find
   a problem, the card goes back to `Build`. A PR on test isn't rebased: it is
   rebased right before its merge, after its test.
 
@@ -473,9 +475,9 @@ before the bot). Any other @starquake comment is the maintainer's.
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
-request, one that touches `.github/` or `deployments/`, and one with a test plan
-wait for their approval, so the
-board monitor keeps watching for it.
+request and one with a test plan wait for their test, and one that touches
+`.github/` or `deployments/` for their approval on GitHub, which the board
+monitor watches for.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its
 `/board` alias), `design-slice`, `mockup`, `build-slice`, `merge-pr`,

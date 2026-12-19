@@ -303,8 +303,9 @@ of the review.
   the merge, with whose it is.
   - **Not sensitive, no thread open, no test plan:** merge it now
     (`merge-pr`).
-  - **Players can see it, or its ticket has a test plan, and it has no
-    judgement call waiting:** move the card to **`Your test`** (#490), at the
+  - **Players can see it, or its ticket has a test plan, and it touches no
+    `.github/` or `deployments/` file and has no judgement call waiting:**
+    move the card to **`Your test`** (#490), at the
     bottom, since the lane's order is the test order. *Next: @starquake tries
     it on test when it is its turn (the ticket's test plan, linked, if it has
     one).* It goes on the test server when it reaches the top, one PR at a
@@ -317,3 +318,5 @@ of the review.
     move the card to **`Your review`** (NOT `Your sign-off`, which is the
     pre-build gate). *Next: approve the PR on GitHub (it touches `.github/`
     or `deployments/`), or answer its open review comments.*
+    A user-facing PR whose last question is answered, and which isn't
+    approved yet, then goes to `Your test`.

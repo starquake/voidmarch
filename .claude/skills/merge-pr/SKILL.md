@@ -4,9 +4,11 @@ description: >
   Use whenever a Voidmarch pull request should be merged or landed: "merge
   #NN", "land this PR", "merge the ready PRs", or a board pass finding a PR
   that is reviewed and green, or one that @starquake approved. Runs this
-  repo's merge checks: for a user-facing PR or one touching `.github/` or `deployments/`,
+  repo's merge checks: for a PR touching `.github/` or `deployments/`,
   @starquake's approving review of the current head commit (NEVER merge one
-  without it); for any other PR, the separate reviewer agent's review; then
+  without it); for a user-facing one, that review or their approval after a
+  test, recorded on the PR; for every PR, the separate reviewer agent's
+  review; then
   green required checks, every review thread resolved, a title that still
   describes the diff, and a local rebase if behind, then squash-merges as
   @starquake-bot. Most Dependabot PRs merge themselves through a workflow.
@@ -28,19 +30,25 @@ A PR that touches `.github/` or `deployments/` needs their approving review
 on GitHub.
 
 **Recording an approval after a test** (#490): when @starquake says a PR on
-test works and approves it in chat, write it on the PR before anything else,
-as a comment that starts exactly so, with the full sha that was on test
-(read it from https://voidmarch-test.bananajuice.net/version, which shows its
-short form):
+test works and approves it in chat, write it on the PR first, before the
+`deploy:test` label moves: moving it redeploys test. Read the sha that is on
+test from https://voidmarch-test.bananajuice.net/version (its short form),
+check that it is the PR's head, and write the comment so, with the full sha:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
 ```
 
-Only @starquake-bot's comments count, and the last one wins. It covers that
-commit, and a rebase of it whose only other changes are in generated files
-(`merge-gate.sh`'s `generated`), conflicts there included. Any other change
-after the test sends the PR back on test.
+Only @starquake-bot's own comments count, unedited or edited by the bot, and
+the last one wins. It covers that commit, and a rebase of it whose only other
+changes are in generated files (`merge-gate.sh`'s `generated`), conflicts
+there included. Any other change after the test sends the PR back on test.
+If @starquake takes the approval back before the merge, label the PR `hold`
+and say so on it.
+
+Dependabot's PRs have no card, so they never go on test: one whose rebuilt
+bundle changes still needs @starquake's approving review on GitHub.
+
 Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
 
@@ -147,7 +155,7 @@ explicitly override.
 lines name only user-facing paths or the body's `User-facing: yes`) may
 instead carry a recorded approval after a test. The script then prints
 `tested: @starquake tested <sha>, which covers <head>`, and still needs the
-reviewer agent's review to cover `head`, with the same tolerance for
+reviewer agent's review to cover `head`. There too, a rebase may change
 generated files. Any other `sensitive:` line (CODEOWNERS, the author, the
 ruleset, a failed check) needs the review on GitHub.
 
