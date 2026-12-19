@@ -140,12 +140,13 @@ test.describe('at twice the pixels', () => {
   });
 });
 
-test('the tablet\'s turn-sideways message stays on top of an announcement', async ({ page }) => {
-  // A tablet held upright shows the message over the whole game; nothing can be played under it.
+test('the turn-sideways message stays on top of an announcement', async ({ page }) => {
+  // A touch screen held upright shows the message over the whole game; nothing can be played under it.
   await page.setViewportSize({ width: 600, height: 900 });
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await expect(page.locator('#rotate-notice')).toBeVisible();
+  await expect(page.locator('#rotate-notice')).toHaveText('Turn your device sideways to play.');
   await showAnnouncement(page);
   const topmost = await page.evaluate(() => {
     const banner = document.querySelector<HTMLElement>('#announcement');
