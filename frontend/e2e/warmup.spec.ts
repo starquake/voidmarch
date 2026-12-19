@@ -71,7 +71,14 @@ test('the shaders are built before the loading strip goes, so play builds none (
   test.skip(!(await drawsWithWebGL(page)), 'no WebGL, so no shaders');
   const atPlay = await page.evaluate(() => window.madeAtPlay?.programs);
 
-  // Each weapon's shots, the ship's thrust, a companion and the full map each draw with their own mix of textures.
+  // A companion, each weapon's shots, the ship's thrust and the full map each draw with their own mix of textures.
+  // The summon needs a ship in the hangar, which earlier specs on this server may have used up.
+  await expect.poll(async () => (await state(page)).hangar).toBeDefined();
+  const hangar = (await state(page)).hangar ?? 0;
+  await page.keyboard.press('g');
+  if (hangar > 0) {
+    await expect.poll(async () => (await state(page)).companions.length).toBeGreaterThan(0);
+  }
   const s = await state(page);
   await aimAt(page, s, s.ship.x + 100, s.ship.y);
   for (let weapon = 0; weapon < 4; weapon++) {
@@ -83,7 +90,6 @@ test('the shaders are built before the loading strip goes, so play builds none (
   await page.keyboard.down('w');
   await ticksPass(page, 30);
   await page.keyboard.up('w');
-  await page.keyboard.press('g');
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
   await ticksPass(page, 30);
