@@ -16,7 +16,7 @@ import {
   type MapLayout,
   type MapState,
 } from '../sim/sectormap.ts';
-import type { Frontier } from '../sim/sectors.ts';
+import { SECTOR_NAMES, type Frontier } from '../sim/sectors.ts';
 import { SECTOR_RADIUS } from '../sim/rules.gen.ts';
 import {
   FULL_MAP_HEIGHT_PX,
@@ -82,12 +82,10 @@ export class MapView {
   private readonly full: Phaser.GameObjects.Graphics;
   private readonly title: Phaser.GameObjects.Text;
   private readonly legend: Phaser.GameObjects.Text;
-  private readonly names: Phaser.GameObjects.Text[] = [];
+  private readonly names: Phaser.GameObjects.Text[];
   private miniLayout: MapLayout = layoutForWidth(0, 0, MINIMAP_WIDTH_PX);
   private fullLayout: MapLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   private dpr = 1;
-  private readonly scene: Phaser.Scene;
-  private readonly hideFromWorld: (objects: Phaser.GameObjects.GameObject[]) => void;
 
   constructor(scene: Phaser.Scene, hideFromWorld: (objects: Phaser.GameObjects.GameObject[]) => void) {
     const text = (size: number): Phaser.GameObjects.Text =>
@@ -106,14 +104,19 @@ export class MapView {
     this.full = scene.add.graphics();
     this.title = text(FONT_PX).setOrigin(0.5, 0);
     this.legend = text(FONT_PX).setOrigin(0.5, 0);
-    const objects: Phaser.GameObjects.GameObject[] = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend];
+    // Made with the map, not when it first opens: each text is measured and sent to the GPU as it's made (#471).
+    this.names = SECTOR_NAMES.map((name) =>
+      text(SMALL_FONT_PX)
+        .setText(name)
+        .setOrigin(0.5)
+        .setDepth(MAP_DEPTH + 1),
+    );
+    const objects: Phaser.GameObjects.GameObject[] = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend, ...this.names];
     for (const o of [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend]) {
       o.setDepth(MAP_DEPTH);
     }
     this.setFullVisible(false);
     hideFromWorld(objects);
-    this.scene = scene;
-    this.hideFromWorld = hideFromWorld;
   }
 
   /** Places both maps for a screen of width by height device pixels. */
@@ -274,15 +277,6 @@ export class MapView {
   }
 
   private drawNames(drawn: DrawnMap): void {
-    while (this.names.length < drawn.sectors.length) {
-      const text = this.scene.add
-        .text(0, 0, '', { fontFamily: UI_FONT, fontSize: `${String(SMALL_FONT_PX * this.dpr)}px`, color: '#d8f8ff' })
-        .setOrigin(0.5)
-        .setDepth(MAP_DEPTH + 1)
-        .setShadow(1, 1, '#000000', 0);
-      this.hideFromWorld([text]);
-      this.names.push(text);
-    }
     const lift = SECTOR_RADIUS * this.fullLayout.scale * NAME_LIFT_SHARE;
     drawn.sectors.forEach((s, i) => {
       this.names[i]?.setText(s.name).setPosition(s.center.x, s.center.y - lift).setVisible(true);

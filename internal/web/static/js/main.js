@@ -2660,12 +2660,10 @@ var MapView = class {
   full;
   title;
   legend;
-  names = [];
+  names;
   miniLayout = layoutForWidth(0, 0, MINIMAP_WIDTH_PX);
   fullLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   dpr = 1;
-  scene;
-  hideFromWorld;
   constructor(scene, hideFromWorld) {
     const text = (size) => scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: "#d8f8ff", align: "center" }).setShadow(1, 1, "#000000", 0);
     const grid = scene.textures.addDynamicTexture(MINIMAP_GRID_TEXTURE, this.miniBox.width, this.miniBox.height);
@@ -2680,14 +2678,15 @@ var MapView = class {
     this.full = scene.add.graphics();
     this.title = text(FONT_PX).setOrigin(0.5, 0);
     this.legend = text(FONT_PX).setOrigin(0.5, 0);
-    const objects = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend];
+    this.names = SECTOR_NAMES.map(
+      (name) => text(SMALL_FONT_PX).setText(name).setOrigin(0.5).setDepth(MAP_DEPTH + 1)
+    );
+    const objects = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend, ...this.names];
     for (const o of [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend]) {
       o.setDepth(MAP_DEPTH);
     }
     this.setFullVisible(false);
     hideFromWorld(objects);
-    this.scene = scene;
-    this.hideFromWorld = hideFromWorld;
   }
   /** Places both maps for a screen of width by height device pixels. */
   resize(width, height, dpr) {
@@ -2830,11 +2829,6 @@ var MapView = class {
     g.fillStyle(MAP_YOU_COLOR, 1).fillCircle(drawn.you.x, drawn.you.y, dot);
   }
   drawNames(drawn) {
-    while (this.names.length < drawn.sectors.length) {
-      const text = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(SMALL_FONT_PX * this.dpr)}px`, color: "#d8f8ff" }).setOrigin(0.5).setDepth(MAP_DEPTH + 1).setShadow(1, 1, "#000000", 0);
-      this.hideFromWorld([text]);
-      this.names.push(text);
-    }
     const lift = SECTOR_RADIUS * this.fullLayout.scale * NAME_LIFT_SHARE;
     drawn.sectors.forEach((s, i) => {
       this.names[i]?.setText(s.name).setPosition(s.center.x, s.center.y - lift).setVisible(true);

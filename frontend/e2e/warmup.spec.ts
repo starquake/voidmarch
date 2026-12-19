@@ -92,3 +92,19 @@ test('the shaders are built before the loading strip goes, so play builds none (
 
   expect((await made(page))?.programs, 'shader programs built after the strip went').toBe(atPlay);
 });
+
+test('the full map opens with its sector names already made (#471)', async ({ page }) => {
+  await countMade(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  await ticksPass(page, 30);
+  const before = await made(page);
+
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
+  await ticksPass(page, 10);
+
+  const after = await made(page);
+  expect(after?.measured, 'texts measured as the map opened').toBe(before?.measured);
+  expect(after?.textures, 'textures made as the map opened').toBe(before?.textures);
+});
