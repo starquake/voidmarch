@@ -53,7 +53,7 @@ const (
 	// InterestRadius is how near a player's ship or companions an enemy is
 	// sent to that player (#231): past a 32:9 screen's view (half-diagonal
 	// about 990) and the client's volley range, but not past a phone's in
-	// portrait at full resolution (about 1395); see #487.
+	// portrait with Pixel-perfect on (about 1395); see #487.
 	InterestRadius = 1200
 	// InterestMargin is how much farther a sent enemy goes before it stops
 	// being sent, so one at the edge doesn't come and go every tick.

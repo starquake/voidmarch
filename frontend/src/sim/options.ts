@@ -11,7 +11,7 @@ export interface Options {
   effects: boolean;
   fpsCap: boolean;
   lowResolution: boolean;
-  /** A whole-number zoom, so every art pixel is the same size (#475). */
+  /** A whole-number zoom at full resolution, so every art pixel is the same size there (#475). */
   pixelPerfect: boolean;
   mouseLock: boolean;
 }

@@ -63,7 +63,8 @@ The settings screen holds the options: the sound and music volumes, controls
 (screen- or ship-relative, where W flies toward the mouse), rotation (free or
 16 directions), effects, a 60 fps frame rate cap and a lower render resolution
 (CSS pixels), the last two for slower graphics, pixel-perfect (a whole-number
-zoom, so every art pixel is the same size; on by default), and whether the
+zoom at full resolution, so every art pixel is the same size there; on by
+default), and whether the
 mouse is kept in the window. Every screen shows the same 640x360 part of the
 world, centered, and more around it where the screen has room. Pick a row
 with the up and down arrows and change it with Enter, Space, left or right, or
