@@ -318,20 +318,31 @@ process Claude didn't start.
   Read and move it with `.claude/scripts/board.sh`.
 
   ```
-  Backlog · Your input · Spec · Plan · Your sign-off · Build · Your review · Done
+  Backlog · Your input · Spec · Plan · Your sign-off · Build · Your test · Your review · Done
   ```
 
   **If a state says "your", it is the maintainer's gate** and work stops;
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
   BEFORE a build: every ticket that is ready to build waits there for the go,
-  a mockup included. `Your review` comes AFTER it, and only for a PR
-  that waits for @starquake's approving review (a user-facing one, or one that
-  touches `.github/` or `deployments/`), carries an open question (a judgement call waiting
-  for their reply), or has a test plan for them to check by hand. Any
-  other PR doesn't wait for @starquake: a pass merges it once it is reviewed
-  and green. Cards move both ways and stages can be
-  skipped: a bug or tweak goes straight to `Your sign-off`.
+  a mockup included. `Your test` comes AFTER the build and its review: a
+  reviewed, green PR that players can see or feel, or whose ticket has a test
+  plan, waits there for @starquake to try it on test (#490). `Your review` is
+  only for a PR that waits for @starquake's approving review on GitHub (one
+  that touches `.github/` or `deployments/`), or carries an open question (a
+  judgement call waiting for their reply). Any other PR doesn't wait for
+  @starquake: a pass merges it once it is reviewed and green. Cards move both
+  ways and stages can be skipped: a bug or tweak goes straight to
+  `Your sign-off`.
+
+- **The test round runs `Your test` from the top** (#490). The lane's order is
+  the test order, and @starquake can drag cards to change it. Its top card is
+  the one on test, and its PR is the only one with the `deploy:test` label,
+  which keeps test until it comes off (#482). When @starquake says it works,
+  Claude adds the label to the next card's PR before taking it off the tested
+  one, records their approval on the tested PR, and merges it. When they find
+  a problem, the card goes back to `Build`. A PR on test isn't rebased: it is
+  rebased right before its merge, after its test.
 
 - **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
   #450: "If the Next step for a ticket is build, move it to Your sign-off.").
@@ -387,11 +398,18 @@ process Claude didn't start.
   design's stages, not releases (#279).
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
-  thread is resolved (#373, decision 8). **A user-facing PR, and one that
-  touches `.github/` or `deployments/`, also needs @starquake's approving review** of its
-  current head commit, re-read from the API at the moment of merging (#406).
-  So does a PR whose ticket has a `## Test plan` (#435). `merge-gate.sh`
-  can't see that, so `merge-pr` reads the ticket.
+  thread is resolved (#373, decision 8). **A user-facing PR, and a PR whose
+  ticket has a `## Test plan` (#435), also needs @starquake's approval after a
+  test** (#490): they try it on test, and their "works, approved" in chat
+  counts. Claude writes it on the PR as a comment that starts
+  `Tested and approved by @starquake at <full sha>:`, with their words quoted.
+  It covers that commit, and a rebase of it whose only other changes are in
+  generated files (`merge-gate.sh` lists them); any other change sends the PR
+  back on test. @starquake's approving review on GitHub of the head counts
+  too. **A PR that touches `.github/` or `deployments/` needs that approving
+  review on GitHub** of its current head commit, re-read from the API at the
+  moment of merging (#406). `merge-gate.sh` can't see a ticket's test plan,
+  so `merge-pr` reads the ticket.
   User-facing means players can see or feel it: the client, the game rules,
   the server's game behavior, the protocol, the art and the fonts, player
   names, game defaults and saved progress.
@@ -403,7 +421,7 @@ process Claude didn't start.
   `deployments/podman/deploy.sh` on the server. Everything else, `CLAUDE.md`,
   the skills and the Makefile included, merges without
   @starquake once it is reviewed and green. Claude never approves a PR, never
-  dismisses a review, and never merges one that waits without that approval.
+  dismisses a review, and never merges one that waits without its approval.
 - **A position in the flow is a Status; a property of a ticket is a label**:
   `hold` (skip entirely), `dependencies` (Dependabot's), and `question`,
   which marks a ticket with an unanswered answer block in its body, in any
@@ -432,7 +450,7 @@ process Claude didn't start.
 - **A ticket gets a test plan where a hand check makes sense** (@starquake,
   #435). That is a `## Test plan` section after `## Plan` in the
   ticket body, with one box per check: what to do, then what should happen.
-  @starquake ticks the boxes before approving. It covers only what a person
+  @starquake ticks the boxes while the PR is on test. It covers only what a person
   can check and the specs can't: real browsers and devices, input, and how
   something looks or sounds. Balance and feel are play-test questions, so
   they get none. Every PR body links to it, or says in one line why there
