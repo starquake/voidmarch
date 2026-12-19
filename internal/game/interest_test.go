@@ -14,6 +14,34 @@ import (
 	"github.com/starquake/voidmarch/internal/world"
 )
 
+// The client's limits on an enemy's warning, in frontend/src/sim/tuning.ts
+// and tuning.test.ts.
+const (
+	clientVolleyRange   = 800
+	clientWarningTravel = 60
+)
+
+func TestWarningTravel_StaysInsideTheClientsAllowance(t *testing.T) {
+	t.Parallel()
+
+	// The client's WARNING_TRAVEL must cover every enemy's move while its
+	// weapon warns, so a volley it draws comes from an enemy it was sent.
+	if got := WarningTravel(); got > clientWarningTravel {
+		t.Errorf(
+			"WarningTravel() = %v, should stay at most the client's %v",
+			got,
+			clientWarningTravel,
+		)
+	}
+	if got, limit := clientVolleyRange+WarningTravel(), float64(sim.InterestRadius); got >= limit {
+		t.Errorf(
+			"client volley range + WarningTravel() = %v, should stay under sim.InterestRadius %v",
+			got,
+			limit,
+		)
+	}
+}
+
 // at is where a session's ship is for one tick of stepAll.
 type at struct {
 	s    *Session
