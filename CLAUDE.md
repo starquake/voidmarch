@@ -144,10 +144,12 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   collector's squadron (`PickupTaken`) and saves the unlocks. The E2E server
   sets `DROP_CHANCE=1` (development only) so every kill drops a part.
 - **Bosses sit where the game map puts them** (`internal/world`, embedded JSON
-  chosen with `MAP`; `e2e.json` for E2E, with the Frigate near home and the
-  Kla'ed Dreadnought awake from the start, #124). The
-  Frigate is an enemy with a fight of its own (`internal/game/frigate.go`):
-  its health and shield go out in `EnemyStatus`, its scaling in `EnemyInfo`.
+  chosen with `MAP`; `e2e.json` for E2E, with the Frigate near home, the
+  Battlecruiser in C4 and the Kla'ed Dreadnought awake from the start, #124).
+  The Frigate and the Battlecruiser are enemies with fights of their own
+  (`internal/game/frigate.go`, `battlecruiser.go`, #94; the map allows the
+  Battlecruiser only in ring 1, the one faction with its art): their health
+  and shield go out in `EnemyStatus`, their scaling in `EnemyInfo`.
 - **Companion brains are Go sim code** (`internal/sim/brain.go`): `Think`
   turns a companion's view into the same `Command` the keyboard makes, pure
   and seeded, and `sim.Wing` flies a player's companions. The view holds the

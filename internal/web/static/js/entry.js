@@ -1,13 +1,13 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 326727,
+  "/static/js/main.js": 327872,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
   "/static/js/vendor/protobuf-codegenv2.js": 7666
 };
 var FILE_BYTES = {
-  "rules": 157696,
+  "rules": 158551,
   "font-Exo 2": 40932,
   "font-Orbitron": 11768,
   "hull-fullHealth": 485,
@@ -78,6 +78,11 @@ var FILE_BYTES = {
   "klaed-support-base": 802,
   "klaed-support-engine": 427,
   "klaed-support-destruction": 3214,
+  "klaed-battlecruiser-base": 2116,
+  "klaed-battlecruiser-engine": 1401,
+  "klaed-battlecruiser-weapons": 13701,
+  "klaed-battlecruiser-destruction": 19917,
+  "klaed-battlecruiser-shield": 5476,
   "nairan-scout-base": 746,
   "nairan-scout-engine": 622,
   "nairan-scout-weapons": 1120,

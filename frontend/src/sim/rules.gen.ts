@@ -7,7 +7,7 @@ export const ENGINES = ['base', 'bigPulse', 'burst', 'supercharged'] as const;
 /** Shields in index order. */
 export const SHIELDS = ['front', 'frontAndSide', 'round', 'invincibility'] as const;
 /** Enemy classes in index order, matching the server's EnemyKind. */
-export const ENEMY_KINDS = ['scout', 'fighter', 'frigate', 'dreadnought', 'bomber', 'torpedo', 'support'] as const;
+export const ENEMY_KINDS = ['scout', 'fighter', 'frigate', 'dreadnought', 'bomber', 'torpedo', 'support', 'battlecruiser'] as const;
 /** Enemy factions in index order, from home outward, matching the server's EnemyFaction. */
 export const ENEMY_FACTIONS = ['klaed', 'nairan', 'nautolan'] as const;
 /** Projectile kinds in index order: the weapons, then the enemy bullets. */
@@ -116,6 +116,7 @@ export const ENEMY_RADIUS = {
     bomber: 16,
     torpedo: 20,
     support: 14,
+    battlecruiser: 40,
   },
   nairan: {
     scout: 11,
@@ -125,6 +126,7 @@ export const ENEMY_RADIUS = {
     bomber: 16,
     torpedo: 20,
     support: 15,
+    battlecruiser: 40,
   },
   nautolan: {
     scout: 15,
@@ -134,6 +136,7 @@ export const ENEMY_RADIUS = {
     bomber: 14,
     torpedo: 19,
     support: 16,
+    battlecruiser: 40,
   },
 } as const;
 
@@ -142,6 +145,7 @@ export const RING_FACTIONS: readonly EnemyFaction[] = ['klaed', 'klaed', 'nairan
 export const FRIGATE_REACH = 800;
 export const FRIGATE_SHIELD = 20;
 export const DREADNOUGHT_SHIELD = 120;
+export const BATTLECRUISER_SHIELD = 60;
 export const DREADNOUGHT_BASE_HP = 1100;
 /** Snapshot positions and velocities in 1/WIRE_UNITS_PER_PIXEL px and px/s (#240). */
 export const WIRE_UNITS_PER_PIXEL = 8;

@@ -4,7 +4,7 @@ import type { FileBytes } from './sim/loading.ts';
 
 /** The game's code in bytes, by URL: main.js and every module it imports. */
 export const CODE_BYTES: Readonly<Record<string, number>> = {
-  "/static/js/main.js": 326727,
+  "/static/js/main.js": 327872,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -13,7 +13,7 @@ export const CODE_BYTES: Readonly<Record<string, number>> = {
 
 /** Every other file loaded before play, by loader key: its bytes, or a sound's per format, best first. */
 export const FILE_BYTES: Readonly<Record<string, FileBytes>> = {
-  "rules": 157696,
+  "rules": 158551,
   "font-Exo 2": 40932,
   "font-Orbitron": 11768,
   "hull-fullHealth": 485,
@@ -84,6 +84,11 @@ export const FILE_BYTES: Readonly<Record<string, FileBytes>> = {
   "klaed-support-base": 802,
   "klaed-support-engine": 427,
   "klaed-support-destruction": 3214,
+  "klaed-battlecruiser-base": 2116,
+  "klaed-battlecruiser-engine": 1401,
+  "klaed-battlecruiser-weapons": 13701,
+  "klaed-battlecruiser-destruction": 19917,
+  "klaed-battlecruiser-shield": 5476,
   "nairan-scout-base": 746,
   "nairan-scout-engine": 622,
   "nairan-scout-weapons": 1120,

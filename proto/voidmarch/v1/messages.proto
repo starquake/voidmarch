@@ -47,6 +47,8 @@ enum EnemyKind {
   ENEMY_KIND_TORPEDO = 6;
   // A Support Ship repairs its pack from behind it, with no guns (#184).
   ENEMY_KIND_SUPPORT = 7;
+  // The Kla'ed Battlecruiser, the second encounter boss (#94).
+  ENEMY_KIND_BATTLECRUISER = 8;
 }
 
 // The alien fleet an enemy belongs to, one per ring (#9): the kind says how

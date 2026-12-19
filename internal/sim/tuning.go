@@ -165,6 +165,44 @@ const (
 	FrigateRespawn = 300
 )
 
+// The Kla'ed Battlecruiser, the second encounter boss (#94): three Frigates'
+// worth, with a broadside out of both sides and aimed turret bursts.
+const (
+	// BattlecruiserBaseHP and BattlecruiserHPPerPlayer make its health:
+	// three Frigates' (#94 decision 4).
+	BattlecruiserBaseHP      = 3 * FrigateBaseHP
+	BattlecruiserHPPerPlayer = 3 * FrigateHPPerPlayer
+	// BattlecruiserShield is the damage the shield takes before it drops,
+	// and BattlecruiserShieldDelay the seconds without a hit before it's
+	// back, all at once.
+	BattlecruiserShield      = 3 * FrigateShield
+	BattlecruiserShieldDelay = FrigateShieldDelay
+	// BattlecruiserRespawn is the seconds after it falls before it's back.
+	BattlecruiserRespawn = 2 * FrigateRespawn
+	// BattlecruiserGuns is how many gun ports each side has, the first
+	// BattlecruiserGunFirst px ahead of its center and each next one
+	// BattlecruiserGunSpacing further back, BattlecruiserGunSide px out to
+	// the side: where the weapon sheet flashes them.
+	BattlecruiserGuns       = 4
+	BattlecruiserGunFirst   = 34
+	BattlecruiserGunSpacing = 10
+	BattlecruiserGunSide    = 13
+	// BattlecruiserSweep is the arc a broadside sweep turns through, from
+	// the bow to the stern, in BattlecruiserSweepSteps steps.
+	BattlecruiserSweep      = 1.0
+	BattlecruiserSweepSteps = 6
+	// BattlecruiserTurretSpread is how far either side of the aim its two
+	// turrets sit, along its hull when it's broadside on; their bursts of
+	// BattlecruiserBurst shots, BattlecruiserBurstSpacing apart, meet on the
+	// aim BattlecruiserConverge px out.
+	BattlecruiserTurretSpread = 30
+	BattlecruiserBurst        = 3
+	BattlecruiserBurstSpacing = 10
+	BattlecruiserConverge     = 300
+	// BattlecruiserSalvo is how many turret bursts a salvo fires.
+	BattlecruiserSalvo = 3
+)
+
 // The Dreadnoughts, the siege bosses (#8, #124): the Kla'ed one guarding
 // ring 2 and the Nairan one ring 3 (#140).
 const (

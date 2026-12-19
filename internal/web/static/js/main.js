@@ -75,7 +75,7 @@ var STATIC = staticBase(import.meta.url);
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
 var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
 var SHIELDS = ["front", "frontAndSide", "round", "invincibility"];
-var ENEMY_KINDS = ["scout", "fighter", "frigate", "dreadnought", "bomber", "torpedo", "support"];
+var ENEMY_KINDS = ["scout", "fighter", "frigate", "dreadnought", "bomber", "torpedo", "support", "battlecruiser"];
 var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
 var PROJECTILE_KINDS = ["autoCannon", "rockets", "bigSpaceGun", "zapper", "klaedBullet", "klaedBigBullet", "klaedRay", "klaedWave", "nairanBolt", "nairanRay", "nautolanBullet", "nautolanSpinningBullet", "nairanRocket", "nairanTorpedo", "nautolanBomb", "nautolanWave", "nautolanRay", "klaedTorpedo", "shard"];
 var FACTIONS = ["own", "remote", "enemy"];
@@ -156,7 +156,8 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 16,
     torpedo: 20,
-    support: 14
+    support: 14,
+    battlecruiser: 40
   },
   nairan: {
     scout: 11,
@@ -165,7 +166,8 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 16,
     torpedo: 20,
-    support: 15
+    support: 15,
+    battlecruiser: 40
   },
   nautolan: {
     scout: 15,
@@ -174,13 +176,15 @@ var ENEMY_RADIUS = {
     dreadnought: 44,
     bomber: 14,
     torpedo: 19,
-    support: 16
+    support: 16,
+    battlecruiser: 40
   }
 };
 var RING_FACTIONS = ["klaed", "klaed", "nairan", "nautolan"];
 var FRIGATE_REACH = 800;
 var FRIGATE_SHIELD = 20;
 var DREADNOUGHT_SHIELD = 120;
+var BATTLECRUISER_SHIELD = 60;
 var WIRE_UNITS_PER_PIXEL = 8;
 var WIRE_UNITS_PER_TURN = 4096;
 var LAYOUT = {
@@ -662,7 +666,8 @@ var ENEMY_FILES = {
     torpedo: { size: 64, engine: 10, weapons: 16, destruction: 10, weaponsFps: 21 },
     frigate: { size: 64, engine: 12, weapons: 6, destruction: 9, shield: 40 },
     dreadnought: { size: 128, engine: 12, weapons: 60, destruction: 12, shield: 10, cuts: DREADNOUGHT_CUTS.klaed },
-    support: { size: 64, engine: 10, destruction: 10 }
+    support: { size: 64, engine: 10, destruction: 10 },
+    battlecruiser: { size: 128, engine: 12, weapons: 30, destruction: 14, shield: 16 }
   },
   nairan: {
     scout: { size: 64, engine: 8, weapons: 6, destruction: 16 },
@@ -1307,7 +1312,7 @@ import { fromBinary, fromJsonString, toBinary, toJsonString } from "./vendor/pro
 
 // src/gen/voidmarch/v1/messages_pb.js
 import { enumDesc, fileDesc, messageDesc, tsEnum } from "./vendor/protobuf-codegenv2.js";
-var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoUBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCEhEKCWNvbXBhbmlvbhgHIAEoDSJvCgNIaXQSEAoIZW5lbXlfaWQYASABKA0SDwoHc2hvdF9pZBgCIAEoDRIOCgZkYW1hZ2UYAyABKA0SFQoJY29tcGFuaW9uGAQgASgNQgIYARINCgVzaGFyZBgFIAEoDRIPCgdnb2VzX29uGAYgASgIIggKBlN1bW1vbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIhwKB0Rpc21pc3MSEQoJY29tcGFuaW9uGAEgASgNIpoFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASJgoGc3VtbW9uGAUgASgLMhQudm9pZG1hcmNoLnYxLlN1bW1vbkgAEigKB2Rpc21pc3MYByABKAsyFS52b2lkbWFyY2gudjEuRGlzbWlzc0gAEjcKD2Nob29zZV9zcXVhZHJvbhgIIAEoCzIcLnZvaWRtYXJjaC52MS5DaG9vc2VTcXVhZHJvbkgAEigKB2NvbGxlY3QYCiABKAsyFS52b2lkbWFyY2gudjEuQ29sbGVjdEgAEjEKDHBpY2tfbWlzc2lvbhgLIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrTWlzc2lvbkgAEjgKEGRldl9zdGFydF9hdHRhY2sYDCABKAsyHC52b2lkbWFyY2gudjEuRGV2U3RhcnRBdHRhY2tIABI0Cg5kZXZfc2Vhc29uX3dvbhgNIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTZWFzb25Xb25IABI0Cg5kZXZfc3RhcnRfcmFpZBgOIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTdGFydFJhaWRIABIxCgxyZXNwYXduX2hvbWUYDyABKAsyGS52b2lkbWFyY2gudjEuUmVzcGF3bkhvbWVIAEIGCgRraW5kSgQIBhAHSgQICRAKUgljb21wYW5pb25SDnNxdWFkcm9uX29yZGVyIg0KC1Jlc3Bhd25Ib21lIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIu0ECgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SFwoPY29tcGFuaW9uX2xpbWl0GAcgASgNEgwKBG5hbWUYCSABKAkSEgoKY29tcGFuaW9ucxgKIAMoDRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5nc0oECAgQCVIPc3VtbW9uX2FueXdoZXJlIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqUBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRIXCg9jb21wYW5pb25fa2lsbHMYBCABKA0SDQoFc2hvdHMYBSABKA0SDAoEaGl0cxgGIAEoDRIOCgZkZWF0aHMYByABKA0SDwoHcmVzY3VlcxgIIAEoDRIPCgdzZWN0b3JzGAkgASgNIkUKDlNxdWFkcm9uTWVtYmVyEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbXBhbmlvbnMYAyABKA0iaAoMU3F1YWRyb25JbmZvEgwKBG5hbWUYASABKAkSLQoHbWVtYmVycxgCIAMoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbk1lbWJlchIPCgdtaXNzaW9uGAQgASgJSgQIAxAEUgRtb2RlIl0KCVNxdWFkcm9ucxItCglzcXVhZHJvbnMYASADKAsyGi52b2lkbWFyY2gudjEuU3F1YWRyb25JbmZvEhEKCW5leHRfbmFtZRgCIAEoCRIOCgZoYW5nYXIYAyABKA0iUwoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCRIRCgl0b29rX292ZXIYAyABKAgSCQoBeBgEIAEoAhIJCgF5GAUgASgCSgQIAhADUgRtb2RlIiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIogBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCG93bmVyX2lkGAQgASgJEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dCLBAQoJU2VhdFN0YXRlEgwKBHNlYXQYASABKA0SJgoEaW5mbxgCIAEoCzIYLnZvaWRtYXJjaC52MS5QbGF5ZXJJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERIKCgJ2eBgFIAEoERIKCgJ2eRgGIAEoERINCgVhbmdsZRgHIAEoERIRCgl0aHJ1c3RpbmcYCCABKAgSDgoGZGFtYWdlGAkgASgNEg4KBnNoaWVsZBgKIAEoAhIOCgZyZXZpdmUYCyABKAIibwoJRW5lbXlJbmZvEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBm1heF9ocBgDIAEoAiLFAQoLRW5lbXlTdGF0dXMSEAoIZW5lbXlfaWQYASABKA0SJQoEaW5mbxgCIAEoCzIXLnZvaWRtYXJjaC52MS5FbmVteUluZm8SCQoBeBgDIAEoERIJCgF5GAQgASgREg0KBWFuZ2xlGAUgASgREgoKAnZ4GAYgASgREgoKAnZ5GAcgASgREgoKAmhwGAggASgCEg4KBnNoaWVsZBgJIAEoAhIRCglyZXBhaXJpbmcYCiABKA0SEQoJbGVhdmVzX2F0GAsgASgCInoKDURlcmVsaWN0U3RhdGUSEwoLZGVyZWxpY3RfaWQYASABKA0SCQoBeBgCIAEoAhIJCgF5GAMgASgCEg0KBWFuZ2xlGAQgASgCEg4KBnJlc2N1ZRgFIAEoAhIRCglnb25lX3RpY2sYBiABKA0SDAoEaGVsZBgHIAEoCCLHAQoKRW5lbXlGaXJlZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIMCgR0aWNrGAMgASgNEgwKBHNlZWQYBCABKA0SCQoBeBgFIAEoAhIJCgF5GAYgASgCEg0KBWFuZ2xlGAcgASgCEhIKCndhcm5fdGlja3MYCCABKA0SKwoHZmFjdGlvbhgJIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24igwEKDkVuZW15RGVzdHJveWVkEhAKCGVuZW15X2lkGAEgASgNEiUKBGtpbmQYAiABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEhQKDGJ5X3BsYXllcl9pZBgDIAEoCRIMCgR0aWNrGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAiJMCglTaG90RW5kZWQSEQoJcGxheWVyX2lkGAEgASgJEg8KB3Nob3RfaWQYAiABKA0SDAoEdGljaxgDIAEoDRINCgVzaGFyZBgEIAEoDSJUCgpSZW1vdGVTaG90EhEKCXBsYXllcl9pZBgBIAEoCRIMCgR0aWNrGAIgASgNEiUKBHNob3QYAyABKAsyFy52b2lkbWFyY2gudjEuU2hvdEZpcmVkIh8KClBsYXllckxlZnQSEQoJcGxheWVyX2lkGAEgASgJIjsKEENvbXBhbmlvbkdyYW50ZWQSEQoJY29tcGFuaW9uGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAiIiChBDb21wYW5pb25SZWZ1c2VkEg4KBnJlYXNvbhgBIAEoCSI5ChJDb21wYW5pb25EaXNtaXNzZWQSEQoJY29tcGFuaW9uGAEgASgNEhAKCHRha2VuX2J5GAIgASgJIgYKBEZ1bGwiywoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABI7ChFjb21wYW5pb25fZ3JhbnRlZBgJIAEoCzIeLnZvaWRtYXJjaC52MS5Db21wYW5pb25HcmFudGVkSAASOwoRY29tcGFuaW9uX3JlZnVzZWQYCiABKAsyHi52b2lkbWFyY2gudjEuQ29tcGFuaW9uUmVmdXNlZEgAEj8KE2NvbXBhbmlvbl9kaXNtaXNzZWQYCyABKAsyIC52b2lkbWFyY2gudjEuQ29tcGFuaW9uRGlzbWlzc2VkSAASLAoJc3F1YWRyb25zGAwgASgLMhcudm9pZG1hcmNoLnYxLlNxdWFkcm9uc0gAEjcKD3NxdWFkcm9uX2pvaW5lZBgNIAEoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbkpvaW5lZEgAEjkKEHNxdWFkcm9uX3JlZnVzZWQYDiABKAsyHS52b2lkbWFyY2gudjEuU3F1YWRyb25SZWZ1c2VkSAASNQoOcGlja3VwX2Ryb3BwZWQYECABKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZEgAEjEKDHBpY2t1cF90YWtlbhgRIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrdXBUYWtlbkgAEjkKEGRlcmVsaWN0X3Jlc2N1ZWQYEiABKAsyHS52b2lkbWFyY2gudjEuRGVyZWxpY3RSZXNjdWVkSAASNQoOc2VjdG9yX2NsZWFyZWQYEyABKAsyGy52b2lkbWFyY2gudjEuU2VjdG9yQ2xlYXJlZEgAEjMKDWV2ZW50X3N0YXJ0ZWQYFCABKAsyGi52b2lkbWFyY2gudjEuRXZlbnRTdGFydGVkSAASLwoLZXZlbnRfZW5kZWQYFSABKAsyGC52b2lkbWFyY2gudjEuRXZlbnRFbmRlZEgAEioKCGZyb250aWVyGBYgASgLMhYudm9pZG1hcmNoLnYxLkZyb250aWVySAASKwoJYm9zc19mZWxsGBcgASgLMhYudm9pZG1hcmNoLnYxLkJvc3NGZWxsSAASLQoKc2Vhc29uX3dvbhgYIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb25IABIsCglzdGFuZGluZ3MYGSABKAsyFy52b2lkbWFyY2gudjEuU3RhbmRpbmdzSAASLwoLcmFpZF93YXJuZWQYGiABKAsyGC52b2lkbWFyY2gudjEuUmFpZFdhcm5lZEgAEi0KCnJhaWRfZW5kZWQYGyABKAsyFy52b2lkbWFyY2gudjEuUmFpZEVuZGVkSABCBgoEa2luZEoECA8QEFIQc3F1YWRyb25fb3JkZXJlZCJXCgpSYWlkV2FybmVkEisKB2ZhY3Rpb24YASABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBnNlY3RvchgCIAEoCRIMCgR0aWNrGAMgASgNIpUBCglSYWlkRW5kZWQSEAoIZW5lbXlfaWQYASABKA0SKwoHZmFjdGlvbhgCIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SEgoKZHJpdmVuX29mZhgDIAEoCBInCgVnYWlucxgEIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYBSABKA0ilQEKCEJvc3NGZWxsEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEicKBWdhaW5zGAIgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgDIAEoDRIrCgdmYWN0aW9uGAQgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbiIuCghGcm9udGllchISCgpvcGVuX3JpbmdzGAEgASgNEg4KBm9wZW5lZBgCIAMoCSJ0Cg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0iVQoLUGlja3VwVGFrZW4SCgoCaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4iWwoKV29ybGRFdmVudBIqCgRraW5kGAEgASgOMhwudm9pZG1hcmNoLnYxLldvcmxkRXZlbnRLaW5kEg4KBnNlY3RvchgCIAEoCRIRCgllbmRzX3RpY2sYAyABKA0iSAoMRXZlbnRTdGFydGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSDwoHb25nb2luZxgCIAEoCCJCCgpFdmVudEVuZGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSCwoDd29uGAIgASgIIoIBCg1TZWN0b3JDbGVhcmVkEg4KBnNlY3RvchgBIAEoCRIMCgR0aWNrGAIgASgNEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SKgoHbWlzc2lvbhgEIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cyJnCg9EZXJlbGljdFJlc2N1ZWQSEwoLZGVyZWxpY3RfaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEgwKBHRpY2sYAyABKA0SDgoGaGFuZ2FyGAQgASgNEg4KBmRvY2tlZBgFIAEoCCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq0AEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
+var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoUBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCEhEKCWNvbXBhbmlvbhgHIAEoDSJvCgNIaXQSEAoIZW5lbXlfaWQYASABKA0SDwoHc2hvdF9pZBgCIAEoDRIOCgZkYW1hZ2UYAyABKA0SFQoJY29tcGFuaW9uGAQgASgNQgIYARINCgVzaGFyZBgFIAEoDRIPCgdnb2VzX29uGAYgASgIIggKBlN1bW1vbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIhwKB0Rpc21pc3MSEQoJY29tcGFuaW9uGAEgASgNIpoFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASJgoGc3VtbW9uGAUgASgLMhQudm9pZG1hcmNoLnYxLlN1bW1vbkgAEigKB2Rpc21pc3MYByABKAsyFS52b2lkbWFyY2gudjEuRGlzbWlzc0gAEjcKD2Nob29zZV9zcXVhZHJvbhgIIAEoCzIcLnZvaWRtYXJjaC52MS5DaG9vc2VTcXVhZHJvbkgAEigKB2NvbGxlY3QYCiABKAsyFS52b2lkbWFyY2gudjEuQ29sbGVjdEgAEjEKDHBpY2tfbWlzc2lvbhgLIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrTWlzc2lvbkgAEjgKEGRldl9zdGFydF9hdHRhY2sYDCABKAsyHC52b2lkbWFyY2gudjEuRGV2U3RhcnRBdHRhY2tIABI0Cg5kZXZfc2Vhc29uX3dvbhgNIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTZWFzb25Xb25IABI0Cg5kZXZfc3RhcnRfcmFpZBgOIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTdGFydFJhaWRIABIxCgxyZXNwYXduX2hvbWUYDyABKAsyGS52b2lkbWFyY2gudjEuUmVzcGF3bkhvbWVIAEIGCgRraW5kSgQIBhAHSgQICRAKUgljb21wYW5pb25SDnNxdWFkcm9uX29yZGVyIg0KC1Jlc3Bhd25Ib21lIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIu0ECgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SFwoPY29tcGFuaW9uX2xpbWl0GAcgASgNEgwKBG5hbWUYCSABKAkSEgoKY29tcGFuaW9ucxgKIAMoDRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5nc0oECAgQCVIPc3VtbW9uX2FueXdoZXJlIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqUBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRIXCg9jb21wYW5pb25fa2lsbHMYBCABKA0SDQoFc2hvdHMYBSABKA0SDAoEaGl0cxgGIAEoDRIOCgZkZWF0aHMYByABKA0SDwoHcmVzY3VlcxgIIAEoDRIPCgdzZWN0b3JzGAkgASgNIkUKDlNxdWFkcm9uTWVtYmVyEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbXBhbmlvbnMYAyABKA0iaAoMU3F1YWRyb25JbmZvEgwKBG5hbWUYASABKAkSLQoHbWVtYmVycxgCIAMoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbk1lbWJlchIPCgdtaXNzaW9uGAQgASgJSgQIAxAEUgRtb2RlIl0KCVNxdWFkcm9ucxItCglzcXVhZHJvbnMYASADKAsyGi52b2lkbWFyY2gudjEuU3F1YWRyb25JbmZvEhEKCW5leHRfbmFtZRgCIAEoCRIOCgZoYW5nYXIYAyABKA0iUwoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCRIRCgl0b29rX292ZXIYAyABKAgSCQoBeBgEIAEoAhIJCgF5GAUgASgCSgQIAhADUgRtb2RlIiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIogBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCG93bmVyX2lkGAQgASgJEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dCLBAQoJU2VhdFN0YXRlEgwKBHNlYXQYASABKA0SJgoEaW5mbxgCIAEoCzIYLnZvaWRtYXJjaC52MS5QbGF5ZXJJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERIKCgJ2eBgFIAEoERIKCgJ2eRgGIAEoERINCgVhbmdsZRgHIAEoERIRCgl0aHJ1c3RpbmcYCCABKAgSDgoGZGFtYWdlGAkgASgNEg4KBnNoaWVsZBgKIAEoAhIOCgZyZXZpdmUYCyABKAIibwoJRW5lbXlJbmZvEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBm1heF9ocBgDIAEoAiLFAQoLRW5lbXlTdGF0dXMSEAoIZW5lbXlfaWQYASABKA0SJQoEaW5mbxgCIAEoCzIXLnZvaWRtYXJjaC52MS5FbmVteUluZm8SCQoBeBgDIAEoERIJCgF5GAQgASgREg0KBWFuZ2xlGAUgASgREgoKAnZ4GAYgASgREgoKAnZ5GAcgASgREgoKAmhwGAggASgCEg4KBnNoaWVsZBgJIAEoAhIRCglyZXBhaXJpbmcYCiABKA0SEQoJbGVhdmVzX2F0GAsgASgCInoKDURlcmVsaWN0U3RhdGUSEwoLZGVyZWxpY3RfaWQYASABKA0SCQoBeBgCIAEoAhIJCgF5GAMgASgCEg0KBWFuZ2xlGAQgASgCEg4KBnJlc2N1ZRgFIAEoAhIRCglnb25lX3RpY2sYBiABKA0SDAoEaGVsZBgHIAEoCCLHAQoKRW5lbXlGaXJlZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIMCgR0aWNrGAMgASgNEgwKBHNlZWQYBCABKA0SCQoBeBgFIAEoAhIJCgF5GAYgASgCEg0KBWFuZ2xlGAcgASgCEhIKCndhcm5fdGlja3MYCCABKA0SKwoHZmFjdGlvbhgJIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24igwEKDkVuZW15RGVzdHJveWVkEhAKCGVuZW15X2lkGAEgASgNEiUKBGtpbmQYAiABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEhQKDGJ5X3BsYXllcl9pZBgDIAEoCRIMCgR0aWNrGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAiJMCglTaG90RW5kZWQSEQoJcGxheWVyX2lkGAEgASgJEg8KB3Nob3RfaWQYAiABKA0SDAoEdGljaxgDIAEoDRINCgVzaGFyZBgEIAEoDSJUCgpSZW1vdGVTaG90EhEKCXBsYXllcl9pZBgBIAEoCRIMCgR0aWNrGAIgASgNEiUKBHNob3QYAyABKAsyFy52b2lkbWFyY2gudjEuU2hvdEZpcmVkIh8KClBsYXllckxlZnQSEQoJcGxheWVyX2lkGAEgASgJIjsKEENvbXBhbmlvbkdyYW50ZWQSEQoJY29tcGFuaW9uGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAiIiChBDb21wYW5pb25SZWZ1c2VkEg4KBnJlYXNvbhgBIAEoCSI5ChJDb21wYW5pb25EaXNtaXNzZWQSEQoJY29tcGFuaW9uGAEgASgNEhAKCHRha2VuX2J5GAIgASgJIgYKBEZ1bGwiywoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABI7ChFjb21wYW5pb25fZ3JhbnRlZBgJIAEoCzIeLnZvaWRtYXJjaC52MS5Db21wYW5pb25HcmFudGVkSAASOwoRY29tcGFuaW9uX3JlZnVzZWQYCiABKAsyHi52b2lkbWFyY2gudjEuQ29tcGFuaW9uUmVmdXNlZEgAEj8KE2NvbXBhbmlvbl9kaXNtaXNzZWQYCyABKAsyIC52b2lkbWFyY2gudjEuQ29tcGFuaW9uRGlzbWlzc2VkSAASLAoJc3F1YWRyb25zGAwgASgLMhcudm9pZG1hcmNoLnYxLlNxdWFkcm9uc0gAEjcKD3NxdWFkcm9uX2pvaW5lZBgNIAEoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbkpvaW5lZEgAEjkKEHNxdWFkcm9uX3JlZnVzZWQYDiABKAsyHS52b2lkbWFyY2gudjEuU3F1YWRyb25SZWZ1c2VkSAASNQoOcGlja3VwX2Ryb3BwZWQYECABKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZEgAEjEKDHBpY2t1cF90YWtlbhgRIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrdXBUYWtlbkgAEjkKEGRlcmVsaWN0X3Jlc2N1ZWQYEiABKAsyHS52b2lkbWFyY2gudjEuRGVyZWxpY3RSZXNjdWVkSAASNQoOc2VjdG9yX2NsZWFyZWQYEyABKAsyGy52b2lkbWFyY2gudjEuU2VjdG9yQ2xlYXJlZEgAEjMKDWV2ZW50X3N0YXJ0ZWQYFCABKAsyGi52b2lkbWFyY2gudjEuRXZlbnRTdGFydGVkSAASLwoLZXZlbnRfZW5kZWQYFSABKAsyGC52b2lkbWFyY2gudjEuRXZlbnRFbmRlZEgAEioKCGZyb250aWVyGBYgASgLMhYudm9pZG1hcmNoLnYxLkZyb250aWVySAASKwoJYm9zc19mZWxsGBcgASgLMhYudm9pZG1hcmNoLnYxLkJvc3NGZWxsSAASLQoKc2Vhc29uX3dvbhgYIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb25IABIsCglzdGFuZGluZ3MYGSABKAsyFy52b2lkbWFyY2gudjEuU3RhbmRpbmdzSAASLwoLcmFpZF93YXJuZWQYGiABKAsyGC52b2lkbWFyY2gudjEuUmFpZFdhcm5lZEgAEi0KCnJhaWRfZW5kZWQYGyABKAsyFy52b2lkbWFyY2gudjEuUmFpZEVuZGVkSABCBgoEa2luZEoECA8QEFIQc3F1YWRyb25fb3JkZXJlZCJXCgpSYWlkV2FybmVkEisKB2ZhY3Rpb24YASABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBnNlY3RvchgCIAEoCRIMCgR0aWNrGAMgASgNIpUBCglSYWlkRW5kZWQSEAoIZW5lbXlfaWQYASABKA0SKwoHZmFjdGlvbhgCIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SEgoKZHJpdmVuX29mZhgDIAEoCBInCgVnYWlucxgEIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYBSABKA0ilQEKCEJvc3NGZWxsEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEicKBWdhaW5zGAIgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgDIAEoDRIrCgdmYWN0aW9uGAQgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbiIuCghGcm9udGllchISCgpvcGVuX3JpbmdzGAEgASgNEg4KBm9wZW5lZBgCIAMoCSJ0Cg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0iVQoLUGlja3VwVGFrZW4SCgoCaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4iWwoKV29ybGRFdmVudBIqCgRraW5kGAEgASgOMhwudm9pZG1hcmNoLnYxLldvcmxkRXZlbnRLaW5kEg4KBnNlY3RvchgCIAEoCRIRCgllbmRzX3RpY2sYAyABKA0iSAoMRXZlbnRTdGFydGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSDwoHb25nb2luZxgCIAEoCCJCCgpFdmVudEVuZGVkEicKBWV2ZW50GAEgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSCwoDd29uGAIgASgIIoIBCg1TZWN0b3JDbGVhcmVkEg4KBnNlY3RvchgBIAEoCRIMCgR0aWNrGAIgASgNEicKBWdhaW5zGAMgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SKgoHbWlzc2lvbhgEIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cyJnCg9EZXJlbGljdFJlc2N1ZWQSEwoLZGVyZWxpY3RfaWQYASABKA0SEQoJcGxheWVyX2lkGAIgASgJEgwKBHRpY2sYAyABKA0SDgoGaGFuZ2FyGAQgASgNEg4KBmRvY2tlZBgFIAEoCCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq7gEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHEhwKGEVORU1ZX0tJTkRfQkFUVExFQ1JVSVNFUhAIKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
 var ShipStateSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 3);
 var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 10);
 var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 41);
@@ -2553,10 +2558,12 @@ function drawnMap(state, layout, flash) {
   const bySector = (points) => [...new Set(points.flatMap((p) => sectorName(p.x, p.y) ?? []))].map((name) => toScreen(layout, sectorCenter(name) ?? { x: 0, y: 0 }));
   const frigates = bySector(state.frigates);
   const dreadnoughts = bySector(state.dreadnoughts);
+  const battlecruisers = bySector(state.battlecruisers);
   return {
     sectors,
     frigates,
     dreadnoughts,
+    battlecruisers,
     you: toScreen(layout, state.you),
     squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color }))
   };
@@ -2579,10 +2586,10 @@ function mapTitle(mapName, cleared) {
 function missionsLine(missions) {
   return missions.map((m) => `${m.squadron} \u2192 ${m.sector}`).join(" \xB7 ");
 }
-function mapLegend(missions, dreadnought = false) {
+function mapLegend(missions, dreadnought = false, battlecruiser = false) {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `\u25A0 ${m.squadron}${m.own ? " (you)" : ""}: ${m.sector}`);
-  const bosses = dreadnought ? ["\u25B2 Frigate", "\u25B2 Dreadnought"] : ["\u25B2 Frigate"];
+  const bosses = ["\u25B2 Frigate", ...battlecruiser ? ["\u25B2 Battlecruiser"] : [], ...dreadnought ? ["\u25B2 Dreadnought"] : []];
   return [
     [...sent, ...bosses, "\u25CF you", "\u25CF squadmate"].join("     "),
     own === void 0 ? "" : `Click an uncleared sector to send ${own.squadron} there.`
@@ -2604,6 +2611,7 @@ var YOU_MIN_PX = 2;
 var SQUADMATE_SHARE_OF_YOU = 0.8;
 var NAME_LIFT_SHARE = 0.55;
 var DREADNOUGHT_MARKER = 1.7;
+var BATTLECRUISER_MARKER = 1.35;
 var MAP_DEPTH = 10;
 var MINIMAP_GRID_TEXTURE = "minimap-grid";
 var MINI_EDGE_PX = 1;
@@ -2715,7 +2723,7 @@ var MapView = class {
     this.drawNames(drawn);
     this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
   }
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
   onMinimap(x, y) {
@@ -2775,13 +2783,17 @@ var MapView = class {
       }
     }
   }
-  /** The Frigates, the Dreadnought, your squadmates and you, over a map's hexagons. */
+  /** The Frigates, the Battlecruisers, the Dreadnought, your squadmates and you, over a map's hexagons. */
   drawMarkers(g, drawn, layout) {
     const scale = this.dpr;
     const marker = Math.max(FRIGATE_MIN_PX * scale, SECTOR_RADIUS * layout.scale * FRIGATE_SHARE);
     g.fillStyle(MAP_FRIGATE_COLOR, 1);
     for (const f of drawn.frigates) {
       g.fillTriangle(f.x, f.y - marker, f.x - marker, f.y + marker, f.x + marker, f.y + marker);
+    }
+    const mid = marker * BATTLECRUISER_MARKER;
+    for (const b of drawn.battlecruisers) {
+      g.fillTriangle(b.x, b.y - mid, b.x - mid, b.y + mid, b.x + mid, b.y + mid);
     }
     const big = marker * DREADNOUGHT_MARKER;
     for (const d of drawn.dreadnoughts) {
@@ -3845,6 +3857,7 @@ var WeaponAnimator = class {
 // src/net/boss.ts
 var BOSSES = {
   frigate: { name: "FRIGATE", shield: FRIGATE_SHIELD },
+  battlecruiser: { name: "BATTLECRUISER", shield: BATTLECRUISER_SHIELD },
   dreadnought: { name: "DREADNOUGHT", shield: DREADNOUGHT_SHIELD }
 };
 function bossBar(bosses, x, y) {
@@ -4500,6 +4513,8 @@ var fromEnemyKind = (kind) => {
       return "torpedo";
     case EnemyKind.SUPPORT:
       return "support";
+    case EnemyKind.BATTLECRUISER:
+      return "battlecruiser";
     default:
       return "scout";
   }
@@ -5416,6 +5431,10 @@ var EnemyView = class {
   setShield(up) {
     this.shield?.setVisible(up);
   }
+  /** The texture its hull is drawn with, for the E2E tests. */
+  get texture() {
+    return this.base.texture.key;
+  }
   /** Whether the shield bubble shows, for the E2E tests. */
   get shieldShown() {
     return this.shield?.visible ?? false;
@@ -5577,9 +5596,9 @@ function rescueNotice(name, hangar, docked) {
 
 // src/net/frontier.ts
 var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
-function bossFellBanner(faction, part) {
+function bossFellBanner(kind, faction, part) {
   const ring2 = ringOpenedBy(faction);
-  const lines = [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`];
+  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser has fallen`];
   if (part !== void 0) {
     lines.push(`Your reward: ${part}`);
   }
@@ -5882,7 +5901,7 @@ var NetPlay = class {
           this.setFrontier(frontier);
         },
         bossFell: (fell) => {
-          this.bossFell(fromEnemyFaction(fell.faction), fell.gains);
+          this.bossFell(fromEnemyKind(fell.kind), fromEnemyFaction(fell.faction), fell.gains);
         },
         seasonWon: (won) => {
           this.seasonWon(won, true);
@@ -5997,8 +6016,8 @@ var NetPlay = class {
     return mission === void 0 || mission === "" ? void 0 : mission;
   }
   /** Takes the parts the fall gave this player, and announces it (#125). */
-  bossFell(faction, gains) {
-    this.banners.push(bossFellBanner(faction, this.takeGains(gains)));
+  bossFell(kind, faction, gains) {
+    this.banners.push(bossFellBanner(kind, faction, this.takeGains(gains)));
   }
   /** Announces a raid's end, takes the parts it gave this player, and lets its Dreadnought teleport out (#223). */
   raidEnded(ended) {
@@ -6043,6 +6062,7 @@ var NetPlay = class {
       frontier: this.frontier,
       frigates: this.bosses.filter((b) => b.kind === "frigate"),
       dreadnoughts: this.bosses.filter((b) => b.kind === "dreadnought"),
+      battlecruisers: this.bosses.filter((b) => b.kind === "battlecruiser"),
       missions: (this.squadrons?.squadrons ?? []).flatMap(
         (s) => s.mission === "" ? [] : [{ squadron: s.name, sector: s.mission, own: s.name === this.squadron }]
       ),
@@ -6193,7 +6213,8 @@ var NetPlay = class {
       faction: e.view.faction,
       x: e.view.x,
       y: e.view.y,
-      repairing: e.repairing
+      repairing: e.repairing,
+      texture: e.view.texture
     }));
   }
   /** The last enemies that left the page, oldest first, for the E2E tests (#231). */

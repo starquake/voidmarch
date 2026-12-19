@@ -1,5 +1,5 @@
 import { FACTION_NAMES, type EnemyFaction, type EnemyKind } from '../sim/enemies.ts';
-import { DREADNOUGHT_SHIELD, FRIGATE_REACH, FRIGATE_SHIELD } from '../sim/rules.gen.ts';
+import { BATTLECRUISER_SHIELD, DREADNOUGHT_SHIELD, FRIGATE_REACH, FRIGATE_SHIELD } from '../sim/rules.gen.ts';
 import { BOSS_FALL_SHAKE_RANGE } from '../sim/tuning.ts';
 
 /** A boss's health as the server sends it (#89). */
@@ -31,6 +31,7 @@ export interface BossBar {
 /** The bosses with a bar: their class's name after their faction's, and the most their shields hold. */
 const BOSSES: Partial<Record<EnemyKind, { name: string; shield: number }>> = {
   frigate: { name: 'FRIGATE', shield: FRIGATE_SHIELD },
+  battlecruiser: { name: 'BATTLECRUISER', shield: BATTLECRUISER_SHIELD },
   dreadnought: { name: 'DREADNOUGHT', shield: DREADNOUGHT_SHIELD },
 };
 

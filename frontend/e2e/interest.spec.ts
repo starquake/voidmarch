@@ -93,7 +93,7 @@ test('the server sends only the enemies near the ship, and every boss (#231)', a
         if (!s.downed && now > settleUntil) {
           const ships = [s.ship, ...s.companions];
           for (const e of s.enemies) {
-            if (e.kind !== 'frigate' && e.kind !== 'dreadnought') {
+            if (!['frigate', 'battlecruiser', 'dreadnought'].includes(e.kind)) {
               const nearest = Math.min(...ships.map((p) => Math.hypot(e.x - p.x, e.y - p.y)));
               w.interestCheck.farthest = Math.max(w.interestCheck.farthest, nearest - limit);
             }
@@ -108,7 +108,7 @@ test('the server sends only the enemies near the ship, and every boss (#231)', a
 
   await flyOut(page);
   await expect
-    .poll(async () => (await state(page)).enemies.filter((e) => e.kind !== 'frigate' && e.kind !== 'dreadnought').length, {
+    .poll(async () => (await state(page)).enemies.filter((e) => !['frigate', 'battlecruiser', 'dreadnought'].includes(e.kind)).length, {
       message: "D5's garrison shows",
       timeout: 20_000,
     })

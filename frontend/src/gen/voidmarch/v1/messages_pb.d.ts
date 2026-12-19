@@ -2337,6 +2337,13 @@ export enum EnemyKind {
    * @generated from enum value: ENEMY_KIND_SUPPORT = 7;
    */
   SUPPORT = 7,
+
+  /**
+   * The Kla'ed Battlecruiser, the second encounter boss (#94).
+   *
+   * @generated from enum value: ENEMY_KIND_BATTLECRUISER = 8;
+   */
+  BATTLECRUISER = 8,
 }
 
 /**

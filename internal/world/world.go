@@ -49,6 +49,11 @@ type Map struct {
 	DreadnoughtAwake bool `json:"dreadnoughtAwake,omitempty"`
 }
 
+// Battlecruiser is the Battlecruiser's kind on a map (#94). Only the Kla'ed
+// one has art, and a ship's faction is its ring's, so it holds a ring-1
+// sector.
+const Battlecruiser = "battlecruiser"
+
 // Spot is a place on the map.
 type Spot struct {
 	X float64 `json:"x"`
@@ -101,8 +106,17 @@ func Parse(data []byte) (*Map, error) {
 		if b.Kind == "" {
 			return nil, fmt.Errorf("%w: boss %d has no kind", ErrInvalidMap, i)
 		}
-		if _, ok := sim.ParseSector(b.Sector); !ok {
+		s, ok := sim.ParseSector(b.Sector)
+		if !ok {
 			return nil, fmt.Errorf("%w: boss %d is in sector %q", ErrInvalidMap, i, b.Sector)
+		}
+		if b.Kind == Battlecruiser && s.Ring() != 1 {
+			return nil, fmt.Errorf(
+				"%w: a Battlecruiser in ring %d sector %s",
+				ErrInvalidMap,
+				s.Ring(),
+				b.Sector,
+			)
 		}
 	}
 	if m.Field < 0 {

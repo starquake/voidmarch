@@ -1,12 +1,14 @@
 {
   "name": "e2e",
   "bosses": [
-    { "kind": "frigate", "sector": "D3" }
+    { "kind": "frigate", "sector": "D3" },
+    { "kind": "battlecruiser", "sector": "C4" }
   ],
   "field": 3,
   "noEvents": true,
   "dreadnoughtAwake": true,
   "garrisons": {
+    "C4": 1,
     "D5": 500,
     "E4": 2
   },

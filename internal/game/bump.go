@@ -28,10 +28,10 @@ func gentle(a, b *bumper) bool {
 	return a.enemy == nil && b.enemy == nil
 }
 
-// movable reports whether the hub moves the body when it's bumped; a Frigate
-// or the Dreadnought is too heavy to shove, even by its own escort (#121).
+// movable reports whether the hub moves the body when it's bumped; a boss is
+// too heavy to shove, even by its own escort (#121).
 func (b *bumper) movable() bool {
-	return b.ship != nil || (b.enemy != nil && b.enemy.frigate == nil && b.enemy.dread == nil)
+	return b.ship != nil || (b.enemy != nil && b.enemy.boss() == nil && b.enemy.dread == nil)
 }
 
 // place writes the body back into the companion or enemy it came from.

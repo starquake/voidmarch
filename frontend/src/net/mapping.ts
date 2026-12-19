@@ -69,6 +69,8 @@ export const fromEnemyKind = (kind: WireEnemyKind): EnemyKind => {
       return 'torpedo';
     case WireEnemyKind.SUPPORT:
       return 'support';
+    case WireEnemyKind.BATTLECRUISER:
+      return 'battlecruiser';
     default:
       return 'scout';
   }

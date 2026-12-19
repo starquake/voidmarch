@@ -140,7 +140,8 @@ func statsFor(kind pb.EnemyKind, faction sim.EnemyFaction) enemyStats {
 			keepDistance: supportBehind,
 		}
 	case pb.EnemyKind_ENEMY_KIND_UNSPECIFIED, pb.EnemyKind_ENEMY_KIND_SCOUT,
-		pb.EnemyKind_ENEMY_KIND_FRIGATE, pb.EnemyKind_ENEMY_KIND_DREADNOUGHT:
+		pb.EnemyKind_ENEMY_KIND_FRIGATE, pb.EnemyKind_ENEMY_KIND_DREADNOUGHT,
+		pb.EnemyKind_ENEMY_KIND_BATTLECRUISER:
 		fallthrough
 	default:
 	}
@@ -175,8 +176,10 @@ type enemy struct {
 	flank      float64
 	dodgeUntil uint32
 	dodgeAngle float64
-	// frigate is a Frigate's fight, dread the Dreadnought's; nil for the rest.
+	// frigate is a Frigate's fight, cruiser a Battlecruiser's and dread the
+	// Dreadnought's; nil for the rest.
 	frigate *frigateFight
+	cruiser *cruiserFight
 	dread   *dreadnoughtFight
 	// garrison is the garrison it belongs to, which keeps it in its sector;
 	// nil for stragglers and escorts (#99). post is the point a garrison
@@ -207,6 +210,7 @@ func (h *Hub) stepEnemies() {
 	h.stepGarrisons(ships)
 	h.spawnStragglers(players)
 	h.spawnFrigates()
+	h.spawnBattlecruisers()
 	h.closeRingsIfFallenBack()
 	h.wakeDreadnought()
 	h.stepRaids(ships)
@@ -216,6 +220,11 @@ func (h *Hub) stepEnemies() {
 		e := h.enemies[id]
 		if e.frigate != nil {
 			h.stepFrigate(e, ships, online)
+
+			continue
+		}
+		if e.cruiser != nil {
+			h.stepBattlecruiser(e, ships, online)
 
 			continue
 		}
@@ -525,8 +534,8 @@ func (h *Hub) hit(except, shooter string, enemyID uint32, shot shotHit, damage u
 	}
 
 	switch {
-	case e.frigate != nil:
-		e.hp -= e.frigate.takeHit(int(min(damage, maxHitDamage)), h.tick)
+	case e.boss() != nil:
+		e.hp -= e.boss().takeHit(int(min(damage, maxHitDamage)), h.tick)
 	case e.dread != nil:
 		e.hp = e.dread.takeHit(shooter, int(min(damage, maxHitDamage)), h.tick)
 	default:
@@ -544,6 +553,9 @@ func (h *Hub) hit(except, shooter string, enemyID uint32, shot shotHit, damage u
 	h.countKill(shooter)
 	if e.frigate != nil {
 		h.frigateDestroyed(e)
+	}
+	if e.cruiser != nil {
+		h.battlecruiserFell(e)
 	}
 	if e.dread != nil {
 		h.dreadnoughtFallen(e)
@@ -596,10 +608,10 @@ func (h *Hub) enemyViews() []*enemyView {
 		if _, ok := h.enemies[e.repairing]; ok {
 			status.Repairing = e.repairing
 		}
-		if f := e.frigate; f != nil {
+		if b := e.boss(); b != nil {
 			status.Hp = float32(e.hp)
-			status.Shield = float32(f.shield)
-			info.maxHP = float32(f.maxHP)
+			status.Shield = float32(b.shield)
+			info.maxHP = float32(b.maxHP)
 		}
 		if d := e.dread; d != nil {
 			status.Hp = float32(e.hp)

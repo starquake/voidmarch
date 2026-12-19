@@ -88,6 +88,8 @@ func TestParse(t *testing.T) {
 		`{"name":"t","garrisons":{"Q1":2}}`,
 		`{"name":"t","garrisons":{"C3":-1}}`,
 		`{"name":"t","field":-1}`,
+		`{"name":"t","bosses":[{"kind":"battlecruiser","sector":"C2"}]}`,
+		`{"name":"t","bosses":[{"kind":"battlecruiser","sector":"D4"}]}`,
 	} {
 		if _, err = Parse([]byte(bad)); !errors.Is(err, ErrInvalidMap) {
 			t.Errorf("Parse(%s) error = %v, want %v", bad, err, ErrInvalidMap)
@@ -128,5 +130,21 @@ func TestLoad_TheFrontierHasFrigatesInEveryRingEvenlySpaced(t *testing.T) {
 				)
 			}
 		}
+	}
+}
+
+func TestLoad_TheFrontierHasOneBattlecruiserInRingOne(t *testing.T) {
+	t.Parallel()
+
+	m, err := Load("frontier")
+	if err != nil {
+		t.Fatalf("Load(frontier) error = %v", err)
+	}
+	cruisers := m.BossSectors(Battlecruiser)
+	if len(cruisers) != 1 || cruisers[0].Ring() != 1 {
+		t.Fatalf("Battlecruisers in %v, want one in ring 1 (#94)", cruisers)
+	}
+	if slices.Contains(m.BossSectors("frigate"), cruisers[0]) {
+		t.Errorf("the Battlecruiser shares %s with a Frigate", cruisers[0].Name())
 	}
 }
