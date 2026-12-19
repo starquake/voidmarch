@@ -103,7 +103,9 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
 - **The protocol is `proto/voidmarch/v1/messages.proto`**: WebSocket at
   `/ws`, binary protobuf, or protobuf JSON in text frames when the page has
   `?wire=json`. The server answers each connection in the format it receives.
-  `WIRE_LOG=true` logs every message, decoded.
+  It compresses the frames with `permessage-deflate`, which keeps what it
+  learned from earlier messages (#241). `WIRE_LOG=true` logs every message,
+  decoded.
 - **Generated code is committed and never edited**: `internal/gen/` and
   `frontend/src/gen/` come from `make proto`, and `make proto-check` fails when
   they are stale. A Dependabot bump of `google.golang.org/protobuf` or
