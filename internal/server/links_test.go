@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -274,6 +276,48 @@ func TestHandleIndex_WithoutHashes(t *testing.T) {
 	}
 	if got, want := w.Header().Get("Cache-Control"), "no-cache"; got != want {
 		t.Errorf("Cache-Control = %q, want %q", got, want)
+	}
+}
+
+func TestHandleIndex_WithoutHashesLogs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		path      string
+		wantLines int
+		wantLogs  []string
+	}{
+		{
+			name:      "the page",
+			path:      "/",
+			wantLines: 1,
+			wantLogs:  []string{"level=ERROR", "file=index.html", "walk failed"},
+		},
+		{name: "a missing file", path: "/static/js/missing.js", wantLines: 0},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.path, nil)
+			RequestLogger(
+				logger,
+				newLinkRoutes(walkFailFS{linkFS()}, true),
+			).ServeHTTP(httptest.NewRecorder(), req)
+
+			for _, want := range tc.wantLogs {
+				if got := logs.String(); !strings.Contains(got, want) {
+					t.Errorf("logs = %q, should contain %q", got, want)
+				}
+			}
+			if got, want := strings.Count(logs.String(), "\n"), tc.wantLines; got != want {
+				t.Errorf("logged %d lines %q, want %d", got, logs.String(), want)
+			}
+		})
 	}
 }
 

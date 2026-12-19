@@ -93,7 +93,7 @@ func linkFiles(fsys fs.FS) (*links, error) {
 		return nil, fmt.Errorf(errReadingFile, indexFile, err)
 	}
 	if err = l.linkPage(page); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error linking %q: %w", indexFile, err)
 	}
 
 	return l, nil

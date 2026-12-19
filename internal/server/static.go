@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"path"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/starquake/voidmarch/internal/handlers"
 )
 
 const (
@@ -135,6 +138,11 @@ func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, hash s
 	w.Header().Set("Cache-Control", revalidate)
 	info, err := s.fileInfo(name)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			handlers.LoggerFromContext(r.Context()).
+				ErrorContext(r.Context(), "error preparing static file",
+					slog.String("file", name), slog.Any("err", err))
+		}
 		// Its error page, a 404 for a missing file or a directory, or else
 		// the file as it is.
 		//nolint:gosec // name passed fs.ValidPath above, and fsys is rooted.
