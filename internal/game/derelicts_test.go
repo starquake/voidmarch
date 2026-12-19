@@ -3,13 +3,16 @@ package game_test
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
 	. "github.com/starquake/voidmarch/internal/game"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
+	"github.com/starquake/voidmarch/internal/players"
 	"github.com/starquake/voidmarch/internal/sim"
 	"github.com/starquake/voidmarch/internal/world"
 )
@@ -269,5 +272,170 @@ func TestDerelicts_ARescueSavesTheBiggerFleet(t *testing.T) {
 		if ships != 3 && ships != 4 {
 			t.Errorf("saved fleets = %v, want only 3 and 4", got)
 		}
+	}
+}
+
+// joinCharged joins player a holding charges respawn charges.
+func joinCharged(tb testing.TB, hub *Hub, charges int) (*Session, *pb.Welcome) {
+	tb.Helper()
+
+	player := players.Player{ID: "a", Name: "name-a", RespawnCharges: charges}
+	s, w, err := hub.Join(tb.Context(), player)
+	if err != nil {
+		tb.Fatalf("Join(a) error = %v", err)
+	}
+
+	return s, w
+}
+
+// seen is what a session was told while stepEach stepped the hub; heard
+// says whether its respawn charges came before the rescue, so the client can
+// tell the rescue earned it one.
+type seen struct {
+	charges []uint32
+	rescued bool
+	heard   bool
+}
+
+// stepEach steps the hub n ticks, each session's ship reporting the state
+// sends gives it, and returns the respawn charges each session was sent and
+// whether it heard of a rescue.
+func stepEach(
+	t *testing.T,
+	tick func(int),
+	n int,
+	sessions []*Session,
+	sends func(i int) *pb.ClientMessage,
+) []seen {
+	t.Helper()
+
+	out := make([]seen, len(sessions))
+	for range n {
+		for i, s := range sessions {
+			s.Send(sends(i))
+		}
+		tick(1)
+		for i, s := range sessions {
+			for {
+				msg := next(t, s)
+				if c := msg.GetRespawnCharges(); c != nil {
+					out[i].charges = append(out[i].charges, c.GetCharges())
+				}
+				if msg.GetDerelictRescued() != nil {
+					out[i].rescued = true
+					out[i].heard = len(out[i].charges) > 0
+				}
+				if msg.GetSnapshot() != nil {
+					break
+				}
+			}
+		}
+	}
+
+	return out
+}
+
+// chargeSaves collects the respawn charges a hub saves.
+type chargeSaves chan string
+
+func (c chargeSaves) save(player string, charges int) {
+	c <- fmt.Sprintf("%s=%d", player, charges)
+}
+
+// next is the next save, or "" when none comes within a second.
+func (c chargeSaves) next() string {
+	select {
+	case s := <-c:
+		return s
+	case <-time.After(time.Second):
+		return ""
+	}
+}
+
+func TestDerelicts_ARescueGivesEveryPlayerShipUpNearARespawnCharge(t *testing.T) {
+	t.Parallel()
+
+	saves := make(chargeSaves, 10)
+	hub, tick := testHub(
+		t,
+		WithDerelictAt(0, -600),
+		WithPoolStart(3),
+		WithSaveRespawnCharges(saves.save),
+	)
+	ids := []string{"a", "b", "c", "d"}
+	sessions := make([]*Session, 0, len(ids))
+	for _, id := range ids {
+		s, w := join(t, hub, id)
+		if got := w.GetRespawnCharges(); got != 0 {
+			t.Errorf("%s's Welcome respawn charges = %d, want 0", id, got)
+		}
+		sessions = append(sessions, s)
+	}
+	// a and b hover within the rescue range, c is down in it, and d is
+	// past it.
+	sends := func(i int) *pb.ClientMessage {
+		switch i {
+		case 0:
+			return state(60, -600)
+		case 1:
+			return state(-90, -600)
+		case 2:
+			return downAt(0, -560)
+		default:
+			return state(0, -400)
+		}
+	}
+	got := stepEach(t, tick, rescueTicks+1, sessions, sends)
+	if !got[0].rescued {
+		t.Fatal("the derelict was never rescued")
+	}
+
+	want := [][]uint32{{1}, {1}, nil, nil}
+	for i, id := range ids {
+		if !slices.Equal(got[i].charges, want[i]) {
+			t.Errorf("%s was sent respawn charges %v, want %v", id, got[i].charges, want[i])
+		}
+		if heard := len(want[i]) > 0; got[i].heard != heard {
+			t.Errorf(
+				"%s was sent its charge before the rescue = %t, want %t",
+				id,
+				got[i].heard,
+				heard,
+			)
+		}
+	}
+	saved := []string{saves.next(), saves.next()}
+	slices.Sort(saved)
+	if !slices.Equal(saved, []string{"a=1", "b=1"}) {
+		t.Errorf("saved respawn charges %v, want a=1 and b=1", saved)
+	}
+}
+
+func TestDerelicts_ARescueGivesNoChargeAtTheMost(t *testing.T) {
+	t.Parallel()
+
+	saves := make(chargeSaves, 10)
+	hub, tick := testHub(
+		t,
+		WithDerelictAt(0, -600),
+		WithPoolStart(3),
+		WithSaveRespawnCharges(saves.save),
+	)
+	a, w := joinCharged(t, hub, sim.MaxRespawnCharges)
+	if got := w.GetRespawnCharges(); got != sim.MaxRespawnCharges {
+		t.Errorf("Welcome respawn charges = %d, want %d", got, sim.MaxRespawnCharges)
+	}
+
+	got := stepEach(t, tick, rescueTicks+1, []*Session{a}, func(int) *pb.ClientMessage {
+		return state(60, -600)
+	})
+	if !got[0].rescued {
+		t.Fatal("the derelict was never rescued")
+	}
+	if len(got[0].charges) != 0 {
+		t.Errorf("sent respawn charges %v at the most, want none", got[0].charges)
+	}
+	if got := saves.next(); got != "" {
+		t.Errorf("saved respawn charges %q at the most, want no save", got)
 	}
 }

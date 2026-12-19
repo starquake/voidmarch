@@ -44,6 +44,9 @@ type Player struct {
 	Loadout sim.Loadout
 	// Stats are their stats for the season so far (#154).
 	Stats Stats
+	// RespawnCharges are the respawns beside a squadmate they have left
+	// (#433).
+	RespawnCharges int
 }
 
 // Stats are a player's stats for the season (#10 decision 9): their own
@@ -141,7 +144,12 @@ func (s *Store) ByToken(ctx context.Context, token string) (Player, bool, error)
 	}
 
 	return Player{
-		ID: row.ID, Name: row.Name, Unlocks: unlocks, Loadout: loadout, Stats: stats,
+		ID:             row.ID,
+		Name:           row.Name,
+		Unlocks:        unlocks,
+		Loadout:        loadout,
+		Stats:          stats,
+		RespawnCharges: int(row.RespawnCharges),
 	}, true, nil
 }
 
@@ -181,6 +189,19 @@ func (s *Store) SaveStats(ctx context.Context, player string, st Stats) error {
 	})
 	if err != nil {
 		return fmt.Errorf("error saving stats of %s: %w", player, err)
+	}
+
+	return nil
+}
+
+// SaveRespawnCharges saves how many respawn charges player has.
+func (s *Store) SaveRespawnCharges(ctx context.Context, player string, charges int) error {
+	err := s.queries.SaveRespawnCharges(ctx, db.SaveRespawnChargesParams{
+		RespawnCharges: int64(charges),
+		ID:             player,
+	})
+	if err != nil {
+		return fmt.Errorf("error saving %s's respawn charges: %w", player, err)
 	}
 
 	return nil

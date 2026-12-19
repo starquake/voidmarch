@@ -452,6 +452,12 @@ export declare type ClientMessage = Message<"voidmarch.v1.ClientMessage"> & {
      */
     value: RespawnHome;
     case: "respawnHome";
+  } | {
+    /**
+     * @generated from field: voidmarch.v1.RespawnBeside respawn_beside = 16;
+     */
+    value: RespawnBeside;
+    case: "respawnBeside";
   } | { case: undefined; value?: undefined };
 };
 
@@ -476,6 +482,22 @@ export declare type RespawnHome = Message<"voidmarch.v1.RespawnHome"> & {
  * Use `create(RespawnHomeSchema)` to create a new message.
  */
 export declare const RespawnHomeSchema: GenMessage<RespawnHome>;
+
+/**
+ * RespawnBeside says this player, down, respawned beside a squadmate: it
+ * uses one of their respawn charges (#433). The server ignores it with none
+ * left.
+ *
+ * @generated from message voidmarch.v1.RespawnBeside
+ */
+export declare type RespawnBeside = Message<"voidmarch.v1.RespawnBeside"> & {
+};
+
+/**
+ * Describes the message voidmarch.v1.RespawnBeside.
+ * Use `create(RespawnBesideSchema)` to create a new message.
+ */
+export declare const RespawnBesideSchema: GenMessage<RespawnBeside>;
 
 /**
  * DevStartRaid sends a Dreadnought raiding the hostile sector this player is
@@ -707,6 +729,13 @@ export declare type Welcome = Message<"voidmarch.v1.Welcome"> & {
    * @generated from field: voidmarch.v1.Standings standings = 22;
    */
   standings?: Standings | undefined;
+
+  /**
+   * This player's respawn charges (#433).
+   *
+   * @generated from field: uint32 respawn_charges = 23;
+   */
+  respawnCharges: number;
 };
 
 /**
@@ -1799,6 +1828,12 @@ export declare type ServerMessage = Message<"voidmarch.v1.ServerMessage"> & {
      */
     value: Batch;
     case: "batch";
+  } | {
+    /**
+     * @generated from field: voidmarch.v1.RespawnCharges respawn_charges = 29;
+     */
+    value: RespawnCharges;
+    case: "respawnCharges";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1807,6 +1842,25 @@ export declare type ServerMessage = Message<"voidmarch.v1.ServerMessage"> & {
  * Use `create(ServerMessageSchema)` to create a new message.
  */
 export declare const ServerMessageSchema: GenMessage<ServerMessage>;
+
+/**
+ * RespawnCharges is this player's respawn charges, sent to them only when
+ * the count changes (#433): a rescue earns one, a RespawnBeside uses one.
+ *
+ * @generated from message voidmarch.v1.RespawnCharges
+ */
+export declare type RespawnCharges = Message<"voidmarch.v1.RespawnCharges"> & {
+  /**
+   * @generated from field: uint32 charges = 1;
+   */
+  charges: number;
+};
+
+/**
+ * Describes the message voidmarch.v1.RespawnCharges.
+ * Use `create(RespawnChargesSchema)` to create a new message.
+ */
+export declare const RespawnChargesSchema: GenMessage<RespawnCharges>;
 
 /**
  * RaidWarned says a Dreadnought is coming to raid a sector (#223): it

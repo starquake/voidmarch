@@ -1,4 +1,5 @@
 import type { BossBar } from './net/boss.ts';
+import type { NoticeLog } from './net/noticelog.ts';
 import type { DerelictDebug, EnemyDebug, EnemyGone, NetStatus, RemoteDebug } from './scenes/netplay.ts';
 import type { ControlMode } from './sim/input.ts';
 import type { DamageState, Loadout } from './sim/loadout.ts';
@@ -83,12 +84,17 @@ export interface DebugState {
   reviveBar: number | undefined;
   /** Times a friend revived the ship. */
   revives: number;
+  /** The down panel's text, with its gray line under it while that shows (#433). */
   downPanel: string | undefined;
+  /** The respawns beside a squadmate this player has left (#433). */
+  respawnCharges: number;
   companions: CompanionDebug[];
   /** Enemies the player's companions shot down. */
   companionKills: number;
   /** The HUD's current notice, if any. */
   notice: string | undefined;
+  /** Every notice said, even one replaced within a frame. */
+  notices: NoticeLog;
   /** The HUD (#91): the panel's rows as "Label: value", and the toasts showing. */
   hud: { panel: string[]; toasts: string[] };
   /** The player's squadron, "" before choosing, and whether the join screen is up. */

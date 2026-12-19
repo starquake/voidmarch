@@ -260,6 +260,11 @@ type Hub struct {
 	// holdFire hides the enemies from every companion, so none turns to
 	// fire: for tests that keep a companion under fire.
 	holdFire bool
+
+	// charges are the respawn charges of every player who joined since the
+	// hub started (#433).
+	charges     map[string]int
+	saveCharges func(player string, charges int)
 }
 
 // HubOption configures a [Hub].
@@ -287,6 +292,7 @@ type hubOptions struct {
 	standings         []players.Standing
 	now               func() time.Time
 	saveStats         func(player string, s players.Stats)
+	saveCharges       func(player string, charges int)
 	cleared           []string
 	saveSector        func(name string)
 	forgetSector      func(name string)
@@ -380,7 +386,7 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 		s := st.Stats
 		h.stats[st.ID], h.names[st.ID] = &s, st.Name
 	}
-	h.saveStats = o.saveStats
+	h.saveStats, h.saveCharges, h.charges = o.saveStats, o.saveCharges, make(map[string]int)
 	h.forgetSector = o.forgetSector
 	h.eventTimes = defaultEventTimes()
 	if o.worldMap != nil && o.worldMap.NoEvents {
@@ -668,6 +674,8 @@ func (h *Hub) handleMessage(in inbound) {
 		h.dismiss(in.session.Player.ID, m, kind.Dismiss.GetCompanion())
 	case *pb.ClientMessage_RespawnHome:
 		h.dockDownedCompanions(in.session.Player.ID, m)
+	case *pb.ClientMessage_RespawnBeside:
+		h.useCharge(in.session.Player.ID)
 	case *pb.ClientMessage_ChooseSquadron:
 		h.chooseSquadron(in.session.Player.ID, m, kind.ChooseSquadron.GetName())
 	case *pb.ClientMessage_Collect:

@@ -54,6 +54,15 @@ func (q *Queries) ForgetLoadouts(ctx context.Context) error {
 	return err
 }
 
+const forgetRespawnCharges = `-- name: ForgetRespawnCharges :exec
+UPDATE players SET respawn_charges = 0
+`
+
+func (q *Queries) ForgetRespawnCharges(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, forgetRespawnCharges)
+	return err
+}
+
 const forgetStats = `-- name: ForgetStats :exec
 DELETE FROM season_stats
 `

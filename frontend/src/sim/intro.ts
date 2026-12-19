@@ -150,7 +150,7 @@ function extras(touch: boolean): Line[] {
     [
       blue('Going down:'),
       plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home or beside a squadmate.`,
+        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one.`,
       ),
     ],
     [blue('Squadrons'), plain(' are up to 4 ships, companions included.')],

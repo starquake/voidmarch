@@ -11,6 +11,7 @@ const screen: TouchScreen = {
   down: false,
   canRespawn: false,
   beside: undefined,
+  charges: 1,
   squadron: false,
   fullscreen: undefined,
 };
@@ -75,12 +76,20 @@ test('while down, only the respawns show, outside a squadron', () => {
   const respawns = play({ ...screen, down: true, canRespawn: true, beside: 'Mira' });
   assert.deepEqual(
     respawns.map((b) => b.label),
-    ['Respawn at home', 'Respawn beside Mira'],
+    ['Respawn at home', 'Respawn beside Mira\n1 left'],
   );
   const [home, beside] = respawns;
   assert.ok(home && beside);
   assert.equal(home.x + home.width / 2 + (beside.x + beside.width / 2), 1000, 'centered as a pair');
   assert.equal(play({ ...screen, down: true, canRespawn: true }).length, 1);
+});
+
+test('without a respawn charge, the button beside a squadmate is gray and says how to earn one (#433)', () => {
+  const down: TouchScreen = { ...screen, down: true, canRespawn: true, beside: 'Mira' };
+  const charged = play({ ...down, charges: 3 }).find((b) => b.button === 'respawnBeside');
+  assert.deepEqual([charged?.label, charged?.dim], ['Respawn beside Mira\n3 left', undefined]);
+  const none = play({ ...down, charges: 0 }).find((b) => b.button === 'respawnBeside');
+  assert.deepEqual([none?.label, none?.dim], ['Respawn beside Mira\nrescue a derelict first', true]);
 });
 
 test('while down in a squadron, a Squadron button sits beside the respawns, or alone before them (#45)', () => {

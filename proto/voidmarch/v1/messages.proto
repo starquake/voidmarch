@@ -170,6 +170,7 @@ message ClientMessage {
     DevSeasonWon dev_season_won = 13;
     DevStartRaid dev_start_raid = 14;
     RespawnHome respawn_home = 15;
+    RespawnBeside respawn_beside = 16;
   }
   // Was companion: clients flew their own companions until #51.
   reserved 6;
@@ -183,6 +184,11 @@ message ClientMessage {
 // server docks their downed companions in the hangar, but for any with a
 // squadmate up nearby to revive it (#271).
 message RespawnHome {}
+
+// RespawnBeside says this player, down, respawned beside a squadmate: it
+// uses one of their respawn charges (#433). The server ignores it with none
+// left.
+message RespawnBeside {}
 
 // DevStartRaid sends a Dreadnought raiding the hostile sector this player is
 // in at once, on a development server only, for trying raids (#223).
@@ -253,6 +259,8 @@ message Welcome {
   SeasonWon season_won = 21;
   // The season so far (#167).
   Standings standings = 22;
+  // This player's respawn charges (#433).
+  uint32 respawn_charges = 23;
 }
 
 // Standings are the season so far (#167): everyone who did anything, and
@@ -553,10 +561,17 @@ message ServerMessage {
     RaidWarned raid_warned = 26;
     RaidEnded raid_ended = 27;
     Batch batch = 28;
+    RespawnCharges respawn_charges = 29;
   }
   // Was squadron_ordered: a squadmate's order, until #325.
   reserved 15;
   reserved "squadron_ordered";
+}
+
+// RespawnCharges is this player's respawn charges, sent to them only when
+// the count changes (#433): a rescue earns one, a RespawnBeside uses one.
+message RespawnCharges {
+  uint32 charges = 1;
 }
 
 // RaidWarned says a Dreadnought is coming to raid a sector (#223): it
