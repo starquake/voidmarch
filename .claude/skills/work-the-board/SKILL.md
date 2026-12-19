@@ -6,8 +6,9 @@ description: >
   late comments), moving each to its next step in the ticket workflow. Reply to
   comments, draft or refine specs and plans, decide clear design calls, build
   what is authorised (up to three at once), and merge PRs that are reviewed
-  and green (a user-facing one, or one touching `.github/` or `deployments/`, once @starquake
-  approved it; most
+  and green (a user-facing one once @starquake tried it on test and approved
+  it, one touching `.github/` or `deployments/` once they approved it on
+  GitHub; most
   of Dependabot's merge themselves). It stops at every maintainer gate.
   "work the board every 30m" / "…in a loop" runs the same pass on a schedule
   (see Loop form).
@@ -32,7 +33,7 @@ hand-written query goes through `user(login:"starquake")`, never
 
 **Two kinds of state, and the name tells you which:**
 
-- **Gate states** (`Your input`, `Your sign-off`, `Your review`): work *stops*.
+- **Gate states** (`Your input`, `Your sign-off`, `Your test`, `Your review`): work *stops*.
   The maintainer decides. You may ask; you never answer for them.
 - **Work states** (`Spec`, `Plan`, `Build`): work *proceeds*. The state is the
   instruction, and acting on it needs no further permission.
@@ -77,7 +78,9 @@ found and let the maintainer confirm the shape first.
   @starquake: merge it once the separate agent's review is done, CI is green
   and every thread is resolved. **Never merge a sensitive one** (user-facing,
   or touching `.github/` or `deployments/`, the paths in `.github/CODEOWNERS`, #406)
-  **without @starquake's approval of its current head** (`merge-pr`, Step 1).
+  **without @starquake's approval** (`merge-pr`, Step 1): of its current head
+  on GitHub, or, for a user-facing one, after a test and recorded on the PR
+  (#490).
   Re-read the gate from the API at the moment you merge, never from a
   notification: a push that changes the diff dismisses an approval (a clean
   rebase usually keeps it, #431), and the maintainer can take it back. The
@@ -196,8 +199,9 @@ and a direct maintainer request, and they are named as exceptions.
 
    1. cheap advancement (replies, labels, specs, plans, reminders)
    2. every PR whose `merge-pr` gate is met (reviewed and green; a sensitive
-      one, or one whose ticket has a test plan, also approved by @starquake
-      at its current head): merge them all
+      one, or one whose ticket has a test plan, also approved by @starquake:
+      on GitHub at its current head, or after a test, recorded on the PR):
+      merge them all
       (`merge-pr`), then re-pull. Only a PR opened by @starquake-bot or
       Dependabot from a branch in this repository can merge without that
       approval; anyone else's, @starquake's own included, waits for them
@@ -215,8 +219,9 @@ and a direct maintainer request, and they are named as exceptions.
 | `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
 | `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
 | `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → `Build` | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
-| `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else `Your test` if players can see it or it has a test plan (and nothing else holds it), else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
+| `Your test` | **stop**: the top card's PR is on test; the rest wait in test order (#490). Keep it so: only the top card's PR has `deploy:test`, and its preview is deployed. When a drag changes the top card, label the new top card's PR first, then take the label off the old one. When @starquake says the top one works: 1. record their approval on it (`merge-pr`); 2. label the next card's PR; 3. take the label off the tested one; 4. rebase it if it is behind, and merge it. A problem they found → `Build`. A PR here isn't rebased before its test | `merge-pr` |
+| `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. A user-facing PR whose last question is answered, and which isn't approved yet, goes to `Your test`. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash) | `merge-pr` |
@@ -240,11 +245,14 @@ and a direct maintainer request, and they are named as exceptions.
    `main` (the ruleset is strict) and fixes the conflicts, then:
 
    - runs `make check`, and `make test-e2e` too after a source conflict;
-   - gets a new review after any conflict, even one only in docs or in a
-     generated file, since the merge gate accepts only a clean replay of the
-     reviewed work (`merge-pr`, Step 1);
+   - gets a new review after any conflict, even one only in docs, since the
+     merge gate accepts only a clean replay of the reviewed work (`merge-pr`,
+     Step 1). The exception is a PR with a recorded approval after a test: a
+     conflict only in generated files needs no new review and no new test
+     (#490);
    - waits for @starquake's approval again if it is sensitive and the
-     rebase changed its diff. A clean rebase usually keeps it (#431).
+     rebase changed its diff, unless that recorded approval still covers it.
+     A clean rebase usually keeps an approval on GitHub (#431).
 
    A conflict in a generated file is not fixed by hand: rerun the target that
    writes it. Such files are the bundle in `internal/web/static/js/`,
@@ -357,12 +365,13 @@ it):
   moves it to `Your sign-off`; nothing needed from you until then unless an
   open question comes up.*
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
-  a user-facing one, or one that touches `.github/` or `deployments/`, waits for your
-  approval.*
-- `Your review`: *Next: check it by hand with the ticket's test plan (link
-  it), if it has one, then approve the PR (it is user-facing, or touches
-  `.github/` or `deployments/`), or answer its open review comments; a pass
-  merges it.*
+  a user-facing one waits for your test, and one that touches `.github/` or
+  `deployments/` for your approval.*
+- `Your test`: *Next: @starquake tries it on test when it is its turn (the
+  ticket's test plan, linked, if it has one), and says whether it works;
+  Claude then records the approval and merges it.*
+- `Your review`: *Next: approve the PR on GitHub (it touches `.github/` or
+  `deployments/`), or answer its open review comments; a pass merges it.*
 - `Backlog`: blocked (name the blocker), a record (no action), or still
   needing design (it waits to be picked up). A ticket that only waits for the
   go is in `Your sign-off`, not here.
@@ -394,7 +403,7 @@ real miss on mediumrogue.
 |---|---|
 | issue/PR conversation comments not by @starquake-bot | the maintainer's answers and go signals |
 | PR review comments (a different endpoint) | inline diff feedback |
-| a new approving review by @starquake | what a sensitive PR (user-facing, or touching `.github/` or `deployments/`) waits for |
+| a new approving review by @starquake | what a PR touching `.github/` or `deployments/` waits for, and a user-facing one may get instead of a test |
 | `hold` added / lifted | an override that stops or releases work |
 | board Status transitions | a move to `Build` authorises a build |
 | `main` going red | pre-empts everything |
