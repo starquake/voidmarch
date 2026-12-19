@@ -26,7 +26,7 @@ export function deviceSize(cssWidth: number, cssHeight: number, devicePixelRatio
 
 /**
  * The device pixels per CSS pixel the canvas renders at: the display's
- * ratio, or 1 when the player picked CSS pixels (P, #143), which the
+ * ratio, or 1 when the player picked CSS pixels (the Resolution setting's `low`, #143), which the
  * browser then scales up: a quarter of the pixels on a 2x screen, with
  * softer text.
  */

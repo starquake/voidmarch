@@ -7388,6 +7388,7 @@ var SandboxScene = class extends Phaser14.Scene {
       ready: true,
       scene: this.scene.key,
       ship: { x: 0, y: 0, angle: 0, thrusting: false },
+      shipOnCanvas: { x: 0, y: 0 },
       loadout: this.sim.ship.loadout,
       damage: "fullHealth",
       shield: 0,
@@ -8302,7 +8303,7 @@ var SandboxScene = class extends Phaser14.Scene {
   resize() {
     const { width, height } = this.scale;
     const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
-    this.cameras.main.setZoom(zoom);
+    this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();
     }
@@ -8839,7 +8840,9 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.ownShards = projectiles.items.filter((p) => p.active && p.faction === "own" && p.kind === "shard").length;
     this.debug.shotsFired = this.shotsFired;
     this.debug.simTicks = this.sim.ticks;
-    this.debug.zoom = this.cameras.main.zoom;
+    const { worldView, zoom } = this.cameras.main;
+    this.debug.zoom = zoom;
+    this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gpuMs = this.gpuTimer?.last;
@@ -8967,8 +8970,8 @@ function start({ door, intro, token, rules }) {
 function fitToWindow(game) {
   const fit = () => {
     const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
-    game.scale.setZoom(size.zoom);
     game.scale.resize(size.width, size.height);
+    game.scale.setZoom(size.zoom);
   };
   window.addEventListener("resize", fit);
   const refit = () => {

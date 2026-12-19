@@ -85,12 +85,13 @@ export function start({ door, intro, token, rules }: Handover): void {
   fitToWindow(game);
 }
 
-/** Keeps the canvas matched to the window's device pixels, also across screens and when P changes the render resolution. */
+/** Keeps the canvas matched to the window's device pixels, also across screens and when the Resolution setting changes. */
 function fitToWindow(game: Phaser.Game): void {
   const fit = (): void => {
     const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
-    game.scale.setZoom(size.zoom);
     game.scale.resize(size.width, size.height);
+    // Zoom last: Phaser's resize leaves the canvas's CSS size stale at zoom 1, and setZoom sets it from the new size (#444).
+    game.scale.setZoom(size.zoom);
   };
   window.addEventListener('resize', fit);
   // Firefox resizes before it lays out the fullscreen page, which left Phaser's clicks scaled by the old size (#408).

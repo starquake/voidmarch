@@ -16,6 +16,8 @@ export interface DebugState {
   ready: boolean;
   scene: string;
   ship: { x: number; y: number; angle: number; thrusting: boolean };
+  /** Where the main camera draws the ship, in canvas pixels (#444). */
+  shipOnCanvas: { x: number; y: number };
   loadout: Loadout;
   damage: DamageState;
   /** Shield charges left, fractional while recharging, and whether the shield is drawn. */

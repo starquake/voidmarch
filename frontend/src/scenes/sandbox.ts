@@ -357,6 +357,7 @@ export class SandboxScene extends Phaser.Scene {
       ready: true,
       scene: this.scene.key,
       ship: { x: 0, y: 0, angle: 0, thrusting: false },
+      shipOnCanvas: { x: 0, y: 0 },
       loadout: this.sim.ship.loadout,
       damage: 'fullHealth',
       shield: 0,
@@ -1379,7 +1380,8 @@ export class SandboxScene extends Phaser.Scene {
     // width and height are device pixels (see display.ts), so the zoom makes
     // every art pixel a whole number of device pixels.
     const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
-    this.cameras.main.setZoom(zoom);
+    // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
+    this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();
     }
@@ -1977,7 +1979,9 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.ownShards = projectiles.items.filter((p) => p.active && p.faction === 'own' && p.kind === 'shard').length;
     this.debug.shotsFired = this.shotsFired;
     this.debug.simTicks = this.sim.ticks;
-    this.debug.zoom = this.cameras.main.zoom;
+    const { worldView, zoom } = this.cameras.main;
+    this.debug.zoom = zoom;
+    this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gpuMs = this.gpuTimer?.last;
