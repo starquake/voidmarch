@@ -53,7 +53,9 @@ expect "[$(pr 460 deploy:test)]" $'free=false\nheld_by=460'
 expect "[$(pr 460 hold deploy:test)]" $'free=false\nheld_by=460'
 expect "[$(pr 460 deploy:test),$(pr 463 deploy:test)]" $'free=false\nheld_by=460 463'
 expect "[$(pr 459 hold),$(pr 473 deploy:test)]" $'free=false\nheld_by=473'
-# Without pull-requests: read the pulls endpoint fails, and so must the script.
+# --paginate runs the filter on each page.
+expect "[$(pr 460 deploy:test),$(pr 459)][$(pr 463 deploy:test)]" $'free=false\nheld_by=460 463'
+# A failed read must never look like a free slot.
 expect "ERROR" "error"
 
 if [[ "$failed" -ne 0 ]]; then
