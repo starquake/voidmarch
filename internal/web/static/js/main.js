@@ -1424,7 +1424,7 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "mouseLock"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
@@ -1446,6 +1446,7 @@ function optionRows(options) {
     effects: ["Effects", onOff(options.effects)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
     lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
     mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
   return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
@@ -1522,7 +1523,7 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true };
+var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1533,7 +1534,8 @@ function loadDisplaySettings(store = browserStorage()) {
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
       cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
-      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock
+      pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
+      pixelPerfect: typeof saved.pixelPerfect === "boolean" ? saved.pixelPerfect : DEFAULT_DISPLAY.pixelPerfect
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -3631,10 +3633,21 @@ function worldReach(x, y) {
 }
 
 // src/sim/zoom.ts
-var MIN_ZOOM = 2;
-function integerZoom(viewportWidth, viewportHeight, targetWidth, targetHeight) {
-  const fit = Math.floor(Math.min(viewportWidth / targetWidth, viewportHeight / targetHeight));
-  return Math.max(MIN_ZOOM, fit);
+function viewZoom(width, height, pixelPerfect) {
+  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
+  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
+}
+function sceneZoom(width, height, devicePixelRatio, cssPixels, pixelPerfect) {
+  if (!cssPixels) {
+    return viewZoom(width, height, pixelPerfect);
+  }
+  return viewZoom(Math.floor(width * devicePixelRatio), Math.floor(height * devicePixelRatio), pixelPerfect) / devicePixelRatio;
+}
+function crosshairCell(zoom, ratio) {
+  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
+}
+function textResolution(zoom) {
+  return Math.max(1, Math.ceil(zoom));
 }
 
 // src/squadrons.ts
@@ -7434,11 +7447,13 @@ var SandboxScene = class extends Phaser14.Scene {
       shotsFired: 0,
       simTicks: 0,
       zoom: 1,
+      view: { x: 0, y: 0, width: 0, height: 0 },
       fps: 0,
       layerTextures: this.registry.get("layerTextures") ?? [],
       frameMs: { average: 0, worst: 0 },
       fpsCap: false,
       cssPixels: false,
+      pixelPerfect: true,
       gpuMs: void 0,
       weaponFrame: 0,
       audio: {
@@ -7640,7 +7655,7 @@ var SandboxScene = class extends Phaser14.Scene {
       url: `${scheme}://${window.location.host}/ws`,
       token,
       format: wireFormatFrom(window.location.search),
-      labelResolution: () => this.cameras.main.zoom,
+      labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
         window.location.reload();
@@ -8134,7 +8149,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (this.crosshair === void 0) {
       return;
     }
-    const cell = this.cameras.main.zoom;
+    const cell = crosshairCell(this.cameras.main.zoom, this.cssRatio());
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0, CROSSHAIR_EDGE_ALPHA);
@@ -8172,6 +8187,7 @@ var SandboxScene = class extends Phaser14.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
+      pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock
     };
   }
@@ -8207,6 +8223,11 @@ var SandboxScene = class extends Phaser14.Scene {
         this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
         saveDisplaySettings(this.displaySettings);
         window.dispatchEvent(new Event("resize"));
+        break;
+      case "pixelPerfect":
+        this.displaySettings = { ...this.displaySettings, pixelPerfect: next.pixelPerfect };
+        saveDisplaySettings(this.displaySettings);
+        this.resize();
         break;
       case "mouseLock":
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
@@ -8331,7 +8352,7 @@ var SandboxScene = class extends Phaser14.Scene {
   }
   resize() {
     const { width, height } = this.scale;
-    const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
+    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
       this.insets = this.safeInsets();
@@ -8571,7 +8592,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.ship.setThrusting(ship.thrusting);
     this.ship.setDamage(ship.damage);
     this.ship.setShield(ship.shield);
-    this.ship.setDown(this.sim.downed, ship.revive, this.cameras.main.zoom);
+    this.ship.setDown(this.sim.downed, ship.revive, textResolution(this.cameras.main.zoom));
     this.animateWeapon(events);
   }
   /** While the ship is down: how to get back, respawning once it may (#47). */
@@ -8859,6 +8880,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
     this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
     const distance = nearestSide(this.closedSides, this.sim.ship);
@@ -8871,6 +8893,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.simTicks = this.sim.ticks;
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
+    this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };

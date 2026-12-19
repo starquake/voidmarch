@@ -62,9 +62,13 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 The settings screen holds the options: the sound and music volumes, controls
 (screen- or ship-relative, where W flies toward the mouse), rotation (free or
 16 directions), effects, a 60 fps frame rate cap and a lower render resolution
-(CSS pixels), the last two for slower graphics, and whether the mouse is kept
-in the window. Pick a row with the up and down arrows and change it with
-Enter, Space, left or right, or click it. A click, a tap, Enter or Space turns
+(CSS pixels), the last two for slower graphics, pixel-perfect (a whole-number
+zoom at full resolution, so every art pixel is the same size there; on by
+default), and whether the
+mouse is kept in the window. Every screen shows the same 640x360 part of the
+world, centered, and more around it where the screen has room. Pick a row
+with the up and down arrows and change it with Enter, Space, left or right, or
+click it. A click, a tap, Enter or Space turns
 a volume down 10% (100%, 90% and so on to 10%, then off, then 100% again);
 right turns it up and left turns it down, stopping at 100% and at off.
 Sound sets the volume of the sound effects and the engine, and Music the

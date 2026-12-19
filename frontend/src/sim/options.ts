@@ -11,13 +11,15 @@ export interface Options {
   effects: boolean;
   fpsCap: boolean;
   lowResolution: boolean;
+  /** A whole-number zoom at full resolution, so every art pixel is the same size there (#475). */
+  pixelPerfect: boolean;
   mouseLock: boolean;
 }
 
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'mouseLock'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock'];
 
 /** One row of the settings screen: the option, its name and its value, as text. */
 export interface OptionRow {
@@ -60,6 +62,7 @@ export function optionRows(options: Options): OptionRow[] {
     effects: ['Effects', onOff(options.effects)],
     fpsCap: ['Frame rate', options.fpsCap ? `capped at ${String(FPS_CAP)}` : 'the display\'s own'],
     lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
+    pixelPerfect: ['Pixel-perfect', onOff(options.pixelPerfect)],
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
   };
 

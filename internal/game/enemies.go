@@ -12,8 +12,9 @@ import (
 	"github.com/starquake/voidmarch/internal/wire"
 )
 
-// Stragglers, in world pixels and ticks. The view is 640x360 art pixels, so
-// its half-diagonal is about 367: a straggler appears just outside it.
+// Stragglers, in world pixels and ticks. They appear just outside the
+// 640x360 area every screen shows (half-diagonal about 367), which is inside
+// a bigger view, such as a phone in portrait; see #487.
 const (
 	spawnMinDistance = 380
 	spawnMaxDistance = 460
