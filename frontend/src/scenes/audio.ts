@@ -18,7 +18,6 @@ import {
   SHIELD_SOUND,
   SHOT_SOUNDS,
   TELEPORT_SOUND,
-  musicFiles,
 } from '../sounds.ts';
 
 type Sound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
@@ -56,7 +55,6 @@ export class ShipAudio {
   private awaitingUnlock = false;
   /** Whether the next track fades in: after a place change, not at the start or when the music is switched on. */
   private fadeInNext = false;
-  private musicLoaded = false;
   private shots = 0;
   private effectsPlayed = 0;
   private lastShotVolume = 0;
@@ -68,12 +66,7 @@ export class ShipAudio {
     this.scene = scene;
     this.settings = settings;
     scene.sound.pauseOnBlur = true;
-    this.loadMusic();
-  }
-
-  /** Whether the music has finished loading. */
-  get musicReady(): boolean {
-    return this.musicLoaded;
+    this.playMusic();
   }
 
   /** Which sound backend Phaser picked for this browser. */
@@ -252,24 +245,6 @@ export class ShipAudio {
       this.music = undefined;
     }
     this.playMusic();
-  }
-
-  /** Loads the music after the game has started, so it never delays the first frame; each track plays once it's in. */
-  private loadMusic(): void {
-    const loader = this.scene.load;
-    for (const file of musicFiles()) {
-      loader.audio(file.key, file.urls);
-    }
-    const loaded = (): void => {
-      this.playMusic();
-    };
-    loader.on(Phaser.Loader.Events.FILE_COMPLETE, loaded);
-    loader.once(Phaser.Loader.Events.COMPLETE, () => {
-      loader.off(Phaser.Loader.Events.FILE_COMPLETE, loaded);
-      this.musicLoaded = true;
-      this.playMusic();
-    });
-    loader.start();
   }
 
   /** The music's own level, scaled by the Music setting. */

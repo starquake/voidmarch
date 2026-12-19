@@ -19,7 +19,8 @@ test('each kind of key has its category', () => {
     ['planet', 'space'],
     ['asteroid', 'space'],
     ['sfx-auto-cannon-0', 'sounds'],
-    ['music-level-1', undefined],
+    ['music-level-1', 'sounds'],
+    ['music-title-screen', 'sounds'],
     ['rules', undefined],
     ['planets', undefined],
   ];

@@ -32,7 +32,8 @@ export function loadCategory(key: string): LoadCategory | undefined {
   if (key.startsWith('background-') || SPACE_KEYS.includes(key)) {
     return 'space';
   }
-  if (key.startsWith('sfx-')) {
+  // The music counts as sounds, so the strip keeps its four categories (#469).
+  if (key.startsWith('sfx-') || key.startsWith('music-')) {
     return 'sounds';
   }
 

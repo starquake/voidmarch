@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 import { CODE_BYTES, FILE_BYTES } from './bootsizes.gen.ts';
 import { FONTS, bootUrls } from './preload.ts';
-import { SOUND_TYPES } from './sim/loading.ts';
+import { SOUND_TYPES, fileSizes } from './sim/loading.ts';
+import { MUSIC } from './sounds.ts';
 
 const STATIC = new URL('../../internal/web/static/', import.meta.url);
 
@@ -58,6 +59,21 @@ test("every size is the committed file's", () => {
     const bytes = FILE_BYTES[key];
     const got = typeof bytes === 'object' ? Object.values(bytes) : [bytes];
     assert.deepEqual(got, urls.map(sizeOf), key);
+  }
+});
+
+test('the bar counts each music track in the format the browser plays (#469)', () => {
+  for (const [format, other] of [
+    ['ogg', 'mp3'],
+    ['mp3', 'ogg'],
+  ] as const) {
+    const sizes = fileSizes(FILE_BYTES, (f) => f === format);
+    for (const key of Object.values(MUSIC)) {
+      const bytes = FILE_BYTES[key];
+      assert.ok(typeof bytes === 'object', `${key} has a size per format`);
+      assert.ok((bytes[format] ?? 0) > 0, `${key}: ${format}`);
+      assert.equal(sizes.get(key), bytes[format], `${key}: only ${format}, not ${other}`);
+    }
   }
 });
 

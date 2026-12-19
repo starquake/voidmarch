@@ -4,7 +4,7 @@ import type { FileBytes } from './sim/loading.ts';
 
 /** The game's code in bytes, by URL: main.js and every module it imports. */
 export const CODE_BYTES: Readonly<Record<string, number>> = {
-  "/static/js/main.js": 333960,
+  "/static/js/main.js": 333229,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -189,4 +189,9 @@ export const FILE_BYTES: Readonly<Record<string, FileBytes>> = {
   "sfx-engine-big-pulse": { ogg: 57259, mp3: 82884 },
   "sfx-engine-burst": { ogg: 41375, mp3: 54779 },
   "sfx-engine-supercharged": { ogg: 40721, mp3: 62046 },
+  "music-title-screen": { ogg: 166595, mp3: 158948 },
+  "music-level-1": { ogg: 1027747, mp3: 1040276 },
+  "music-level-2": { ogg: 974292, mp3: 1020116 },
+  "music-level-3": { ogg: 1097486, mp3: 1147460 },
+  "music-ending": { ogg: 619718, mp3: 625988 },
 };

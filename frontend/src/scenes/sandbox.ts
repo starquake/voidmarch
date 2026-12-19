@@ -391,7 +391,6 @@ export class SandboxScene extends Phaser.Scene {
         music: 0,
         locked: true,
         backend: 'none',
-        musicLoaded: false,
         musicPlace: 'home',
         playingMusic: null,
         musicVolume: 0,
@@ -2051,7 +2050,6 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
     this.debug.audio.backend = this.audio.backend;
-    this.debug.audio.musicLoaded = this.audio.musicReady;
     this.debug.net.status = this.net?.status ?? 'offline';
     this.debug.net.playerId = this.net?.playerId;
     this.debug.net.others = this.net?.others ?? [];
