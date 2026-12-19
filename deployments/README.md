@@ -13,7 +13,7 @@ deploy keys, the ports and Caddy's sites) is set up by Ansible in
 | ----------- | ----------------------------------------------- | ----------------------- | ---- | ----------------------------------------------- | ----------------------------------------- |
 | production  | `https://voidmarch.bananajuice.net`             | `voidmarch-production`  | 8120 | CI passes on a `vX.Y.Z` tag                     | the release, e.g. `:1.0.0`                |
 | staging     | `https://voidmarch-staging.bananajuice.net`     | `voidmarch-staging`     | 8121 | CI passes on a `vX.Y.Z-rc.N` tag                | the release candidate, e.g. `:1.0.0-rc.1` |
-| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
+| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`, unless a PR holds test; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
 | development | `https://voidmarch-development.bananajuice.net` | `voidmarch-development` | 8122 | CI passes on `main`                             | `:edge`                                   |
 
 Each environment is one step more stable than the one before (the README's
@@ -82,18 +82,29 @@ unit.
 ### Test and its previews
 
 Development runs `main` and nothing else. Test is one slot, port 8123 and the
-user `voidmarch-test`, taken by `main` and by labeled PRs in turn: the last
-deploy is the one running.
+user `voidmarch-test`. A PR labeled `deploy:test` holds it until the label
+comes off. While no open PR has the label, test runs `main` (#482). Of two
+labeled PRs, the last one deployed runs.
 
 - A merge to `main` installs `test.container`, on `~/data/voidmarch`, and
-  removes `~/.pr`.
+  removes `~/.pr`, but only while no open PR has `deploy:test`. Otherwise the
+  `test-slot` job says which PR holds test, and `deploy-test` is skipped. A
+  manual run of Deploy for test is skipped the same way.
 - Adding the `deploy:test` label to a PR, and every push to it while it has the
   label, builds `:pr-<n>` and installs `test-preview.container` in the
   same unit's place. It runs on its own database, `~/data/preview`, so a PR's
   migrations never touch `main`'s. Redeploying the same PR keeps that
   database; when the slot goes to another PR, it is emptied first.
-- The next merge to `main` takes the slot back, with `main`'s database as it
-  was.
+- Removing the label, or closing a labeled PR without merging it, gives test
+  back to `main` (its current `:edge`, with `main`'s database as it was) once
+  no other open PR has the label. A labeled PR that merges needs no step of its
+  own: the CI run on `main` that follows deploys test.
+- To move test from one PR to the next, add the label to the next PR first,
+  then remove it from the old one, so test doesn't go back to `main` in
+  between.
+- A preview checks the label again once its image is built. If the label came
+  off or the PR closed during the build, it doesn't deploy. A labeled PR that
+  is reopened deploys again.
 
 The job runs on `pull_request_target`, so `main`'s copy of `deploy.yml`,
 `deploy-ssh.sh`, `deploy.sh` and the units runs, never the PR's: the PR's tree
@@ -170,8 +181,9 @@ Other labels don't deploy.
 Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
 production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). A Dependabot merge deploys both this
-way: `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
+`main`'s `:edge` (any other branch fails). Test is skipped while a PR holds it.
+Taking the PR's label off deploys `main` to test by itself. A Dependabot merge deploys both this way:
+`dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.
 

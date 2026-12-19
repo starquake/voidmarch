@@ -1,6 +1,6 @@
 # A deploy:test pull request's build in the test slot, as the user
 # voidmarch-test: installed as voidmarch.container in place of
-# test.container until the next main deploy takes the slot back. Its
+# test.container until its label comes off and main takes the slot back. Its
 # database is ~/data/preview, never main's ~/data/voidmarch, so a pull
 # request's migrations never touch main's; deploy.sh empties it when the slot
 # switches to another pull request. As production.container otherwise, which

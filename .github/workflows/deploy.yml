@@ -20,7 +20,7 @@ on:
   # Runs main's copy of this file, so a PR can't change the job that holds the SSH key.
   pull_request_target:
     branches: [main]
-    types: [labeled, synchronize]
+    types: [labeled, synchronize, reopened, unlabeled, closed]
 
 permissions: {}
 
@@ -158,8 +158,8 @@ jobs:
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
   # CI green on main, pushed or dispatched, deploys main's :edge to development
-  # and to test; so does a manual run on main, which dispatch-after-merge.sh
-  # starts for both after a Dependabot merge.
+  # and to test (test only while no PR holds it, #482); so does a manual run on
+  # main, which dispatch-after-merge.sh starts for both after a Dependabot merge.
   deploy-development:
     if: >-
       (github.event_name == 'workflow_run' &&
@@ -213,9 +213,10 @@ jobs:
       - name: Health check
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
-  # As deploy-development, for test. A deploy:test PR's preview takes test's
-  # slot until this job's next run takes it back.
-  deploy-test:
+  # Whether test is free for main: no open PR has deploy:test (#482). It runs
+  # for main's CI and a manual run, and when the label comes off a PR or a
+  # labeled PR closes without merging, so test goes back to main then.
+  test-slot:
     if: >-
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -223,7 +224,37 @@ jobs:
           github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test')
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test') ||
+      (github.event_name == 'pull_request_target' &&
+        ((github.event.action == 'unlabeled' && github.event.label.name == 'deploy:test') ||
+          (github.event.action == 'closed' && !github.event.pull_request.merged &&
+            contains(github.event.pull_request.labels.*.name, 'deploy:test'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      free: ${{ steps.slot.outputs.free }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is test free?
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          slot="$(.github/scripts/test-slot.sh)"
+          echo "$slot" | tee -a "$GITHUB_OUTPUT"
+          held_by="$(echo "$slot" | sed -n 's/^held_by=//p')"
+          if [ -n "$held_by" ]; then
+            echo "deploy:test is on PR #${held_by// /, #}, so main is not deployed to test." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # As deploy-development, for test, but only while no PR holds test (#482).
+  deploy-test:
+    needs: test-slot
+    if: needs.test-slot.outputs.free == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -272,6 +303,8 @@ jobs:
   deploy-test-preview:
     if: >-
       github.event_name == 'pull_request_target' &&
+      (github.event.action == 'labeled' || github.event.action == 'synchronize' ||
+        github.event.action == 'reopened') &&
       contains(github.event.pull_request.labels.*.name, 'deploy:test') &&
       (github.event.action != 'labeled' || github.event.label.name == 'deploy:test') &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -279,6 +312,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      pull-requests: read
     # A newer preview replaces a pending one; main's deploys queue apart.
     concurrency:
       group: deploy-test-preview
@@ -318,9 +352,24 @@ jobs:
             DATE=${{ steps.builddate.outputs.date }}
           # Reads main's cache and writes none: pull_request_target gets a read-only cache (#423).
           cache-from: type=gha
+      # The build takes minutes: if the label came off or the PR closed in the
+      # meantime, test has gone back to main and this preview must not replace it.
+      - name: Still labeled?
+        id: still
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          held="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,labels \
+            --jq '.state == "OPEN" and any(.labels[]; .name == "deploy:test")')"
+          echo "held=${held}" >> "$GITHUB_OUTPUT"
+          if [ "$held" != true ]; then
+            echo "PR #${PR_NUMBER} lost deploy:test or closed during the build; not deployed." >> "$GITHUB_STEP_SUMMARY"
+          fi
       # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
       # and runs deploy.sh there (deployments/README.md).
       - name: Deploy
+        if: steps.still.outputs.held == 'true'
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -334,4 +383,5 @@ jobs:
           cp deployments/podman/deploy.sh "deployments/podman/$DEPLOY_ENV.container" "$upload/"
           .github/scripts/deploy-ssh.sh "$upload"
       - name: Health check
+        if: steps.still.outputs.held == 'true'
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
