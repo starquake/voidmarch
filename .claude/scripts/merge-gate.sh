@@ -206,12 +206,14 @@ elif [[ "$(jq -r '.current_user_can_bypass' "$tmp/ruleset.json" 2> /dev/null)" !
   owner "the live ruleset main lets this account bypass it"
 fi
 
-# generated STATUS PATH: whether a change of git diff STATUS (A, M or D) to
-# PATH is build output that CI checks against its sources, so a rebase may
-# rebuild it. make js-check, proto-check and wasm-check compare whole folders
-# or named files; sqlc diff sees only the files it writes, so there only a
-# change to a file counts, not a new or deleted one.
+# generated STATUS PATH: whether a change of git diff STATUS (A, M or D, or C
+# for a conflict) to PATH is build output that CI checks against its sources,
+# so a rebase may rebuild it. make js-check, proto-check and wasm-check compare
+# whole folders or named files; sqlc diff sees only the files it writes, so
+# there only a change to a file counts: not a new or deleted one, nor a
+# conflict, which may keep a file sqlc no longer writes.
 generated() {
+  [[ "$1" == [AMDC] ]] || return 1
   case "$2" in
     internal/web/static/js/* | internal/gen/* | frontend/src/gen/* | \
       internal/web/static/wasm/sim.wasm | internal/web/static/wasm/wasm_exec.js | \
@@ -255,7 +257,7 @@ covers_head() {
     why="the replay conflicts in a file that isn't generated"
     while IFS= read -r f; do
       [[ -z "$f" ]] && break
-      generated M "$f" || return 1
+      generated C "$f" || return 1
     done < <(tail -n +2 <<< "$out")
   fi
   why="the head's tree is not the reviewed work replayed on its base"
@@ -287,6 +289,8 @@ tested="$(field '[(.comments.nodes // [])[]
   | capture("^Tested and approved by @starquake at `?(?<sha>[0-9a-f]{40})") | .sha] | last // ""')"
 loose=0
 test_why=""
+# Dependabot's PRs have no card and never go on test (merge-pr).
+[[ "$author" == Bot/dependabot ]] && tested=""
 if [[ -n "$tested" ]]; then
   if covers_head "$tested" 1; then
     echo "tested: @starquake tested $tested, which covers $head"

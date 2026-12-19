@@ -916,6 +916,19 @@ not_main() { ruleset active true '{"conditions": {"ref_name": {"exclude": [], "i
 tested_owner "the ruleset not on main" '{}' not_main
 bypass() { ruleset active true '{"current_user_can_bypass": "always"}'; }
 tested_owner "a ruleset this account can bypass" '{}' bypass
+files_unread() { echo ERROR > "$stub/files.json"; }
+tested_owner "its files can't be read" '{}' files_unread
+odd_pattern() { printf '%s\n' '*.go @starquake' > "$stub/codeowners"; }
+tested_owner "a CODEOWNERS pattern the check doesn't know" '{}' odd_pattern
+tested_owner "fewer files read than it changes" '{"changedFiles": 5}'
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --argjson t "$(tested_by starquake-bot "$head_sha")" \
+  '$t + {author: {__typename: "Bot", login: "dependabot"}}')"
+run
+want "a Dependabot PR with a test record" 1 "on GitHub or after a test"
+want_not "a Dependabot PR with a test record" '^tested:'
 
 setup
 files frontend/src/a.ts
@@ -1003,6 +1016,8 @@ after_test() {
   mkdir -p "$seed/internal/game" "$seed/internal/db" "$seed/frontend/src"
   echo guard > "$seed/internal/game/s.go"
   echo query > "$seed/internal/db/q.go"
+  mkdir -p "$seed/internal/web/static/js"
+  echo bundle > "$seed/internal/web/static/js/m.js"
   sg add internal
   sg commit -q -m "Add the server"
   sg push -q origin main
@@ -1018,6 +1033,23 @@ after_test() {
 db_changed() { echo "query 2" > "$seed/internal/db/q.go"; sg commit -q -a -m "Regenerate"; }
 db_added() { echo "func init() {}" > "$seed/internal/db/extra.go"; sg add internal; sg commit -q -m "Add"; }
 renamed() { sg mv internal/game/s.go internal/db/s.go; sg commit -q -m "Move"; }
+linked() { rm "$seed/internal/web/static/js/m.js"; ln -s ../../../game/s.go "$seed/internal/web/static/js/m.js"; sg add -A internal; sg commit -q -m "Link"; }
+moved_out() { sg mv internal/web/static/js/m.js internal/game/m.go; sg commit -q -m "Move"; }
+db_conflict_kept() {
+  sg rm -q internal/db/q.go
+  sg commit -q -m "Drop the query"
+  sg push -q --force origin "HEAD:refs/pull/7/head"
+  tested="$(sg rev-parse HEAD)"
+  sg checkout -q main
+  echo "query 2" > "$seed/internal/db/q.go"
+  sg commit -q -a -m "Regenerate the query"
+  sg push -q origin main
+  sg checkout -q feature
+  sg rebase -q main > /dev/null 2>&1
+  echo "func init() {}" > "$seed/internal/db/q.go"
+  sg add internal/db/q.go
+  GIT_EDITOR=true sg rebase --continue > /dev/null 2>&1
+}
 wasm_added() {
   mkdir -p "$seed/internal/web/static/wasm"
   echo x > "$seed/internal/web/static/wasm/extra.js"
@@ -1053,6 +1085,21 @@ setup
 after_test renamed
 run
 want "after the test, a source file moved into internal/db" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test moved_out
+run
+want "after the test, a bundle file moved to a source path" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test linked
+run
+want "after the test, a bundle file turned into a link" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test db_conflict_kept
+run
+want "a rebase conflict in internal/db, kept by hand" 1 "^hold: $head_sha is not $tested, .*conflicts in a file that isn't generated"
 
 setup
 after_test wasm_added
