@@ -306,3 +306,13 @@ func KillsCounted(shooters ...string) players.Stats {
 
 // SupportBehind exposes supportBehind for tests.
 const SupportBehind = supportBehind
+
+// NextFrame exposes nextFrame for tests.
+func NextFrame(out <-chan *pb.ServerMessage) ([]*pb.ServerMessage, bool) {
+	return nextFrame(out)
+}
+
+// Frame exposes frame for tests.
+func Frame(msgs []*pb.ServerMessage) *pb.ServerMessage {
+	return frame(msgs)
+}

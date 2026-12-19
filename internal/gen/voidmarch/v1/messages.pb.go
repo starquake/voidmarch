@@ -3539,6 +3539,53 @@ func (*Full) Descriptor() ([]byte, []int) {
 	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{40}
 }
 
+// Batch is several messages for one client in one WebSocket message, in the
+// order the server made them: a tick's, up to and including its snapshot
+// (#242). It never holds a batch.
+type Batch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Messages      []*ServerMessage       `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Batch) Reset() {
+	*x = Batch{}
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Batch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Batch) ProtoMessage() {}
+
+func (x *Batch) ProtoReflect() protoreflect.Message {
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Batch.ProtoReflect.Descriptor instead.
+func (*Batch) Descriptor() ([]byte, []int) {
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *Batch) GetMessages() []*ServerMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
 // ServerMessage is everything the server sends.
 type ServerMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3570,6 +3617,7 @@ type ServerMessage struct {
 	//	*ServerMessage_Standings
 	//	*ServerMessage_RaidWarned
 	//	*ServerMessage_RaidEnded
+	//	*ServerMessage_Batch
 	Kind          isServerMessage_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3577,7 +3625,7 @@ type ServerMessage struct {
 
 func (x *ServerMessage) Reset() {
 	*x = ServerMessage{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[41]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3589,7 +3637,7 @@ func (x *ServerMessage) String() string {
 func (*ServerMessage) ProtoMessage() {}
 
 func (x *ServerMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[41]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3602,7 +3650,7 @@ func (x *ServerMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerMessage.ProtoReflect.Descriptor instead.
 func (*ServerMessage) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{41}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ServerMessage) GetKind() isServerMessage_Kind {
@@ -3846,6 +3894,15 @@ func (x *ServerMessage) GetRaidEnded() *RaidEnded {
 	return nil
 }
 
+func (x *ServerMessage) GetBatch() *Batch {
+	if x != nil {
+		if x, ok := x.Kind.(*ServerMessage_Batch); ok {
+			return x.Batch
+		}
+	}
+	return nil
+}
+
 type isServerMessage_Kind interface {
 	isServerMessage_Kind()
 }
@@ -3954,6 +4011,10 @@ type ServerMessage_RaidEnded struct {
 	RaidEnded *RaidEnded `protobuf:"bytes,27,opt,name=raid_ended,json=raidEnded,proto3,oneof"`
 }
 
+type ServerMessage_Batch struct {
+	Batch *Batch `protobuf:"bytes,28,opt,name=batch,proto3,oneof"`
+}
+
 func (*ServerMessage_Welcome) isServerMessage_Kind() {}
 
 func (*ServerMessage_Snapshot) isServerMessage_Kind() {}
@@ -4006,6 +4067,8 @@ func (*ServerMessage_RaidWarned) isServerMessage_Kind() {}
 
 func (*ServerMessage_RaidEnded) isServerMessage_Kind() {}
 
+func (*ServerMessage_Batch) isServerMessage_Kind() {}
+
 // RaidWarned says a Dreadnought is coming to raid a sector (#223): it
 // appears there, out of sight, at tick.
 type RaidWarned struct {
@@ -4019,7 +4082,7 @@ type RaidWarned struct {
 
 func (x *RaidWarned) Reset() {
 	*x = RaidWarned{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[42]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4031,7 +4094,7 @@ func (x *RaidWarned) String() string {
 func (*RaidWarned) ProtoMessage() {}
 
 func (x *RaidWarned) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[42]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4044,7 +4107,7 @@ func (x *RaidWarned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaidWarned.ProtoReflect.Descriptor instead.
 func (*RaidWarned) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{42}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RaidWarned) GetFaction() EnemyFaction {
@@ -4084,7 +4147,7 @@ type RaidEnded struct {
 
 func (x *RaidEnded) Reset() {
 	*x = RaidEnded{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[43]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4096,7 +4159,7 @@ func (x *RaidEnded) String() string {
 func (*RaidEnded) ProtoMessage() {}
 
 func (x *RaidEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[43]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4109,7 +4172,7 @@ func (x *RaidEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaidEnded.ProtoReflect.Descriptor instead.
 func (*RaidEnded) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{43}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RaidEnded) GetEnemyId() uint32 {
@@ -4162,7 +4225,7 @@ type BossFell struct {
 
 func (x *BossFell) Reset() {
 	*x = BossFell{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[44]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4174,7 +4237,7 @@ func (x *BossFell) String() string {
 func (*BossFell) ProtoMessage() {}
 
 func (x *BossFell) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[44]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4187,7 +4250,7 @@ func (x *BossFell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BossFell.ProtoReflect.Descriptor instead.
 func (*BossFell) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{44}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *BossFell) GetKind() EnemyKind {
@@ -4232,7 +4295,7 @@ type Frontier struct {
 
 func (x *Frontier) Reset() {
 	*x = Frontier{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[45]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4244,7 +4307,7 @@ func (x *Frontier) String() string {
 func (*Frontier) ProtoMessage() {}
 
 func (x *Frontier) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[45]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4257,7 +4320,7 @@ func (x *Frontier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Frontier.ProtoReflect.Descriptor instead.
 func (*Frontier) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{45}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *Frontier) GetOpenRings() uint32 {
@@ -4291,7 +4354,7 @@ type PickupDropped struct {
 
 func (x *PickupDropped) Reset() {
 	*x = PickupDropped{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[46]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4303,7 +4366,7 @@ func (x *PickupDropped) String() string {
 func (*PickupDropped) ProtoMessage() {}
 
 func (x *PickupDropped) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[46]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4316,7 +4379,7 @@ func (x *PickupDropped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PickupDropped.ProtoReflect.Descriptor instead.
 func (*PickupDropped) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{46}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *PickupDropped) GetId() uint32 {
@@ -4375,7 +4438,7 @@ type PickupTaken struct {
 
 func (x *PickupTaken) Reset() {
 	*x = PickupTaken{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[47]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4387,7 +4450,7 @@ func (x *PickupTaken) String() string {
 func (*PickupTaken) ProtoMessage() {}
 
 func (x *PickupTaken) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[47]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4400,7 +4463,7 @@ func (x *PickupTaken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PickupTaken.ProtoReflect.Descriptor instead.
 func (*PickupTaken) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{47}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PickupTaken) GetId() uint32 {
@@ -4436,7 +4499,7 @@ type WorldEvent struct {
 
 func (x *WorldEvent) Reset() {
 	*x = WorldEvent{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[48]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4448,7 +4511,7 @@ func (x *WorldEvent) String() string {
 func (*WorldEvent) ProtoMessage() {}
 
 func (x *WorldEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[48]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4461,7 +4524,7 @@ func (x *WorldEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorldEvent.ProtoReflect.Descriptor instead.
 func (*WorldEvent) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{48}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *WorldEvent) GetKind() WorldEventKind {
@@ -4498,7 +4561,7 @@ type EventStarted struct {
 
 func (x *EventStarted) Reset() {
 	*x = EventStarted{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[49]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4510,7 +4573,7 @@ func (x *EventStarted) String() string {
 func (*EventStarted) ProtoMessage() {}
 
 func (x *EventStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[49]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4523,7 +4586,7 @@ func (x *EventStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventStarted.ProtoReflect.Descriptor instead.
 func (*EventStarted) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{49}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *EventStarted) GetEvent() *WorldEvent {
@@ -4551,7 +4614,7 @@ type EventEnded struct {
 
 func (x *EventEnded) Reset() {
 	*x = EventEnded{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[50]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4563,7 +4626,7 @@ func (x *EventEnded) String() string {
 func (*EventEnded) ProtoMessage() {}
 
 func (x *EventEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[50]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4576,7 +4639,7 @@ func (x *EventEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventEnded.ProtoReflect.Descriptor instead.
 func (*EventEnded) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{50}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *EventEnded) GetEvent() *WorldEvent {
@@ -4610,7 +4673,7 @@ type SectorCleared struct {
 
 func (x *SectorCleared) Reset() {
 	*x = SectorCleared{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[51]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4622,7 +4685,7 @@ func (x *SectorCleared) String() string {
 func (*SectorCleared) ProtoMessage() {}
 
 func (x *SectorCleared) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[51]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4635,7 +4698,7 @@ func (x *SectorCleared) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectorCleared.ProtoReflect.Descriptor instead.
 func (*SectorCleared) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{51}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SectorCleared) GetSector() string {
@@ -4684,7 +4747,7 @@ type DerelictRescued struct {
 
 func (x *DerelictRescued) Reset() {
 	*x = DerelictRescued{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[52]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4696,7 +4759,7 @@ func (x *DerelictRescued) String() string {
 func (*DerelictRescued) ProtoMessage() {}
 
 func (x *DerelictRescued) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[52]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4709,7 +4772,7 @@ func (x *DerelictRescued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DerelictRescued.ProtoReflect.Descriptor instead.
 func (*DerelictRescued) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{52}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DerelictRescued) GetDerelictId() uint32 {
@@ -4758,7 +4821,7 @@ type PickupGain struct {
 
 func (x *PickupGain) Reset() {
 	*x = PickupGain{}
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[53]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4770,7 +4833,7 @@ func (x *PickupGain) String() string {
 func (*PickupGain) ProtoMessage() {}
 
 func (x *PickupGain) ProtoReflect() protoreflect.Message {
-	mi := &file_voidmarch_v1_messages_proto_msgTypes[53]
+	mi := &file_voidmarch_v1_messages_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4783,7 +4846,7 @@ func (x *PickupGain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PickupGain.ProtoReflect.Descriptor instead.
 func (*PickupGain) Descriptor() ([]byte, []int) {
-	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{53}
+	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *PickupGain) GetPlayerId() string {
@@ -5043,7 +5106,9 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\x12CompanionDismissed\x12\x1c\n" +
 	"\tcompanion\x18\x01 \x01(\rR\tcompanion\x12\x19\n" +
 	"\btaken_by\x18\x02 \x01(\tR\atakenBy\"\x06\n" +
-	"\x04Full\"\x92\r\n" +
+	"\x04Full\"@\n" +
+	"\x05Batch\x127\n" +
+	"\bmessages\x18\x01 \x03(\v2\x1b.voidmarch.v1.ServerMessageR\bmessages\"\xbf\r\n" +
 	"\rServerMessage\x121\n" +
 	"\awelcome\x18\x01 \x01(\v2\x15.voidmarch.v1.WelcomeH\x00R\awelcome\x124\n" +
 	"\bsnapshot\x18\x02 \x01(\v2\x16.voidmarch.v1.SnapshotH\x00R\bsnapshot\x12.\n" +
@@ -5077,7 +5142,8 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\vraid_warned\x18\x1a \x01(\v2\x18.voidmarch.v1.RaidWarnedH\x00R\n" +
 	"raidWarned\x128\n" +
 	"\n" +
-	"raid_ended\x18\x1b \x01(\v2\x17.voidmarch.v1.RaidEndedH\x00R\traidEndedB\x06\n" +
+	"raid_ended\x18\x1b \x01(\v2\x17.voidmarch.v1.RaidEndedH\x00R\traidEnded\x12+\n" +
+	"\x05batch\x18\x1c \x01(\v2\x13.voidmarch.v1.BatchH\x00R\x05batchB\x06\n" +
 	"\x04kindJ\x04\b\x0f\x10\x10R\x10squadron_ordered\"n\n" +
 	"\n" +
 	"RaidWarned\x124\n" +
@@ -5190,7 +5256,7 @@ func file_voidmarch_v1_messages_proto_rawDescGZIP() []byte {
 }
 
 var file_voidmarch_v1_messages_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_voidmarch_v1_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_voidmarch_v1_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_voidmarch_v1_messages_proto_goTypes = []any{
 	(Weapon)(0),                // 0: voidmarch.v1.Weapon
 	(Engine)(0),                // 1: voidmarch.v1.Engine
@@ -5239,19 +5305,20 @@ var file_voidmarch_v1_messages_proto_goTypes = []any{
 	(*CompanionRefused)(nil),   // 44: voidmarch.v1.CompanionRefused
 	(*CompanionDismissed)(nil), // 45: voidmarch.v1.CompanionDismissed
 	(*Full)(nil),               // 46: voidmarch.v1.Full
-	(*ServerMessage)(nil),      // 47: voidmarch.v1.ServerMessage
-	(*RaidWarned)(nil),         // 48: voidmarch.v1.RaidWarned
-	(*RaidEnded)(nil),          // 49: voidmarch.v1.RaidEnded
-	(*BossFell)(nil),           // 50: voidmarch.v1.BossFell
-	(*Frontier)(nil),           // 51: voidmarch.v1.Frontier
-	(*PickupDropped)(nil),      // 52: voidmarch.v1.PickupDropped
-	(*PickupTaken)(nil),        // 53: voidmarch.v1.PickupTaken
-	(*WorldEvent)(nil),         // 54: voidmarch.v1.WorldEvent
-	(*EventStarted)(nil),       // 55: voidmarch.v1.EventStarted
-	(*EventEnded)(nil),         // 56: voidmarch.v1.EventEnded
-	(*SectorCleared)(nil),      // 57: voidmarch.v1.SectorCleared
-	(*DerelictRescued)(nil),    // 58: voidmarch.v1.DerelictRescued
-	(*PickupGain)(nil),         // 59: voidmarch.v1.PickupGain
+	(*Batch)(nil),              // 47: voidmarch.v1.Batch
+	(*ServerMessage)(nil),      // 48: voidmarch.v1.ServerMessage
+	(*RaidWarned)(nil),         // 49: voidmarch.v1.RaidWarned
+	(*RaidEnded)(nil),          // 50: voidmarch.v1.RaidEnded
+	(*BossFell)(nil),           // 51: voidmarch.v1.BossFell
+	(*Frontier)(nil),           // 52: voidmarch.v1.Frontier
+	(*PickupDropped)(nil),      // 53: voidmarch.v1.PickupDropped
+	(*PickupTaken)(nil),        // 54: voidmarch.v1.PickupTaken
+	(*WorldEvent)(nil),         // 55: voidmarch.v1.WorldEvent
+	(*EventStarted)(nil),       // 56: voidmarch.v1.EventStarted
+	(*EventEnded)(nil),         // 57: voidmarch.v1.EventEnded
+	(*SectorCleared)(nil),      // 58: voidmarch.v1.SectorCleared
+	(*DerelictRescued)(nil),    // 59: voidmarch.v1.DerelictRescued
+	(*PickupGain)(nil),         // 60: voidmarch.v1.PickupGain
 }
 var file_voidmarch_v1_messages_proto_depIdxs = []int32{
 	0,  // 0: voidmarch.v1.Loadout.weapon:type_name -> voidmarch.v1.Weapon
@@ -5278,10 +5345,10 @@ var file_voidmarch_v1_messages_proto_depIdxs = []int32{
 	17, // 21: voidmarch.v1.ClientMessage.respawn_home:type_name -> voidmarch.v1.RespawnHome
 	29, // 22: voidmarch.v1.Welcome.squadrons:type_name -> voidmarch.v1.Squadrons
 	8,  // 23: voidmarch.v1.Welcome.unlocks:type_name -> voidmarch.v1.Unlock
-	52, // 24: voidmarch.v1.Welcome.pickups:type_name -> voidmarch.v1.PickupDropped
+	53, // 24: voidmarch.v1.Welcome.pickups:type_name -> voidmarch.v1.PickupDropped
 	6,  // 25: voidmarch.v1.Welcome.loadout:type_name -> voidmarch.v1.Loadout
-	54, // 26: voidmarch.v1.Welcome.world_event:type_name -> voidmarch.v1.WorldEvent
-	51, // 27: voidmarch.v1.Welcome.frontier:type_name -> voidmarch.v1.Frontier
+	55, // 26: voidmarch.v1.Welcome.world_event:type_name -> voidmarch.v1.WorldEvent
+	52, // 27: voidmarch.v1.Welcome.frontier:type_name -> voidmarch.v1.Frontier
 	25, // 28: voidmarch.v1.Welcome.season_won:type_name -> voidmarch.v1.SeasonWon
 	24, // 29: voidmarch.v1.Welcome.standings:type_name -> voidmarch.v1.Standings
 	26, // 30: voidmarch.v1.Standings.players:type_name -> voidmarch.v1.PlayerStats
@@ -5300,51 +5367,53 @@ var file_voidmarch_v1_messages_proto_depIdxs = []int32{
 	4,  // 43: voidmarch.v1.EnemyFired.faction:type_name -> voidmarch.v1.EnemyFaction
 	3,  // 44: voidmarch.v1.EnemyDestroyed.kind:type_name -> voidmarch.v1.EnemyKind
 	11, // 45: voidmarch.v1.RemoteShot.shot:type_name -> voidmarch.v1.ShotFired
-	23, // 46: voidmarch.v1.ServerMessage.welcome:type_name -> voidmarch.v1.Welcome
-	32, // 47: voidmarch.v1.ServerMessage.snapshot:type_name -> voidmarch.v1.Snapshot
-	41, // 48: voidmarch.v1.ServerMessage.shot:type_name -> voidmarch.v1.RemoteShot
-	42, // 49: voidmarch.v1.ServerMessage.left:type_name -> voidmarch.v1.PlayerLeft
-	46, // 50: voidmarch.v1.ServerMessage.full:type_name -> voidmarch.v1.Full
-	38, // 51: voidmarch.v1.ServerMessage.enemy_fired:type_name -> voidmarch.v1.EnemyFired
-	39, // 52: voidmarch.v1.ServerMessage.enemy_destroyed:type_name -> voidmarch.v1.EnemyDestroyed
-	40, // 53: voidmarch.v1.ServerMessage.shot_ended:type_name -> voidmarch.v1.ShotEnded
-	43, // 54: voidmarch.v1.ServerMessage.companion_granted:type_name -> voidmarch.v1.CompanionGranted
-	44, // 55: voidmarch.v1.ServerMessage.companion_refused:type_name -> voidmarch.v1.CompanionRefused
-	45, // 56: voidmarch.v1.ServerMessage.companion_dismissed:type_name -> voidmarch.v1.CompanionDismissed
-	29, // 57: voidmarch.v1.ServerMessage.squadrons:type_name -> voidmarch.v1.Squadrons
-	30, // 58: voidmarch.v1.ServerMessage.squadron_joined:type_name -> voidmarch.v1.SquadronJoined
-	31, // 59: voidmarch.v1.ServerMessage.squadron_refused:type_name -> voidmarch.v1.SquadronRefused
-	52, // 60: voidmarch.v1.ServerMessage.pickup_dropped:type_name -> voidmarch.v1.PickupDropped
-	53, // 61: voidmarch.v1.ServerMessage.pickup_taken:type_name -> voidmarch.v1.PickupTaken
-	58, // 62: voidmarch.v1.ServerMessage.derelict_rescued:type_name -> voidmarch.v1.DerelictRescued
-	57, // 63: voidmarch.v1.ServerMessage.sector_cleared:type_name -> voidmarch.v1.SectorCleared
-	55, // 64: voidmarch.v1.ServerMessage.event_started:type_name -> voidmarch.v1.EventStarted
-	56, // 65: voidmarch.v1.ServerMessage.event_ended:type_name -> voidmarch.v1.EventEnded
-	51, // 66: voidmarch.v1.ServerMessage.frontier:type_name -> voidmarch.v1.Frontier
-	50, // 67: voidmarch.v1.ServerMessage.boss_fell:type_name -> voidmarch.v1.BossFell
-	25, // 68: voidmarch.v1.ServerMessage.season_won:type_name -> voidmarch.v1.SeasonWon
-	24, // 69: voidmarch.v1.ServerMessage.standings:type_name -> voidmarch.v1.Standings
-	48, // 70: voidmarch.v1.ServerMessage.raid_warned:type_name -> voidmarch.v1.RaidWarned
-	49, // 71: voidmarch.v1.ServerMessage.raid_ended:type_name -> voidmarch.v1.RaidEnded
-	4,  // 72: voidmarch.v1.RaidWarned.faction:type_name -> voidmarch.v1.EnemyFaction
-	4,  // 73: voidmarch.v1.RaidEnded.faction:type_name -> voidmarch.v1.EnemyFaction
-	59, // 74: voidmarch.v1.RaidEnded.gains:type_name -> voidmarch.v1.PickupGain
-	3,  // 75: voidmarch.v1.BossFell.kind:type_name -> voidmarch.v1.EnemyKind
-	59, // 76: voidmarch.v1.BossFell.gains:type_name -> voidmarch.v1.PickupGain
-	4,  // 77: voidmarch.v1.BossFell.faction:type_name -> voidmarch.v1.EnemyFaction
-	7,  // 78: voidmarch.v1.PickupDropped.part:type_name -> voidmarch.v1.Part
-	59, // 79: voidmarch.v1.PickupTaken.gains:type_name -> voidmarch.v1.PickupGain
-	5,  // 80: voidmarch.v1.WorldEvent.kind:type_name -> voidmarch.v1.WorldEventKind
-	54, // 81: voidmarch.v1.EventStarted.event:type_name -> voidmarch.v1.WorldEvent
-	54, // 82: voidmarch.v1.EventEnded.event:type_name -> voidmarch.v1.WorldEvent
-	59, // 83: voidmarch.v1.SectorCleared.gains:type_name -> voidmarch.v1.PickupGain
-	26, // 84: voidmarch.v1.SectorCleared.mission:type_name -> voidmarch.v1.PlayerStats
-	8,  // 85: voidmarch.v1.PickupGain.unlock:type_name -> voidmarch.v1.Unlock
-	86, // [86:86] is the sub-list for method output_type
-	86, // [86:86] is the sub-list for method input_type
-	86, // [86:86] is the sub-list for extension type_name
-	86, // [86:86] is the sub-list for extension extendee
-	0,  // [0:86] is the sub-list for field type_name
+	48, // 46: voidmarch.v1.Batch.messages:type_name -> voidmarch.v1.ServerMessage
+	23, // 47: voidmarch.v1.ServerMessage.welcome:type_name -> voidmarch.v1.Welcome
+	32, // 48: voidmarch.v1.ServerMessage.snapshot:type_name -> voidmarch.v1.Snapshot
+	41, // 49: voidmarch.v1.ServerMessage.shot:type_name -> voidmarch.v1.RemoteShot
+	42, // 50: voidmarch.v1.ServerMessage.left:type_name -> voidmarch.v1.PlayerLeft
+	46, // 51: voidmarch.v1.ServerMessage.full:type_name -> voidmarch.v1.Full
+	38, // 52: voidmarch.v1.ServerMessage.enemy_fired:type_name -> voidmarch.v1.EnemyFired
+	39, // 53: voidmarch.v1.ServerMessage.enemy_destroyed:type_name -> voidmarch.v1.EnemyDestroyed
+	40, // 54: voidmarch.v1.ServerMessage.shot_ended:type_name -> voidmarch.v1.ShotEnded
+	43, // 55: voidmarch.v1.ServerMessage.companion_granted:type_name -> voidmarch.v1.CompanionGranted
+	44, // 56: voidmarch.v1.ServerMessage.companion_refused:type_name -> voidmarch.v1.CompanionRefused
+	45, // 57: voidmarch.v1.ServerMessage.companion_dismissed:type_name -> voidmarch.v1.CompanionDismissed
+	29, // 58: voidmarch.v1.ServerMessage.squadrons:type_name -> voidmarch.v1.Squadrons
+	30, // 59: voidmarch.v1.ServerMessage.squadron_joined:type_name -> voidmarch.v1.SquadronJoined
+	31, // 60: voidmarch.v1.ServerMessage.squadron_refused:type_name -> voidmarch.v1.SquadronRefused
+	53, // 61: voidmarch.v1.ServerMessage.pickup_dropped:type_name -> voidmarch.v1.PickupDropped
+	54, // 62: voidmarch.v1.ServerMessage.pickup_taken:type_name -> voidmarch.v1.PickupTaken
+	59, // 63: voidmarch.v1.ServerMessage.derelict_rescued:type_name -> voidmarch.v1.DerelictRescued
+	58, // 64: voidmarch.v1.ServerMessage.sector_cleared:type_name -> voidmarch.v1.SectorCleared
+	56, // 65: voidmarch.v1.ServerMessage.event_started:type_name -> voidmarch.v1.EventStarted
+	57, // 66: voidmarch.v1.ServerMessage.event_ended:type_name -> voidmarch.v1.EventEnded
+	52, // 67: voidmarch.v1.ServerMessage.frontier:type_name -> voidmarch.v1.Frontier
+	51, // 68: voidmarch.v1.ServerMessage.boss_fell:type_name -> voidmarch.v1.BossFell
+	25, // 69: voidmarch.v1.ServerMessage.season_won:type_name -> voidmarch.v1.SeasonWon
+	24, // 70: voidmarch.v1.ServerMessage.standings:type_name -> voidmarch.v1.Standings
+	49, // 71: voidmarch.v1.ServerMessage.raid_warned:type_name -> voidmarch.v1.RaidWarned
+	50, // 72: voidmarch.v1.ServerMessage.raid_ended:type_name -> voidmarch.v1.RaidEnded
+	47, // 73: voidmarch.v1.ServerMessage.batch:type_name -> voidmarch.v1.Batch
+	4,  // 74: voidmarch.v1.RaidWarned.faction:type_name -> voidmarch.v1.EnemyFaction
+	4,  // 75: voidmarch.v1.RaidEnded.faction:type_name -> voidmarch.v1.EnemyFaction
+	60, // 76: voidmarch.v1.RaidEnded.gains:type_name -> voidmarch.v1.PickupGain
+	3,  // 77: voidmarch.v1.BossFell.kind:type_name -> voidmarch.v1.EnemyKind
+	60, // 78: voidmarch.v1.BossFell.gains:type_name -> voidmarch.v1.PickupGain
+	4,  // 79: voidmarch.v1.BossFell.faction:type_name -> voidmarch.v1.EnemyFaction
+	7,  // 80: voidmarch.v1.PickupDropped.part:type_name -> voidmarch.v1.Part
+	60, // 81: voidmarch.v1.PickupTaken.gains:type_name -> voidmarch.v1.PickupGain
+	5,  // 82: voidmarch.v1.WorldEvent.kind:type_name -> voidmarch.v1.WorldEventKind
+	55, // 83: voidmarch.v1.EventStarted.event:type_name -> voidmarch.v1.WorldEvent
+	55, // 84: voidmarch.v1.EventEnded.event:type_name -> voidmarch.v1.WorldEvent
+	60, // 85: voidmarch.v1.SectorCleared.gains:type_name -> voidmarch.v1.PickupGain
+	26, // 86: voidmarch.v1.SectorCleared.mission:type_name -> voidmarch.v1.PlayerStats
+	8,  // 87: voidmarch.v1.PickupGain.unlock:type_name -> voidmarch.v1.Unlock
+	88, // [88:88] is the sub-list for method output_type
+	88, // [88:88] is the sub-list for method input_type
+	88, // [88:88] is the sub-list for extension type_name
+	88, // [88:88] is the sub-list for extension extendee
+	0,  // [0:88] is the sub-list for field type_name
 }
 
 func init() { file_voidmarch_v1_messages_proto_init() }
@@ -5372,7 +5441,7 @@ func file_voidmarch_v1_messages_proto_init() {
 		(*ClientMessage_DevStartRaid)(nil),
 		(*ClientMessage_RespawnHome)(nil),
 	}
-	file_voidmarch_v1_messages_proto_msgTypes[41].OneofWrappers = []any{
+	file_voidmarch_v1_messages_proto_msgTypes[42].OneofWrappers = []any{
 		(*ServerMessage_Welcome)(nil),
 		(*ServerMessage_Snapshot)(nil),
 		(*ServerMessage_Shot)(nil),
@@ -5399,6 +5468,7 @@ func file_voidmarch_v1_messages_proto_init() {
 		(*ServerMessage_Standings)(nil),
 		(*ServerMessage_RaidWarned)(nil),
 		(*ServerMessage_RaidEnded)(nil),
+		(*ServerMessage_Batch)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -5406,7 +5476,7 @@ func file_voidmarch_v1_messages_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_voidmarch_v1_messages_proto_rawDesc), len(file_voidmarch_v1_messages_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   54,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

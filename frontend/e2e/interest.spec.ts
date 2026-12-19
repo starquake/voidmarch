@@ -8,11 +8,17 @@ import { flyHome, flyOut, state } from './hunt.ts';
 /** An id no server enemy reaches, for the Scout the route adds. */
 const FAKE_ID = 4_000_000_000;
 
+/** A server message in protobuf JSON, as far as the route reads it. */
+interface Frame {
+  snapshot?: { enemyStatuses?: unknown[] };
+  batch?: { messages: Frame[] };
+}
+
 /**
  * Passes every frame between the page and the real server, adding a Scout at
- * scout's place to each snapshot while it is set. Its kind comes with the
- * first snapshot it is in, and again when it is back, as the server sends it
- * (#240).
+ * scout's place to each snapshot while it is set, a batch's included. Its
+ * kind comes with the first snapshot it is in, and again when it is back, as
+ * the server sends it (#240).
  */
 async function addScout(page: Page, scout: { current: { x: number; y: number } | undefined }): Promise<void> {
   await page.routeWebSocket('**/ws', (ws) => {
@@ -27,13 +33,15 @@ async function addScout(page: Page, scout: { current: { x: number; y: number } |
 
         return;
       }
-      const msg = JSON.parse(message) as { snapshot?: { enemyStatuses?: unknown[] } };
+      const msg = JSON.parse(message) as Frame;
+      // A tick with more than its snapshot comes as a batch, the snapshot last (#242).
+      const snapshot = msg.snapshot ?? msg.batch?.messages.find((m) => m.snapshot !== undefined)?.snapshot;
       const at = scout.current;
-      if (msg.snapshot !== undefined) {
+      if (snapshot !== undefined) {
         if (at !== undefined) {
           const info = sent ? {} : { info: { kind: 'ENEMY_KIND_SCOUT', faction: 'ENEMY_FACTION_KLAED' } };
-          msg.snapshot.enemyStatuses = [
-            ...(msg.snapshot.enemyStatuses ?? []),
+          snapshot.enemyStatuses = [
+            ...(snapshot.enemyStatuses ?? []),
             { enemyId: FAKE_ID, ...info, x: Math.round(at.x * WIRE_UNITS_PER_PIXEL), y: Math.round(at.y * WIRE_UNITS_PER_PIXEL) },
           ];
         }

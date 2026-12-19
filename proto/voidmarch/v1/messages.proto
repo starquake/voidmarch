@@ -516,6 +516,13 @@ message CompanionDismissed {
 // Full says the frontier has no room; the server closes the connection after it.
 message Full {}
 
+// Batch is several messages for one client in one WebSocket message, in the
+// order the server made them: a tick's, up to and including its snapshot
+// (#242). It never holds a batch.
+message Batch {
+  repeated ServerMessage messages = 1;
+}
+
 // ServerMessage is everything the server sends.
 message ServerMessage {
   oneof kind {
@@ -545,6 +552,7 @@ message ServerMessage {
     Standings standings = 25;
     RaidWarned raid_warned = 26;
     RaidEnded raid_ended = 27;
+    Batch batch = 28;
   }
   // Was squadron_ordered: a squadmate's order, until #325.
   reserved 15;

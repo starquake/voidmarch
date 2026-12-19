@@ -1609,6 +1609,26 @@ export declare type Full = Message<"voidmarch.v1.Full"> & {
 export declare const FullSchema: GenMessage<Full>;
 
 /**
+ * Batch is several messages for one client in one WebSocket message, in the
+ * order the server made them: a tick's, up to and including its snapshot
+ * (#242). It never holds a batch.
+ *
+ * @generated from message voidmarch.v1.Batch
+ */
+export declare type Batch = Message<"voidmarch.v1.Batch"> & {
+  /**
+   * @generated from field: repeated voidmarch.v1.ServerMessage messages = 1;
+   */
+  messages: ServerMessage[];
+};
+
+/**
+ * Describes the message voidmarch.v1.Batch.
+ * Use `create(BatchSchema)` to create a new message.
+ */
+export declare const BatchSchema: GenMessage<Batch>;
+
+/**
  * ServerMessage is everything the server sends.
  *
  * @generated from message voidmarch.v1.ServerMessage
@@ -1773,6 +1793,12 @@ export declare type ServerMessage = Message<"voidmarch.v1.ServerMessage"> & {
      */
     value: RaidEnded;
     case: "raidEnded";
+  } | {
+    /**
+     * @generated from field: voidmarch.v1.Batch batch = 28;
+     */
+    value: Batch;
+    case: "batch";
   } | { case: undefined; value?: undefined };
 };
 
