@@ -144,7 +144,8 @@ PR counts as sensitive.
 once anyone else has dismissed a review of theirs by hand (a push dismissing a
 stale approval doesn't count) until they review again.
 
-**A sensitive PR needs @starquake's approval of `head`**: their latest review
+**A sensitive PR needs @starquake's approval of `head`** (or after a test,
+below): their latest review
 that is not a plain comment is `APPROVED`, and for that commit. Replying to a
 review thread makes a `COMMENTED` review, which neither gives nor takes away
 an approval, so the check skips those. "Merge it" in chat without the
