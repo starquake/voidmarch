@@ -59,7 +59,7 @@ pr() {
     reviewDecision: null, body: "## Found in review\n\nReviewed at \($head).\n",
     author: {__typename: "User", login: "starquake-bot"},
     headRepository: {nameWithOwner: "starquake/voidmarch"},
-    labels: {nodes: []}, reviews: {nodes: []},
+    labels: {nodes: []}, comments: {nodes: []}, reviews: {nodes: []},
     timelineItems: {pageInfo: {hasPreviousPage: false}, nodes: []}} + $over)}}}' > "$stub/pr.json"
 }
 
@@ -845,6 +845,133 @@ push_pr
 pr "$(reviewed_body "$reviewed")"
 run
 want "a rebase with a conflict resolved by hand" 1 "^hold: $head_sha is not $reviewed .*doesn't replay cleanly"
+
+# A PR that only players notice may carry @starquake's approval after a test,
+# which Claude records as a comment (#490).
+
+# tested_by AUTHOR SHA [AUTHOR SHA...]: the PR's comments, recording a test of
+# SHA by AUTHOR each, plus an unrelated one.
+tested_by() {
+  local nodes='[{"author": {"login": "starquake"}, "body": "Looks good."}]'
+  while [[ $# -ge 2 ]]; do
+    nodes="$(jq -c --arg a "$1" --arg s "$2" \
+      '. + [{author: {login: $a}, body: "Tested and approved by @starquake at \($s): \"works!\""}]' <<< "$nodes")"
+    shift 2
+  done
+  jq -c '{comments: {nodes: .}}' <<< "$nodes"
+}
+
+setup
+files frontend/src/a.ts
+run
+want "user-facing, no approval" 1 "^hold: needs @starquake's approval of $head_sha, on GitHub or after a test"
+
+setup
+files frontend/src/a.ts
+pr "$(tested_by starquake-bot "$head_sha")"
+run
+want "user-facing, tested at its head" 0 "^tested: @starquake tested $head_sha, which covers $head_sha" '^verdict: merge$'
+
+setup
+files frontend/src/a.ts
+pr "$(tested_by starquake-bot "$old_sha" starquake-bot "$head_sha")"
+run
+want "the last test record counts" 0 "^tested: @starquake tested $head_sha"
+
+setup
+files frontend/src/a.ts
+pr "$(tested_by mallory "$head_sha")"
+run
+want "a test record by someone else" 1 "on GitHub or after a test"
+want_not "a test record by someone else" '^tested:'
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {login: "starquake-bot"},
+  body: "Not this one.\nTested and approved by @starquake at \($s)"}]}}')"
+run
+want "a test record not at the start of the comment" 1 "on GitHub or after a test"
+
+setup
+files frontend/src/a.ts .github/workflows/ci.yml
+pr "$(tested_by starquake-bot "$head_sha")"
+run
+want "tested, but in CODEOWNERS" 1 "^hold: needs @starquake's approval of $head_sha\$"
+want_not "tested, but in CODEOWNERS" '^tested:'
+
+setup
+pr "$(jq -n --arg s "$head_sha" '{body: "User-facing: yes\n\n## Found in review\n\nReviewed at \($s).\n"}
+  + {comments: {nodes: [{author: {login: "starquake-bot"}, body: "Tested and approved by @starquake at \($s)"}]}}')"
+run
+want "says user-facing, tested" 0 "^tested: @starquake tested $head_sha"
+
+setup
+files frontend/src/a.ts
+pr "$(tested_by starquake-bot "$head_sha")"
+echo ERROR > "$stub/rulesets.json"
+run
+want "tested, but the ruleset can't be read" 1 "^hold: needs @starquake's approval of $head_sha\$"
+
+# rebased_over_bundle FILE: main and the branch, tested and reviewed, both
+# change the bundle; the branch is then rebased over main, with the bundle
+# rebuilt, and with FILE changed by hand on the way when given.
+rebased_over_bundle() {
+  gitrepos
+  mkdir -p "$seed/internal/web/static/js" "$seed/frontend/src"
+  printf 'one\n' > "$seed/internal/web/static/js/main.js"
+  printf 'size 1\n' > "$seed/frontend/src/bootsizes.gen.ts"
+  sg add internal frontend
+  sg commit -q -m "Add the bundle"
+  sg push -q origin main
+  sg checkout -q -b feature
+  commit frontend/src/a.ts feature
+  printf 'one\nfeature\n' > "$seed/internal/web/static/js/main.js"
+  printf 'size 2\n' > "$seed/frontend/src/bootsizes.gen.ts"
+  sg commit -q -a -m "Rebuild the bundle"
+  push_pr
+  tested="$head_sha"
+  sg checkout -q main
+  commit frontend/src/b.ts main
+  printf 'one\nmain\n' > "$seed/internal/web/static/js/main.js"
+  printf 'size 3\n' > "$seed/frontend/src/bootsizes.gen.ts"
+  sg commit -q -a -m "Rebuild the bundle on main"
+  sg push -q origin main
+  sg checkout -q feature
+  sg rebase -q main > /dev/null 2>&1
+  printf 'one\nmain\nfeature\n' > "$seed/internal/web/static/js/main.js"
+  printf 'size 4\n' > "$seed/frontend/src/bootsizes.gen.ts"
+  if [[ $# -ge 1 ]]; then echo "changed by hand" > "$seed/$1"; sg add "$1"; fi
+  sg add internal frontend
+  GIT_EDITOR=true sg rebase --continue > /dev/null 2>&1
+  push_pr
+  files frontend/src/a.ts internal/web/static/js/main.js
+  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$(tested_by starquake-bot "$tested")" '$b + $c + {changedFiles: 2}')"
+}
+
+setup
+rebased_over_bundle
+run
+want "tested, then rebased with the bundle rebuilt" 0 \
+  "^tested: @starquake tested $tested, which covers $head_sha" "^reviewed: $tested covers $head_sha"
+
+setup
+rebased_over_bundle frontend/src/a.ts
+run
+want "tested, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which @starquake tested, .*put it on test again"
+
+setup
+rebased_over_bundle
+pr "$(reviewed_body "$tested")"
+files frontend/src/a.ts
+run
+want "rebased with the bundle rebuilt, no test" 1 "^hold: needs @starquake's approval of $head_sha, on GitHub or after a test"
+
+setup
+rebased_over_bundle
+files a.go
+pr "$(reviewed_body "$tested")"
+run
+want "not user-facing, bundle rebuilt in a rebase" 1 "^hold: $head_sha is not $tested or only a rebase of it .*doesn't replay cleanly"
 
 # Dependabot's PRs need a recorded review like any other: nothing in a
 # commit's metadata proves Dependabot made it.

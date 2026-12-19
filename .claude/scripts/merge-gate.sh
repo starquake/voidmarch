@@ -3,7 +3,8 @@
 # the head commit it checked, why the PR needs @starquake's approval (a path
 # in CODEOWNERS, or a change players notice), what holds it, and a verdict. A
 # read that fails, or a CODEOWNERS line it can't parse, counts against the
-# merge.
+# merge. A PR that only players notice may instead carry @starquake's approval
+# after a test, which Claude records on it (#490).
 #
 # It reads from its environment:
 #   GH_REPO  the repository; starquake/voidmarch unless set
@@ -21,10 +22,16 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 is_sensitive=0
+needs_owner=0
 is_held=0
 sensitive() {
   echo "sensitive: $*"
   is_sensitive=1
+}
+# owner: sensitive in a way only @starquake's review on GitHub clears.
+owner() {
+  sensitive "$@"
+  needs_owner=1
 }
 hold() {
   echo "hold: $*"
@@ -46,6 +53,7 @@ query='query($owner: String!, $name: String!, $n: Int!) {
     author { __typename login }
     headRepository { nameWithOwner }
     labels(first: 100) { nodes { name } }
+    comments(last: 100) { nodes { author { login } body } }
     reviews(author: "starquake", states: [APPROVED, CHANGES_REQUESTED, DISMISSED], last: 1) {
       nodes { state submittedAt commit { oid } } }
     timelineItems(itemTypes: [REVIEW_DISMISSED_EVENT], last: 100) {
@@ -84,9 +92,9 @@ fi
 author="$(field '.author.__typename + "/" + .author.login')"
 head_repo="$(field '.headRepository.nameWithOwner // ""')"
 if [[ "$head_repo" != "$repo" ]]; then
-  sensitive "its branch is in '$head_repo', not $repo"
+  owner "its branch is in '$head_repo', not $repo"
 elif [[ "$author" != User/starquake-bot && "$author" != Bot/dependabot ]]; then
-  sensitive "opened by ${author#*/}, not by starquake-bot or Dependabot"
+  owner "opened by ${author#*/}, not by starquake-bot or Dependabot"
 fi
 
 # CODEOWNERS knows more forms than these; anything else fails the check, so the
@@ -97,7 +105,7 @@ anchored=()
 bare=()
 codeowners_ok=1
 check_failed() {
-  sensitive "CHECK FAILED: $*"
+  owner "CHECK FAILED: $*"
   codeowners_ok=0
 }
 parse_codeowners() {
@@ -172,12 +180,12 @@ if [[ "$codeowners_ok" -eq 1 ]]; then
     check_failed "read fewer files than #$pr changes"
   else
     while IFS= read -r f; do
-      if owned "$f"; then sensitive "$f is in CODEOWNERS"; fi
+      if owned "$f"; then owner "$f is in CODEOWNERS"; fi
       if user_facing "$f"; then sensitive "$f is user-facing"; fi
     done < "$tmp/files"
   fi
 fi
-[[ "$(field '.reviewDecision // ""')" == REVIEW_REQUIRED ]] && sensitive "GitHub says a review is required"
+[[ "$(field '.reviewDecision // ""')" == REVIEW_REQUIRED ]] && owner "GitHub says a review is required"
 
 # Until the live ruleset requires a code owner, nothing makes GitHub stop a
 # sensitive PR that this check missed.
@@ -185,34 +193,35 @@ ruleset_id="$(gh api "repos/$repo/rulesets" 2> /dev/null |
   jq -r '[.[] | select(.name == "main")] | if length == 1 then .[0].id else empty end' 2> /dev/null)"
 if [[ ! "$ruleset_id" =~ ^[0-9]+$ ]] ||
   ! gh api "repos/$repo/rulesets/$ruleset_id" > "$tmp/ruleset.json" 2> /dev/null; then
-  sensitive "could not read the live ruleset main"
+  owner "could not read the live ruleset main"
 elif [[ "$(jq -r '.enforcement == "active" and
   any(.rules[]; .type == "pull_request" and .parameters.require_code_owner_review == true)' \
   "$tmp/ruleset.json" 2> /dev/null)" != true ]]; then
-  sensitive "the live ruleset main does not require a code owner's review"
+  owner "the live ruleset main does not require a code owner's review"
 elif [[ "$(jq -r '.target == "branch" and
   any(.conditions.ref_name.include[]?; . == "~DEFAULT_BRANCH" or . == "refs/heads/main") and
   ((.conditions.ref_name.exclude // []) | length == 0)' "$tmp/ruleset.json" 2> /dev/null)" != true ]]; then
-  sensitive "the live ruleset main does not cover the main branch"
+  owner "the live ruleset main does not cover the main branch"
 elif [[ "$(jq -r '.current_user_can_bypass' "$tmp/ruleset.json" 2> /dev/null)" != never ]]; then
-  sensitive "the live ruleset main lets this account bypass it"
+  owner "the live ruleset main lets this account bypass it"
 fi
 
-if [[ "$is_sensitive" -eq 1 ]]; then
-  if [[ "$(field '.reviews.nodes[0].state // ""')" == APPROVED &&
-    "$(field '.reviews.nodes[0].commit.oid // ""')" == "$head" ]]; then
-    echo "approved: @starquake approved $head"
-  else
-    hold "needs @starquake's approval of $head"
-  fi
-  verdict
-fi
+# Build output that CI checks against its sources (make js-check, proto-check,
+# wasm-check, sqlc-check), so a rebase may rebuild it.
+generated() {
+  case "$1" in
+    internal/web/static/js/* | internal/web/static/wasm/* | internal/gen/* | internal/db/* | \
+      frontend/src/gen/* | frontend/src/bootsizes.gen.ts | frontend/src/sim/rules.gen.ts) return 0 ;;
+  esac
+  return 1
+}
 
 # A squash merge lands only the final tree, so the review covers the head when
-# the reviewed work, replayed on the head's base, gives the head's tree. Sets
-# $why when it doesn't.
+# the reviewed work, replayed on the head's base, gives the head's tree. With
+# LOOSE 1, the trees may also differ in generated files, and the replay may
+# conflict there. Sets $why when it doesn't cover the head.
 covers_head() {
-  local reviewed="$1" old_base new_base tree
+  local reviewed="$1" loose="${2:-0}" old_base new_base out rc tree f
   why=""
   [[ "$reviewed" == "$head" ]] && return 0
   why="could not fetch or compare the commits"
@@ -231,10 +240,48 @@ covers_head() {
   why="no commits to compare"
   [[ -n "$(git rev-list "$old_base..$reviewed" 2> /dev/null)" ]] || return 1
   why="the reviewed work doesn't replay cleanly on the new base"
-  tree="$(git merge-tree --write-tree --merge-base="$old_base" "$new_base" "$reviewed" 2> /dev/null)" || return 1
+  out="$(git merge-tree --write-tree --merge-base="$old_base" "$new_base" "$reviewed" 2> /dev/null)"
+  rc=$?
+  [[ "$rc" -eq 0 || ( "$rc" -eq 1 && "$loose" -eq 1 ) ]] || return 1
+  tree="${out%%$'\n'*}"
   why="the head's tree is not the reviewed work replayed on its base"
-  [[ "${tree%%$'\n'*}" == "$(git rev-parse "$head^{tree}" 2> /dev/null)" ]]
+  [[ "$tree" == "$(git rev-parse "$head^{tree}" 2> /dev/null)" ]] && return 0
+  [[ "$loose" -eq 1 ]] || return 1
+  why="the head changes more than generated files beyond the work replayed on its base"
+  out="$(git diff --name-only "$tree" "$head^{tree}" 2> /dev/null)" || return 1
+  while IFS= read -r f; do
+    [[ -z "$f" ]] || generated "$f" || return 1
+  done <<< "$out"
 }
+
+# A PR that needs @starquake: their review on GitHub, of the head. One that
+# only players notice may carry their approval after a test instead, which
+# Claude records as a comment; it covers a rebase that rebuilt only generated
+# files (#490).
+loose=0
+if [[ "$is_sensitive" -eq 1 ]]; then
+  if [[ "$(field '.reviews.nodes[0].state // ""')" == APPROVED &&
+    "$(field '.reviews.nodes[0].commit.oid // ""')" == "$head" ]]; then
+    echo "approved: @starquake approved $head"
+    verdict
+  fi
+  if [[ "$needs_owner" -eq 1 ]]; then
+    hold "needs @starquake's approval of $head"
+    verdict
+  fi
+  tested="$(field '[(.comments.nodes // [])[] | select(.author.login == "starquake-bot") | .body
+    | capture("^Tested and approved by @starquake at `?(?<sha>[0-9a-f]{40})") | .sha] | last // ""')"
+  if [[ -z "$tested" ]]; then
+    hold "needs @starquake's approval of $head, on GitHub or after a test"
+    verdict
+  fi
+  if ! covers_head "$tested" 1; then
+    hold "$head is not $tested, which @starquake tested, or a rebase of it ($why): put it on test again"
+    verdict
+  fi
+  echo "tested: @starquake tested $tested, which covers $head"
+  loose=1
+fi
 
 # Every PR that isn't sensitive needs a recorded review, Dependabot's too: a
 # writer can make a commit that names dependabot[bot] as author.
@@ -243,7 +290,7 @@ reviewed="$(field .body | tr -d '\r' |
   grep -oE 'Reviewed at `?[0-9a-f]{40}' | tail -n 1 | grep -oE '[0-9a-f]{40}')"
 if [[ -z "$reviewed" ]]; then
   hold "no 'Reviewed at <sha>' under Found in review: have a separate agent review it"
-elif covers_head "$reviewed"; then
+elif covers_head "$reviewed" "$loose"; then
   echo "reviewed: $reviewed covers $head"
 else
   hold "$head is not $reviewed or only a rebase of it ($why): have the new work reviewed"
