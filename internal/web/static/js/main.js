@@ -63,13 +63,24 @@ async function orDownload(early, url, received, fetcher = fetch) {
 }
 
 // src/net/static.ts
-var UNVERSIONED = "/static/";
-function staticBase(moduleUrl) {
-  const { pathname } = new URL(moduleUrl);
-  const js = pathname.lastIndexOf("/js/");
-  return pathname.startsWith(UNVERSIONED) && js >= 0 ? pathname.slice(0, js + 1) : UNVERSIONED;
+var STATIC = "/static/";
+function fileUrls(importMap) {
+  if (importMap === null || importMap === void 0) {
+    return /* @__PURE__ */ new Map();
+  }
+  try {
+    const { imports } = JSON.parse(importMap);
+    if (typeof imports === "object" && imports !== null) {
+      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
+    }
+  } catch {
+  }
+  return /* @__PURE__ */ new Map();
 }
-var STATIC = staticBase(import.meta.url);
+var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
+function versioned(url, urls = PAGE) {
+  return urls.get(url) ?? url;
+}
 
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
@@ -1077,7 +1088,7 @@ var BootScene = class extends Phaser2.Scene {
     });
     const files = bootFiles();
     for (const sheet of files.sheets) {
-      this.load.spritesheet(sheet.key, sheet.url, {
+      this.load.spritesheet(sheet.key, versioned(sheet.url), {
         frameWidth: sheet.frameWidth,
         frameHeight: sheet.frameHeight,
         // A grid's last row can have empty cells.
@@ -1085,11 +1096,14 @@ var BootScene = class extends Phaser2.Scene {
       });
     }
     for (const layer of layerSheets()) {
-      this.load.image(layer.key, layer.url);
-      this.load.json(keys.layerLayout(layer.key), layer.layoutUrl);
+      this.load.image(layer.key, versioned(layer.url));
+      this.load.json(keys.layerLayout(layer.key), versioned(layer.layoutUrl));
     }
     for (const sound of files.sounds) {
-      this.load.audio(sound.key, sound.urls);
+      this.load.audio(
+        sound.key,
+        sound.urls.map((url) => versioned(url))
+      );
     }
   }
   /** Bakes a glowing copy of every enemy bullet sheet, once, in place of a glow filter every frame (#143). */
@@ -1941,7 +1955,7 @@ var HudView = class _HudView {
   }
   static icon(doc, file) {
     const icon = doc.createElement("i");
-    icon.style.backgroundImage = `url(${ASSETS2}/pickups/${file}.png)`;
+    icon.style.backgroundImage = `url(${versioned(`${ASSETS2}/pickups/${file}.png`)})`;
     return icon;
   }
   drawPanel(rows) {
@@ -8890,7 +8904,7 @@ var loadoutKey = (l) => `${l.weapon}:${l.engine}:${l.shield}:${String(l.weaponTi
 function start({ door, intro, token, rules }) {
   const assets = Promise.all([
     loadSim(
-      orDownload(rules, RULES.url, (bytes) => {
+      orDownload(rules, versioned(RULES.url), (bytes) => {
         door.receive(RULES.key, bytes);
       })
     ).then(() => {

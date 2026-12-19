@@ -2,12 +2,12 @@ package integration_test
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"io/fs"
 	"maps"
 	"net/http"
 	"os"
-	urlpath "path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -64,27 +64,31 @@ func embedded(t *testing.T, name string) string {
 // forGood is the Cache-Control of a file the browser never asks about again.
 const forGood = "public, max-age=31536000, immutable"
 
-// entryScript is where index.html loads the entry module, naming the build.
+// entryScript is where index.html loads the entry module, by its hashed URL.
 var entryScript = regexp.MustCompile(
-	`<script type="module" src="/static/v/([0-9a-f]{16})/js/entry\.js">`,
+	`<script type="module" src="/static/js/entry\.js\?v=[0-9a-f]{16}">`,
 )
 
-// pageBuild returns the build the page at baseURL links.
-func pageBuild(t *testing.T, baseURL string) string {
+// importMap matches the page's import map.
+var importMap = regexp.MustCompile(`<script type="importmap">([^<]*)</script>`)
+
+// fileURLs returns the hashed URL of every file the page at baseURL names,
+// by its plain URL, from the page's import map.
+func fileURLs(t *testing.T, baseURL string) map[string]string {
 	t.Helper()
 
-	match := entryScript.FindStringSubmatch(get(t, baseURL+"/").body)
+	match := importMap.FindStringSubmatch(get(t, baseURL+"/").body)
 	if match == nil {
-		t.Fatalf("index.html should load the entry module as %s", entryScript)
+		t.Fatalf("index.html should have an import map, %s", importMap)
+	}
+	var page struct {
+		Imports map[string]string `json:"imports"`
+	}
+	if err := json.Unmarshal([]byte(match[1]), &page); err != nil {
+		t.Fatalf("json.Unmarshal(import map) error = %v", err)
 	}
 
-	return match[1]
-}
-
-// linkedPage is index.html as the server sends it: its /static/ links under
-// the build.
-func linkedPage(page, build string) string {
-	return strings.ReplaceAll(page, `="/static/`, `="/static/v/`+build+`/`)
+	return page.Imports
 }
 
 func gunzip(t *testing.T, body string) string {
@@ -106,7 +110,6 @@ func TestWebClient_Gzip(t *testing.T) {
 	t.Parallel()
 
 	baseURL := startServer(t, nil)
-	build := pageBuild(t, baseURL)
 
 	const js = "text/javascript; charset=utf-8"
 	tests := []struct {
@@ -129,8 +132,9 @@ func TestWebClient_Gzip(t *testing.T) {
 			t.Parallel()
 
 			file := embedded(t, tc.file)
-			if tc.file == "index.html" {
-				file = linkedPage(file, build)
+			if tc.file == "index.html" || tc.file == "css/style.css" {
+				// Served with its links hashed, as TestWebClient_Hashed checks.
+				file = get(t, baseURL+tc.path).body
 			}
 			gzipped := fetchRaw(t, http.MethodGet, baseURL+tc.path, http.Header{
 				"Accept-Encoding": {"gzip, deflate, br, zstd"},
@@ -314,7 +318,11 @@ func TestWebClient_Embedded(t *testing.T) {
 		wantType    string
 		wantContain string
 	}{
-		{path: "/", wantType: "text/html", wantContain: `/wasm/wasm_exec.js" defer></script>`},
+		{
+			path:        "/",
+			wantType:    "text/html",
+			wantContain: `<script type="importmap">{"imports":{"/static/`,
+		},
 		{
 			path:        "/static/js/entry.js",
 			wantType:    "text/javascript",
@@ -368,12 +376,18 @@ func TestWebClient_EntryModule(t *testing.T) {
 		t.Errorf("index.html should load the entry module as %s", entryScript)
 	}
 	// Deferred, the Go runtime still runs before the entry module, which comes after it.
-	runtime := strings.Index(index.body, `/wasm/wasm_exec.js" defer></script>`)
+	runtime := regexp.MustCompile(`/wasm/wasm_exec\.js\?v=[0-9a-f]{16}" defer></script>`).
+		FindStringIndex(index.body)
 	entryAt := entryScript.FindStringIndex(index.body)
-	if runtime < 0 || entryAt == nil || runtime > entryAt[0] {
+	if runtime == nil || entryAt == nil || runtime[0] > entryAt[0] {
 		t.Error("index.html should load wasm_exec.js deferred, before the entry module")
 	}
-	if got, notWant := index.body, "/static/js/main.js"; strings.Contains(got, notWant) {
+	// The import map comes before every module, so their imports go through it.
+	mapAt := importMap.FindStringIndex(index.body)
+	if mapAt == nil || entryAt == nil || mapAt[0] > entryAt[0] {
+		t.Error("index.html should have its import map before the entry module")
+	}
+	if got, notWant := index.body, `src="/static/js/main.js`; strings.Contains(got, notWant) {
 		t.Errorf("index.html should not load %q: the entry module imports it", notWant)
 	}
 
@@ -415,7 +429,6 @@ func TestWebClient_FontPreload(t *testing.T) {
 	t.Parallel()
 
 	baseURL := startServer(t, nil)
-	build := pageBuild(t, baseURL)
 	page := get(t, baseURL+"/").body
 
 	links := preloadLink.FindAllString(page, -1)
@@ -430,13 +443,13 @@ func TestWebClient_FontPreload(t *testing.T) {
 	}
 
 	// The preload is used only when its URL is the one the stylesheet asks for.
-	css := "/static/v/" + build + "/css/style.css"
+	css := fileURLs(t, baseURL)["/static/css/style.css"]
 	if !strings.Contains(page, `<link rel="stylesheet" href="`+css+`">`) {
 		t.Fatalf("index.html should load the stylesheet from %s", css)
 	}
 	faces := map[string]string{}
 	for _, match := range fontFace.FindAllStringSubmatch(get(t, baseURL+css).body, -1) {
-		faces[match[1]] = urlpath.Join(urlpath.Dir(css), match[2])
+		faces[match[1]] = match[2]
 	}
 	if got, want := attrs["href"], faces["Exo 2"]; got != want {
 		t.Errorf("preload href = %q, want the Exo 2 @font-face URL %q", got, want)
@@ -481,21 +494,54 @@ func TestWebClient_WebDirOverride(t *testing.T) {
 	}
 }
 
-func TestWebClient_Versioned(t *testing.T) {
+func TestWebClient_Hashed(t *testing.T) {
 	t.Parallel()
 
 	baseURL := startServer(t, nil)
-	build := pageBuild(t, baseURL)
-	stale := strings.Repeat("0", len(build))
+	urls := fileURLs(t, baseURL)
 
 	index := get(t, baseURL+"/")
-	if got, want := index.body, linkedPage(embedded(t, "index.html"), build); got != want {
-		t.Errorf("index.html = %q, want every /static/ link under the build, %q", got, want)
-	}
 	if got, want := index.header.Get("Cache-Control"), "no-cache"; got != want {
 		t.Errorf("index.html Cache-Control = %q, want %q", got, want)
 	}
+	static, err := web.Static()
+	if err != nil {
+		t.Fatalf("web.Static() error = %v", err)
+	}
+	err = fs.WalkDir(static, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || name == "index.html" {
+			return err
+		}
+		if url := urls["/static/"+name]; !regexp.MustCompile(`^/static/` + regexp.QuoteMeta(name) + `\?v=[0-9a-f]{16}$`).
+			MatchString(url) {
+			t.Errorf("the import map gives %s as %q, want it with its hash", name, url)
+		}
 
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("fs.WalkDir() error = %v", err)
+	}
+	links := regexp.MustCompile(`="(/static/[^"]*)"`).
+		FindAllStringSubmatch(importMap.ReplaceAllString(index.body, ""), -1)
+	if len(links) < 4 {
+		t.Errorf(
+			"index.html links %d static files, want the stylesheet, its font, wasm_exec.js and the entry",
+			len(links),
+		)
+	}
+	for _, link := range links {
+		if plain, _, _ := strings.Cut(link[1], "?"); urls[plain] != link[1] {
+			t.Errorf("index.html links %s, want its hashed URL %q", link[1], urls[plain])
+		}
+	}
+	for _, match := range regexp.MustCompile(`url\("([^"]*)"\)`).FindAllStringSubmatch(get(t, baseURL+urls["/static/css/style.css"]).body, -1) {
+		if plain, _, _ := strings.Cut(match[1], "?"); urls[plain] != match[1] {
+			t.Errorf("style.css links %s, want its hashed URL %q", match[1], urls[plain])
+		}
+	}
+
+	stale := "?v=" + strings.Repeat("0", 16)
 	tests := []struct {
 		name      string
 		path      string
@@ -503,50 +549,51 @@ func TestWebClient_Versioned(t *testing.T) {
 		wantCache string
 	}{
 		{
-			name:      "the running build's entry module",
-			path:      "/static/v/" + build + "/js/entry.js",
+			name:      "the entry module",
+			path:      urls["/static/js/entry.js"],
 			file:      "js/entry.js",
 			wantCache: forGood,
 		},
 		{
-			name:      "the running build's game",
-			path:      "/static/v/" + build + "/js/main.js",
+			name:      "the game",
+			path:      urls["/static/js/main.js"],
 			file:      "js/main.js",
 			wantCache: forGood,
 		},
 		{
 			name:      "a vendor module main.js imports",
-			path:      "/static/v/" + build + "/js/vendor/phaser.js",
+			path:      urls["/static/js/vendor/phaser.js"],
 			file:      "js/vendor/phaser.js",
 			wantCache: forGood,
 		},
 		{
 			name:      "the rules",
-			path:      "/static/v/" + build + "/wasm/sim.wasm",
+			path:      urls["/static/wasm/sim.wasm"],
 			file:      "wasm/sim.wasm",
 			wantCache: forGood,
 		},
 		{
 			name:      "a font style.css loads",
-			path:      "/static/v/" + build + "/fonts/exo2.woff2",
+			path:      urls["/static/fonts/exo2.woff2"],
 			file:      "fonts/exo2.woff2",
 			wantCache: forGood,
 		},
 		{
 			name:      "a sheet",
-			path:      "/static/v/" + build + "/assets/mainship/hull-full-health.png",
+			path:      urls["/static/assets/mainship/hull-full-health.png"],
 			file:      "assets/mainship/hull-full-health.png",
 			wantCache: forGood,
 		},
+		{name: "no hash", path: "/static/js/main.js", file: "js/main.js", wantCache: "no-cache"},
 		{
-			name:      "unversioned",
-			path:      "/static/js/main.js",
+			name:      "an old hash",
+			path:      "/static/js/main.js" + stale,
 			file:      "js/main.js",
 			wantCache: "no-cache",
 		},
 		{
-			name:      "an older build",
-			path:      "/static/v/" + stale + "/js/main.js",
+			name:      "an old build's prefix",
+			path:      "/static/v/0123456789abcdef/js/main.js",
 			file:      "js/main.js",
 			wantCache: "no-cache",
 		},
@@ -587,7 +634,7 @@ func TestWebClient_Versioned(t *testing.T) {
 	}
 }
 
-func TestWebClient_VersionedFromDisk(t *testing.T) {
+func TestWebClient_HashedFromDisk(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -605,10 +652,10 @@ func TestWebClient_VersionedFromDisk(t *testing.T) {
 	baseURL := startServer(t, map[string]string{"WEB_DIR": dir})
 
 	index := get(t, baseURL+"/")
-	link := regexp.MustCompile(`src="(/static/v/[0-9a-f]{16}/js/game\.js)"`).
+	link := regexp.MustCompile(`src="(/static/js/game\.js\?v=[0-9a-f]{16})"`).
 		FindStringSubmatch(index.body)
 	if link == nil {
-		t.Fatalf("index.html = %q, should link the game under the build", index.body)
+		t.Fatalf("index.html = %q, should link the game by its hash", index.body)
 	}
 
 	// Files on disk can change under the running server: never cached for good.

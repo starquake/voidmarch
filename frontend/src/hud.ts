@@ -1,4 +1,4 @@
-import { STATIC } from './net/static.ts';
+import { STATIC, versioned } from './net/static.ts';
 import type { PanelRow, Pips } from './sim/hud.ts';
 
 const ASSETS = `${STATIC}assets`;
@@ -229,7 +229,7 @@ export class HudView {
 
   private static icon(doc: Document, file: string): HTMLElement {
     const icon = doc.createElement('i');
-    icon.style.backgroundImage = `url(${ASSETS}/pickups/${file}.png)`;
+    icon.style.backgroundImage = `url(${versioned(`${ASSETS}/pickups/${file}.png`)})`;
 
     return icon;
   }

@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 325189,
+  "/static/js/main.js": 325633,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -796,15 +796,23 @@ async function download(url, received, fetcher = fetch) {
 }
 
 // src/net/static.ts
-var UNVERSIONED = "/static/";
-function staticBase(moduleUrl) {
-  const { pathname } = new URL(moduleUrl);
-  const js = pathname.lastIndexOf("/js/");
-  return pathname.startsWith(UNVERSIONED) && js >= 0 ? pathname.slice(0, js + 1) : UNVERSIONED;
+var STATIC = "/static/";
+function fileUrls(importMap) {
+  if (importMap === null || importMap === void 0) {
+    return /* @__PURE__ */ new Map();
+  }
+  try {
+    const { imports } = JSON.parse(importMap);
+    if (typeof imports === "object" && imports !== null) {
+      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
+    }
+  } catch {
+  }
+  return /* @__PURE__ */ new Map();
 }
-var STATIC = staticBase(import.meta.url);
-function versioned(url, base = STATIC) {
-  return url.startsWith(UNVERSIONED) ? base + url.slice(UNVERSIONED.length) : url;
+var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
+function versioned(url, urls = PAGE) {
+  return urls.get(url) ?? url;
 }
 
 // src/sim/math.ts
@@ -999,7 +1007,7 @@ function enter() {
   });
   let rules = Promise.resolve(void 0);
   void Promise.all(Object.keys(CODE_BYTES).map((url) => prefetch(url, door))).then(async () => {
-    rules = download(RULES.url, (bytes) => {
+    rules = download(versioned(RULES.url), (bytes) => {
       door.receive(RULES.key, bytes);
     }).catch(() => void 0);
     const imports = Object.keys(CODE_BYTES).filter((url) => !url.endsWith("/main.js"));

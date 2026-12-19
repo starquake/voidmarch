@@ -20,8 +20,6 @@ import (
 
 const (
 	etagBytes = 16
-	// buildBytes is how much of the hash over every file names a build.
-	buildBytes = 8
 	// unlisted is the quality of a coding Accept-Encoding does not name.
 	unlisted    = -1.0
 	float64Bits = 64
@@ -44,22 +42,25 @@ func compressible(name string) bool {
 const (
 	// revalidate is for a URL whose file can change: the browser asks first.
 	revalidate = "no-cache"
-	// forGood is for a URL of the running build, whose files never change.
+	// forGood is for a URL naming its file's hash, whose file never changes.
 	forGood = "public, max-age=31536000, immutable"
 )
 
-// indexFile is the page, whose links name the running build.
+// indexFile is the page, which links every file by its hash.
 const indexFile = "index.html"
 
-// staticFiles serves the web client. Under /static/v/<build>/ the running
-// build's files are cached for good (#238); everything else, index.html
-// included, revalidates cheaply against a content-hash ETag. It gzips the
-// text and wasm for browsers that accept it.
+// staticFiles serves the web client. A URL whose ?v= is its file's hash
+// (#470) is cached for good; everything else, index.html included,
+// revalidates cheaply against a content-hash ETag. It gzips the text and wasm
+// for browsers that accept it.
 type staticFiles struct {
 	fsys  fs.FS
 	fixed bool
 	info  sync.Map
-	build func() (string, error)
+	// linked names the files by their hashes, once.
+	linked func() (*links, error)
+	// served is fsys as it is, directories included, for hashing.
+	served fs.FS
 }
 
 // fileInfo is what serving a file takes beyond the file itself.
@@ -71,77 +72,46 @@ type fileInfo struct {
 	body []byte
 	// gzipped is the file gzipped, or nil when that would not shrink it.
 	gzipped []byte
+	// scriptSource is the CSP source the page's import map needs, if any.
+	scriptSource string
 }
 
 // newStaticFiles serves fsys. fixed is for files that never change, the
-// embedded ones: each file's hash and gzip are kept once made, and the running
-// build's URLs are cached for good. Files that can change under a running
-// server always revalidate, so the build is named once and never refreshed.
+// embedded ones: they are hashed once, each file's gzip is kept once made, and
+// a URL naming a file's hash is cached for good. Files that can change under a
+// running server always revalidate, and are hashed again for every page.
 func newStaticFiles(fsys fs.FS, fixed bool) *staticFiles {
 	registerTypes()
 
 	return &staticFiles{
-		fsys:  noDirFS{fsys},
-		fixed: fixed,
-		build: sync.OnceValues(func() (string, error) { return buildID(fsys) }),
+		fsys:   noDirFS{fsys},
+		fixed:  fixed,
+		linked: sync.OnceValues(func() (*links, error) { return linkFiles(fsys) }),
+		served: fsys,
 	}
 }
 
-// buildID names the files in fsys as they are: a hash over every file's name
-// and content, so it changes whenever any of them does, and only then.
-func buildID(fsys fs.FS) (string, error) {
-	h := sha256.New()
-	err := fs.WalkDir(fsys, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return fmt.Errorf("error walking %q: %w", name, err)
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		data, err := fs.ReadFile(fsys, name)
-		if err != nil {
-			return fmt.Errorf(errReadingFile, name, err)
-		}
-		sum := sha256.Sum256(data)
-		_, _ = h.Write([]byte(name + "\x00"))
-		_, _ = h.Write(sum[:])
-
-		return nil
-	})
-	if err != nil {
-		return "", fmt.Errorf("error hashing the files: %w", err)
+// links names the files by their hashes: once for files that never change,
+// and afresh otherwise.
+func (s *staticFiles) links() (*links, error) {
+	if s.fixed {
+		return s.linked()
 	}
 
-	return hex.EncodeToString(h.Sum(nil)[:buildBytes]), nil
+	return linkFiles(s.served)
 }
 
-// buildPrefix is where a build's files are served.
-func buildPrefix(build string) string {
-	return "/static/v/" + build + "/"
-}
-
-// linkBuild points the page's /static/ links at the running build, so what
-// they load, and what that loads by a relative URL, is cached for good.
-func (s *staticFiles) linkBuild(page []byte) ([]byte, error) {
-	build, err := s.build()
-	if err != nil {
-		return nil, fmt.Errorf("error naming the build: %w", err)
-	}
-
-	return bytes.ReplaceAll(page, []byte(`="/static/`), []byte(`="`+buildPrefix(build))), nil
-}
-
-// cachedForGood reports whether a URL naming build is never to be asked
-// about again: it names the running build, of files that never change. An
-// older build's URL, from a page open across a deploy, gets today's file to
-// revalidate.
-func (s *staticFiles) cachedForGood(build string) bool {
-	if !s.fixed || build == "" {
+// cachedForGood reports whether a URL naming hash for the named file is never
+// to be asked about again: hash is the file's own, and the file never
+// changes. An older hash, from a page open across a deploy, gets today's
+// file to revalidate.
+func (s *staticFiles) cachedForGood(name, hash string) bool {
+	if !s.fixed || hash == "" {
 		return false
 	}
-	running, err := s.build()
+	l, err := s.links()
 
-	return err == nil && build == running
+	return err == nil && l.hashes[name] == hash
 }
 
 // registerTypes adds the audio and font types missing from Go's built-in
@@ -153,9 +123,9 @@ func registerTypes() {
 }
 
 // serve writes the named file, gzipped when it pays and the request accepts
-// it, or a 404 when it does not exist. build is the build its URL names, or
-// empty for an unversioned URL.
-func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, build string) {
+// it, or a 404 when it does not exist. hash is the hash its URL names, or
+// empty for a plain URL.
+func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, hash string) {
 	if !fs.ValidPath(name) {
 		http.NotFound(w, r)
 
@@ -172,8 +142,11 @@ func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, build 
 
 		return
 	}
-	if s.cachedForGood(build) {
+	if s.cachedForGood(name, hash) {
 		w.Header().Set("Cache-Control", forGood)
+	}
+	if info.scriptSource != "" {
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(info.scriptSource))
 	}
 
 	if info.gzipped != nil {
@@ -204,7 +177,7 @@ func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, build 
 }
 
 // fileInfo hashes the named file and gzips it when its type is compressible;
-// the page's links name the build first.
+// the page and the stylesheets have their links hashed first.
 func (s *staticFiles) fileInfo(name string) (*fileInfo, error) {
 	if cached, ok := s.info.Load(name); ok {
 		if info, isInfo := cached.(*fileInfo); isInfo {
@@ -228,11 +201,18 @@ func (s *staticFiles) fileInfo(name string) (*fileInfo, error) {
 	}
 
 	info := &fileInfo{modTime: stat.ModTime()}
-	if name == indexFile {
-		if data, err = s.linkBuild(data); err != nil {
+	if name == indexFile || path.Ext(name) == ".css" {
+		var l *links
+		if l, err = s.links(); err != nil {
 			return nil, fmt.Errorf("error linking %q: %w", name, err)
 		}
-		info.body = data
+		if body, ok := l.bodies[name]; ok {
+			data = body
+			info.body = body
+		}
+		if name == indexFile {
+			info.scriptSource = l.scriptSource
+		}
 	}
 	sum := sha256.Sum256(data)
 	info.hash = hex.EncodeToString(sum[:etagBytes])
@@ -334,23 +314,27 @@ func (w encodingWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+// handleIndex serves the page, which revalidates.
 func handleIndex(files *staticFiles) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		files.serve(w, r, indexFile, "")
 	})
 }
 
+// handleStatic serves the file its path names, cached for good when its ?v=
+// is the file's hash.
 func handleStatic(files *staticFiles) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		files.serve(w, r, strings.TrimPrefix(r.URL.Path, "/"), "")
+		files.serve(w, r, strings.TrimPrefix(r.URL.Path, "/"), r.URL.Query().Get("v"))
 	})
 }
 
-// handleBuild serves a file under a build's prefix: the pattern's {file...}
-// under its {build}.
-func handleBuild(files *staticFiles) http.Handler {
+// handleOldBuild serves the pattern's {file...} for a URL under a build's
+// prefix, from a page open since before the files had hashes of their own
+// (#238): today's file, to revalidate.
+func handleOldBuild(files *staticFiles) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		files.serve(w, r, r.PathValue("file"), r.PathValue("build"))
+		files.serve(w, r, r.PathValue("file"), "")
 	})
 }
 

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 
 import { bakeGlow, double, type Pixels } from '../glow.ts';
 import { pieceFrames, type LayerLayout } from '../layers.ts';
+import { versioned } from '../net/static.ts';
 import { bootFiles, bootKeys } from '../preload.ts';
 import { animationFrames, glowSheets, keys, layerSheets, sheets, type GlowSheet } from '../sprites.ts';
 import { addDynamicTexture } from './dynamictexture.ts';
@@ -89,7 +90,7 @@ export class BootScene extends Phaser.Scene {
     });
     const files = bootFiles();
     for (const sheet of files.sheets) {
-      this.load.spritesheet(sheet.key, sheet.url, {
+      this.load.spritesheet(sheet.key, versioned(sheet.url), {
         frameWidth: sheet.frameWidth,
         frameHeight: sheet.frameHeight,
         // A grid's last row can have empty cells.
@@ -97,11 +98,14 @@ export class BootScene extends Phaser.Scene {
       });
     }
     for (const layer of layerSheets()) {
-      this.load.image(layer.key, layer.url);
-      this.load.json(keys.layerLayout(layer.key), layer.layoutUrl);
+      this.load.image(layer.key, versioned(layer.url));
+      this.load.json(keys.layerLayout(layer.key), versioned(layer.layoutUrl));
     }
     for (const sound of files.sounds) {
-      this.load.audio(sound.key, sound.urls);
+      this.load.audio(
+        sound.key,
+        sound.urls.map((url) => versioned(url)),
+      );
     }
   }
 
