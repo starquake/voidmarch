@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PICKUP_GLOW_DISTANCE, PICKUP_GLOW_QUALITY } from './sim/tuning.ts';
 import { warmUpDraws } from './warmup.ts';
 
 const batches = (texturesPerBatch: number): number[] =>
@@ -17,7 +16,9 @@ test('a phone that batches one texture at a time, or a limit below one, still dr
   assert.deepEqual(batches(0), [1]);
 });
 
-test("the boot draws the pickups' glow at the quality and distance they wear it", () => {
-  const glows = warmUpDraws(16).filter((d) => d.kind === 'glow');
-  assert.deepEqual(glows, [{ kind: 'glow', quality: PICKUP_GLOW_QUALITY, distance: PICKUP_GLOW_DISTANCE }]);
+test("the boot draws the pickups' glow once", () => {
+  assert.deepEqual(
+    warmUpDraws(16).filter((d) => d.kind === 'glow'),
+    [{ kind: 'glow' }],
+  );
 });

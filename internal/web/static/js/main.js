@@ -6821,10 +6821,13 @@ var PickupsView = class {
     if (color === void 0) {
       return;
     }
-    sprite.enableFilters();
-    sprite.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+    wearPickupGlow(sprite, color);
   }
 };
+function wearPickupGlow(image, color) {
+  image.enableFilters();
+  image.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+}
 
 // src/scenes/resample.ts
 import Phaser12 from "./vendor/phaser.js";
@@ -7146,7 +7149,7 @@ import Phaser14 from "./vendor/phaser.js";
 function warmUpDraws(texturesPerBatch) {
   const most = Math.max(1, Math.floor(texturesPerBatch));
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
-  return [...batches, { kind: "glow", quality: PICKUP_GLOW_QUALITY, distance: PICKUP_GLOW_DISTANCE }];
+  return [...batches, { kind: "glow" }];
 }
 
 // src/scenes/warmup.ts
@@ -7168,8 +7171,8 @@ function spritesFor(scene, draw, pixels) {
   if (draw.kind === "batch") {
     return pixels.slice(0, draw.textures).map((key, i) => scene.make.image({ x: i % TARGET_PX, y: Math.floor(i / TARGET_PX) % TARGET_PX, key }, false));
   }
-  const glowing = scene.make.image({ x: TARGET_PX / 2, y: TARGET_PX / 2, key: pixelKey(0) }, false).enableFilters();
-  glowing.filters?.internal.addGlow(16777215, PICKUP_GLOW_STRENGTH, 0, 1, false, draw.quality, draw.distance);
+  const glowing = scene.make.image({ x: TARGET_PX / 2, y: TARGET_PX / 2, key: pixelKey(0) }, false);
+  wearPickupGlow(glowing, 16777215);
   return [glowing];
 }
 function warmUp(scene) {

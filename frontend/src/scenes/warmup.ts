@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { warmUpDraws, type WarmUpDraw } from '../warmup.ts';
-import { PICKUP_GLOW_STRENGTH } from '../sim/tuning.ts';
+import { wearPickupGlow } from './pickups.ts';
 
 /** The off-screen texture the draws go into, and the prefix of the plain textures they draw. */
 const TARGET_KEY = 'warm-up';
@@ -28,8 +28,8 @@ function spritesFor(scene: Phaser.Scene, draw: WarmUpDraw, pixels: readonly stri
   if (draw.kind === 'batch') {
     return pixels.slice(0, draw.textures).map((key, i) => scene.make.image({ x: i % TARGET_PX, y: Math.floor(i / TARGET_PX) % TARGET_PX, key }, false));
   }
-  const glowing = scene.make.image({ x: TARGET_PX / 2, y: TARGET_PX / 2, key: pixelKey(0) }, false).enableFilters();
-  glowing.filters?.internal.addGlow(0xffffff, PICKUP_GLOW_STRENGTH, 0, 1, false, draw.quality, draw.distance);
+  const glowing = scene.make.image({ x: TARGET_PX / 2, y: TARGET_PX / 2, key: pixelKey(0) }, false);
+  wearPickupGlow(glowing, 0xffffff);
 
   return [glowing];
 }
