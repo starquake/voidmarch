@@ -32,7 +32,7 @@ hand-written query goes through `user(login:"starquake")`, never
 
 **Two kinds of state, and the name tells you which:**
 
-- **Gate states** (`Your input`, `Your sign-off`, `Your review`): work *stops*.
+- **Gate states** (`Your input`, `Your sign-off`, `Your test`, `Your review`): work *stops*.
   The maintainer decides. You may ask; you never answer for them.
 - **Work states** (`Spec`, `Plan`, `Build`): work *proceeds*. The state is the
   instruction, and acting on it needs no further permission.
@@ -196,8 +196,9 @@ and a direct maintainer request, and they are named as exceptions.
 
    1. cheap advancement (replies, labels, specs, plans, reminders)
    2. every PR whose `merge-pr` gate is met (reviewed and green; a sensitive
-      one, or one whose ticket has a test plan, also approved by @starquake
-      at its current head): merge them all
+      one, or one whose ticket has a test plan, also approved by @starquake:
+      on GitHub at its current head, or after a test, recorded on the PR):
+      merge them all
       (`merge-pr`), then re-pull. Only a PR opened by @starquake-bot or
       Dependabot from a branch in this repository can merge without that
       approval; anyone else's, @starquake's own included, waits for them
@@ -215,7 +216,8 @@ and a direct maintainer request, and they are named as exceptions.
 | `Your input` | **stop**, UNLESS a new maintainer comment answers the block → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
 | `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
 | `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → `Build` | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question, else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else `Your test` if players can see it or it has a test plan (and nothing else holds it), else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
+| `Your test` | **stop**: the top card's PR is on test (labeled `deploy:test`); the rest wait in test order (#490). Keep the top card's PR on test: labeled, and its preview deployed. A card whose PR isn't on test yet but reached the top gets the label. When @starquake says the top one works: label the next card's PR, take the label off the tested one, record their approval on it (`merge-pr`), rebase it if it is behind, and merge it. A problem they found → `Build`. A PR here isn't rebased before its test | `merge-pr` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
@@ -357,12 +359,13 @@ it):
   moves it to `Your sign-off`; nothing needed from you until then unless an
   open question comes up.*
 - `Build`: *Next: Claude builds a PR and merges it once reviewed and green;
-  a user-facing one, or one that touches `.github/` or `deployments/`, waits for your
-  approval.*
-- `Your review`: *Next: check it by hand with the ticket's test plan (link
-  it), if it has one, then approve the PR (it is user-facing, or touches
-  `.github/` or `deployments/`), or answer its open review comments; a pass
-  merges it.*
+  a user-facing one waits for your test, and one that touches `.github/` or
+  `deployments/` for your approval.*
+- `Your test`: *Next: @starquake tries it on test when it is its turn (the
+  ticket's test plan, linked, if it has one), and says whether it works;
+  Claude then records the approval and merges it.*
+- `Your review`: *Next: approve the PR on GitHub (it touches `.github/` or
+  `deployments/`), or answer its open review comments; a pass merges it.*
 - `Backlog`: blocked (name the blocker), a record (no action), or still
   needing design (it waits to be picked up). A ticket that only waits for the
   go is in `Your sign-off`, not here.

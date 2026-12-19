@@ -9,9 +9,10 @@ description: >
   `<issue>-<slug>`, failing tests first, `make check` (and `make test-e2e`
   for the client) green per signed one-line commit, CI watched after every
   push, a separate agent's review, then
-  `merge-pr` merges it, unless it is sensitive (user-facing, or touching
-  `.github/` or `deployments/`) or carries an open question: then the ticket moves to
-  `Your review`. Trigger even if the user
+  `merge-pr` merges it, unless players can see it or its ticket has a test
+  plan (then it moves to `Your test`, to be tried on test), or it touches
+  `.github/` or `deployments/` or carries an open question (then it moves to
+  `Your review`). Trigger even if the user
   doesn't say "skill".
 ---
 
@@ -297,19 +298,22 @@ of the review.
   starquake-recompiled#76 closed its #1 with four sub-issues still open
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
-- **A PR with a test plan waits in `Your review`**, like a sensitive one,
-  until @starquake has checked it and approved. It goes on the test server
-  when it is its turn, one PR at a time: label it `deploy:test`
-  (`gh pr edit <n> --add-label deploy:test`). The label holds the test server,
-  and keeps `main` off it, until it comes off (#482). After the check, label
-  the next PR first, then take the label off this one, so test doesn't go
-  back to `main` in between.
-- **Then `merge-pr`, Step 1, says who is next.** A PR that is not
-  sensitive, has no thread open and no test plan: merge it now (`merge-pr`). A
-  sensitive one, one with a judgement call waiting, or one with a test plan: move the card to
-  **`Your review`** (NOT `Your sign-off`, which is the pre-build gate), and
-  the PR's sub-issue with it if it has one, and post a Next-steps comment:
-  *Next: check it by hand with the ticket's test plan (link it), if it has one, then
-  approve the PR (it is user-facing, or touches `.github/` or `deployments/`), or answer its open
-  review comments.* List any task still open after the merge in that comment,
-  with whose it is.
+- **Then say who is next.** Move the PR's sub-issue with its card, if it has
+  one, and post a Next-steps comment that lists any task still open after
+  the merge, with whose it is.
+  - **Not sensitive, no thread open, no test plan:** merge it now
+    (`merge-pr`).
+  - **Players can see it, or its ticket has a test plan, and it has no
+    judgement call waiting:** move the card to **`Your test`** (#490), at the
+    bottom, since the lane's order is the test order. *Next: @starquake tries
+    it on test when it is its turn (the ticket's test plan, linked, if it has
+    one).* It goes on the test server when it reaches the top, one PR at a
+    time: label it `deploy:test` (`gh pr edit <n> --add-label deploy:test`).
+    The label holds the test server, and keeps `main` off it, until it comes
+    off (#482). After the test, label the next PR first, then take the label
+    off this one, so test doesn't go back to `main` in between. Their
+    "works, approved" is the approval: `merge-pr` records it and merges.
+  - **It touches `.github/` or `deployments/`, or a judgement call waits:**
+    move the card to **`Your review`** (NOT `Your sign-off`, which is the
+    pre-build gate). *Next: approve the PR on GitHub (it touches `.github/`
+    or `deployments/`), or answer its open review comments.*

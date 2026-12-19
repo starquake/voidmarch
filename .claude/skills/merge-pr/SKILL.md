@@ -20,10 +20,27 @@ touches `.github/` or `deployments/`, the two paths `.github/CODEOWNERS` gives t
 `merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
 rules, the server's game behavior, the protocol, player names, game defaults
 and saved progress), or a `User-facing: yes`
-line in the PR body. That one is mergeable only when @starquake has approved
-its current head commit. **So is a PR whose ticket has a `## Test plan`**
-(#435): it waits for @starquake's hand check and their approval of its head.
+line in the PR body. That one is mergeable only with @starquake's approval:
+after a test, as below, or their approving review of its current head
+commit. **So is a PR whose ticket has a `## Test plan`** (#435).
 `merge-gate.sh` doesn't read tickets, so check the ticket yourself in Step 1.
+A PR that touches `.github/` or `deployments/` needs their approving review
+on GitHub.
+
+**Recording an approval after a test** (#490): when @starquake says a PR on
+test works and approves it in chat, write it on the PR before anything else,
+as a comment that starts exactly so, with the full sha that was on test
+(read it from https://voidmarch-test.bananajuice.net/version, which shows its
+short form):
+
+```bash
+gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
+```
+
+Only @starquake-bot's comments count, and the last one wins. It covers that
+commit, and a rebase of it whose only other changes are in generated files
+(`merge-gate.sh`'s `generated`), conflicts there included. Any other change
+after the test sends the PR back on test.
 Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
 
@@ -91,7 +108,7 @@ that commit. On `verdict: hold`, **STOP** and tell the maintainer what the
 
 A PR whose ticket has a `## Test plan` counts as sensitive too (#435). The
 script can't see that, so read the ticket's body before you trust a
-`verdict: merge`.
+`verdict: merge`: such a PR needs a `tested:` or `approved:` line.
 
 A PR is **sensitive** when its diff touches a path `.github/CODEOWNERS` on
 the base branch gives to an owner (a rename counts by both names), when it
@@ -125,6 +142,14 @@ review thread makes a `COMMENTED` review, which neither gives nor takes away
 an approval, so the check skips those. "Merge it" in chat without the
 approval means: say that it's missing, and let them approve on GitHub or
 explicitly override.
+
+**A PR that is sensitive only because players notice it** (its `sensitive:`
+lines name only user-facing paths or the body's `User-facing: yes`) may
+instead carry a recorded approval after a test. The script then prints
+`tested: @starquake tested <sha>, which covers <head>`, and still needs the
+reviewer agent's review to cover `head`, with the same tolerance for
+generated files. Any other `sensitive:` line (CODEOWNERS, the author, the
+ruleset, a failed check) needs the review on GitHub.
 
 **Any other PR's gate is three things**, and no approval:
 
@@ -206,7 +231,8 @@ A force-push re-runs CI, so go back to Step 1 with the new head. A clean
 rebase usually keeps the approval: GitHub dismisses one only when a push
 changes the PR's diff, and otherwise moves it to the new head, which counts
 (#431). Step 1 shows whether it did. When GitHub dismissed it, a sensitive
-PR waits for @starquake to approve it again.
+PR waits for @starquake to approve it again, unless a recorded approval after
+a test still covers the new head.
 
 ## Step 5: merge
 
