@@ -855,7 +855,7 @@ tested_by() {
   local nodes='[{"author": {"login": "starquake"}, "body": "Looks good."}]'
   while [[ $# -ge 2 ]]; do
     nodes="$(jq -c --arg a "$1" --arg s "$2" \
-      '. + [{author: {login: $a}, body: "Tested and approved by @starquake at \($s): \"works!\""}]' <<< "$nodes")"
+      '. + [{author: {__typename: "User", login: $a}, editor: null, body: "Tested and approved by @starquake at \($s): \"works!\""}]' <<< "$nodes")"
     shift 2
   done
   jq -c '{comments: {nodes: .}}' <<< "$nodes"
@@ -887,21 +887,58 @@ want_not "a test record by someone else" '^tested:'
 
 setup
 files frontend/src/a.ts
-pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {login: "starquake-bot"},
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"},
   body: "Not this one.\nTested and approved by @starquake at \($s)"}]}}')"
 run
 want "a test record not at the start of the comment" 1 "on GitHub or after a test"
 
+# A test record never clears what needs @starquake's review on GitHub.
+tested_owner() {
+  local name="$1" over="$2"
+  setup
+  files frontend/src/a.ts
+  pr "$(jq -n --argjson t "$(tested_by starquake-bot "$head_sha")" --argjson o "$over" '$t + $o')"
+  [[ -z "${3:-}" ]] || "$3"
+  run
+  want "tested, but $name" 1 "^hold: needs @starquake's approval of $head_sha\$"
+  want_not "tested, but $name" '^verdict: merge'
+}
+codeowners_file() { files frontend/src/a.ts .github/workflows/ci.yml; }
+tested_owner "in CODEOWNERS" '{"changedFiles": 2}' codeowners_file
+tested_owner "from a fork" '{"headRepository": {"nameWithOwner": "mallory/voidmarch"}}'
+tested_owner "opened by someone else" '{"author": {"__typename": "User", "login": "mallory"}}'
+tested_owner "a review required" '{"reviewDecision": "REVIEW_REQUIRED"}'
+ruleset_off() { ruleset disabled true; }
+tested_owner "the ruleset off" '{}' ruleset_off
+no_code_owner() { ruleset active false; }
+tested_owner "no code owner required" '{}' no_code_owner
+not_main() { ruleset active true '{"conditions": {"ref_name": {"exclude": [], "include": ["refs/heads/other"]}}}'; }
+tested_owner "the ruleset not on main" '{}' not_main
+bypass() { ruleset active true '{"current_user_can_bypass": "always"}'; }
+tested_owner "a ruleset this account can bypass" '{}' bypass
+
 setup
-files frontend/src/a.ts .github/workflows/ci.yml
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"},
+  editor: {login: "mallory"}, body: "Tested and approved by @starquake at \($s)"}]}}')"
+run
+want "a test record edited by someone else" 1 "on GitHub or after a test"
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "Bot", login: "starquake-bot"},
+  body: "Tested and approved by @starquake at \($s)"}]}}')"
+run
+want "a test record by an app named starquake-bot" 1 "on GitHub or after a test"
+
+setup
 pr "$(tested_by starquake-bot "$head_sha")"
 run
-want "tested, but in CODEOWNERS" 1 "^hold: needs @starquake's approval of $head_sha\$"
-want_not "tested, but in CODEOWNERS" '^tested:'
+want "not user-facing, with a test record" 0 "^tested: @starquake tested $head_sha" '^verdict: merge$'
 
 setup
 pr "$(jq -n --arg s "$head_sha" '{body: "User-facing: yes\n\n## Found in review\n\nReviewed at \($s).\n"}
-  + {comments: {nodes: [{author: {login: "starquake-bot"}, body: "Tested and approved by @starquake at \($s)"}]}}')"
+  + {comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"}, body: "Tested and approved by @starquake at \($s)"}]}}')"
 run
 want "says user-facing, tested" 0 "^tested: @starquake tested $head_sha"
 
@@ -958,6 +995,74 @@ setup
 rebased_over_bundle frontend/src/a.ts
 run
 want "tested, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which @starquake tested, .*put it on test again"
+
+# after_test STEP: a branch tested at $tested, then STEP run on it in $seed
+# and pushed as the head; main has internal/game/s.go and internal/db/q.go.
+after_test() {
+  gitrepos
+  mkdir -p "$seed/internal/game" "$seed/internal/db" "$seed/frontend/src"
+  echo guard > "$seed/internal/game/s.go"
+  echo query > "$seed/internal/db/q.go"
+  sg add internal
+  sg commit -q -m "Add the server"
+  sg push -q origin main
+  sg checkout -q -b feature
+  commit frontend/src/a.ts feature
+  push_pr
+  tested="$head_sha"
+  "$1"
+  push_pr
+  files frontend/src/a.ts
+  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$(tested_by starquake-bot "$tested")" '$b + $c')"
+}
+db_changed() { echo "query 2" > "$seed/internal/db/q.go"; sg commit -q -a -m "Regenerate"; }
+db_added() { echo "func init() {}" > "$seed/internal/db/extra.go"; sg add internal; sg commit -q -m "Add"; }
+renamed() { sg mv internal/game/s.go internal/db/s.go; sg commit -q -m "Move"; }
+wasm_added() {
+  mkdir -p "$seed/internal/web/static/wasm"
+  echo x > "$seed/internal/web/static/wasm/extra.js"
+  sg add internal
+  sg commit -q -m "Add"
+}
+deleted_then_kept() {
+  sg rm -q internal/game/s.go
+  sg commit -q -m "Drop the guard"
+  sg push -q --force origin "HEAD:refs/pull/7/head"
+  tested="$(sg rev-parse HEAD)"
+  sg checkout -q main
+  echo "guard 2" > "$seed/internal/game/s.go"
+  sg commit -q -a -m "Change the guard"
+  sg push -q origin main
+  sg checkout -q feature
+  sg rebase -q main > /dev/null 2>&1
+  sg add internal/game/s.go
+  GIT_EDITOR=true sg rebase --continue > /dev/null 2>&1
+}
+
+setup
+after_test db_changed
+run
+want "after the test, sqlc code regenerated" 0 "^tested: @starquake tested $tested, which covers $head_sha"
+
+setup
+after_test db_added
+run
+want "after the test, a new file in internal/db" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test renamed
+run
+want "after the test, a source file moved into internal/db" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test wasm_added
+run
+want "after the test, a new file in the wasm folder" 1 "^hold: $head_sha is not $tested, .*more than generated files"
+
+setup
+after_test deleted_then_kept
+run
+want "a rebase conflict in a source file, kept from main" 1 "^hold: $head_sha is not $tested, .*conflicts in a file that isn't generated"
 
 setup
 rebased_over_bundle

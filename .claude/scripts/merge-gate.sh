@@ -53,7 +53,7 @@ query='query($owner: String!, $name: String!, $n: Int!) {
     author { __typename login }
     headRepository { nameWithOwner }
     labels(first: 100) { nodes { name } }
-    comments(last: 100) { nodes { author { login } body } }
+    comments(last: 100) { nodes { author { __typename login } editor { login } body } }
     reviews(author: "starquake", states: [APPROVED, CHANGES_REQUESTED, DISMISSED], last: 1) {
       nodes { state submittedAt commit { oid } } }
     timelineItems(itemTypes: [REVIEW_DISMISSED_EVENT], last: 100) {
@@ -206,14 +206,19 @@ elif [[ "$(jq -r '.current_user_can_bypass' "$tmp/ruleset.json" 2> /dev/null)" !
   owner "the live ruleset main lets this account bypass it"
 fi
 
-# Build output that CI checks against its sources (make js-check, proto-check,
-# wasm-check, sqlc-check), so a rebase may rebuild it.
+# generated STATUS PATH: whether a change of git diff STATUS (A, M or D) to
+# PATH is build output that CI checks against its sources, so a rebase may
+# rebuild it. make js-check, proto-check and wasm-check compare whole folders
+# or named files; sqlc diff sees only the files it writes, so there only a
+# change to a file counts, not a new or deleted one.
 generated() {
-  case "$1" in
-    internal/web/static/js/* | internal/web/static/wasm/* | internal/gen/* | internal/db/* | \
-      frontend/src/gen/* | frontend/src/bootsizes.gen.ts | frontend/src/sim/rules.gen.ts) return 0 ;;
+  case "$2" in
+    internal/web/static/js/* | internal/gen/* | frontend/src/gen/* | \
+      internal/web/static/wasm/sim.wasm | internal/web/static/wasm/wasm_exec.js | \
+      frontend/src/bootsizes.gen.ts | frontend/src/sim/rules.gen.ts) return 0 ;;
+    internal/db/*) [[ "$1" == M ]] ;;
+    *) return 1 ;;
   esac
-  return 1
 }
 
 # A squash merge lands only the final tree, so the review covers the head when
@@ -240,17 +245,26 @@ covers_head() {
   why="no commits to compare"
   [[ -n "$(git rev-list "$old_base..$reviewed" 2> /dev/null)" ]] || return 1
   why="the reviewed work doesn't replay cleanly on the new base"
-  out="$(git merge-tree --write-tree --merge-base="$old_base" "$new_base" "$reviewed" 2> /dev/null)"
+  # With --name-only, the tree comes first, then each conflicted path, then a
+  # blank line and messages.
+  out="$(git merge-tree --write-tree --name-only --merge-base="$old_base" "$new_base" "$reviewed" 2> /dev/null)"
   rc=$?
   [[ "$rc" -eq 0 || ( "$rc" -eq 1 && "$loose" -eq 1 ) ]] || return 1
   tree="${out%%$'\n'*}"
+  if [[ "$rc" -eq 1 ]]; then
+    why="the replay conflicts in a file that isn't generated"
+    while IFS= read -r f; do
+      [[ -z "$f" ]] && break
+      generated M "$f" || return 1
+    done < <(tail -n +2 <<< "$out")
+  fi
   why="the head's tree is not the reviewed work replayed on its base"
   [[ "$tree" == "$(git rev-parse "$head^{tree}" 2> /dev/null)" ]] && return 0
   [[ "$loose" -eq 1 ]] || return 1
   why="the head changes more than generated files beyond the work replayed on its base"
-  out="$(git diff --name-only "$tree" "$head^{tree}" 2> /dev/null)" || return 1
-  while IFS= read -r f; do
-    [[ -z "$f" ]] || generated "$f" || return 1
+  out="$(git diff --no-renames --name-status "$tree" "$head^{tree}" 2> /dev/null)" || return 1
+  while IFS=$'\t' read -r s f; do
+    [[ -z "$s" ]] || generated "$s" "$f" || return 1
   done <<< "$out"
 }
 
@@ -258,29 +272,39 @@ covers_head() {
 # only players notice may carry their approval after a test instead, which
 # Claude records as a comment; it covers a rebase that rebuilt only generated
 # files (#490).
+# A PR that isn't sensitive gets these lines too, for merge-pr: a ticket's test
+# plan, which this script can't read, makes it wait for one of them.
+approved=0
+if [[ "$(field '.reviews.nodes[0].state // ""')" == APPROVED &&
+  "$(field '.reviews.nodes[0].commit.oid // ""')" == "$head" ]]; then
+  echo "approved: @starquake approved $head"
+  approved=1
+fi
+# Only the bot's own comment counts, unedited or edited by the bot alone.
+tested="$(field '[(.comments.nodes // [])[]
+  | select(.author.__typename == "User" and .author.login == "starquake-bot"
+    and (.editor == null or .editor.login == "starquake-bot")) | .body
+  | capture("^Tested and approved by @starquake at `?(?<sha>[0-9a-f]{40})") | .sha] | last // ""')"
 loose=0
-if [[ "$is_sensitive" -eq 1 ]]; then
-  if [[ "$(field '.reviews.nodes[0].state // ""')" == APPROVED &&
-    "$(field '.reviews.nodes[0].commit.oid // ""')" == "$head" ]]; then
-    echo "approved: @starquake approved $head"
-    verdict
+test_why=""
+if [[ -n "$tested" ]]; then
+  if covers_head "$tested" 1; then
+    echo "tested: @starquake tested $tested, which covers $head"
+    loose=1
+  else
+    test_why="$why"
   fi
+fi
+if [[ "$is_sensitive" -eq 1 ]]; then
+  [[ "$approved" -eq 1 ]] && verdict
   if [[ "$needs_owner" -eq 1 ]]; then
     hold "needs @starquake's approval of $head"
-    verdict
-  fi
-  tested="$(field '[(.comments.nodes // [])[] | select(.author.login == "starquake-bot") | .body
-    | capture("^Tested and approved by @starquake at `?(?<sha>[0-9a-f]{40})") | .sha] | last // ""')"
-  if [[ -z "$tested" ]]; then
+  elif [[ -z "$tested" ]]; then
     hold "needs @starquake's approval of $head, on GitHub or after a test"
-    verdict
+  elif [[ "$loose" -eq 0 ]]; then
+    hold "$head is not $tested, which @starquake tested, or a rebase of it ($test_why): put it on test again"
   fi
-  if ! covers_head "$tested" 1; then
-    hold "$head is not $tested, which @starquake tested, or a rebase of it ($why): put it on test again"
-    verdict
-  fi
-  echo "tested: @starquake tested $tested, which covers $head"
-  loose=1
+  [[ "$is_held" -eq 1 ]] && verdict
 fi
 
 # Every PR that isn't sensitive needs a recorded review, Dependabot's too: a
