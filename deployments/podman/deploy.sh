@@ -8,11 +8,13 @@
 #   IMAGE        the image pinned to its digest: ghcr.io/...@sha256:...
 #   PR_NUMBER    the pull request, for test-preview
 #
-# It checks the unit with the server's own Quadlet, pulls the image, installs
-# the unit as ~/.config/containers/systemd/voidmarch.container, restarts
-# voidmarch.service and waits until the server answers on its port. Anything
-# failing before the restart leaves the running server as it was. The run's
-# folder is removed in any case.
+# It checks the unit with the server's own Quadlet, pulls the image, stops the
+# game and copies ~/data/voidmarch to ~/data/backups/<UTC time>-<old digest>
+# (not for a preview), keeps the newest 5 copies, installs the unit as
+# ~/.config/containers/systemd/voidmarch.container, restarts voidmarch.service
+# and waits until the server answers on its port. Anything failing before the
+# copy, or the copy itself, leaves the server on its old version; a failure
+# after the copy leaves it stopped. The run's folder is removed in any case.
 # POSIX sh: the login shell is the server's.
 set -eu
 set -f
@@ -21,11 +23,38 @@ HEALTH_TRIES="${HEALTH_TRIES:-36}"
 HEALTH_SLEEP="${HEALTH_SLEEP:-5}"
 UNITS="$HOME/.config/containers/systemd"
 DATA="$HOME/data"
+BACKUPS="$DATA/backups"
+KEEP_COPIES=5
+# <UTC time>-<digest>: sorted by name, the newest copy comes last.
+COPY_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-*'
 QUADLET="${QUADLET:-/usr/libexec/podman/quadlet}"
 
 die() {
   echo "error: $*" >&2
   exit 1
+}
+
+# old_digest prints the digest of the image that last ran on ~/data/voidmarch,
+# or unknown: on test the installed unit can be a preview's, on its own data.
+old_digest() {
+  installed="$UNITS/voidmarch.container"
+  d=""
+  if grep -q '^Volume=%h/data/voidmarch:' "$installed" 2> /dev/null; then
+    d="$(sed -n 's/^Image=.*@sha256:\([0-9a-f]\{64\}\)$/\1/p' "$installed")"
+  fi
+  echo "${d:-unknown}"
+}
+
+# prune_copies removes all but the newest KEEP_COPIES copies, and nothing in
+# ~/data/backups that is not named like one.
+prune_copies() {
+  find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name "$COPY_GLOB" > "$tmp/copies" || return 1
+  drop=$(($(sort "$tmp/copies" | wc -l) - KEEP_COPIES))
+  [ "$drop" -gt 0 ] || return 0
+  sort "$tmp/copies" | head -n "$drop" > "$tmp/drop" || return 1
+  while IFS= read -r copy; do
+    rm -rf "$copy" || return 1
+  done < "$tmp/drop"
 }
 
 # Only a run's own folder, so the trap below never removes anything else.
@@ -91,6 +120,38 @@ fi
 # Public on GHCR: pulled without a login. Already here (a redeploy): no pull.
 if ! podman image exists "$IMAGE"; then
   podman pull --quiet "$IMAGE" > /dev/null
+fi
+
+# A copy of the database from before this deploy, with the game stopped so the
+# SQLite file and its WAL agree (#420). A preview's is thrown away anyway.
+if [ "$DEPLOY_ENV" != test-preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/null)" ]; then
+  name="$(date -u +%Y%m%dT%H%M%SZ)-$(old_digest)"
+  mkdir -p "$BACKUPS"
+  [ ! -e "$BACKUPS/$name" ] || die "$BACKUPS/$name already exists; nothing was changed"
+  # Named unlike a copy until it is whole, so a half copy is never kept as one.
+  part="$(mktemp -d "$BACKUPS/.copy.XXXXXX")"
+  trap 'rm -rf "$tmp" "$SRC" "$part"' EXIT
+  # A version failing its migration restarts over and over: activating, not active.
+  state="$(systemctl --user is-active voidmarch.service || true)"
+  case "$state" in
+    inactive | failed) was_running=false ;;
+    active | activating | reloading | deactivating)
+      was_running=true
+      systemctl --user stop voidmarch.service
+      ;;
+    *) die "systemctl --user is-active voidmarch.service says '$state': the database may be in use, so nothing was changed" ;;
+  esac
+  if ! cp -a "$DATA/voidmarch" "$part/voidmarch" || ! mv "$part/voidmarch" "$BACKUPS/$name"; then
+    # Started again only if it ran: a rollback stops it on purpose.
+    if [ "$was_running" = true ]; then
+      systemctl --user start voidmarch.service || true
+    fi
+    die "could not copy ~/data/voidmarch to $BACKUPS/$name; the unit was not changed"
+  fi
+  echo "Copied the database to $BACKUPS/$name."
+  if ! prune_copies; then
+    echo "warning: could not remove the old copies in $BACKUPS" >&2
+  fi
 fi
 
 # The database. A preview gets its own folder, emptied when the slot switches

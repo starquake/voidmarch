@@ -33,6 +33,7 @@ In each user's home (0700):
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
+| `~/data/backups/`                                  | the database as it was before each of the last 5 deploys, named `<UTC time>-<digest>`    |
 | `~/data/preview/`                                  | test only: a `deploy:test` PR's database                                                 |
 | `~/.pr`                                            | test only: the PR in the slot, while one is                                              |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
@@ -70,12 +71,23 @@ unit.
    or forwarding. The user has no sudo.
 3. `deploy.sh` runs there. It takes `~/.deploy.lock`, fills the digest into
    the unit and has the server's own Quadlet check it (`quadlet -dryrun`).
-   Then it pulls the image (public on GHCR, no login) and makes the data
-   folder. Anything failing so far leaves the running game as it was.
-4. It installs the unit, runs `systemctl --user daemon-reload`, restarts
-   `voidmarch.service` and waits up to three minutes for
-   `http://127.0.0.1:<port>/healthz`.
-5. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
+   Then it pulls the image (public on GHCR, no login). Anything failing so
+   far leaves the running game as it was.
+4. It stops the game and copies `~/data/voidmarch` to
+   `~/data/backups/<UTC time>-<digest>/`. The digest is the one of the image
+   that ran on the database until now, or `unknown` when the installed unit
+   doesn't say (on test, a PR's preview runs on its own database). It keeps
+   the 5 newest copies and deletes older ones. It doesn't copy a preview's
+   database, or an empty or missing folder. If the copy fails, the old version
+   starts again (if it was running) and the deploy stops there. If
+   `systemctl --user is-active` gives no clear answer, the deploy stops
+   before it stops the game: the database may be in use.
+5. It makes the data folder, installs the unit, runs
+   `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
+   to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
+   unit or `daemon-reload` fails, the game stays stopped until the next deploy
+   or a start by hand.
+6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
 
@@ -242,7 +254,8 @@ systemctl --user start voidmarch
 ### Backup
 
 zoot's restic backup copies `/home`, which holds each environment's
-`~/data/voidmarch`. For a copy of your own, stop the server so the SQLite file
+`~/data/voidmarch`. Each deploy also keeps a copy in `~/data/backups/` (see
+Rollback, below). For a copy of your own, stop the server so the SQLite file
 and its WAL agree, copy, and start it again:
 
 ```bash
@@ -250,6 +263,73 @@ systemctl --user stop voidmarch
 tar czf ~/voidmarch-$(date +%F).tar.gz -C ~/data/voidmarch .
 systemctl --user start voidmarch
 ```
+
+### Rollback
+
+A release whose migration (a change to the database layout) went wrong can go
+back to the version before it, with the database from right before the
+deploy. Play since that deploy is lost. Migrations only go forward, so the old
+version needs its old database: deploy it only after the copy is back.
+
+1. Find the copy. The newest one in `~/data/backups` is from right before the
+   last deploy. Its name is `<UTC time>-<digest>`: when the deploy ran, and
+   the image that ran on the database before it. If the bad version was
+   deployed more than once, take the newest copy with the old version's
+   digest. A re-run deploy runs the `deploy.sh` of the old release's commit,
+   so it makes a copy of its own only if that release has this step. That
+   copy is named after the bad version, since its unit is still installed.
+
+   ```bash
+   ls ~/data/backups
+   ```
+
+2. Stop the game, move the broken database aside and put the copy in its
+   place. Copy the whole folder: the old database file needs its own `-wal`
+   and `-shm`, not the new ones. If `~/data/voidmarch.broken` is still there
+   from an earlier rollback, delete or rename it first, or `mv` puts the
+   folder inside it.
+
+   ```bash
+   systemctl --user stop voidmarch
+   mv ~/data/voidmarch ~/data/voidmarch.broken
+   cp -a ~/data/backups/<name> ~/data/voidmarch
+   ```
+
+3. Start the old version on the copy, with a deploy or by hand (step 4). The
+   game stays stopped until then.
+   - production: as the repository owner, re-run the old release's Deploy run
+     (Actions, Deploy, the run for that `vX.Y.Z` tag, Re-run all jobs). GitHub
+     re-runs a run only within 30 days of it. Run workflow deploys `:latest`,
+     the newest release, so it can't go back.
+   - staging: Actions, Deploy, Run workflow, staging, with the old release
+     candidate's tag under "Use workflow from".
+   - development and test: they deploy only `main`'s `:edge`. Revert the change
+     on `main`, or wipe the database (below).
+
+4. By hand, in any environment and at any time: put the old digest, from the
+   copy's name, into the installed unit and start it. This doesn't work for a
+   copy named `unknown`. The port is the environment's, from the table at the
+   top. The next deploy installs its own unit again. On test, while a preview
+   holds the slot, the unit's `Volume=` line reads `%h/data/preview`; the
+   second `sed` points it back at `%h/data/voidmarch`, so the old version
+   starts on the copy. Elsewhere it changes nothing.
+
+   ```bash
+   digest=<the 64 characters after the time in the copy's name>
+   sed -i "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$digest|" ~/.config/containers/systemd/voidmarch.container
+   sed -i 's|^Volume=%h/data/preview:|Volume=%h/data/voidmarch:|' ~/.config/containers/systemd/voidmarch.container
+   systemctl --user daemon-reload
+   systemctl --user start voidmarch
+   curl -fsS http://127.0.0.1:<port>/healthz
+   curl -fsS http://127.0.0.1:<port>/version
+   ```
+
+   `/version` shows the version that runs now. If `/healthz` fails right
+   after the start, wait a few seconds and try again: the game needs a moment
+   to open the database.
+
+`~/data/voidmarch.broken` is not used again. Delete it once the old version
+runs well.
 
 ### Wiping development or test
 
