@@ -35,6 +35,7 @@ import {
 } from '../net/mapping.ts';
 import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } from '../settings.ts';
 import type { SeasonResult } from '../victory.ts';
+import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { moveNotice, squadronChoices, type Move, type SquadronScreen } from '../squadrons.ts';
 import { TimedQueue } from '../net/remoteshots.ts';
@@ -100,9 +101,6 @@ interface Remote {
   /** How many of its shots reached this client (#164). */
   shotsSeen: number;
 }
-
-/** How long a notice (a rescue, a squadron move) stays in the HUD. */
-const NOTICE_MS = 4000;
 
 export interface NetPlayOptions {
   scene: Phaser.Scene;
@@ -223,6 +221,8 @@ const playerLabel = (name: string, squadron: string): string => (squadron === ''
  */
 export class NetPlay {
   status: NetStatus = 'connecting';
+  /** How many times the server welcomed this page: one per connection. */
+  welcomes = 0;
   playerId: string | undefined;
   private readonly options: NetPlayOptions;
   private readonly connection: Connection;
@@ -291,7 +291,7 @@ export class NetPlay {
   squadron = '';
   /** A move to another squadron asked for and not yet answered (#45). */
   private moving: Pick<Move, 'started'> | undefined;
-  private notice: { text: string; untilMs: number } | undefined;
+  private notice: Notice | undefined;
   /** The parts this player owns, at their tiers (#77); the server's word. */
   unlocks: Map<PartId, number> = defaultUnlocks();
   /** The player's name, for their own notices. */
@@ -506,7 +506,7 @@ export class NetPlay {
 
   /** The latest notice for the HUD, while it lasts. */
   get noticeText(): string | undefined {
-    return this.notice !== undefined && now() < this.notice.untilMs ? this.notice.text : undefined;
+    return noticeAt(this.notice, now());
   }
 
   /** The player's squadron as the server last listed it. */
@@ -914,7 +914,7 @@ export class NetPlay {
 
   /** Shows a notice in the HUD for a few seconds. */
   say(text: string): void {
-    this.notice = { text, untilMs: now() + NOTICE_MS };
+    this.notice = startNotice(text, now());
     logNotice(this.notices, text);
   }
 
@@ -1166,6 +1166,7 @@ export class NetPlay {
   }
 
   private welcome(welcome: Welcome): void {
+    this.welcomes++;
     this.status = 'online';
     this.playerId = welcome.playerId;
     this.name = welcome.name;

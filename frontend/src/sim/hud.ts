@@ -1,5 +1,6 @@
 /** The HUD (#91): the ship's gauge, the panel's rows and the toasts, worked out from the game's state. */
 import { MAX_DAMAGE } from './rules.gen.ts';
+import { NOTICE_MS } from './tuning.ts';
 
 /** Filled pips out of all of them. */
 export interface Pips {
@@ -15,6 +16,22 @@ export function hullPips(damage: number): Pips {
 /** The shield's pips: one per whole charge, out of the shield's strength. */
 export function shieldPips(shield: number, strength: number): Pips {
   return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
+}
+
+/** A notice for the toasts (a rescue, a squadron move) and when it ends (#91). */
+export interface Notice {
+  text: string;
+  untilMs: number;
+}
+
+/** A notice of text shown from nowMs, for NOTICE_MS. */
+export function startNotice(text: string, nowMs: number): Notice {
+  return { text, untilMs: nowMs + NOTICE_MS };
+}
+
+/** The notice's text while it lasts at nowMs, so the toast fades when it ends. */
+export function noticeAt(notice: Notice | undefined, nowMs: number): string | undefined {
+  return notice !== undefined && nowMs < notice.untilMs ? notice.text : undefined;
 }
 
 /** One row of the panel: a label and what it says, and whether it's an alert. */

@@ -55,8 +55,8 @@ export interface DebugState {
   /** Whether the zoom is a whole number (#475). */
   pixelPerfect: boolean;
   weaponFrame: number;
-  /** Where the game is with the server; how far in the past others are drawn, and the delay it heads for, in ticks (#232). */
-  net: { status: NetStatus; playerId: string | undefined; others: RemoteDebug[]; delayTicks: number; targetDelayTicks: number };
+  /** Where the game is with the server; how far in the past others are drawn, and the delay it heads for, in ticks (#232); how many welcomes, one per connection. */
+  net: { status: NetStatus; playerId: string | undefined; others: RemoteDebug[]; delayTicks: number; targetDelayTicks: number; welcomes: number };
   enemies: EnemyDebug[];
   /** The last enemies that left the page, and whether each exploded or went quietly, out of range (#231). */
   enemiesGone: EnemyGone[];

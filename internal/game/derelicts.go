@@ -14,7 +14,8 @@ import (
 // derelictTicks is how long a derelict waits to be rescued, in hub ticks.
 const derelictTicks = sim.DerelictLifetime * TickRate
 
-// derelict is a ship to rescue (#52): it drifts where it was released until a ship hovers beside it long enough, or its time is up.
+// derelict is a ship to rescue (#52): it drifts where it was released until
+// a ship hovers beside it long enough, or its time is up.
 // A held one waits, with no time running, until no enemy is near (#114).
 type derelict struct {
 	x, y, angle float64

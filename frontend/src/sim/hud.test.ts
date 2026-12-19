@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { connectionToast, downPanelHint, downPanelText, hullPips, joinNames, panelRows, shieldPips, type DownPanelState, type PanelState } from './hud.ts';
+import {
+  connectionToast,
+  downPanelHint,
+  downPanelText,
+  hullPips,
+  joinNames,
+  noticeAt,
+  panelRows,
+  shieldPips,
+  startNotice,
+  type DownPanelState,
+  type PanelState,
+} from './hud.ts';
+import { NOTICE_MS } from './tuning.ts';
 import { MAX_DAMAGE } from './rules.gen.ts';
 
 test('the hull has a pip per hit the ship can still take', () => {
@@ -69,6 +82,14 @@ test('the connection toasts only while it is not online', () => {
   assert.equal(connectionToast('full'), 'The frontier is full, try again soon');
   assert.equal(connectionToast('connecting'), 'Connecting');
   assert.equal(connectionToast('elsewhere'), 'Playing in another tab');
+});
+
+test('a notice shows for NOTICE_MS, then its toast fades (#91)', () => {
+  const notice = startNotice('Mira rescued a ship', 1000);
+  assert.equal(noticeAt(notice, 1000), 'Mira rescued a ship');
+  assert.equal(noticeAt(notice, 1000 + NOTICE_MS - 1), 'Mira rescued a ship');
+  assert.equal(noticeAt(notice, 1000 + NOTICE_MS), undefined);
+  assert.equal(noticeAt(undefined, 1000), undefined);
 });
 
 test('the down panel counts down, then lists H, J beside a squadmate, and C beside them in a squadron (#47, #45)', () => {

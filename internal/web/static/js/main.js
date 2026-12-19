@@ -320,6 +320,7 @@ var MISSION_CSS = "#ffd27a";
 var MISSION_ARROW_SIZE_PX = 24;
 var MISSION_ARROW_MARGIN_PX = 44;
 var MISSION_LABEL_OFFSET = 1.4;
+var NOTICE_MS = 4e3;
 var MISSION_BANNER_MS = 6e3;
 var MISSION_BANNER_Y = 0.22;
 var MISSION_BANNER_ALPHA = 0.6;
@@ -2050,6 +2051,12 @@ function hullPips(damage) {
 }
 function shieldPips(shield, strength) {
   return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
+}
+function startNotice(text, nowMs) {
+  return { text, untilMs: nowMs + NOTICE_MS };
+}
+function noticeAt(notice, nowMs) {
+  return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
 }
 function joinNames(names) {
   if (names.length <= 1) {
@@ -5670,12 +5677,13 @@ function logNotice(log, text) {
 }
 
 // src/scenes/netplay.ts
-var NOTICE_MS = 4e3;
 var ENEMIES_GONE_KEPT = 20;
 var now = () => performance.now();
 var playerLabel = (name, squadron) => squadron === "" ? name : `${name} \xB7 ${squadron}`;
 var NetPlay = class {
   status = "connecting";
+  /** How many times the server welcomed this page: one per connection. */
+  welcomes = 0;
   playerId;
   options;
   connection;
@@ -5949,7 +5957,7 @@ var NetPlay = class {
   }
   /** The latest notice for the HUD, while it lasts. */
   get noticeText() {
-    return this.notice !== void 0 && now() < this.notice.untilMs ? this.notice.text : void 0;
+    return noticeAt(this.notice, now());
   }
   /** The player's squadron as the server last listed it. */
   get squadronInfo() {
@@ -6308,7 +6316,7 @@ var NetPlay = class {
   }
   /** Shows a notice in the HUD for a few seconds. */
   say(text) {
-    this.notice = { text, untilMs: now() + NOTICE_MS };
+    this.notice = startNotice(text, now());
     logNotice(this.notices, text);
   }
   drawEnemies(renderTick, frame) {
@@ -6535,6 +6543,7 @@ var NetPlay = class {
     }
   }
   welcome(welcome) {
+    this.welcomes++;
     this.status = "online";
     this.playerId = welcome.playerId;
     this.name = welcome.name;
@@ -7359,7 +7368,7 @@ var SandboxScene = class extends Phaser14.Scene {
         lastShotVolume: 0,
         fadingMusic: 0
       },
-      net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0 },
+      net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0, welcomes: 0 },
       enemies: [],
       enemiesGone: [],
       enemiesDestroyed: 0,
@@ -8827,6 +8836,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.net.others = this.net?.others ?? [];
     this.debug.net.delayTicks = this.net?.delayTicks ?? 0;
     this.debug.net.targetDelayTicks = this.net?.targetDelayTicks ?? 0;
+    this.debug.net.welcomes = this.net?.welcomes ?? 0;
     this.debug.enemies = this.net?.enemyList ?? [];
     this.debug.enemiesGone = this.net?.enemiesGone ?? [];
     this.debug.enemiesDestroyed = this.net?.enemiesDestroyed ?? 0;

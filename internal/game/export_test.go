@@ -19,26 +19,6 @@ const SilenceTicks = silenceTicks
 // MaxHitDamage exposes maxHitDamage for tests.
 const MaxHitDamage = maxHitDamage
 
-// WarningTravel is the farthest any enemy moves at full speed while its
-// weapon warns.
-func WarningTravel() float64 {
-	var most float64
-	for _, kind := range []pb.EnemyKind{
-		pb.EnemyKind_ENEMY_KIND_SCOUT,
-		pb.EnemyKind_ENEMY_KIND_FIGHTER,
-		pb.EnemyKind_ENEMY_KIND_BOMBER,
-		pb.EnemyKind_ENEMY_KIND_TORPEDO,
-	} {
-		warning := float64(fireWarning)
-		if kind == pb.EnemyKind_ENEMY_KIND_TORPEDO {
-			warning = torpedoWarning
-		}
-		most = max(most, statsFor(kind, sim.Klaed).maxSpeed*warning/TickRate)
-	}
-
-	return most
-}
-
 // WithEveryEnemy sends every member every enemy, as before #231, for tests
 // about the whole world.
 func WithEveryEnemy() HubOption {
@@ -175,20 +155,6 @@ func WithWokenThenLost(name string) HubOption {
 			h.wakeDreadnought()
 			if s, ok := sim.ParseSector(name); ok {
 				delete(h.cleared, s)
-			}
-		})
-	}
-}
-
-// WithDreadnoughtHealthScale wakes the Dreadnought at the start with its
-// maximum health multiplied by scale, so a measuring fight outlasts it.
-func WithDreadnoughtHealthScale(scale float64) HubOption {
-	return func(o *hubOptions) {
-		o.setup = append(o.setup, func(h *Hub) {
-			h.wakeDreadnought()
-			if e, awake := h.enemies[h.dreadnoughtID]; awake {
-				e.dread.hpScale = scale
-				e.hp = e.dread.hp()
 			}
 		})
 	}

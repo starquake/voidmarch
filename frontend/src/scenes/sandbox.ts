@@ -398,7 +398,7 @@ export class SandboxScene extends Phaser.Scene {
         lastShotVolume: 0,
         fadingMusic: 0,
       },
-      net: { status: 'offline', playerId: undefined, others: [], delayTicks: 0, targetDelayTicks: 0 },
+      net: { status: 'offline', playerId: undefined, others: [], delayTicks: 0, targetDelayTicks: 0, welcomes: 0 },
       enemies: [],
       enemiesGone: [],
       enemiesDestroyed: 0,
@@ -2039,6 +2039,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.net.others = this.net?.others ?? [];
     this.debug.net.delayTicks = this.net?.delayTicks ?? 0;
     this.debug.net.targetDelayTicks = this.net?.targetDelayTicks ?? 0;
+    this.debug.net.welcomes = this.net?.welcomes ?? 0;
     this.debug.enemies = this.net?.enemyList ?? [];
     this.debug.enemiesGone = this.net?.enemiesGone ?? [];
     this.debug.enemiesDestroyed = this.net?.enemiesDestroyed ?? 0;

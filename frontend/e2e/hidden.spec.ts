@@ -29,7 +29,8 @@ test('a hidden tab stays in the world, with its squadron', async ({ page }) => {
 
   expect(hidden.net.status).toBe('online');
   const after = await state(page);
-  // A drop would have taken the player out of their squadron.
+  // A drop would have closed the connection, and the reconnect brings a second welcome.
+  expect(before.net.welcomes).toBe(1);
+  expect(after.net.welcomes).toBe(1);
   expect(after.squadron).toBe(before.squadron);
-  expect(after.net.playerId).toBe(before.net.playerId);
 });

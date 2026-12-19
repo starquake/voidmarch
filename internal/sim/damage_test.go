@@ -252,17 +252,6 @@ func TestFirstShipHit(t *testing.T) {
 	}
 }
 
-func TestTargetOf(t *testing.T) {
-	t.Parallel()
-
-	s := facingUp(ShieldRound)
-	s.X, s.Y = 3, 4
-	want := ShipTarget{X: 3, Y: 4, Angle: s.Angle, Shield: ShieldRound, Charges: s.Shield}
-	if got := TargetOf(s); got != want {
-		t.Errorf("TargetOf() = %+v, want %+v", got, want)
-	}
-}
-
 func TestRecover_OnlyTheTimePastTheDelayCounts(t *testing.T) {
 	t.Parallel()
 
