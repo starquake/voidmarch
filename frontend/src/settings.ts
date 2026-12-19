@@ -88,16 +88,21 @@ export function saveAudioSettings(settings: AudioSettings, store: Store | undefi
 
 const DISPLAY_KEY = 'voidmarch.display';
 
-/** Display preferences (#143): the frame rate capped at 60, rendering at CSS pixels instead of device pixels, and the mouse kept in the window (#408). */
+/**
+ * Display preferences (#143): the frame rate capped at 60, rendering at CSS
+ * pixels instead of device pixels, the mouse kept in the window (#408), and a
+ * whole-number zoom that keeps art pixels even (#475).
+ */
 export interface DisplaySettings {
   fpsCap: boolean;
   cssPixels: boolean;
   pointerLock: boolean;
+  pixelPerfect: boolean;
 }
 
-const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, cssPixels: false, pointerLock: true };
+const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
 
-/** The saved display preferences, or the display's own rate at full resolution when none are saved. */
+/** The saved display preferences, or the display's own rate at full resolution and pixel-perfect when none are saved. */
 export function loadDisplaySettings(store: Store | undefined = browserStorage()): DisplaySettings {
   try {
     const parsed: unknown = JSON.parse(store?.getItem(DISPLAY_KEY) ?? 'null');
@@ -110,6 +115,7 @@ export function loadDisplaySettings(store: Store | undefined = browserStorage())
       fpsCap: typeof saved.fpsCap === 'boolean' ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
       cssPixels: typeof saved.cssPixels === 'boolean' ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
       pointerLock: typeof saved.pointerLock === 'boolean' ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
+      pixelPerfect: typeof saved.pixelPerfect === 'boolean' ? saved.pixelPerfect : DEFAULT_DISPLAY.pixelPerfect,
     };
   } catch {
     return { ...DEFAULT_DISPLAY };

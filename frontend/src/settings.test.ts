@@ -131,22 +131,25 @@ test('denied storage keeps the default sound settings', () => {
   assert.deepEqual(loadAudioSettings(brokenStore), { sound: 100, music: 100 });
 });
 
-test('the display runs at its own rate and full resolution, with the mouse kept in, by default, and all are remembered', () => {
-  const defaults = { fpsCap: false, cssPixels: false, pointerLock: true };
+test('the display runs at its own rate, at full resolution, pixel-perfect, with the mouse kept in, by default, and all are remembered', () => {
+  const defaults = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
+  const changed = { fpsCap: true, cssPixels: true, pointerLock: false, pixelPerfect: false };
   assert.deepEqual(loadDisplaySettings(memoryStore()), defaults);
   const store = memoryStore();
-  saveDisplaySettings({ fpsCap: true, cssPixels: true, pointerLock: false }, store);
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: true, pointerLock: false });
-  store.setItem('voidmarch.display', '{"fpsCap": 1, "cssPixels": true, "pointerLock": "no"}');
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: false, cssPixels: true, pointerLock: true }, 'damaged fields fall back one by one');
-  store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false, "pointerLock": false, "fullscreen": true}');
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: false, pointerLock: false }, 'a fullscreen setting the test preview saved is ignored');
+  saveDisplaySettings(changed, store);
+  assert.deepEqual(loadDisplaySettings(store), changed);
+  store.setItem('voidmarch.display', '{"fpsCap": 1, "cssPixels": true, "pointerLock": "no", "pixelPerfect": 0}');
+  assert.deepEqual(loadDisplaySettings(store), { ...defaults, cssPixels: true }, 'damaged fields fall back one by one');
+  store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false, "pointerLock": false, "pixelPerfect": true, "fullscreen": true}');
+  assert.deepEqual(loadDisplaySettings(store), { ...defaults, fpsCap: true, pointerLock: false }, 'a fullscreen setting the test preview saved is ignored');
   store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false}');
-  assert.deepEqual(loadDisplaySettings(store), { fpsCap: true, cssPixels: false, pointerLock: true }, 'settings saved before #408 keep the mouse in');
+  assert.deepEqual(loadDisplaySettings(store), { ...defaults, fpsCap: true }, 'settings saved before #408 keep the mouse in');
+  store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": true, "pointerLock": false}');
+  assert.deepEqual(loadDisplaySettings(store), { ...changed, pixelPerfect: true }, 'settings saved before #475 are pixel-perfect');
   store.setItem('voidmarch.display', 'not json');
   assert.deepEqual(loadDisplaySettings(store), defaults);
   assert.doesNotThrow(() => {
-    saveDisplaySettings({ fpsCap: true, cssPixels: true, pointerLock: false }, brokenStore);
+    saveDisplaySettings(changed, brokenStore);
   });
   assert.deepEqual(loadDisplaySettings(brokenStore), defaults);
 });

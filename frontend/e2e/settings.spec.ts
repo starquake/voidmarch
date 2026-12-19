@@ -19,6 +19,7 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
     'Effectson',
     'Frame ratethe display\'s own',
     'Resolutionfull',
+    'Pixel-perfecton',
     // The specs keep the mouse free (fixtures.ts).
     'Mousefree',
   ]);

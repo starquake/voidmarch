@@ -92,7 +92,7 @@ import {
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
-import { integerZoom } from '../sim/zoom.ts';
+import { crosshairCell, sceneZoom, textResolution } from '../sim/zoom.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -374,11 +374,13 @@ export class SandboxScene extends Phaser.Scene {
       shotsFired: 0,
       simTicks: 0,
       zoom: 1,
+      view: { x: 0, y: 0, width: 0, height: 0 },
       fps: 0,
       layerTextures: (this.registry.get('layerTextures') as number[] | undefined) ?? [],
       frameMs: { average: 0, worst: 0 },
       fpsCap: false,
       cssPixels: false,
+      pixelPerfect: true,
       gpuMs: undefined,
       weaponFrame: 0,
       audio: {
@@ -596,7 +598,7 @@ export class SandboxScene extends Phaser.Scene {
       url: `${scheme}://${window.location.host}/ws`,
       token,
       format: wireFormatFrom(window.location.search),
-      labelResolution: () => this.cameras.main.zoom,
+      labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
         window.location.reload();
@@ -1161,7 +1163,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.crosshair === undefined) {
       return;
     }
-    const cell = this.cameras.main.zoom;
+    const cell = crosshairCell(this.cameras.main.zoom, this.cssRatio());
     const x = Math.round(this.crosshair.x - cell / 2);
     const y = Math.round(this.crosshair.y - cell / 2);
     g.fillStyle(0x000000, CROSSHAIR_EDGE_ALPHA);
@@ -1202,6 +1204,7 @@ export class SandboxScene extends Phaser.Scene {
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
+      pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
     };
   }
@@ -1239,6 +1242,12 @@ export class SandboxScene extends Phaser.Scene {
         saveDisplaySettings(this.displaySettings);
         // The window fit in main.ts reads the setting and resizes the canvas.
         window.dispatchEvent(new Event('resize'));
+        break;
+      case 'pixelPerfect':
+        this.displaySettings = { ...this.displaySettings, pixelPerfect: next.pixelPerfect };
+        saveDisplaySettings(this.displaySettings);
+        // The canvas keeps its size, so no resize event comes.
+        this.resize();
         break;
       case 'mouseLock':
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
@@ -1377,9 +1386,9 @@ export class SandboxScene extends Phaser.Scene {
 
   private resize(): void {
     const { width, height } = this.scale;
-    // width and height are device pixels (see display.ts), so the zoom makes
+    // At full resolution width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
-    const zoom = integerZoom(width, height, VIEW_WIDTH, VIEW_HEIGHT);
+    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
@@ -1651,7 +1660,7 @@ export class SandboxScene extends Phaser.Scene {
     this.ship.setThrusting(ship.thrusting);
     this.ship.setDamage(ship.damage);
     this.ship.setShield(ship.shield);
-    this.ship.setDown(this.sim.downed, ship.revive, this.cameras.main.zoom);
+    this.ship.setDown(this.sim.downed, ship.revive, textResolution(this.cameras.main.zoom));
     this.animateWeapon(events);
   }
 
@@ -1969,6 +1978,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
     this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
     const distance = nearestSide(this.closedSides, this.sim.ship);
@@ -1981,6 +1991,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.simTicks = this.sim.ticks;
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
+    this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };

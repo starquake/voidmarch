@@ -23,7 +23,7 @@ export {
   WORLD_EDGE_BAND,
 } from './rules.gen.ts';
 
-/** The view is at least this many art pixels; the zoom is the largest whole number that fits. */
+/** The area of the world every screen shows, centered, whatever its shape (#475); extra space shows more around it. */
 export const VIEW_WIDTH = 640;
 export const VIEW_HEIGHT = 360;
 

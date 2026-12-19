@@ -179,10 +179,8 @@ test('debug keys cycle parts, and the settings switch rotation and effects', asy
     });
 });
 
-test('the view uses a whole-number zoom of at least 2', async ({ page }) => {
-  const { zoom } = await state(page);
-  expect(Number.isInteger(zoom)).toBe(true);
-  expect(zoom).toBeGreaterThanOrEqual(2);
+test('a 640x360 window shows the 640x360 area at zoom 1 (#475)', async ({ page }) => {
+  expect((await state(page)).zoom).toBe(1);
 });
 
 test('the big space gun charges, and the ball leaves on the recoil frame', async ({ page }) => {
