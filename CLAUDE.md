@@ -50,16 +50,16 @@ board.
 - **Everything loads before play** (#465). Sprites, sounds, music, fonts,
   baked textures and the WebAssembly sim all load at boot. Nothing is
   downloaded, decoded, baked or sent to the GPU during play, and what the game
-  would make on first use is made at boot. There is no lazy path and no
+  would make on first use is made at boot (`frontend/src/scenes/warmup.ts`,
+  #471). There is no lazy path and no
   setting for one. The bar is decent phones and desktops: keep everything
   loaded rather than save memory, and never lower asset quality (no mono music).
   Waiting for the download is fine, so there is no boot time budget, but a
   faster boot that loads the same things is welcome. The game may be played
   over a slow, shared link, so a returning player downloads only the files
   that changed: each file's URL carries its own content hash (#470), from the
-  import map the server writes into `index.html`. Not done yet: first-use work
-  (#471). `design-slice` and `build-slice` say where this is checked;
-  `docs/design.md` §3 has the rest.
+  import map the server writes into `index.html`. `design-slice` and
+  `build-slice` say where this is checked; `docs/design.md` §3 has the rest.
 - **Players are friends.** The client is trusted for its own movement and hit
   reports; griefing and cheating are not design concerns.
 - **No third-party HTTP framework or ORM.** A dependency needs a reason the
