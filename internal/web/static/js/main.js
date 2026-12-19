@@ -259,7 +259,7 @@ var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
 
 // src/sim/loading.ts
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds"];
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
 var SPACE_KEYS = ["planet", "asteroid"];
 function loadCategory(key) {
@@ -272,8 +272,11 @@ function loadCategory(key) {
   if (key.startsWith("background-") || SPACE_KEYS.includes(key)) {
     return "space";
   }
-  if (key.startsWith("sfx-") || key.startsWith("music-")) {
+  if (key.startsWith("sfx-")) {
     return "sounds";
+  }
+  if (key.startsWith("music-")) {
+    return "music";
   }
   return void 0;
 }

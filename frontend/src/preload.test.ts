@@ -22,7 +22,7 @@ test('the boot scene loads every sheet, pieced layer, sound effect and music tra
 test('the boot scene loads the categories in the strip order', () => {
   const order = bootKeys().map((key) => LOAD_CATEGORIES.indexOf(loadCategory(key) ?? 'sounds'));
   assert.deepEqual(order, order.toSorted((a, b) => a - b));
-  assert.deepEqual([...new Set(order)], [0, 1, 2, 3]);
+  assert.deepEqual([...new Set(order)], [0, 1, 2, 3, 4]);
 });
 
 test('the boot scene loads the music for every place, after the effects (#469)', () => {

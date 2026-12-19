@@ -134,7 +134,7 @@ test('the game starts only once every track is downloaded and decoded (#469)', a
   await expect.poll(() => decodes(page), { message: 'every track is in and decoding' }).toEqual({ started: TRACKS.length, done: 0 });
 
   const strip = page.locator('#loading-strip');
-  await expect(page.locator('#loading-what'), 'the bar waits for the decode').toHaveText('Loading sounds');
+  await expect(page.locator('#loading-what'), 'the bar waits for the decode').toHaveText('Loading music');
   await expect(strip).toBeVisible();
   expect(Number(await page.locator('#loading-bar').getAttribute('aria-valuenow'))).toBeLessThan(100);
   expect(await ready(page), 'the game waits for the music').toBe(false);
@@ -153,7 +153,7 @@ test('the game starts only once every track is downloaded and decoded (#469)', a
   ).toBe(true);
 });
 
-test('the bar counts the music: while it downloads, the bar reads Loading sounds and stays below its share (#469)', async ({ page }) => {
+test('the bar counts the music: while it downloads, the strip reads Loading music, the sounds are done, and the bar stays below the share of the music (#469)', async ({ page }) => {
   let release = (): void => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -165,7 +165,10 @@ test('the bar counts the music: while it downloads, the bar reads Loading sounds
   const held = page.waitForRequest(MUSIC_FILE);
   await page.goto('/');
   await held;
-  await expect(page.locator('#loading-what')).toHaveText('Loading sounds');
+  await expect(page.locator('#loading-what')).toHaveText('Loading music');
+  await expect
+    .poll(() => page.locator('#loading-categories li').evaluateAll((items) => items.map((li) => `${li.textContent}:${li.getAttribute('class') ?? ''}`)))
+    .toEqual(['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:loading']);
   const { total, music } = barBytes(await playedFormat(page));
   const value = Number(await page.locator('#loading-bar').getAttribute('aria-valuenow'));
   expect(value, "the music's bytes are not in yet").toBeLessThanOrEqual(Math.floor(((total - music) * 100) / total));

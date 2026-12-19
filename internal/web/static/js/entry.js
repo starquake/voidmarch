@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 333229,
+  "/static/js/main.js": 333268,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -851,12 +851,13 @@ function saveIntroSeen(store = browserStorage()) {
 
 // src/sim/loading.ts
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds"];
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
 var LOAD_CATEGORY_NAMES = {
   ships: "Ships",
   enemies: "Enemies",
   space: "Space",
-  sounds: "Sounds"
+  sounds: "Sounds",
+  music: "Music"
 };
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
 var SPACE_KEYS = ["planet", "asteroid"];
@@ -870,8 +871,11 @@ function loadCategory(key2) {
   if (key2.startsWith("background-") || SPACE_KEYS.includes(key2)) {
     return "space";
   }
-  if (key2.startsWith("sfx-") || key2.startsWith("music-")) {
+  if (key2.startsWith("sfx-")) {
     return "sounds";
+  }
+  if (key2.startsWith("music-")) {
+    return "music";
   }
   return void 0;
 }

@@ -19,8 +19,8 @@ test('each kind of key has its category', () => {
     ['planet', 'space'],
     ['asteroid', 'space'],
     ['sfx-auto-cannon-0', 'sounds'],
-    ['music-level-1', 'sounds'],
-    ['music-title-screen', 'sounds'],
+    ['music-level-1', 'music'],
+    ['music-title-screen', 'music'],
     ['rules', undefined],
     ['planets', undefined],
   ];
@@ -31,8 +31,8 @@ test('each kind of key has its category', () => {
 
 test('keys rank in the strip order, uncategorized last', () => {
   assert.deepEqual(
-    ['sfx-charge', 'planet', 'rules', 'klaed-bullet', 'hull-damaged'].sort((a, b) => loadRank(a) - loadRank(b)),
-    ['hull-damaged', 'klaed-bullet', 'planet', 'sfx-charge', 'rules'],
+    ['sfx-charge', 'music-ending', 'planet', 'rules', 'klaed-bullet', 'hull-damaged'].sort((a, b) => loadRank(a) - loadRank(b)),
+    ['hull-damaged', 'klaed-bullet', 'planet', 'sfx-charge', 'music-ending', 'rules'],
   );
 });
 
@@ -44,7 +44,7 @@ const bytes = (entries: Record<string, number>): Map<string, number> => new Map(
 const progress = (): LoadProgress =>
   new LoadProgress(
     bytes({ '/static/js/main.js': 100, '/static/js/vendor/phaser.js': 500 }),
-    bytes({ rules: 100, 'hull-damaged': 50, 'hull-veryDamaged': 50, 'klaed-bullet': 100, planet: 50, 'sfx-charge': 50 }),
+    bytes({ rules: 100, 'hull-damaged': 50, 'hull-veryDamaged': 50, 'klaed-bullet': 100, planet: 50, 'sfx-charge': 25, 'music-ending': 25 }),
   );
 
 test("while the game's code downloads it says Loading game, with every category to come, and counts its bytes", () => {
@@ -52,7 +52,7 @@ test("while the game's code downloads it says Loading game, with every category 
   let view = p.view();
   assert.equal(view.label, 'Loading game');
   assert.equal(view.percent, 0);
-  assert.deepEqual(states(view), ['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting']);
+  assert.deepEqual(states(view), ['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
 
   p.advance('/static/js/vendor/phaser.js', 0.5);
   assert.equal(p.view().percent, 25);
@@ -66,7 +66,7 @@ test("while the game's code downloads it says Loading game, with every category 
   view = p.view();
   assert.equal(view.percent, 40);
   assert.equal(view.label, 'Loading game');
-  assert.deepEqual(states(view), ['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting']);
+  assert.deepEqual(states(view), ['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
 });
 
 test('once the code runs, the strip names the first category still loading, and counts every byte', () => {
@@ -77,7 +77,7 @@ test('once the code runs, the strip names the first category still loading, and 
   let view = p.view();
   assert.equal(view.label, 'Loading ships');
   assert.equal(view.percent, 60);
-  assert.deepEqual(states(view), ['Ships:loading', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting']);
+  assert.deepEqual(states(view), ['Ships:loading', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
 
   p.finish('hull-damaged');
   p.finish('hull-veryDamaged');
@@ -86,11 +86,11 @@ test('once the code runs, the strip names the first category still loading, and 
   view = p.view();
   assert.equal(view.label, 'Loading enemies');
   assert.equal(view.percent, 85);
-  assert.deepEqual(states(view), ['Ships:done', 'Enemies:loading', 'Space:waiting', 'Sounds:waiting']);
+  assert.deepEqual(states(view), ['Ships:done', 'Enemies:loading', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
 
   // A later category can finish first: it's done, and the earlier one still loads.
   p.finish('planet');
-  assert.deepEqual(states(p.view()), ['Ships:done', 'Enemies:loading', 'Space:done', 'Sounds:waiting']);
+  assert.deepEqual(states(p.view()), ['Ships:done', 'Enemies:loading', 'Space:done', 'Sounds:waiting', 'Music:waiting']);
 });
 
 test('the code is all counted once it runs, even what failed to stream', () => {
@@ -143,6 +143,17 @@ test('a fraction over 1 counts the file once, and leaves it waited for', () => {
   assert.equal(p.complete, false);
 });
 
+test('the music is a category of its own, after the sounds, which no longer count it (#469)', () => {
+  const p = new LoadProgress(bytes({}), bytes({ 'sfx-charge': 10, 'music-level-1': 30 }));
+  p.finishCode();
+  assert.deepEqual(states(p.view()), ['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:loading', 'Music:waiting']);
+  p.finish('sfx-charge');
+  const view = p.view();
+  assert.equal(view.label, 'Loading music');
+  assert.equal(view.percent, 25);
+  assert.deepEqual(states(view), ['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:loading']);
+});
+
 test('with only uncategorized files left it says Loading, below 100%', () => {
   const p = new LoadProgress(bytes({}), bytes({ 'sfx-charge': 10, 'font-ui': 10 }));
   p.finishCode();
@@ -150,7 +161,7 @@ test('with only uncategorized files left it says Loading, below 100%', () => {
   const view = p.view();
   assert.equal(view.label, 'Loading');
   assert.equal(view.percent, 50);
-  assert.deepEqual(states(view), ['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done']);
+  assert.deepEqual(states(view), ['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:done']);
   assert.equal(p.complete, false);
 });
 
