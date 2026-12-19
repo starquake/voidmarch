@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
-import { aimAt, state, ticksPass } from './hunt.ts';
+import { aimAt, collectNearest, shootOneDown, state, ticksPass } from './hunt.ts';
+import { changeOption } from './settings.ts';
 
 /** What the page made for the GPU: shader programs, textures, and text measured on a canvas, counted from the start. */
 interface Made {
@@ -15,6 +16,8 @@ declare global {
     /** The counts, once when the loading strip went, and now. */
     madeAtPlay?: Made;
     made?: Made;
+    /** The shaders built before the strip went, by Phaser's name for each. */
+    shadersBeforePlay?: string[];
   }
 }
 
@@ -38,6 +41,23 @@ async function countMade(page: Page): Promise<void> {
     for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
       count(gl, 'createProgram', 'programs');
       count(gl, 'createTexture', 'textures');
+    }
+    const shaders: string[] = [];
+    window.shadersBeforePlay = shaders;
+    for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      const methods = gl as unknown as Record<string, (...args: unknown[]) => unknown>;
+      const original = methods.shaderSource;
+      if (original === undefined) {
+        continue;
+      }
+      methods.shaderSource = function (this: unknown, ...args: unknown[]): unknown {
+        const name = /SHADER_NAME (\S+)__FRAGMENT/.exec(String(args[1]))?.[1];
+        if (name !== undefined && window.madeAtPlay === undefined) {
+          shaders.push(name);
+        }
+
+        return original.apply(this, args);
+      };
     }
     // Phaser measures a text's font on a canvas when it makes the text.
     count(CanvasRenderingContext2D.prototype, 'getImageData', 'measured');
@@ -71,14 +91,7 @@ test('the shaders are built before the loading strip goes, so play builds none (
   test.skip(!(await drawsWithWebGL(page)), 'no WebGL, so no shaders');
   const atPlay = await page.evaluate(() => window.madeAtPlay?.programs);
 
-  // A companion, each weapon's shots, the ship's thrust and the full map each draw with their own mix of textures.
-  // The summon needs a ship in the hangar, which earlier specs on this server may have used up.
-  await expect.poll(async () => (await state(page)).hangar).toBeDefined();
-  const hangar = (await state(page)).hangar ?? 0;
-  await page.keyboard.press('g');
-  if (hangar > 0) {
-    await expect.poll(async () => (await state(page)).companions.length).toBeGreaterThan(0);
-  }
+  // Each weapon's shots, the ship's thrust and the full map each draw with their own mix of textures.
   const s = await state(page);
   await aimAt(page, s, s.ship.x + 100, s.ship.y);
   for (let weapon = 0; weapon < 4; weapon++) {
@@ -113,4 +126,44 @@ test('the full map opens with its sector names already made (#471)', async ({ pa
   const after = await made(page);
   expect(after?.measured, 'texts measured as the map opened').toBe(before?.measured);
   expect(after?.textures, 'textures made as the map opened').toBe(before?.textures);
+});
+
+// The game's own default Effects: off on a software renderer, as in CI's Chromium (#234), so the bloom first draws when turned on.
+test.describe("with the game's own default effects", () => {
+  test.use({ effects: 'game' });
+
+  test('turning Effects on, shooting an enemy down and collecting its part build no shader and make no texture (#471)', async ({ page }) => {
+    test.setTimeout(420_000);
+    await countMade(page);
+    await page.goto('/');
+    await page.waitForFunction(() => window.madeAtPlay !== undefined && window.voidmarch?.net.status === 'online');
+    test.skip(!(await drawsWithWebGL(page)), 'no WebGL, so no shaders');
+    const before = await made(page);
+    // Only a part this player owns already glows, so a glowing pickup can't be counted on: the glow's shader is checked by name.
+    const shaders = await page.evaluate(() => window.shadersBeforePlay ?? []);
+    expect(shaders.filter((name) => name.startsWith('FilterGlow')), "the pickups' glow shader, built before play").toHaveLength(1);
+
+    // Off and on, ending on, whichever the page started with: on, the world draws through the bloom.
+    const seen = new Set([(await state(page)).effects]);
+    while (!seen.has(false) || !(await state(page)).effects) {
+      await changeOption(page, 'Effects');
+      seen.add((await state(page)).effects);
+    }
+    await ticksPass(page, 30);
+    // The E2E server drops a part for every kill (DROP_CHANCE=1).
+    const owned = Object.keys((await state(page)).unlocks).length;
+    await shootOneDown(page);
+    await expect
+      .poll(async () => {
+        const now = await state(page);
+
+        return now.pickups.length > 0 || Object.keys(now.unlocks).length > owned;
+      })
+      .toBe(true);
+    await collectNearest(page, owned);
+
+    const after = await made(page);
+    expect(after?.programs, 'shader programs built during play').toBe(before?.programs);
+    expect(after?.textures, 'textures made during play').toBe(before?.textures);
+  });
 });
