@@ -420,6 +420,7 @@ export class SandboxScene extends Phaser.Scene {
       companions: [],
       companionKills: 0,
       notice: undefined,
+      notices: { said: 0, recent: [] },
       hud: { panel: [], toasts: [] },
       squadron: '',
       squadronScreen: false,
@@ -2077,6 +2078,7 @@ export class SandboxScene extends Phaser.Scene {
       .map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
     this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
+    this.debug.notices = this.net?.notices ?? this.debug.notices;
     this.debug.squadron = this.net?.squadron ?? '';
     this.debug.hangar = this.net?.hangar;
     this.debug.squadronScreen = this.squadronScreen.open;

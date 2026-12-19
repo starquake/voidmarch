@@ -5748,6 +5748,16 @@ var AttackReminder = class {
   }
 };
 
+// src/net/noticelog.ts
+var NOTICES_KEPT = 50;
+function logNotice(log, text) {
+  log.said++;
+  log.recent.push(text);
+  if (log.recent.length > NOTICES_KEPT) {
+    log.recent.shift();
+  }
+}
+
 // src/scenes/netplay.ts
 var NOTICE_MS = 4e3;
 var ENEMIES_GONE_KEPT = 20;
@@ -5778,6 +5788,8 @@ var NetPlay = class {
   respawnCharges = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   chargeEarned = false;
+  /** Every notice said, for the E2E specs. */
+  notices = { said: 0, recent: [] };
   /** The world event running, as the server last said (#102). */
   worldEvent;
   attackReminder = new AttackReminder();
@@ -6441,6 +6453,7 @@ var NetPlay = class {
   /** Shows a notice in the HUD for a few seconds. */
   say(text) {
     this.notice = { text, untilMs: now() + NOTICE_MS };
+    logNotice(this.notices, text);
   }
   drawEnemies(renderTick, frame) {
     for (const enemy of this.enemies.values()) {
@@ -7532,6 +7545,7 @@ var SandboxScene = class extends Phaser14.Scene {
       companions: [],
       companionKills: 0,
       notice: void 0,
+      notices: { said: 0, recent: [] },
       hud: { panel: [], toasts: [] },
       squadron: "",
       squadronScreen: false,
@@ -9012,6 +9026,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.companions = (this.net?.others ?? []).filter((o) => o.ownerId !== "" && o.ownerId === this.net?.playerId).map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
     this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
+    this.debug.notices = this.net?.notices ?? this.debug.notices;
     this.debug.squadron = this.net?.squadron ?? "";
     this.debug.hangar = this.net?.hangar;
     this.debug.squadronScreen = this.squadronScreen.open;

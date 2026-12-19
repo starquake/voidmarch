@@ -73,6 +73,7 @@ import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../s
 import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, eventEndBanner, eventLine, eventStartBanner } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
+import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import type { Pickup, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
 
@@ -250,6 +251,8 @@ export class NetPlay {
   respawnCharges = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   private chargeEarned = false;
+  /** Every notice said, for the E2E specs. */
+  readonly notices: NoticeLog = { said: 0, recent: [] };
   /** The world event running, as the server last said (#102). */
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
@@ -978,6 +981,7 @@ export class NetPlay {
   /** Shows a notice in the HUD for a few seconds. */
   say(text: string): void {
     this.notice = { text, untilMs: now() + NOTICE_MS };
+    logNotice(this.notices, text);
   }
 
   private drawEnemies(renderTick: number, frame: NetFrame): void {
