@@ -91,7 +91,7 @@ fresh("the name screen shows before the game's code is in, and the strip reads L
   await expect(page.locator('#intro-form')).toBeVisible();
   await expect(page.locator('#loading-what')).toHaveText('Loading game');
   await expect.poll(() => barValue(page), "the code's download counts what is in").toBeGreaterThan(0);
-  await expect.poll(() => categories(page)).toEqual(['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting']);
+  await expect.poll(() => categories(page)).toEqual(['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
   await expect(play).toBeDisabled();
   expect(await phaserLoaded(page), 'phaser.js is still downloading').toBe(false);
 
@@ -131,7 +131,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   await expect(strip).toBeVisible();
   await expect(intro).toBeVisible();
   await expect(page.locator('#loading-what')).toHaveText('Loading enemies');
-  await expect.poll(() => categories(page)).toEqual(['Ships:done', 'Enemies:loading', 'Space:waiting', 'Sounds:waiting']);
+  await expect.poll(() => categories(page)).toEqual(['Ships:done', 'Enemies:loading', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
   const percent = Number((await page.locator('#loading-percent').textContent())?.replace('%', ''));
   expect(percent).toBeGreaterThan(0);
   expect(percent).toBeLessThan(100);

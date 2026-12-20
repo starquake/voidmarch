@@ -5,7 +5,7 @@ import { ENEMY_FACTIONS } from './enemies.ts';
 export const RULES = { key: 'rules', url: `${STATIC}wasm/sim.wasm` } as const;
 
 /** What the loading strip names (#227, decision 6): kinds of things, never a file's or an enemy's name. */
-export const LOAD_CATEGORIES = ['ships', 'enemies', 'space', 'sounds'] as const;
+export const LOAD_CATEGORIES = ['ships', 'enemies', 'space', 'sounds', 'music'] as const;
 
 export type LoadCategory = (typeof LOAD_CATEGORIES)[number];
 
@@ -15,6 +15,7 @@ export const LOAD_CATEGORY_NAMES: Readonly<Record<LoadCategory, string>> = {
   enemies: 'Enemies',
   space: 'Space',
   sounds: 'Sounds',
+  music: 'Music',
 };
 
 const SHIP_PREFIXES = ['hull-', 'engine-', 'flame-', 'shield-', 'weapon-', 'projectile-', 'pickup-'];
@@ -34,6 +35,9 @@ export function loadCategory(key: string): LoadCategory | undefined {
   }
   if (key.startsWith('sfx-')) {
     return 'sounds';
+  }
+  if (key.startsWith('music-')) {
+    return 'music';
   }
 
   return undefined;

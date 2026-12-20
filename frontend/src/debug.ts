@@ -157,7 +157,6 @@ export interface DebugState {
     locked: boolean;
     /** Which Phaser sound backend runs: webaudio, html5, or none. */
     backend: string;
-    musicLoaded: boolean;
     /** Where the music thinks the ship is (#187). */
     musicPlace: MusicPlace;
     playingMusic: string | null;

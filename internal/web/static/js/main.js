@@ -259,7 +259,7 @@ var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
 
 // src/sim/loading.ts
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds"];
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
 var SPACE_KEYS = ["planet", "asteroid"];
 function loadCategory(key) {
@@ -274,6 +274,9 @@ function loadCategory(key) {
   }
   if (key.startsWith("sfx-")) {
     return "sounds";
+  }
+  if (key.startsWith("music-")) {
+    return "music";
   }
   return void 0;
 }
@@ -900,7 +903,7 @@ var FONTS = [
 ];
 function bootFiles() {
   const byRank = (files) => files.sort((a, b) => loadRank(a.key) - loadRank(b.key));
-  return { sheets: byRank(sheets()), sounds: byRank(effectFiles()) };
+  return { sheets: byRank(sheets()), sounds: byRank([...effectFiles(), ...musicFiles()]) };
 }
 function bootSceneUrls() {
   const { sheets: s, sounds } = bootFiles();
@@ -1059,14 +1062,15 @@ var BootScene = class extends Phaser2.Scene {
     this.options = options;
   }
   preload() {
-    const loaded2 = (file) => {
-      this.options.loaded(file.key);
-    };
     this.load.on(Phaser2.Loader.Events.FILE_PROGRESS, (file, fraction) => {
       this.options.loading(file.key, fraction);
     });
-    this.load.on(Phaser2.Loader.Events.FILE_LOAD, loaded2);
-    this.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, loaded2);
+    this.load.on(Phaser2.Loader.Events.FILE_COMPLETE, (key) => {
+      this.options.loaded(key);
+    });
+    this.load.on(Phaser2.Loader.Events.FILE_LOAD_ERROR, (file) => {
+      this.options.loaded(file.key);
+    });
     this.load.once(Phaser2.Loader.Events.COMPLETE, () => {
       for (const key of bootKeys()) {
         this.options.loaded(key);
@@ -4097,7 +4101,6 @@ var ShipAudio = class {
   awaitingUnlock = false;
   /** Whether the next track fades in: after a place change, not at the start or when the music is switched on. */
   fadeInNext = false;
-  musicLoaded = false;
   shots = 0;
   effectsPlayed = 0;
   lastShotVolume = 0;
@@ -4108,11 +4111,7 @@ var ShipAudio = class {
     this.scene = scene;
     this.settings = settings;
     scene.sound.pauseOnBlur = true;
-    this.loadMusic();
-  }
-  /** Whether the music has finished loading. */
-  get musicReady() {
-    return this.musicLoaded;
+    this.playMusic();
   }
   /** Which sound backend Phaser picked for this browser. */
   get backend() {
@@ -4267,23 +4266,6 @@ var ShipAudio = class {
       this.music = void 0;
     }
     this.playMusic();
-  }
-  /** Loads the music after the game has started, so it never delays the first frame; each track plays once it's in. */
-  loadMusic() {
-    const loader = this.scene.load;
-    for (const file of musicFiles()) {
-      loader.audio(file.key, file.urls);
-    }
-    const loaded2 = () => {
-      this.playMusic();
-    };
-    loader.on(Phaser4.Loader.Events.FILE_COMPLETE, loaded2);
-    loader.once(Phaser4.Loader.Events.COMPLETE, () => {
-      loader.off(Phaser4.Loader.Events.FILE_COMPLETE, loaded2);
-      this.musicLoaded = true;
-      this.playMusic();
-    });
-    loader.start();
   }
   /** The music's own level, scaled by the Music setting. */
   get musicLevel() {
@@ -7516,7 +7498,6 @@ var SandboxScene = class extends Phaser14.Scene {
         music: 0,
         locked: true,
         backend: "none",
-        musicLoaded: false,
         musicPlace: "home",
         playingMusic: null,
         musicVolume: 0,
@@ -9003,7 +8984,6 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.audio.lastShotVolume = this.audio.effects.lastShotVolume;
     this.debug.audio.fadingMusic = this.audio.fadingMusic;
     this.debug.audio.backend = this.audio.backend;
-    this.debug.audio.musicLoaded = this.audio.musicReady;
     this.debug.net.status = this.net?.status ?? "offline";
     this.debug.net.playerId = this.net?.playerId;
     this.debug.net.others = this.net?.others ?? [];

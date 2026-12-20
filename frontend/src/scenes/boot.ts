@@ -52,7 +52,7 @@ function bakeSheet(source: CanvasImageSource, sheet: GlowSheet): { canvas: HTMLC
 export interface BootOptions {
   /** A file's key and the fraction of it in so far, while it downloads. */
   loading: (key: string, fraction: number) => void;
-  /** Each file's key once it has arrived, or failed. */
+  /** Each file's key once it is ready to use (a sound decoded), or failed. */
   loaded: (key: string) => void;
   /** Resolves with the player's token, or undefined to play alone, once the rules, the fonts and the name are in. */
   go: Promise<string | undefined>;
@@ -70,15 +70,17 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const loaded = (file: Phaser.Loader.File): void => {
-      this.options.loaded(file.key);
-    };
     // Only where the response gives its length; a compressed one counts its transferred bytes against it.
     this.load.on(Phaser.Loader.Events.FILE_PROGRESS, (file: Phaser.Loader.File, fraction: number) => {
       this.options.loading(file.key, fraction);
     });
-    this.load.on(Phaser.Loader.Events.FILE_LOAD, loaded);
-    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, loaded);
+    // Once processed, not just downloaded: the music takes a while to decode (#469).
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
+      this.options.loaded(key);
+    });
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
+      this.options.loaded(file.key);
+    });
     // The loader skips a file it can't use, such as a sound where the browser has no audio.
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
       for (const key of bootKeys()) {

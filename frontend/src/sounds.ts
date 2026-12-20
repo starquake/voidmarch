@@ -57,7 +57,7 @@ export const MUSIC: Readonly<Record<MusicPlace, string>> = {
   ending: 'music-ending',
 };
 
-/** Effects, small enough to load before the game starts. */
+/** The sound effects. */
 export function effectFiles(): SoundFile[] {
   const files = [
     ...[0, 1, 2].map((i) => both(`sfx-auto-cannon-${i}`, `sfx/auto-cannon-${i}`)),
@@ -82,7 +82,7 @@ export function effectFiles(): SoundFile[] {
   return files;
 }
 
-/** Music, loaded in the background once the game runs. */
+/** The music, one track per place, loaded before play like the effects (#469). */
 export function musicFiles(): SoundFile[] {
   return Object.values(MUSIC).map((key) => both(key, `music/${key.replace(/^music-/, '')}`));
 }

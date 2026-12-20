@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 333960,
+  "/static/js/main.js": 333268,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -182,7 +182,12 @@ var FILE_BYTES = {
   "sfx-engine-base": { ogg: 38613, mp3: 35981 },
   "sfx-engine-big-pulse": { ogg: 57259, mp3: 82884 },
   "sfx-engine-burst": { ogg: 41375, mp3: 54779 },
-  "sfx-engine-supercharged": { ogg: 40721, mp3: 62046 }
+  "sfx-engine-supercharged": { ogg: 40721, mp3: 62046 },
+  "music-title-screen": { ogg: 166595, mp3: 158948 },
+  "music-level-1": { ogg: 1027747, mp3: 1040276 },
+  "music-level-2": { ogg: 974292, mp3: 1020116 },
+  "music-level-3": { ogg: 1097486, mp3: 1147460 },
+  "music-ending": { ogg: 619718, mp3: 625988 }
 };
 
 // src/frontdoor.ts
@@ -846,12 +851,13 @@ function saveIntroSeen(store = browserStorage()) {
 
 // src/sim/loading.ts
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds"];
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
 var LOAD_CATEGORY_NAMES = {
   ships: "Ships",
   enemies: "Enemies",
   space: "Space",
-  sounds: "Sounds"
+  sounds: "Sounds",
+  music: "Music"
 };
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
 var SPACE_KEYS = ["planet", "asteroid"];
@@ -867,6 +873,9 @@ function loadCategory(key2) {
   }
   if (key2.startsWith("sfx-")) {
     return "sounds";
+  }
+  if (key2.startsWith("music-")) {
+    return "music";
   }
   return void 0;
 }
