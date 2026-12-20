@@ -47,14 +47,15 @@ const clickSwitch = async (page: Page): Promise<void> => {
 test('a click keeps the mouse in and draws the crosshair; a screen lets it go', async ({ page }) => {
   await expect.poll(async () => (await state(page)).touchButtons, 'the fullscreen switch shows while the mouse is free').toEqual(['fullscreen']);
   await lockByClick(page);
-  expect((await state(page)).crosshair).toBeDefined();
+  // The lock shows on the document before its pointerlockchange event places or clears the crosshair.
+  await expect.poll(async () => (await state(page)).crosshair).toBeDefined();
   expect((await state(page)).fullscreen, 'a click in the game never goes fullscreen').toBe(false);
   await expect.poll(async () => (await state(page)).touchButtons, 'and hides while it is kept in').toEqual([]);
 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
-  expect((await state(page)).crosshair).toBeUndefined();
+  await expect.poll(async () => (await state(page)).crosshair).toBeUndefined();
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
   await lockByClick(page);
