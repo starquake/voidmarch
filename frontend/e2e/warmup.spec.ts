@@ -18,19 +18,21 @@ declare global {
     made?: Made;
     /** The shaders built before the strip went, by Phaser's name for each. */
     shadersBeforePlay?: string[];
+    /** How many times a derelict came into view: each one makes its label, a text (#471, decision 3). */
+    derelictsShown?: number;
   }
 }
 
-/** The counts, with the derelicts drawn when they were taken. */
+/** The counts, with how many times a derelict had come into view when they were taken. */
 interface Counted {
   made: Made | undefined;
-  derelicts: number[];
+  derelictsShown: number;
 }
 
 /**
  * The counts and the derelicts that go with them. The debug state lists a
- * derelict a frame after it shows, so the derelicts are read two frames on,
- * and the counts again: they must not have moved in between.
+ * derelict a frame after it shows, so they are read two frames on, and the
+ * counts again: they must not have moved in between.
  */
 async function counted(page: Page): Promise<Counted> {
   return await page.evaluate(async () => {
@@ -40,24 +42,14 @@ async function counted(page: Page): Promise<Counted> {
       await frame();
       await frame();
       if (window.made?.textures === textures) {
-        return { made: window.made === undefined ? undefined : { ...window.made }, derelicts: (window.voidmarch?.derelicts ?? []).map((d) => d.id) };
+        return { made: window.made === undefined ? undefined : { ...window.made }, derelictsShown: window.derelictsShown ?? 0 };
       }
     }
   });
 }
 
-/**
- * Expects no texture made between then and now, unless a derelict came in
- * between: its label is a text made when it shows (#471, decision 3).
- */
-function sameTextures(now: Counted, then: Counted, what: string): void {
-  if (now.derelicts.some((id) => !then.derelicts.includes(id))) {
-    test.info().annotations.push({ type: 'not checked', description: `${what}: a derelict came in, and its label made a texture` });
-
-    return;
-  }
-  expect(now.made?.textures, what).toBe(then.made?.textures);
-}
+/** Phaser's Text makes a texture for its canvas, and another when the constructor sets its text; later texts reuse it. */
+const TEXTURES_PER_TEXT = 2;
 
 /** Counts what the page makes for the GPU, and notes the counts when the loading strip goes, at the start of play. */
 async function countMade(page: Page): Promise<void> {
@@ -99,6 +91,20 @@ async function countMade(page: Page): Promise<void> {
     }
     // Phaser measures a text's font on a canvas when it makes the text.
     count(CanvasRenderingContext2D.prototype, 'getImageData', 'measured');
+    // Read every frame, so a derelict that comes and goes between two counts is still counted.
+    let drawn = new Set<number>();
+    window.derelictsShown = 0;
+    const watchDerelicts = (): void => {
+      const now = new Set((window.voidmarch?.derelicts ?? []).map((d) => d.id));
+      for (const id of now) {
+        if (!drawn.has(id)) {
+          window.derelictsShown = (window.derelictsShown ?? 0) + 1;
+        }
+      }
+      drawn = now;
+      requestAnimationFrame(watchDerelicts);
+    };
+    requestAnimationFrame(watchDerelicts);
     document.addEventListener('DOMContentLoaded', () => {
       const strip = document.querySelector<HTMLElement>('#loading-strip');
       if (strip === null) {
@@ -188,9 +194,8 @@ test.describe("with the game's own default effects", () => {
       seen.add((await state(page)).effects);
     }
     await ticksPass(page, 30);
-    const toggled = await counted(page);
-    expect(toggled.made?.programs, 'shader programs built as Effects went off and on').toBe(before.made?.programs);
-    sameTextures(toggled, before, 'textures made as Effects went off and on');
+    // Textures aren't counted here: Phaser's pool of render targets may resize an old one of another size, which makes a texture.
+    expect((await made(page))?.programs, 'shader programs built as Effects went off and on').toBe(before.made?.programs);
 
     // The E2E server drops a part for every kill (DROP_CHANCE=1).
     const owned = Object.keys((await state(page)).unlocks).length;
@@ -208,7 +213,8 @@ test.describe("with the game's own default effects", () => {
     const after = await counted(page);
     expect(after.made?.programs, 'shader programs built during play').toBe(before.made?.programs);
     if (collected) {
-      sameTextures(after, dropped, 'textures made while the part was on the ground');
+      const labels = (after.derelictsShown - dropped.derelictsShown) * TEXTURES_PER_TEXT;
+      expect(after.made?.textures, "textures made while the part was on the ground, besides new derelicts' labels").toBe((dropped.made?.textures ?? 0) + labels);
     } else {
       // A ship that goes down shows DOWN, a text made then (#471, decision 3).
       test.info().annotations.push({ type: 'not checked', description: 'the ship went down before it took the part, so its textures were not counted' });
