@@ -21,6 +21,44 @@ declare global {
   }
 }
 
+/** The counts, with the derelicts drawn when they were taken. */
+interface Counted {
+  made: Made | undefined;
+  derelicts: number[];
+}
+
+/**
+ * The counts and the derelicts that go with them. The debug state lists a
+ * derelict a frame after it shows, so the derelicts are read two frames on,
+ * and the counts again: they must not have moved in between.
+ */
+async function counted(page: Page): Promise<Counted> {
+  return await page.evaluate(async () => {
+    const frame = (): Promise<number> => new Promise(requestAnimationFrame);
+    for (;;) {
+      const textures = window.made?.textures;
+      await frame();
+      await frame();
+      if (window.made?.textures === textures) {
+        return { made: window.made === undefined ? undefined : { ...window.made }, derelicts: (window.voidmarch?.derelicts ?? []).map((d) => d.id) };
+      }
+    }
+  });
+}
+
+/**
+ * Expects no texture made between then and now, unless a derelict came in
+ * between: its label is a text made when it shows (#471, decision 3).
+ */
+function sameTextures(now: Counted, then: Counted, what: string): void {
+  if (now.derelicts.some((id) => !then.derelicts.includes(id))) {
+    test.info().annotations.push({ type: 'not checked', description: `${what}: a derelict came in, and its label made a texture` });
+
+    return;
+  }
+  expect(now.made?.textures, what).toBe(then.made?.textures);
+}
+
 /** Counts what the page makes for the GPU, and notes the counts when the loading strip goes, at the start of play. */
 async function countMade(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -138,7 +176,7 @@ test.describe("with the game's own default effects", () => {
     await page.goto('/');
     await page.waitForFunction(() => window.madeAtPlay !== undefined && window.voidmarch?.net.status === 'online');
     test.skip(!(await drawsWithWebGL(page)), 'no WebGL, so no shaders');
-    const before = await made(page);
+    const before = await counted(page);
     // Only a part this player owns already glows, so a glowing pickup can't be counted on: the glow's shader is checked by name.
     const shaders = await page.evaluate(() => window.shadersBeforePlay ?? []);
     expect(shaders.filter((name) => name.startsWith('FilterGlow')), "the pickups' glow shader, built before play").toHaveLength(1);
@@ -150,8 +188,9 @@ test.describe("with the game's own default effects", () => {
       seen.add((await state(page)).effects);
     }
     await ticksPass(page, 30);
-    // Textures aren't counted here: the bloom's render targets can be made again, empty, once Phaser's pool has let them go.
-    expect((await made(page))?.programs, 'shader programs built as Effects went off and on').toBe(before?.programs);
+    const toggled = await counted(page);
+    expect(toggled.made?.programs, 'shader programs built as Effects went off and on').toBe(before.made?.programs);
+    sameTextures(toggled, before, 'textures made as Effects went off and on');
 
     // The E2E server drops a part for every kill (DROP_CHANCE=1).
     const owned = Object.keys((await state(page)).unlocks).length;
@@ -163,13 +202,16 @@ test.describe("with the game's own default effects", () => {
         return now.pickups.length > 0 || Object.keys(now.unlocks).length > owned;
       })
       .toBe(true);
-    const dropped = await made(page);
+    const dropped = await counted(page);
     const collected = await collectNearest(page, owned);
 
-    expect((await made(page))?.programs, 'shader programs built during play').toBe(before?.programs);
-    // A ship that goes down shows DOWN, a text made then; a refit makes its part line. Neither is a pickup's.
+    const after = await counted(page);
+    expect(after.made?.programs, 'shader programs built during play').toBe(before.made?.programs);
     if (collected) {
-      expect((await made(page))?.textures, 'textures made while the part was on the ground').toBe(dropped?.textures);
+      sameTextures(after, dropped, 'textures made while the part was on the ground');
+    } else {
+      // A ship that goes down shows DOWN, a text made then (#471, decision 3).
+      test.info().annotations.push({ type: 'not checked', description: 'the ship went down before it took the part, so its textures were not counted' });
     }
   });
 });
