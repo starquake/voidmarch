@@ -6,8 +6,8 @@ import { sectorRing } from '../src/sim/sectors.ts';
 import { expect, test } from './fixtures.ts';
 import { flyOut, state } from './hunt.ts';
 
-/** A music file, in either format. */
-const MUSIC_FILE = /\/audio\/music\/[\w-]+\.(ogg|mp3)$/;
+/** A music file, in either format, by its hashed URL (#470). */
+const MUSIC_FILE = /\/audio\/music\/[\w-]+\.(ogg|mp3)\?v=[0-9a-f]{16}$/;
 
 const TRACKS = Object.values(MUSIC);
 
@@ -148,7 +148,7 @@ test('the game starts only once every track is downloaded and decoded (#469)', a
   expect(requests, 'one file per track').toHaveLength(TRACKS.length);
   const format = await playedFormat(page);
   expect(
-    requests.every((url) => url.endsWith(`.${format}`)),
+    requests.every((url) => new URL(url).pathname.endsWith(`.${format}`)),
     `all in the format the browser plays, ${format}`,
   ).toBe(true);
 });
