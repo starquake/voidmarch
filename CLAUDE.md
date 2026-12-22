@@ -212,10 +212,17 @@ process Claude didn't start.
   conclusions, at the effort the change needs. It looks for what the gates
   cannot see (leftovers from earlier iterations, behaviour against the
   ticket, input and state edge cases, the art rule). Claude fixes a defect
-  straight away, and decides a judgement call itself when it has one
-  recommended answer, saying so in the PR. Only a genuinely open choice, or
-  one that is the maintainer's by nature (their accounts, their machine,
-  security settings, the merge rules), is a review comment on its line, left
+  straight away. **It asks only about** what a later commit can't undo
+  (saved data, a server's state, anything public); accounts, money, security
+  and the merge rules; a change to @starquake's own words or an approved
+  mockup; and two good options that players would tell apart. That is at
+  most three per PR, but the first two kinds are always asked (#506).
+  Claude decides the rest: a small fix inside the ticket that a player would
+  miss or run into is made now, not left or filed, and a call about what
+  players see is checked in the running game first. A decided call that
+  players can see or feel goes in the ticket's test plan under *Chosen while
+  building*; any other in the PR's *Found in review*. A question is a
+  review comment on its line, left
   for the maintainer to answer `fix`, `skip` or `ticket` (`build-slice`). **The
   comment ends with what each of the three does for that finding**, one
   concrete line each, the recommended one marked: `fix` names the change it
@@ -316,7 +323,7 @@ process Claude didn't start.
   plan, waits there for @starquake to try it on test (#490). `Your review` is
   only for a PR that waits for @starquake's approving review on GitHub (one
   that touches `.github/` or `deployments/`), or carries an open question (a
-  judgement call waiting for their reply). Any other PR doesn't wait for
+  review question waiting for their reply). Any other PR doesn't wait for
   @starquake: a pass merges it once it is reviewed and green. Cards move both
   ways and stages can be skipped: a bug or tweak goes straight to
   `Your sign-off`.
@@ -453,7 +460,12 @@ process Claude didn't start.
   something looks or sounds. Balance and feel are play-test questions, so
   they get none. Every PR body links to it, or says in one line why there
   is none. Its boxes are not plan tasks, so they don't decide between
-  `Closes` and `Part of`.
+  `Closes` and `Part of`. A review call Claude decided that players can see
+  or feel is one line in it, under *Chosen while building*: what Claude
+  chose, the other option, and where to see it (#506). The approval after
+  the test confirms these lines. Before the card moves to `Your test`,
+  Claude runs the test plan itself and posts the outcome and screenshots on
+  the ticket, with what it couldn't check.
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot
