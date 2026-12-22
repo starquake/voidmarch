@@ -112,9 +112,11 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `frontend/src/gen/` come from `make proto`, and `make proto-check` fails when
   they are stale. A Dependabot bump of `google.golang.org/protobuf` or
   `@bufbuild/*` that fails only on proto drift gets `make proto` committed onto
-  its branch, like bundle drift. Until the game has a public release, a change
-  to `proto/` may break the protocol (#506); after it, change `proto/` in
-  backward-compatible steps (new field numbers, never reused).
+  its branch, like bundle drift. A field number is never reused: mark it
+  `reserved`, since an old client still cached would misread it without an
+  error. Until the game has a public release, a change to `proto/` may
+  remove a field or change its meaning (#506); after it, change `proto/` in
+  backward-compatible steps (new field numbers only).
 - **Clients are trusted for their own ships** (design §9). `internal/game`'s
   hub relays: it keeps each player's latest state and stamps shots with its
   tick. The client draws others 2 to 5 ticks (100 to 250 ms) in the past,
