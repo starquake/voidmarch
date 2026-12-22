@@ -18,7 +18,7 @@ it; this file only decides *which form* to run and *with what defaults*.
 | `/board`, `board`, `run the board` | **Loop form, 60-minute interval, monitor armed** |
 | `/board 30m`, `board every 30m` | Loop form at that interval, monitor armed |
 | `/board once`, `work the board` | **One pass**, no monitor |
-| `/board stop`, `stop the board` | End the loop **and** stop the monitor |
+| `/board stop`, `stop the board` | End the loop, stop the monitor, leave the stop marker |
 
 **60 minutes is the default on purpose.** The monitor makes the loop react to
 a maintainer comment, an approving review or a card move within about a minute;
@@ -26,15 +26,24 @@ the timed tick is only a backstop for things no event announces.
 
 ## Starting a loop session
 
-1. **Check a monitor isn't already running** for this board. Two monitors mean
-   two notifications per event.
-2. **Arm the monitor**, persistent, exactly as `work-the-board` specifies: all
-   the signals, including comments and board Status moves. Don't hand-roll a
-   trimmed version: a watch without comments drops the maintainer's answers,
-   and one without Status misses a card moved to `Build`.
-3. **Run the pass**, then schedule the next tick.
+1. **Run `bash .claude/scripts/board-loop-check.sh start`.** It removes the
+   marker that "stop the board" left, so the hourly check task looks after
+   the loop again (#507).
+2. **Check a monitor isn't already running** for this board:
+   `BOARD_CHECK_PAUSE=0 bash .claude/scripts/board-loop-check.sh` prints
+   `running` when one is. Two monitors mean two notifications per event.
+3. **Arm the monitor**, persistent: `bash .claude/scripts/board-monitor.sh`,
+   started from inside the Voidmarch checkout or one of its worktrees, as
+   `work-the-board` says. Don't hand-roll a trimmed version or run a copy
+   from a temporary folder: a watch without comments drops the maintainer's
+   answers, one without Status misses a card moved to `Build`, and the
+   hourly check can't see a copy.
+4. **Run the pass**, then schedule the next tick.
 
 ## Stopping
 
-`/board stop` does **both**: end the schedule and stop the monitor. Stopping
-only the loop leaves a watch emitting events with nothing driving them.
+`/board stop` does **all three**: end the schedule, stop the monitor, and run
+`bash .claude/scripts/board-loop-check.sh stop`. Stopping only the loop leaves
+a watch emitting events with nothing driving them. The marker that `stop`
+leaves tells the hourly check task that the loop is off on purpose, so it
+doesn't ask for a restart.

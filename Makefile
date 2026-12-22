@@ -116,6 +116,7 @@ test-scripts: ## Test the workflows' and the skills' shell scripts
 	bash .github/scripts/test-slot_test.sh
 	bash deployments/podman/deploy_test.sh
 	bash .claude/scripts/merge-gate_test.sh
+	bash .claude/scripts/board-loop-check_test.sh
 
 .PHONY: test-coverage-html
 test-coverage-html: test-coverage ## Open the Go coverage report in a browser
