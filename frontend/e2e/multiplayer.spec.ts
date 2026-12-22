@@ -84,23 +84,59 @@ test('two players see each other fly and shoot', async ({ browser, baseURL }) =>
   }
 });
 
+/** What watchGap keeps on the page. */
+interface GapWatch {
+  closestGap: number;
+}
+
+/**
+ * Watches, every frame, how close the page's ship comes to the other ship
+ * named other, as the page draws her. A poll from the test looks only a few
+ * times a second on a slow runner, too seldom to catch the touch (#505).
+ */
+const watchGap = (page: Page, other: string): Promise<void> =>
+  page.evaluate((name) => {
+    const watch = window as unknown as GapWatch;
+    watch.closestGap = Infinity;
+    const look = (): void => {
+      const s = window.voidmarch;
+      const her = s?.net.others.find((o) => o.name === name);
+      if (s !== undefined && her !== undefined) {
+        watch.closestGap = Math.min(watch.closestGap, Math.hypot(s.ship.x - her.x, s.ship.y - her.y));
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, other);
+
+/** The closest gap watchGap saw since it started. */
+const closestGap = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as GapWatch).closestGap);
+
 test('two ships flown into each other bump apart', async ({ browser, baseURL }) => {
   test.setTimeout(90_000);
   const suffix = String(Date.now() % 100000);
-  const sanne = await player(browser, baseURL ?? '', `Sanne${suffix}`);
+  const sanneName = `Sanne${suffix}`;
+  const sanne = await player(browser, baseURL ?? '', sanneName);
   // Ship-relative, so Mo flies along the line he aims along.
   const mo = await player(browser, baseURL ?? '', `Mo${suffix}`);
-  const apart = async (): Promise<{ dx: number; dy: number; distance: number; rams: number }> => {
-    const [a, b] = await Promise.all([state(sanne), state(mo)]);
-    const [dx, dy] = [b.ship.x - a.ship.x, b.ship.y - a.ship.y];
+  // Each page pushes its own ship out of the other as it draws her, a few
+  // ticks in the past, so Mo's page is where he touches her (#505).
+  const toHer = async (): Promise<{ dx: number; dy: number; distance: number } | undefined> => {
+    const s = await state(mo);
+    const her = s.net.others.find((o) => o.name === sanneName);
+    if (her === undefined) {
+      return undefined;
+    }
+    const [dx, dy] = [her.x - s.ship.x, her.y - s.ship.y];
 
-    return { dx, dy, distance: Math.hypot(dx, dy), rams: b.rams };
+    return { dx, dy, distance: Math.hypot(dx, dy) };
   };
   const SHIPS_TOUCH = 24;
   try {
     // Mo spawns on the ring's next free spot, or on hers if the server has no state for her yet.
     await expect
-      .poll(async () => (await apart()).distance, { message: 'the two new ships part' })
+      .poll(async () => (await toHer())?.distance ?? 0, { message: 'the two new ships part' })
       .toBeGreaterThanOrEqual(SHIPS_TOUCH - 1);
 
     expect((await state(mo)).controlMode).toBe('ship');
@@ -118,58 +154,50 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
     await expect.poll(async () => (await state(mo)).squadron, { message: 'Mo starts a squadron' }).not.toBe('');
 
     // Off center, he slides past her instead of pushing (#377), so he aims at her center on every look.
-    const aimAtHer = async (now: { dx: number; dy: number; distance: number }): Promise<number> => {
-      const [toX, toY] = [-now.dx / now.distance, -now.dy / now.distance];
+    const aimAtHer = async (): Promise<{ aim: number; distance: number }> => {
+      const now = await toHer();
+      if (now === undefined) {
+        throw new Error('Mo no longer sees Sanne');
+      }
+      const [toX, toY] = [now.dx / now.distance, now.dy / now.distance];
       const reach = 0.9 * Math.min(VIEWPORT.width / 2 / Math.abs(toX), VIEWPORT.height / 2 / Math.abs(toY));
       await mo.mouse.move(VIEWPORT.width / 2 + toX * reach, VIEWPORT.height / 2 + toY * reach);
 
-      return Math.atan2(toY, toX);
+      return { aim: Math.atan2(toY, toX), distance: now.distance };
     };
-    const aim = await aimAtHer(await apart());
+    const { aim } = await aimAtHer();
     await expect
       .poll(async () => Math.abs(wrapAngle((await state(mo)).ship.angle - aim)), { message: 'Mo aims at her' })
       .toBeLessThan(0.02);
 
     // He backs away along that line, then flies straight into her.
     await mo.keyboard.down('s');
-    await expect
-      .poll(async () => {
-        const now = await apart();
-        await aimAtHer(now);
-
-        return now.distance;
-      })
-      .toBeGreaterThan(80);
+    await expect.poll(async () => (await aimAtHer()).distance).toBeGreaterThan(80);
     await mo.keyboard.up('s');
+    await watchGap(mo, sanneName);
     await mo.keyboard.down('w');
-    // He never flies through her: the ships stay out of each other while he pushes.
-    let closest = Infinity;
-    const track = async (): Promise<{ distance: number; rams: number }> => {
-      const now = await apart();
-      closest = Math.min(closest, now.distance);
-      await aimAtHer(now);
-
-      return now;
-    };
     await expect
       .poll(
         async () => {
-          const now = await track();
+          await aimAtHer();
 
-          return closest <= SHIPS_TOUCH + 4 && now.distance >= SHIPS_TOUCH - 1;
+          return closestGap(mo);
         },
-        { message: 'Mo pushes into Sanne and stays out of her ship', intervals: [50] },
+        { message: 'Mo flies into Sanne until the ships touch', intervals: [50] },
       )
-      .toBe(true);
+      .toBeLessThanOrEqual(SHIPS_TOUCH + 4);
     // He keeps pushing for half a second of his game's time.
     const until = (await state(mo)).simTicks + 30;
     while ((await state(mo)).simTicks < until) {
-      await track();
+      await aimAtHer();
     }
     await mo.keyboard.up('w');
-    expect(closest, 'the closest the ships came, center to center').toBeGreaterThan(SHIPS_TOUCH / 2);
+    // His page pushes him out of her ship on every frame, so he never gets into it.
+    expect(await closestGap(mo), 'the closest the ships came on his page, center to center').toBeGreaterThanOrEqual(
+      SHIPS_TOUCH - 1,
+    );
     // Friendly ships only push: neither counts a ram (#112).
-    expect((await apart()).rams, 'rams Mo took or made').toBe(0);
+    expect((await state(mo)).rams, 'rams Mo took or made').toBe(0);
     expect((await state(sanne)).rams, 'rams Sanne took or made').toBe(0);
   } finally {
     await sanne.context().close();
