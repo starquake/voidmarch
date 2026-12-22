@@ -24,7 +24,8 @@ rules, the server's game behavior, the protocol, player names, game defaults
 and saved progress), or a `User-facing: yes`
 line in the PR body. That one is mergeable only with @starquake's approval:
 after a test, as below, or their approving review of its current head
-commit. **So is a PR whose ticket has a `## Test plan`** (#435).
+commit. **So is a PR whose ticket has a `## Test plan`** (#435), and a
+*Chosen while building* line under it makes one, even with no box (#506).
 `merge-gate.sh` doesn't read tickets, so check the ticket yourself in Step 1.
 A PR that touches `.github/` or `deployments/` needs their approving review
 on GitHub.
@@ -114,7 +115,8 @@ and `verdict: merge` (exit 0) or `verdict: hold` (exit 1). **Write down
 that commit. On `verdict: hold`, **STOP** and tell the maintainer what the
 `hold:` lines say.
 
-A PR whose ticket has a `## Test plan` counts as sensitive too (#435). The
+A PR whose ticket has a `## Test plan` counts as sensitive too (#435),
+also when it holds only *Chosen while building* lines (#506). The
 script can't see that, so read the ticket's body before you trust a
 `verdict: merge`: such a PR needs a `tested:` or `approved:` line.
 
@@ -173,7 +175,7 @@ ruleset, a failed check) needs the review on GitHub.
   commit on either side holds too. No such line, or new or changed work
   since? Have it reviewed first.
 - **CI is green** for `head` (Step 2).
-- **Every review thread is resolved** (Step 2b). A judgement call still
+- **Every review thread is resolved** (Step 2b). A review question still
   waiting for @starquake's `fix`, `skip` or `ticket` holds the PR.
 
 Then Claude merges it as @starquake-bot (Steps 3 to 5).
