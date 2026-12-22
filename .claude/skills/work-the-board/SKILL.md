@@ -410,18 +410,30 @@ real miss on mediumrogue.
 | `main`'s head moving | something merged (Dependabot's included), and nobody is going to say so |
 | standing work lanes (level-triggered) | authorised work that is merely waiting |
 
-The monitor is `.claude/scripts/board-monitor.sh` (#507). Arm it as a
-persistent Monitor from inside the Voidmarch checkout or one of its
-worktrees, never from a copy in a temporary folder:
+The monitor is `.claude/scripts/board-monitor.sh` (#507). **A loop on this
+board always arms it.** Every hour a scheduled task runs
+`.claude/scripts/board-loop-check.sh`, which sees only the monitor: a loop
+without one reads as down, and the task asks for a restart. Starting and
+stopping (the `board` skill has the same steps):
 
-```bash
-bash .claude/scripts/board-monitor.sh
-```
+1. **Start**: run `bash .claude/scripts/board-loop-check.sh start`, which
+   removes the marker that a stop left. Then run
+   `BOARD_CHECK_PAUSE=0 bash .claude/scripts/board-loop-check.sh`: `running`
+   means a monitor is up already, and a second one would send every event
+   twice. Otherwise arm it as a persistent Monitor, from inside the Voidmarch
+   checkout or one of its worktrees:
 
-`.claude/scripts/board-loop-check.sh` finds it by its file name and the
-folder it runs in, so a monitor started from another folder, or renamed,
-counts as not running. Before arming one, run the check: `running` means a
-monitor is up already, and a second one would send every event twice.
+   ```bash
+   bash .claude/scripts/board-monitor.sh
+   ```
+
+   The check counts a process whose command line is `bash ...board-monitor.sh`
+   and whose working folder is in the Voidmarch checkout or one of its
+   worktrees. Never run a copy from a temporary folder: a copy goes stale
+   when the script changes on `main`.
+2. **Stop** ("stop the board"): first run
+   `bash .claude/scripts/board-loop-check.sh stop`, so the hourly check knows
+   the loop is off on purpose. Then stop the monitor and end the schedule.
 
 Why it's shaped like this:
 
@@ -441,7 +453,9 @@ With a Monitor armed, the scheduled tick is insurance only: about an hour.
 
 ### Pacing without a Monitor
 
-In dynamic `/loop` mode, pick the next delay from what this pass found:
+Only where a Monitor can't run at all; the hourly check then reads this
+board's loop as down. In dynamic `/loop` mode, pick the next delay from what
+this pass found:
 
 | This pass… | Next delay |
 |---|---|

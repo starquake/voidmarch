@@ -34,16 +34,19 @@ the timed tick is only a backstop for things no event announces.
    `running` when one is. Two monitors mean two notifications per event.
 3. **Arm the monitor**, persistent: `bash .claude/scripts/board-monitor.sh`,
    started from inside the Voidmarch checkout or one of its worktrees, as
-   `work-the-board` says. Don't hand-roll a trimmed version or run a copy
-   from a temporary folder: a watch without comments drops the maintainer's
-   answers, one without Status misses a card moved to `Build`, and the
-   hourly check can't see a copy.
+   `work-the-board` says. The check counts a process whose command line is
+   `bash ...board-monitor.sh` and whose working folder is in the Voidmarch
+   checkout or one of its worktrees. Don't hand-roll a trimmed version or run
+   a copy from a temporary folder: a watch without comments drops the
+   maintainer's answers, one without Status misses a card moved to `Build`,
+   and a copy goes stale when the script changes on `main`.
 4. **Run the pass**, then schedule the next tick.
 
 ## Stopping
 
-`/board stop` does **all three**: end the schedule, stop the monitor, and run
-`bash .claude/scripts/board-loop-check.sh stop`. Stopping only the loop leaves
-a watch emitting events with nothing driving them. The marker that `stop`
-leaves tells the hourly check task that the loop is off on purpose, so it
-doesn't ask for a restart.
+`/board stop` does **all three**, in this order: run
+`bash .claude/scripts/board-loop-check.sh stop`, stop the monitor, and end
+the schedule. The marker that `stop` leaves tells the hourly check task that
+the loop is off on purpose, so it doesn't ask for a restart; leaving it first
+means the check never sees a stopped monitor without it. Stopping only the
+loop leaves a watch emitting events with nothing driving them.
