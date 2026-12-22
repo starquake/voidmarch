@@ -142,7 +142,7 @@ sensitive PR, or an open question).
    the script counts them whatever the line says.
 2. **A `Test plan:` line** linking to the ticket's `## Test plan`
    (*The test plan*), or saying in a few words why there is none (#435).
-3. **`## Where to look`**: the two or three judgement calls the maintainer
+3. **`## Where to look`**: the two or three choices the maintainer
    might disagree with, each naming its file. None? Say so in one line.
 4. **A PR that adds or grows assets** gives the boot download size before
    and after (#465). Waiting for the download is fine, so there is no
@@ -227,7 +227,7 @@ The gates prove it compiles, lints and passes its tests. They cannot see:
   ticket's *Art constraint*.
 
 **Sort each finding by this rule** (#506). It comes from how @starquake
-answered 103 findings: when they chose something else than the
+answered 103 findings: when they chose something other than the
 recommendation, they mostly wanted it done now.
 
 - **A defect** has one right answer: a bug, leftover code or a stale
@@ -349,9 +349,8 @@ automated tests but if it needs manual tests: you do it.").
     connection, on a first visit and a return (#469).
   - Looks: sizes, capitals, margins, alignment and the mouse cursor.
 - **A mistake you are certain of is fixed first**: fix it, and run that
-  check again. A big
-  change is discussed on the ticket: move the card to `Your input` until it
-  is settled.
+  check again. A big change is discussed on the ticket: move the card to
+  `Your input` until it is settled.
 - **Post the outcome on the ticket in three lists**, with screenshots:
   - **Works:** each box, and whether a spec or a hand check covers it.
   - **For @starquake:** only what is hard for you to check (a real phone,
