@@ -2,20 +2,23 @@ import type { Page } from '@playwright/test';
 
 import { expect, fresh, test } from './fixtures.ts';
 
-/** A file's URL pattern under the page's build, /static/v/<build>/ (#238). */
-const STATIC = String.raw`\/static\/v\/[0-9a-f]+\/`;
+/** Where the files are served. */
+const STATIC = String.raw`\/static\/`;
+
+/** A file's URL ends with its content hash (#470). */
+const HASH = String.raw`\?v=[0-9a-f]{16}$`;
 
 /** The enemies' sheets, held back so the strip stays up mid-load. */
 const ENEMY_SHEETS = new RegExp(String.raw`${STATIC}assets\/(klaed|nairan|nautolan)\/`);
 
 /** Phaser, the largest part of the game's code, held back to keep the entry module's screens up (#227, decision 8). */
-const PHASER = new RegExp(String.raw`${STATIC}js\/vendor\/phaser\.js$`);
+const PHASER = new RegExp(String.raw`${STATIC}js\/vendor\/phaser\.js${HASH}`);
 
 /** The rules. */
-const RULES = new RegExp(String.raw`${STATIC}wasm\/sim\.wasm$`);
+const RULES = new RegExp(String.raw`${STATIC}wasm\/sim\.wasm${HASH}`);
 
 /** Files the bar counts that the server gzips (#230): the game's code, the rules, and a layout Phaser's loader fetches. */
-const GZIPPED = [PHASER, RULES, new RegExp(String.raw`${STATIC}assets\/environment\/background-stars\.json$`)];
+const GZIPPED = [PHASER, RULES, new RegExp(String.raw`${STATIC}assets\/environment\/background-stars\.json${HASH}`)];
 
 /** Holds the requests matching url until the returned function lets them through. */
 async function hold(page: Page, url: RegExp): Promise<() => void> {
@@ -33,7 +36,7 @@ async function hold(page: Page, url: RegExp): Promise<() => void> {
 
 /** Whether phaser.js has finished downloading. */
 const phaserLoaded = (page: Page): Promise<boolean> =>
-  page.evaluate(() => performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/js/vendor/phaser.js')));
+  page.evaluate(() => performance.getEntriesByType('resource').some((entry) => new URL(entry.name).pathname.endsWith('/js/vendor/phaser.js')));
 
 /** Each category on the strip, with its state. */
 const categories = (page: Page): Promise<string[]> =>
@@ -235,7 +238,7 @@ test('the rules download once, starting when the code is in (decision 10)', asyn
   const imported = new Promise<void>((resolve) => {
     releaseImport = resolve;
   });
-  await page.route(new RegExp(String.raw`${STATIC}js\/main\.js$`), async (route) => {
+  await page.route(new RegExp(String.raw`${STATIC}js\/main\.js${HASH}`), async (route) => {
     mainRequests += 1;
     if (mainRequests > 1) {
       await imported;
@@ -254,7 +257,7 @@ test('the rules download once, starting when the code is in (decision 10)', asyn
 });
 
 /** The UI font, which index.html preloads (#239). */
-const UI_FONT = new RegExp(String.raw`${STATIC}fonts\/exo2\.woff2$`);
+const UI_FONT = new RegExp(String.raw`${STATIC}fonts\/exo2\.woff2${HASH}`);
 
 test('the UI font downloads once, from its preload in index.html (#239)', async ({ page }) => {
   const fonts: string[] = [];
@@ -297,10 +300,10 @@ test('a return visit takes every file the first one loaded from the cache, askin
   const first = await staticFetches(page);
   expect(first.length, 'the first visit loads the game').toBeGreaterThan(100);
   expect(
-    first.filter(({ url }) => !new RegExp(STATIC).test(url)),
-    "every file is under the page's build",
+    first.filter(({ url }) => !new RegExp(HASH).test(url)),
+    'every file is asked for by its hashed URL',
   ).toEqual([]);
-  expect(first.some(({ url }) => url.endsWith('/fonts/exo2.woff2')), "style.css's fonts too").toBe(true);
+  expect(first.some(({ url }) => UI_FONT.test(url)), "style.css's fonts too").toBe(true);
 
   await recordBar(page);
   await page.goto('about:blank');
@@ -310,7 +313,7 @@ test('a return visit takes every file the first one loaded from the cache, askin
   const again = (await staticFetches(page)).filter(({ url }) => loaded.has(url));
   const urls = again.map(({ url }) => url);
   // A font may not show at all: Firefox keeps the fonts it has, and asks no cache for them.
-  for (const file of [PHASER, RULES, /\/js\/main\.js$/, /\/assets\/mainship\//]) {
+  for (const file of [PHASER, RULES, /\/js\/main\.js\?/, /\/assets\/mainship\//]) {
     expect(urls.some((url) => file.test(url)), `the return visit loads ${file.source}`).toBe(true);
   }
   expect(

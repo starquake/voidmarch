@@ -4,6 +4,7 @@ import { deviceSize, renderRatio } from './display.ts';
 import type { FrontDoor } from './frontdoor.ts';
 import type { IntroScreen } from './introscreen.ts';
 import { orDownload } from './net/download.ts';
+import { versioned } from './net/static.ts';
 import { FONTS } from './preload.ts';
 import { BootScene } from './scenes/boot.ts';
 import { SandboxScene } from './scenes/sandbox.ts';
@@ -34,7 +35,7 @@ export function start({ door, intro, token, rules }: Handover): void {
   // if one fails, its text falls back to sans-serif.
   const assets = Promise.all([
     loadSim(
-      orDownload(rules, RULES.url, (bytes) => {
+      orDownload(rules, versioned(RULES.url), (bytes) => {
         door.receive(RULES.key, bytes);
       }),
     ).then(() => {

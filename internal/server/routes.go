@@ -23,7 +23,7 @@ func addRoutes(
 	files := newStaticFiles(static, cfg.WebDir == "")
 
 	mux.Handle("GET /{$}", handleIndex(files))
-	mux.Handle("GET /static/v/{build}/{file...}", handleBuild(files))
+	mux.Handle("GET /static/v/{build}/{file...}", handleOldBuild(files))
 	mux.Handle("GET /static/", http.StripPrefix("/static", handleStatic(files)))
 	mux.Handle("GET /healthz", health.HandleHealthz(logger))
 	mux.Handle("GET /version", health.HandleVersion(logger, cfg.AppEnvironment))
