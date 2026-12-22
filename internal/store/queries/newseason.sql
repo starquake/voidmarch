@@ -7,9 +7,6 @@ DELETE FROM frontier;
 -- name: ForgetDreadnoughts :exec
 DELETE FROM dreadnoughts;
 
--- name: ForgetHangar :exec
-DELETE FROM hangar;
-
 -- name: ForgetUnlocks :exec
 DELETE FROM unlocks;
 

@@ -3,7 +3,6 @@ package game
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/players"
@@ -40,14 +39,8 @@ func (h *Hub) countStat(player string, count func(*players.Stats)) {
 	}
 }
 
-// countKill counts a kill for shooter: their own ship's, or, for a
-// companion's seat, a companion kill for its owner.
+// countKill counts a kill for shooter.
 func (h *Hub) countKill(shooter string) {
-	if owner, _, companion := strings.Cut(shooter, "/"); companion {
-		h.countStat(owner, func(s *players.Stats) { s.CompanionKills++ })
-
-		return
-	}
 	h.countStat(shooter, func(s *players.Stats) { s.Kills++ })
 }
 
@@ -65,7 +58,7 @@ func (h *Hub) countHit(player string, m *member, shot shotHit) {
 // countClear counts s cleared for every player in it.
 func (h *Hub) countClear(s sim.Sector) {
 	for id, m := range h.members {
-		if m.gone || m.state == nil {
+		if m.state == nil {
 			continue
 		}
 		if in, ok := sim.SectorAt(float64(m.state.GetX()), float64(m.state.GetY())); ok && in == s {
@@ -92,12 +85,8 @@ func (h *Hub) saveChangedStats() {
 }
 
 // noteBaseline keeps player's stats as they are, the first time they're in
-// g's sector, so its clear can tell what they did there; a companion's seat
-// isn't a player (#167).
+// g's sector, so its clear can tell what they did there (#167).
 func (h *Hub) noteBaseline(g *garrison, player string) {
-	if strings.Contains(player, "/") {
-		return
-	}
 	if g.baselines == nil {
 		g.baselines = make(map[string]players.Stats)
 	}
@@ -110,7 +99,7 @@ func (h *Hub) noteBaseline(g *garrison, player string) {
 }
 
 // missionStats is what each player who fought in g's sector did there: their
-// kills, companion kills, shots, hits and deaths since they first came in.
+// kills, shots, hits and deaths since they first came in.
 func (h *Hub) missionStats(g *garrison) []*pb.PlayerStats {
 	out := make([]*pb.PlayerStats, 0, len(g.baselines))
 	for _, id := range slices.Sorted(maps.Keys(g.baselines)) {
@@ -120,11 +109,10 @@ func (h *Hub) missionStats(g *garrison) []*pb.PlayerStats {
 		}
 		then := g.baselines[id]
 		out = append(out, pbPlayerStats(id, h.names[id], players.Stats{
-			Kills:          now.Kills - then.Kills,
-			CompanionKills: now.CompanionKills - then.CompanionKills,
-			Shots:          now.Shots - then.Shots,
-			Hits:           now.Hits - then.Hits,
-			Deaths:         now.Deaths - then.Deaths,
+			Kills:  now.Kills - then.Kills,
+			Shots:  now.Shots - then.Shots,
+			Hits:   now.Hits - then.Hits,
+			Deaths: now.Deaths - then.Deaths,
 		}))
 	}
 

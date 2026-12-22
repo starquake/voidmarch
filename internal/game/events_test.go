@@ -64,13 +64,12 @@ func TestEvents_AnAttackComesToAClearedSectorOnSchedule(t *testing.T) {
 	}
 }
 
-func TestEvents_DefendingAnAttackKeepsTheSectorAndAddsAShip(t *testing.T) {
+func TestEvents_DefendingAnAttackKeepsTheSector(t *testing.T) {
 	t.Parallel()
 
 	hub, tick := testHub(
 		t,
 		WithClearedSectors([]string{"E4"}),
-		WithPoolStart(3),
 		WithEventTimes(1, 1<<20, 1<<30, 1<<30),
 	)
 	a, _ := join(t, hub, "a")
@@ -157,7 +156,6 @@ func TestEvents_ADistressCallIsWonByTheRescueOnceItsGuardIsGone(t *testing.T) {
 	hub, tick := testHub(
 		t,
 		WithEveryEnemy(),
-		WithPoolStart(3),
 		WithEventTimes(1, 1<<30, 1<<30, 1<<30),
 	)
 	a, _ := join(t, hub, "a")
@@ -197,7 +195,7 @@ func TestEvents_ADistressCallStillHeldWhenTimeIsUpIsLost(t *testing.T) {
 	t.Parallel()
 
 	const lasts = 50
-	hub, tick := testHub(t, WithPoolStart(3), WithEventTimes(1, lasts, 1<<30, 1<<30))
+	hub, tick := testHub(t, WithEventTimes(1, lasts, 1<<30, 1<<30))
 	a, _ := join(t, hub, "a")
 	_, _, snap := eventMessages(t, a, tick, 2, 0, 0)
 	held := snap.GetDerelicts()[0].GetDerelictId()
@@ -218,7 +216,6 @@ func TestEvents_ADistressCallIsLostWhenTheFreedDerelictDriftsOff(t *testing.T) {
 	hub, tick := testHub(
 		t,
 		WithEveryEnemy(),
-		WithPoolStart(3),
 		WithEventTimes(1, 1<<30, 1<<30, 1<<30),
 	)
 	a, _ := join(t, hub, "a")
@@ -326,7 +323,6 @@ func TestEvents_ADevelopmentServerAttacksInPlaceOfADistressCall(t *testing.T) {
 	// With nothing hostile left to attack from, the event on schedule is a distress call.
 	hub, tick := testHub(t,
 		WithDevelopment(),
-		WithPoolStart(3),
 		WithClearedSectors(all),
 		WithEventTimes(1, 1<<30, 1<<30, 1<<30),
 	)

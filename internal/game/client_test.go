@@ -181,8 +181,6 @@ func (s *ship) GetPlayerId() string { return s.get().info.GetPlayerId() }
 func (s *ship) GetName() string     { return s.get().info.GetName() }
 func (s *ship) GetColor() uint32    { return s.get().info.GetColor() }
 
-//nolint:revive // named like the protobuf getter it stands in for.
-func (s *ship) GetOwnerId() string      { return s.get().info.GetOwnerId() }
 func (s *ship) GetSquadron() string     { return s.get().info.GetSquadron() }
 func (s *ship) GetState() *pb.ShipState { return s.get().state }
 

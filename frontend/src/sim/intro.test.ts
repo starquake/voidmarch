@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { introContent, lineText, shareLink, type IntroContent } from './intro.ts';
 
 const PREMISE =
-  "The Kla'ed, Nairan and Nautolan fleets hold the sectors around your home planet. Clear them ring by ring with your friends and your companions. Rescue derelict ships for the hangar, and bring down each ring's Dreadnought to open the next. Win the season together.";
+  "The Kla'ed, Nairan and Nautolan fleets hold the sectors around your home planet. Clear them ring by ring with your friends. Rescue derelict ships, and bring down each ring's Dreadnought to open the next. Win the season together.";
 
 /** Every word the screen shows, joined. */
 function allText(content: IntroContent): string {
@@ -18,7 +18,7 @@ function allText(content: IntroContent): string {
   ].join('\n');
 }
 
-test('the premise is decision 3 word for word, with the three factions marked', () => {
+test('the premise is decision 3 without companions (#433), with the three factions marked', () => {
   for (const touch of [false, true]) {
     const { premise } = introContent(touch);
     assert.equal(lineText(premise), PREMISE);
@@ -36,7 +36,7 @@ test('the keyboard variant names every key the game answers to, and no loadout',
     ['Keyboard', 'Mouse'],
   );
   const keys = controls[0].rows.flatMap((r) => r.keys);
-  for (const key of ['W', 'A', 'S', 'D', 'G', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'F2', 'F1']) {
+  for (const key of ['W', 'A', 'S', 'D', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'F2', 'F1']) {
     assert.ok(keys.includes(key), `${key} is listed`);
   }
   assert.match(controls[0].rows.find((r) => r.keys.includes('1'))?.text ?? '', /tap.*2 s/, 'a tap of 1, 2 or 3 shows the list for 2 s (#259)');
@@ -88,7 +88,7 @@ test('the sectors and the five extras each get a line', () => {
     assert.match(lineText(sectors[0] ?? []), /37 hexagonal sectors/);
     assert.deepEqual(
       extras.map((line) => line[0]?.text),
-      ['Companions', 'Parts', 'Going down:', 'Squadrons', 'The season'],
+      ['Derelicts', 'Parts', 'Going down:', 'Squadrons', 'The season'],
     );
   }
 });

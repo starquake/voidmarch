@@ -153,7 +153,7 @@ export interface BumpBody {
   key: number;
   /** +1 or -1: which way along x the ship goes when both sit on one point. */
   side: number;
-  /** Set when it only pushes, never rams: the player's own companions (#68). */
+  /** Set when it only pushes, never rams: another friendly ship (#68, #112). */
   gentle?: boolean;
 }
 
@@ -316,7 +316,7 @@ export class Sandbox {
     return done;
   }
 
-  /** Puts the ship at (x, y) at rest, as a spawn or a takeover does. */
+  /** Puts the ship at (x, y) at rest, as a spawn does. */
   placeShip(x: number, y: number): void {
     this.exports.placeShip(x, y);
     this.read();

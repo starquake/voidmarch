@@ -99,11 +99,10 @@ test('the server sends only the enemies near the ship, and every boss (#231)', a
         }
         last = { x: s.ship.x, y: s.ship.y };
         if (!s.downed && now > settleUntil) {
-          const ships = [s.ship, ...s.companions];
           for (const e of s.enemies) {
             if (!['frigate', 'battlecruiser', 'dreadnought'].includes(e.kind)) {
-              const nearest = Math.min(...ships.map((p) => Math.hypot(e.x - p.x, e.y - p.y)));
-              w.interestCheck.farthest = Math.max(w.interestCheck.farthest, nearest - limit);
+              const distance = Math.hypot(e.x - s.ship.x, e.y - s.ship.y);
+              w.interestCheck.farthest = Math.max(w.interestCheck.farthest, distance - limit);
             }
           }
           w.interestCheck.frames++;

@@ -22,12 +22,11 @@ test('a held derelict names how many hold it, counting only the enemies near eno
   assert.equal(heldLabel(0), 'DERELICT · HELD');
 });
 
-test('a rescue names who did it and the hangar now', () => {
-  assert.equal(rescueNotice('Sanne', 4, true), 'Sanne rescued a ship · hangar 4');
-  assert.equal(rescueNotice('Sanne', 16, false), 'Sanne rescued a ship · the hangar is full');
+test('a rescue names who did it', () => {
+  assert.equal(rescueNotice('Sanne'), 'Sanne rescued a ship');
 });
 
 test('a rescue that earned this player a respawn charge says so, with how many of the most they hold (#433)', () => {
-  assert.equal(rescueNotice('Sanne', 4, true, 1), `Sanne rescued a ship · hangar 4 · respawn charge 1 of ${String(MAX_RESPAWN_CHARGES)}`);
-  assert.equal(rescueNotice('Mo', 16, false, 3), 'Mo rescued a ship · the hangar is full · respawn charge 3 of 3');
+  assert.equal(rescueNotice('Sanne', 1), `Sanne rescued a ship · respawn charge 1 of ${String(MAX_RESPAWN_CHARGES)}`);
+  assert.equal(rescueNotice('Mo', 3), 'Mo rescued a ship · respawn charge 3 of 3');
 });

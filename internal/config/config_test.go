@@ -32,9 +32,6 @@ func TestParse_Defaults(t *testing.T) {
 	if got, want := cfg.Addr(), ":8080"; got != want {
 		t.Errorf("cfg.Addr() = %q, want %q", got, want)
 	}
-	if got, want := cfg.PoolStart, PoolStartDefault; got != want {
-		t.Errorf("cfg.PoolStart = %d, want %d", got, want)
-	}
 	if got, want := cfg.DBPath, DBPathDefault; got != want {
 		t.Errorf("cfg.DBPath = %q, want %q", got, want)
 	}
@@ -59,7 +56,6 @@ func TestParse_Values(t *testing.T) {
 		"PORT":              "9000",
 		"WEB_DIR":           "internal/web/static",
 		"WIRE_LOG":          "true",
-		"POOL_START":        "0",
 		"DB_PATH":           dbPath,
 		"REGISTER_LIMIT":    "0",
 		"TRUSTED_PROXY_IPS": "10.0.0.0/8, 127.0.0.1/32",
@@ -81,9 +77,6 @@ func TestParse_Values(t *testing.T) {
 	}
 	if got, want := cfg.WireLog, true; got != want {
 		t.Errorf("cfg.WireLog = %t, want %t", got, want)
-	}
-	if got, want := cfg.PoolStart, 0; got != want {
-		t.Errorf("cfg.PoolStart = %d, want %d", got, want)
 	}
 	if got, want := cfg.DBPath, dbPath; got != want {
 		t.Errorf("cfg.DBPath = %q, want %q", got, want)
@@ -127,16 +120,6 @@ func TestParse_Errors(t *testing.T) {
 			name: "wire log not a boolean",
 			env:  map[string]string{"WIRE_LOG": "loud"},
 			want: ErrInvalidWireLog,
-		},
-		{
-			name: "pool start not a number",
-			env:  map[string]string{"POOL_START": "many"},
-			want: ErrInvalidPoolStart,
-		},
-		{
-			name: "pool start negative",
-			env:  map[string]string{"POOL_START": "-1"},
-			want: ErrInvalidPoolStart,
 		},
 		{
 			name: "register limit not a number",
@@ -189,5 +172,15 @@ func TestParse_Errors(t *testing.T) {
 				t.Errorf("Parse() error = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestParse_IgnoresPoolStart(t *testing.T) {
+	t.Parallel()
+
+	// POOL_START filled the companions' hangar until #433; a server still
+	// started with it starts as usual.
+	if _, err := Parse(envFunc(map[string]string{"POOL_START": "many"})); err != nil {
+		t.Errorf("Parse() with an old POOL_START error = %v, want nil", err)
 	}
 }

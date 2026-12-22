@@ -23,10 +23,6 @@ const (
 // PortDefault is the TCP port the server listens on when PORT is unset.
 const PortDefault = "8080"
 
-// PoolStartDefault is how many companion ships the hangar holds at start when
-// POOL_START is unset, until fights can be won (see #49).
-const PoolStartDefault = 3
-
 // RegisterLimitDefault is how many names one address may register a minute
 // when REGISTER_LIMIT is unset (#19): more than a full server, since friends
 // on one network share an address (pinned by TestPlayers_AFullServerOnOneNetwork).
@@ -51,8 +47,6 @@ var (
 	ErrInvalidPort = errors.New("invalid PORT")
 	// ErrInvalidWireLog is returned when WIRE_LOG is not a boolean.
 	ErrInvalidWireLog = errors.New("invalid WIRE_LOG")
-	// ErrInvalidPoolStart is returned when POOL_START is not a non-negative number.
-	ErrInvalidPoolStart = errors.New("invalid POOL_START")
 	// ErrInvalidRegisterLimit is returned when REGISTER_LIMIT is not a
 	// non-negative number.
 	ErrInvalidRegisterLimit = errors.New("invalid REGISTER_LIMIT")
@@ -83,10 +77,7 @@ type Config struct {
 	WebDir string
 	// WireLog logs every WebSocket message, decoded. Noisy; for debugging.
 	WireLog bool
-	// PoolStart is how many companion ships the shared hangar holds on a fresh
-	// database; after that the saved count wins.
-	PoolStart int
-	// DBPath is the SQLite file that keeps players and the hangar.
+	// DBPath is the SQLite file that keeps players and the world.
 	DBPath string
 	// RegisterLimit is how many names one address may register a minute; 0
 	// lifts the limit.
@@ -107,7 +98,6 @@ func Parse(getenv func(string) string) (*Config, error) {
 	c := &Config{
 		AppEnvironment: AppEnvironmentProduction,
 		Port:           PortDefault,
-		PoolStart:      PoolStartDefault,
 		RegisterLimit:  RegisterLimitDefault,
 	}
 
@@ -143,11 +133,7 @@ func Parse(getenv func(string) string) (*Config, error) {
 		c.WireLog = wireLog
 	}
 
-	err := parseCount(getenv("POOL_START"), ErrInvalidPoolStart, &c.PoolStart)
-	if err != nil {
-		return nil, err
-	}
-	err = parseCount(getenv("REGISTER_LIMIT"), ErrInvalidRegisterLimit, &c.RegisterLimit)
+	err := parseCount(getenv("REGISTER_LIMIT"), ErrInvalidRegisterLimit, &c.RegisterLimit)
 	if err != nil {
 		return nil, err
 	}

@@ -2,7 +2,6 @@ import {
   TOUCH_BUTTON_GAP_PX,
   TOUCH_BUTTON_PX,
   TOUCH_BUTTON_WIDTH_PX,
-  TOUCH_BUTTONS_Y,
   TOUCH_DEAD_ZONE,
   TOUCH_EDGE_PX,
   TOUCH_FULL_HEIGHT_PX,
@@ -13,8 +12,8 @@ import {
   TOUCH_WIDE_BUTTON_PX,
 } from './tuning.ts';
 
-/** The touch buttons (#180): what the keyboard's G, Q, H, J, C while down, F2 and F1 do, and switching to fullscreen and back. */
-export type TouchButton = 'summon' | 'respawnHome' | 'respawnBeside' | 'squadron' | 'settings' | 'help' | 'fullscreen';
+/** The touch buttons (#180): what the keyboard's H, J, C while down, F2 and F1 do, and switching to fullscreen and back. */
+export type TouchButton = 'respawnHome' | 'respawnBeside' | 'squadron' | 'settings' | 'help' | 'fullscreen';
 
 /** A touch button's place on the canvas, in device pixels, and its label. */
 export interface ButtonRect {
@@ -55,14 +54,14 @@ export interface TouchScreen {
   squadron: boolean;
   /** Whether the page is in fullscreen, or undefined where the browser can't switch (an iPhone's Safari). */
   fullscreen: boolean | undefined;
-  /** The notch's safe area on the left and right, in device pixels, which the buttons keep clear of. */
+  /** The notch's safe area on the left, in device pixels, which the buttons keep clear of. */
   insetLeft?: number;
-  insetRight?: number;
 }
 
 /**
- * The buttons for screen, as mocked (#180): Summon on the right edge; while
- * down, only the respawns and switching squadron.
+ * The buttons for screen, as mocked (#180): Settings, Help and the
+ * fullscreen switch in the top left, and while down the respawns and
+ * switching squadron.
  */
 export function touchButtons(screen: TouchScreen): ButtonRect[] {
   const dpr = touchUnit(screen.height, screen.dpr);
@@ -78,7 +77,7 @@ export function touchButtons(screen: TouchScreen): ButtonRect[] {
   const help: ButtonRect = { ...settings, button: 'help', label: 'Help', x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
   const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
 
-  return [...playButtons(screen, dpr), settings, help, ...switcher];
+  return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
 
 /**
@@ -110,42 +109,38 @@ function fullscreenSwitch(fullscreen: boolean | undefined, x: number, dpr: numbe
   ];
 }
 
-/** The buttons for playing: Summon, or while down the respawns and Squadron. */
-function playButtons(screen: TouchScreen, dpr: number): ButtonRect[] {
+/** The buttons while down: the respawns and Squadron, in one centered row; none while up. */
+function downButtons(screen: TouchScreen, dpr: number): ButtonRect[] {
+  if (!screen.down) {
+    return [];
+  }
   const { width, height } = screen;
   const h = TOUCH_BUTTON_PX * dpr;
   const gap = TOUCH_BUTTON_GAP_PX * dpr;
-  if (screen.down) {
-    const wide = TOUCH_WIDE_BUTTON_PX * dpr;
-    const row: { button: TouchButton; label: string; gold: boolean; width: number; dim?: true }[] = [];
-    if (screen.canRespawn) {
-      row.push({ button: 'respawnHome', label: 'Respawn at home', gold: true, width: wide });
-      if (screen.beside !== undefined) {
-        row.push(
-          screen.charges > 0
-            ? { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\n${String(screen.charges)} left`, gold: false, width: wide }
-            : { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\nrescue a derelict first`, gold: false, width: wide, dim: true },
-        );
-      }
+  const wide = TOUCH_WIDE_BUTTON_PX * dpr;
+  const row: { button: TouchButton; label: string; gold: boolean; width: number; dim?: true }[] = [];
+  if (screen.canRespawn) {
+    row.push({ button: 'respawnHome', label: 'Respawn at home', gold: true, width: wide });
+    if (screen.beside !== undefined) {
+      row.push(
+        screen.charges > 0
+          ? { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\n${String(screen.charges)} left`, gold: false, width: wide }
+          : { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\nrescue a derelict first`, gold: false, width: wide, dim: true },
+      );
     }
-    if (screen.squadron) {
-      row.push({ button: 'squadron', label: 'Squadron', gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
-    }
-    const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
-    let x = (width - total) / 2;
-
-    return row.map((b) => {
-      const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
-      x += b.width + gap;
-
-      return rect;
-    });
   }
-  const w = TOUCH_BUTTON_WIDTH_PX * dpr;
-  const right = width - TOUCH_EDGE_PX * dpr - w - (screen.insetRight ?? 0);
-  const top = height * TOUCH_BUTTONS_Y;
+  if (screen.squadron) {
+    row.push({ button: 'squadron', label: 'Squadron', gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
+  }
+  const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
+  let x = (width - total) / 2;
 
-  return [{ button: 'summon', label: 'Summon', x: right, y: top, width: w, height: h, gold: false }];
+  return row.map((b) => {
+    const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
+    x += b.width + gap;
+
+    return rect;
+  });
 }
 
 /** The button at (x, y), if any. */

@@ -75,7 +75,7 @@ func (h *Hub) startSaver() <-chan struct{} {
 func (h *Hub) dropPickup(e *enemy) {
 	var nearby, behind []sim.Unlocks
 	for id, m := range h.members {
-		if m.gone || m.state == nil ||
+		if m.state == nil ||
 			math.Hypot(float64(m.state.GetX())-e.x, float64(m.state.GetY())-e.y) > sim.DropReach {
 			continue
 		}
@@ -119,7 +119,7 @@ func (h *Hub) squadmates(id string, m *member) []string {
 	}
 	var out []string
 	for other, o := range h.members {
-		if other != id && !o.gone && o.squadron == m.squadron {
+		if other != id && o.squadron == m.squadron {
 			out = append(out, other)
 		}
 	}

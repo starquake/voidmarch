@@ -1,20 +1,15 @@
 package sim
 
-import (
-	"math"
-	"strconv"
-)
+import "math"
 
 const projectileCapacity = 256
 
-// FiredShot is a shot the local ship or one of its companions fired, with
-// its id in the projectile pool.
+// FiredShot is a shot the local ship fired, with its id in the projectile
+// pool.
 type FiredShot struct {
 	ShotSpawn
 
 	ID int
-	// Companion is 0 for the player's own ship, n for companion n.
-	Companion int
 }
 
 // Expired is a projectile that ended this frame, for effects.
@@ -39,11 +34,8 @@ type FrameEvents struct {
 	Expired []Expired
 }
 
-// Sandbox is one ship, its companions and their projectiles, stepped at a
-// fixed rate.
+// Sandbox is one ship and its projectiles, stepped at a fixed rate.
 type Sandbox struct {
-	Wing
-
 	Ship        *Ship
 	Projectiles *Pool
 	// Previous is the ship's position before the last tick, for smooth
@@ -61,7 +53,7 @@ type Sandbox struct {
 	accumulator    float64
 }
 
-// NewSandbox returns a ship just below the home planet, with no companions.
+// NewSandbox returns a ship just below the home planet.
 func NewSandbox() *Sandbox {
 	ship := NewShip(0, HomeSpawnY, DefaultLoadout())
 
@@ -81,46 +73,27 @@ func (s *Sandbox) Alpha() float64 {
 	return s.accumulator / TickSeconds
 }
 
-// AddCompanion adds a companion the server granted, at (x, y).
-func (s *Sandbox) AddCompanion(number int, x, y float64) *Companion {
-	s.RemoveCompanion(number)
-
-	return s.Add(number, x, y)
-}
-
-// RemoveCompanion removes a companion, and its shots still in flight, which
-// could no longer be reported.
-func (s *Sandbox) RemoveCompanion(number int) {
-	s.Remove(number)
-	s.Projectiles.EndCompanionShots(number)
-}
-
 // Advance runs as many fixed ticks as frameSeconds covers, using the same
-// input for each. Companions decide from the enemies as drawn.
-func (s *Sandbox) Advance(frameSeconds float64, input Input, enemies []BrainEnemy) FrameEvents {
-	return s.run(frameSeconds, ToCommand(input), enemies)
+// input for each.
+func (s *Sandbox) Advance(frameSeconds float64, input Input) FrameEvents {
+	return s.AdvanceCommand(frameSeconds, ToCommand(input))
 }
 
 // AdvanceCommand is [Sandbox.Advance] for a command the browser already
-// mapped from its keys, with no companions to fly.
+// mapped from its keys.
 func (s *Sandbox) AdvanceCommand(frameSeconds float64, cmd Command) FrameEvents {
-	return s.run(frameSeconds, cmd, nil)
-}
-
-func (s *Sandbox) run(frameSeconds float64, cmd Command, enemies []BrainEnemy) FrameEvents {
 	var events FrameEvents
 	s.accumulator = math.Min(s.accumulator+frameSeconds, TickSeconds*MaxTicksPerFrame)
 
 	for s.accumulator >= TickSeconds {
 		s.accumulator -= TickSeconds
-		s.tick(cmd, enemies, &events)
+		s.tick(cmd, &events)
 	}
 
 	return events
 }
 
-func (s *Sandbox) tick(screenCmd Command, enemies []BrainEnemy, events *FrameEvents) {
-	s.Observe(s.Ship.Mover())
+func (s *Sandbox) tick(screenCmd Command, events *FrameEvents) {
 	s.Previous = Vec{X: s.Ship.X, Y: s.Ship.Y}
 
 	cmd := screenCmd
@@ -153,21 +126,6 @@ func (s *Sandbox) tick(screenCmd Command, enemies []BrainEnemy, events *FrameEve
 			SpawnOptions{},
 		)
 		events.Shots = append(events.Shots, FiredShot{ShotSpawn: shot, ID: p.ShotID})
-	}
-	for _, shot := range s.Step(enemies, nil) {
-		p := s.Projectiles.Spawn(
-			ProjectileSpawn{
-				Kind:  ProjectileKind(shot.Weapon),
-				X:     shot.X,
-				Y:     shot.Y,
-				Angle: shot.Angle,
-			},
-			SpawnOptions{Owner: strconv.Itoa(shot.Companion)},
-		)
-		events.Shots = append(
-			events.Shots,
-			FiredShot{ShotSpawn: shot.ShotSpawn, ID: p.ShotID, Companion: shot.Companion},
-		)
 	}
 	for _, p := range s.Projectiles.Step(TickSeconds, ProjectileInBounds) {
 		events.Expired = append(

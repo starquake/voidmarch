@@ -123,9 +123,6 @@ function setup(format: 'binary' | 'json' = 'binary'): { conn: Connection; socket
     enemyFired: (f) => log.events.push(`enemy fired ${f.enemyId}`),
     enemyDestroyed: (d) => log.events.push(`enemy destroyed ${d.enemyId}`),
     shotEnded: (e) => log.events.push(`shot ended ${e.playerId}:${e.shotId}`),
-    companionGranted: (g) => log.events.push(`granted ${g.companion}`),
-    companionRefused: (reason) => log.events.push(`refused ${reason}`),
-    companionDismissed: (n, by) => log.events.push(`dismissed ${n}${by === '' ? '' : ` by ${by}`}`),
     squadrons: (list) => log.events.push(`squadrons ${String(list.squadrons.length)}`),
     squadronJoined: (j) => log.events.push(`joined ${j.name}`),
     squadronRefused: (reason) => log.events.push(`squadron refused ${reason}`),
@@ -200,9 +197,6 @@ test('server messages reach their events', () => {
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'enemyFired', value: { enemyId: 3 } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'enemyDestroyed', value: { enemyId: 3 } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'shotEnded', value: { playerId: 'mo', shotId: 9 } } }));
-  socket.deliver(create(ServerMessageSchema, { kind: { case: 'companionGranted', value: { companion: 2 } } }));
-  socket.deliver(create(ServerMessageSchema, { kind: { case: 'companionRefused', value: { reason: 'your wing is full' } } }));
-  socket.deliver(create(ServerMessageSchema, { kind: { case: 'companionDismissed', value: { companion: 3 } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'pickupDropped', value: { id: 4 } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'pickupTaken', value: { id: 4, playerId: 'mo' } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'derelictRescued', value: { derelictId: 5, playerId: 'mo' } } }));
@@ -224,9 +218,6 @@ test('server messages reach their events', () => {
     'enemy fired 3',
     'enemy destroyed 3',
     'shot ended mo:9',
-    'granted 2',
-    'refused your wing is full',
-    'dismissed 3',
     'pickup dropped 4',
     'pickup taken 4 by mo',
     'derelict 5 rescued by mo',
@@ -492,38 +483,12 @@ test('hits before the welcome are not sent', () => {
   assert.deepEqual(sockets[0]?.sent, []);
 });
 
-test('summon, dismiss, and a hit carry what the server needs', () => {
+test('a hit carries what the server needs', () => {
   const { conn, socket } = welcomed();
   conn.sendState(createShip(1, 2), 1000);
-  conn.sendSummon();
-  conn.sendDismiss(2);
   conn.sendHit(7, 5, 1);
   const kinds = socket.messages().map((m) => m.kind);
-  assert.ok(kinds.some((k) => k.case === 'summon'));
-  assert.ok(kinds.some((k) => k.case === 'dismiss' && k.value.companion === 2));
   assert.ok(kinds.some((k) => k.case === 'hit' && k.value.enemyId === 7 && k.value.shotId === 5));
-});
-
-test('nothing about companions is sent before the welcome', () => {
-  const { conn, sockets } = setup();
-  conn.start();
-  sockets[0]?.open();
-  conn.sendSummon();
-  conn.sendDismiss(1);
-  assert.equal(sockets[0]?.messages().length, 1, 'only the hello');
-});
-
-test('a respawn at home is sent, and only once welcomed', () => {
-  const early = setup();
-  early.conn.start();
-  early.sockets[0]?.open();
-  early.conn.sendRespawnHome();
-  assert.equal(early.sockets[0]?.messages().length, 1, 'only the hello');
-
-  const { conn, socket } = welcomed();
-  conn.sendRespawnHome();
-  const kinds = socket.messages().map((m) => m.kind.case);
-  assert.equal(kinds.filter((k) => k === 'respawnHome').length, 1);
 });
 
 test('a respawn beside a squadmate is sent, and only once welcomed (#433)', () => {

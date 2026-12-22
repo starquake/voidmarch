@@ -36,15 +36,6 @@ func (q *Queries) ForgetFrontier(ctx context.Context) error {
 	return err
 }
 
-const forgetHangar = `-- name: ForgetHangar :exec
-DELETE FROM hangar
-`
-
-func (q *Queries) ForgetHangar(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, forgetHangar)
-	return err
-}
-
 const forgetLoadouts = `-- name: ForgetLoadouts :exec
 UPDATE players SET weapon = '', engine = '', shield = ''
 `

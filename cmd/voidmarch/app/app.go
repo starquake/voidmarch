@@ -28,9 +28,9 @@ import (
 // expiryInterval is how often unused registrations are cleared (#19).
 const expiryInterval = time.Hour
 
-// fleetSaveTimeout bounds a save of the fleet, so a stuck disk can't hold up
-// shutdown for long.
-const fleetSaveTimeout = 5 * time.Second
+// saveTimeout bounds a save, so a stuck disk can't hold up shutdown for
+// long.
+const saveTimeout = 5 * time.Second
 
 // Run starts the server and blocks until ctx is canceled or the process gets
 // SIGINT or SIGTERM. When ln is nil, Run listens on the configured address.
@@ -99,8 +99,8 @@ func Run(ctx context.Context, getenv func(string) string, stdout io.Writer, ln n
 	return runHTTPServer(ctx, signalCtx, ln, server.New(logger, cfg, static, svc), logger)
 }
 
-// newHub makes the hub, its hangar started from the saved fleet, saving
-// what it grants and fits to the database.
+// newHub makes the hub from the saved world, saving what it grants and fits
+// to the database.
 func newHub(
 	ctx context.Context,
 	logger *slog.Logger,
@@ -108,12 +108,6 @@ func newHub(
 	db *sql.DB,
 	playerStore *players.Store,
 ) (*game.Hub, error) {
-	poolStart, err := fleetStart(ctx, db, cfg.PoolStart)
-	if err != nil {
-		logger.ErrorContext(ctx, "error reading hangar", slog.Any("err", err))
-
-		return nil, err
-	}
 	m, err := world.Load(cfg.Map)
 	if err != nil {
 		return nil, fmt.Errorf("error loading map: %w", err)
@@ -136,8 +130,6 @@ func newHub(
 	}
 	hubOptions := []game.HubOption{
 		game.WithMap(m),
-		game.WithPoolStart(poolStart),
-		game.WithSaveFleet(fleetSaver(ctx, logger, db)),
 		game.WithSaveUnlock(unlockSaver(ctx, logger, playerStore)),
 		game.WithSaveLoadout(loadoutSaver(ctx, logger, playerStore)),
 		game.WithSaveStats(statsSaver(ctx, logger, playerStore)),
@@ -208,39 +200,13 @@ func expireUnused(ctx context.Context, logger *slog.Logger, playerStore *players
 	}
 }
 
-// fleetStart is the saved fleet, or poolStart on a fresh database.
-func fleetStart(ctx context.Context, db *sql.DB, poolStart int) (int, error) {
-	ships, ok, err := store.Hangar(ctx, db)
-	if err != nil {
-		return 0, fmt.Errorf("error loading fleet: %w", err)
-	}
-	if !ok {
-		return poolStart, nil
-	}
-
-	return ships, nil
-}
-
-// fleetSaver saves the hub's fleet. It outlives ctx's cancellation, since the
-// hub saves once more while it stops.
-func fleetSaver(ctx context.Context, logger *slog.Logger, db *sql.DB) func(int) {
-	ctx = context.WithoutCancel(ctx)
-
-	return func(ships int) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
-		defer cancel()
-		if err := store.SaveHangar(saveCtx, db, ships); err != nil {
-			logger.ErrorContext(saveCtx, "error saving fleet", slog.Any("err", err))
-		}
-	}
-}
-
-// sectorSaver saves the sectors the hub clears, like fleetSaver.
+// sectorSaver saves the sectors the hub clears. It outlives ctx's
+// cancellation, since the hub saves once more while it stops.
 func sectorSaver(ctx context.Context, logger *slog.Logger, db *sql.DB) func(string) {
 	ctx = context.WithoutCancel(ctx)
 
 	return func(name string) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := store.ClearSector(saveCtx, db, name, time.Now()); err != nil {
 			logger.ErrorContext(saveCtx, "error saving cleared sector", slog.Any("err", err))
@@ -273,7 +239,7 @@ func frontierOptions(
 	}
 	ctx = context.WithoutCancel(ctx)
 	save := func(what string, do func(context.Context) error) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := do(saveCtx); err != nil {
 			logger.ErrorContext(saveCtx, "error saving "+what, slog.Any("err", err))
@@ -313,7 +279,7 @@ func sectorForgetter(ctx context.Context, logger *slog.Logger, db *sql.DB) func(
 	ctx = context.WithoutCancel(ctx)
 
 	return func(name string) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := store.UnclearSector(saveCtx, db, name); err != nil {
 			logger.ErrorContext(saveCtx, "error forgetting cleared sector", slog.Any("err", err))
@@ -321,7 +287,7 @@ func sectorForgetter(ctx context.Context, logger *slog.Logger, db *sql.DB) func(
 	}
 }
 
-// unlockSaver saves the parts the hub grants. Like fleetSaver, it outlives
+// unlockSaver saves the parts the hub grants. Like sectorSaver, it outlives
 // ctx's cancellation, since the hub drains its saves while it stops.
 func unlockSaver(
 	ctx context.Context,
@@ -331,7 +297,7 @@ func unlockSaver(
 	ctx = context.WithoutCancel(ctx)
 
 	return func(player string, part sim.Part, tier sim.Tier) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := playerStore.SaveUnlock(saveCtx, player, part, tier); err != nil {
 			logger.ErrorContext(saveCtx, "error saving unlock", slog.Any("err", err))
@@ -348,7 +314,7 @@ func loadoutSaver(
 	ctx = context.WithoutCancel(ctx)
 
 	return func(player string, l sim.Loadout) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := playerStore.SaveLoadout(saveCtx, player, l); err != nil {
 			logger.ErrorContext(saveCtx, "error saving loadout", slog.Any("err", err))
@@ -365,7 +331,7 @@ func statsSaver(
 	ctx = context.WithoutCancel(ctx)
 
 	return func(player string, st players.Stats) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := playerStore.SaveStats(saveCtx, player, st); err != nil {
 			logger.ErrorContext(saveCtx, "error saving stats", slog.Any("err", err))
@@ -382,7 +348,7 @@ func chargesSaver(
 	ctx = context.WithoutCancel(ctx)
 
 	return func(player string, charges int) {
-		saveCtx, cancel := context.WithTimeout(ctx, fleetSaveTimeout)
+		saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
 		defer cancel()
 		if err := playerStore.SaveRespawnCharges(saveCtx, player, charges); err != nil {
 			logger.ErrorContext(saveCtx, "error saving respawn charges", slog.Any("err", err))

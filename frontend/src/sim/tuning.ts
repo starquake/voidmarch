@@ -4,7 +4,6 @@
  * generated into rules.gen.ts and passed on here.
  */
 export {
-  BRAIN_SPACING,
   ENGINE_STATS,
   HOME_SPAWN_Y,
   INTEREST_MARGIN,
@@ -13,6 +12,7 @@ export {
   MAX_TICKS_PER_FRAME,
   RAM_DAMAGE,
   RESPAWN_DELAY,
+  RESPAWN_SPACING,
   SHARD_DAMAGE,
   SAFE_ZONE_RADIUS,
   SHIP_RADIUS,
@@ -91,6 +91,8 @@ export const MISSION_ARROW_SIZE_PX = 24;
 export const MISSION_ARROW_MARGIN_PX = 44;
 /** How far in from an edge arrow its sector label sits, in arrow lengths. */
 export const MISSION_LABEL_OFFSET = 1.4;
+/** How long a notice (a rescue, a squadron move) stays in the HUD's toasts (#91). */
+export const NOTICE_MS = 4000;
 /** A new mission's banner (#101): how long it shows, and how far down the screen it sits. */
 export const MISSION_BANNER_MS = 6000;
 export const MISSION_BANNER_Y = 0.22;
@@ -196,8 +198,7 @@ export const TOUCH_BUTTON_WIDTH_PX = 96;
 export const TOUCH_WIDE_BUTTON_PX = 240;
 export const TOUCH_BUTTON_GAP_PX = 14;
 export const TOUCH_EDGE_PX = 24;
-/** Where the right-edge buttons start, and the respawn buttons sit, as a share of the screen's height. */
-export const TOUCH_BUTTONS_Y = 0.37;
+/** Where the respawn buttons sit, as a share of the screen's height. */
 export const TOUCH_RESPAWN_Y = 0.66;
 /** The screen height the touch UI is drawn full size for, and the smallest it shrinks to on a phone (#180). */
 export const TOUCH_FULL_HEIGHT_PX = 700;

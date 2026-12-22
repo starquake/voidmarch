@@ -67,8 +67,8 @@ type SpawnOptions struct {
 	AgeSeconds float64
 	// Faction is FactionOwn when empty.
 	Faction Faction
-	// Owner is the remote player or enemy it belongs to, or the companion
-	// number of an own shot; empty for the player's own.
+	// Owner is the remote player or enemy it belongs to; empty for the
+	// player's own.
 	Owner string
 	// ShotID is the shot's id for its owner; 0 gives own shots the next one.
 	ShotID int
@@ -247,17 +247,6 @@ func (p *Pool) End(owner string, shotID int) *Projectile {
 	return nil
 }
 
-// EndCompanionShots ends the own shots of companion number, which could no
-// longer be reported once it's gone.
-func (p *Pool) EndCompanionShots(number int) {
-	owner := strconv.Itoa(number)
-	for i := range p.items {
-		if q := &p.items[i]; q.Faction == FactionOwn && q.Owner == owner {
-			q.Active = false
-		}
-	}
-}
-
 // Step ages every projectile by dt and returns those that expired this tick.
 func (p *Pool) Step(dt float64, inBounds func(x, y float64) bool) []*Projectile {
 	var expired []*Projectile
@@ -366,7 +355,7 @@ func ShotDamage(kind ProjectileKind) float64 {
 }
 
 // BurstSeed is the seed of a shot's burst, the same on every screen: from
-// its owner (a player or a companion's seat) and its shot id.
+// its owner and its shot id.
 func BurstSeed(owner string, shotID int) uint32 {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(owner + "/" + strconv.Itoa(shotID)))

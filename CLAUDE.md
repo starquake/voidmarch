@@ -126,7 +126,7 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   field when a ship comes near (`internal/game/sectors.go`, #99); destroying
   it clears the sector, saved in `cleared_sectors`. The E2E map keeps a
   garrison in D5 that never runs out, for the hunting specs. Each player is
-  sent only the enemies near their ship or companions, and every boss
+  sent only the enemies near their ship, and every boss
   (`internal/game/interest.go`, `sim.InterestRadius`, #231); `EnemyFired` and
   `EnemyDestroyed` follow the same set. Enemy bullets are
   never streamed: `EnemyFired` carries a seed, and `internal/sim/patterns.go`,
@@ -151,26 +151,10 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   (`internal/game/frigate.go`, `battlecruiser.go`, #94; the map allows the
   Battlecruiser only in ring 1, the one faction with its art): their health
   and shield go out in `EnemyStatus`, their scaling in `EnemyInfo`.
-- **Companion brains are Go sim code** (`internal/sim/brain.go`): `Think`
-  turns a companion's view into the same `Command` the keyboard makes, pure
-  and seeded, and `sim.Wing` flies a player's companions. The view holds the
-  enemy bullets the hub flies, which it dodges (`internal/sim/dodge.go`,
-  #249). Companions take no orders (#325): each flies in formation, shoots
-  what comes near its owner and revives squadmates near it; only the hub
-  sends a dropped player's companions home. Hub tests that need a companion
-  to take fire hide the enemies from it with `WithCompanionsHoldingFire`.
-- **Companions are the hub's seats** (`internal/game/companions.go`,
-  `flight.go`): the server grants `Summon`, and a companion is then the seat
-  `<playerId>/<n>`, flown by the hub at the sim's 60 Hz (three steps per hub
-  tick) and sent in snapshots like any ship, its owner's included. The hub
-  fires its shots as `RemoteShot` and tests them against its enemies.
-  Clients never report a
-  companion's state, shot or hit (#51). Seats count toward
-  `MaxPlayers`. Development and E2E keep the production limits (3 each, at the
-  home planet, 4 ships per squadron). Summons draw from the shared hangar,
-  `POOL_START` ships on a fresh database (3 by default); the E2E servers set
-  13, which leaves room under the 16-ship fleet cap for the derelict spec's
-  rescue (#52), and hub tests without `WithPoolStart` get a ship per seat. The hub saves the fleet through `WithSaveFleet`.
+- **There are no companions** (#433): all 16 seats (`MaxPlayers`) are
+  players, and a squadron holds 4 of them. The protocol's companion and
+  hangar fields are reserved, and an old client's `Summon` reads as an empty
+  message, which the hub ignores.
 - **Persistence** (`internal/store`, #76): a SQLite file at `DB_PATH` through
   `modernc.org/sqlite`, pure Go so the build stays cgo-free. Migrations are
   embedded `internal/store/migrations/NNN_*.sql`, applied in order and
@@ -178,12 +162,12 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   one. Queries are SQL in `internal/store/queries/*.sql`; sqlc generates the
   typed Go in `internal/db` (committed, never edited; `make sqlc-check` fails
   when it is stale). It keeps players (`players.Store`, tokens as SHA-256
-  hashes) and the fleet. Tests open a real temporary database with `testutil.OpenDB`;
+  hashes) and the world. Tests open a real temporary database with `testutil.OpenDB`;
   `startServer` and each E2E server get their own file, and E2E sets
   `REGISTER_LIMIT=0`.
 - **Squadrons** (`internal/game/squadrons.go`): everyone picks one with
   `ChooseSquadron` (empty starts a new one, Greek-named); the server sends
-  `Squadrons` on every change and caps them at 4 ships. On joining, the squadron screen (`frontend/src/squadrons.ts`)
+  `Squadrons` on every change and caps them at 4 players. On joining, the squadron screen (`frontend/src/squadrons.ts`)
   only shows when there's a squadron with room; E2E's first page per spec
   starts its own. Only while the ship is down, C (or the down panel's Squadron
   button on touch) reopens it to switch squadrons (#45); a revive closes it.
@@ -198,7 +182,7 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `frontend/e2e/fixtures.ts` starts it on a free port with its own database
   (`frontend/e2e/server.ts`). Each test's page is a registered player. A
   worker runs its tests one at a time, so a test meets what earlier tests on
-  that server left (a cleared sector, a smaller hangar) and the server's own
+  that server left (a cleared sector, a rescued derelict) and the server's own
   timers (a derelict coming back with a notice). Assert on your own state
   (`shotsFired`, `ship`, notices shown, `recordNotices`), never on shared
   counts or on the notice showing now.

@@ -70,16 +70,7 @@ async function goDown(page: Page): Promise<void> {
 
 test('a downed player switches squadron with C, stays down, then respawns at home, whole (#45)', async ({ page }) => {
   test.setTimeout(240_000);
-  // H tells the server, which docks the downed companions (#271).
-  let respawnHomes = 0;
-  page.on('websocket', (ws) => {
-    ws.on('framesent', ({ payload }) => {
-      if (typeof payload === 'string' && 'respawnHome' in (JSON.parse(payload) as object)) {
-        respawnHomes++;
-      }
-    });
-  });
-  await page.goto('/?wire=json');
+  await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
   const first = (await state(page)).squadron;
   // One trip down for both halves: waiting for enemy fire is most of the time.
@@ -154,7 +145,6 @@ test('a downed player switches squadron with C, stays down, then respawns at hom
         return [s.downed, s.damage, s.shield, Math.round(s.ship.x) + 0, s.downPanel];
       })
       .toEqual([false, 'fullHealth', 1, 0, undefined]);
-    await expect.poll(() => respawnHomes, { message: 'H sent one RespawnHome' }).toBe(1);
     const up = await state(page);
     expect(up.revives).toBe(0);
     expect(up.standings.down, 'gone once up again').toBe(0);

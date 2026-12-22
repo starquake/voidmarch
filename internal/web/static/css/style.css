@@ -157,10 +157,6 @@ body {
   letter-spacing: 0.08em;
 }
 
-.squadron .ai {
-  color: #8fd8ff;
-}
-
 .squadron button {
   grid-row: span 2;
 }
@@ -329,10 +325,6 @@ body {
 
 .victory-stats tr.you td {
   color: #fff08a;
-}
-
-.victory-stats td.dim {
-  color: #6d6488;
 }
 
 .victory-stats tfoot td {

@@ -8,7 +8,7 @@ const MAX_EXTRAPOLATION_TICKS = 3;
 /** How long a correction from a newer snapshot takes to fade out (100 ms at 20 Hz). */
 const BLEND_TICKS = 2;
 
-/** A correction longer than this (a respawn, a takeover, a teleport) is shown at once. */
+/** A correction longer than this (a respawn, a teleport) is shown at once. */
 const MAX_BLEND_PX = 150;
 
 /** Anything drawn at a position and facing, moving in px/s. */

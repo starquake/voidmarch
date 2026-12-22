@@ -14,13 +14,28 @@ import (
 	"github.com/starquake/voidmarch/internal/world"
 )
 
-func TestVolleyRange_InsideInterest(t *testing.T) {
+// The client's limits on an enemy's warning, in frontend/src/sim/tuning.ts
+// and tuning.test.ts.
+const (
+	clientVolleyRange   = 800
+	clientWarningTravel = 60
+)
+
+func TestWarningTravel_StaysInsideTheClientsAllowance(t *testing.T) {
 	t.Parallel()
 
-	// A volley the hub flies for a companion comes from an enemy its owner is sent.
-	if got, limit := VolleyRange+WarningTravel(), float64(sim.InterestRadius); got >= limit {
+	// The client's WARNING_TRAVEL must cover every enemy's move while its
+	// weapon warns, so a volley it draws comes from an enemy it was sent.
+	if got := WarningTravel(); got > clientWarningTravel {
 		t.Errorf(
-			"VolleyRange + WarningTravel() = %v, should stay under sim.InterestRadius %v",
+			"WarningTravel() = %v, should stay at most the client's %v",
+			got,
+			clientWarningTravel,
+		)
+	}
+	if got, limit := clientVolleyRange+WarningTravel(), float64(sim.InterestRadius); got >= limit {
+		t.Errorf(
+			"client volley range + WarningTravel() = %v, should stay under sim.InterestRadius %v",
 			got,
 			limit,
 		)
@@ -185,23 +200,6 @@ func TestInterest_BossesReachEveryone(t *testing.T) {
 				)
 			}
 		}
-	}
-}
-
-func TestInterest_ACompanionExtendsTheRange(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := interestHub(t, scoutAt(0, -500))
-	a, _ := pilot(t, hub, "a")
-	a.Send(state(0, 180))
-	grant(t, a)
-	snaps, _ := stepAll(t, tick, at{a, 3000, 0})
-
-	if !slices.Contains(enemyIDs(snaps[0]), 1) {
-		t.Errorf(
-			"enemies = %v with the companion at home and the player 3000 px out, want the one near home",
-			enemyIDs(snaps[0]),
-		)
 	}
 }
 

@@ -35,6 +35,7 @@ import {
 } from '../net/mapping.ts';
 import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } from '../settings.ts';
 import type { SeasonResult } from '../victory.ts';
+import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { moveNotice, squadronChoices, type Move, type SquadronScreen } from '../squadrons.ts';
 import { TimedQueue } from '../net/remoteshots.ts';
@@ -55,7 +56,6 @@ import {
   REPAIR_LINE_COLOR,
   REPAIR_LINE_WIDTH,
   SHARD_DAMAGE,
-  SAFE_ZONE_RADIUS,
   SHIP_RADIUS,
   TELEPORT_DREADNOUGHT_SIZE,
   TELEPORT_SOUND_RANGE,
@@ -94,8 +94,6 @@ interface Remote {
   weapon: WeaponId;
   name: string;
   color: number;
-  /** Set for another player's companion: its owner's id. */
-  ownerId: string;
   /** The squadron shown in a player's label. */
   squadron: string;
   /** Where it was drawn this frame, for hits and bumping. */
@@ -103,9 +101,6 @@ interface Remote {
   /** How many of its shots reached this client (#164). */
   shotsSeen: number;
 }
-
-/** How long a notice (a refused summon, a companion sent home) stays in the HUD. */
-const NOTICE_MS = 4000;
 
 export interface NetPlayOptions {
   scene: Phaser.Scene;
@@ -211,8 +206,6 @@ export interface RemoteDebug {
   color: number;
   x: number;
   y: number;
-  /** Set for a companion: its owner's player id. */
-  ownerId: string;
   /** How many of its shots reached this client, so a spec can watch one player's shots (#164). */
   shotsSeen: number;
 }
@@ -228,6 +221,8 @@ const playerLabel = (name: string, squadron: string): string => (squadron === ''
  */
 export class NetPlay {
   status: NetStatus = 'connecting';
+  /** How many times the server welcomed this page: one per connection. */
+  welcomes = 0;
   playerId: string | undefined;
   private readonly options: NetPlayOptions;
   private readonly connection: Connection;
@@ -245,7 +240,7 @@ export class NetPlay {
   private readonly departingRaiders = new Set<EnemyView>();
   /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
   private derelictsSeen = false;
-  /** Derelicts this player, or their companions, rescued (#52). */
+  /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
@@ -291,16 +286,12 @@ export class NetPlay {
   /** Rams the local ship made or took. */
   rams = 0;
   private readonly bumpKeys = new Map<string, number>();
-  /** Enemies this player's companions shot down. */
-  companionKills = 0;
-  /** How many companions the server allows each player. */
-  companionLimit = 0;
   /** The squadrons as the server last listed them, and the player's own, "" before choosing. */
   squadrons: Squadrons | undefined;
   squadron = '';
-  /** A move to another squadron asked for and not yet answered, with the companions it sent home so far (#45). */
-  private moving: Pick<Move, 'started' | 'sentHome'> | undefined;
-  private notice: { text: string; untilMs: number } | undefined;
+  /** A move to another squadron asked for and not yet answered (#45). */
+  private moving: Pick<Move, 'started'> | undefined;
+  private notice: Notice | undefined;
   /** The parts this player owns, at their tiers (#77); the server's word. */
   unlocks: Map<PartId, number> = defaultUnlocks();
   /** The player's name, for their own notices. */
@@ -331,15 +322,11 @@ export class NetPlay {
         },
         shot: (remote) => {
           const shot = remote.shot;
-          // A companion can fire before its first snapshot arrives; its owner is known by then.
-          const owner = remote.playerId.split('/')[0] ?? '';
-          if (shot === undefined || (!this.remotes.has(remote.playerId) && !this.remotes.has(owner))) {
+          const shooter = this.remotes.get(remote.playerId);
+          if (shot === undefined || shooter === undefined) {
             return;
           }
-          const shooter = this.remotes.get(remote.playerId);
-          if (shooter !== undefined) {
-            shooter.shotsSeen++;
-          }
+          shooter.shotsSeen++;
           this.shots.add(remote.tick, {
             from: remote.playerId,
             id: shot.id,
@@ -390,12 +377,6 @@ export class NetPlay {
         },
         shotEnded: (ended) => {
           this.shotEnds.add(ended.tick, { owner: ended.playerId, shotId: ended.shotId, shard: ended.shard });
-        },
-        companionGranted: () => {
-          // The hub flies it: it arrives in the next snapshot like any ship.
-        },
-        companionRefused: (reason) => {
-          this.say(reason);
         },
         squadrons: (list) => {
           this.squadrons = list;
@@ -462,7 +443,7 @@ export class NetPlay {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : undefined));
+          this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : undefined));
           this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
@@ -470,12 +451,6 @@ export class NetPlay {
         },
         pickupTaken: (taken) => {
           this.pickupTaken(taken);
-        },
-        companionDismissed: (number, takenBy) => {
-          if (this.moving !== undefined && takenBy === '') {
-            this.moving.sentHome++;
-          }
-          this.say(takenBy === '' ? `companion ${String(number)} went home` : `${takenBy} took over companion ${String(number)}`);
         },
       },
     });
@@ -507,7 +482,7 @@ export class NetPlay {
     this.raidersLeaving.clear();
   }
 
-  /** Other players and their companions, for the HUD and the E2E tests. */
+  /** Other players, for the HUD and the E2E tests. */
   get others(): RemoteDebug[] {
     return [...this.remotes.entries()].map(([id, r]) => ({
       id,
@@ -515,7 +490,6 @@ export class NetPlay {
       color: r.color,
       x: r.view.root.x,
       y: r.view.root.y,
-      ownerId: r.ownerId,
       shotsSeen: r.shotsSeen,
     }));
   }
@@ -532,17 +506,7 @@ export class NetPlay {
 
   /** The latest notice for the HUD, while it lasts. */
   get noticeText(): string | undefined {
-    return this.notice !== undefined && now() < this.notice.untilMs ? this.notice.text : undefined;
-  }
-
-  /** Companion ships waiting in the shared hangar, once the server has listed them. */
-  get hangar(): number | undefined {
-    return this.squadrons?.hangar;
-  }
-
-  /** How many companions the player has out, as the server last listed them. */
-  get companionCount(): number {
-    return this.squadronInfo?.members.find((m) => m.playerId === this.playerId)?.companions ?? 0;
+    return noticeAt(this.notice, now());
   }
 
   /** The player's squadron as the server last listed it. */
@@ -623,7 +587,7 @@ export class NetPlay {
       attack: this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : undefined,
       you,
       squadmates: [...this.remotes.values()]
-        .filter((r) => r.ownerId === '' && this.isSquadmate(r))
+        .filter((r) => this.isSquadmate(r))
         .map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color })),
     };
   }
@@ -690,27 +654,6 @@ export class NetPlay {
     this.connection.sendStateNow(this.options.sim.ship);
   }
 
-  /** Asks the server for a companion, or says why there can't be one. */
-  summon(): void {
-    const { ship } = this.options.sim;
-    if (this.status !== 'online') {
-      this.say('companions need the server');
-    } else if (this.companionCount >= this.companionLimit) {
-      this.say('all your companions are already out');
-    } else if (Math.hypot(ship.x, ship.y) > SAFE_ZONE_RADIUS) {
-      this.say('summon companions at the home planet');
-    } else if (this.hangar === 0) {
-      this.say('the hangar is empty');
-    } else {
-      this.connection.sendSummon();
-    }
-  }
-
-  /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
-  respawnedHome(): void {
-    this.connection.sendRespawnHome();
-  }
-
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside(): void {
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
@@ -749,7 +692,7 @@ export class NetPlay {
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
-          this.say('Derelict released: hover beside it to rescue it into the hangar');
+          this.say('Derelict released: hover beside it to rescue it');
         }
       }
       drawn.state = state;
@@ -862,13 +805,7 @@ export class NetPlay {
         remote.animator = new WeaponAnimator(weaponTiming(remote.weapon));
       }
       remote.view.setLoadout(ship.loadout);
-      if (remote.ownerId === '') {
-        remote.view.setLabelPart(
-          partLabel(ship.loadout.weapon, ship.loadout.weaponTier),
-          tierCss(ship.loadout.weaponTier),
-          this.options.labelResolution(),
-        );
-      }
+      remote.view.setLabelPart(partLabel(ship.loadout.weapon, ship.loadout.weaponTier), tierCss(ship.loadout.weaponTier), this.options.labelResolution());
       remote.view.setDamage(ship.damage);
       remote.view.setShield(ship.shield);
       remote.view.setDown(ship.damage >= MAX_DAMAGE, ship.revive, this.options.labelResolution());
@@ -955,7 +892,7 @@ export class NetPlay {
       list,
       this.squadron,
       (name) => {
-        this.moving = { started: name === '', sentHome: 0 };
+        this.moving = { started: name === '' };
         this.connection.sendChooseSquadron(name);
       },
       this.squadron,
@@ -964,23 +901,20 @@ export class NetPlay {
     return true;
   }
 
-  /** In a squadron now; a takeover puts the ship where the companion was, and a move says so. */
+  /** In a squadron now; a move says so. */
   private squadronJoined(joined: SquadronJoined): void {
     this.options.squadronScreen.hide();
     if (this.moving !== undefined && joined.name !== this.squadron) {
-      this.say(moveNotice({ ...this.moving, name: joined.name, tookOver: joined.tookOver }));
+      this.say(moveNotice({ ...this.moving, name: joined.name }));
     }
     this.moving = undefined;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
-    if (joined.tookOver) {
-      this.options.sim.placeShip(joined.x, joined.y);
-    }
   }
 
   /** Shows a notice in the HUD for a few seconds. */
   say(text: string): void {
-    this.notice = { text, untilMs: now() + NOTICE_MS };
+    this.notice = startNotice(text, now());
     logNotice(this.notices, text);
   }
 
@@ -1006,8 +940,8 @@ export class NetPlay {
       this.destroyEnemy(destroyed, frame);
     }
     // Missing from a newer snapshot and passed on the timeline: it despawned.
-    // One shot down waits for its destruction instead: the hub's companions
-    // shoot during a tick, so its snapshot already lacks the enemy.
+    // One shot down waits for its destruction instead: the hub applies a hit
+    // between ticks, so the next snapshot already lacks the enemy.
     for (const [id, enemy] of this.enemies) {
       if (enemy.destroyedAt === undefined && enemy.lastSeen < this.latestSnapshot && enemy.lastSeen < renderTick) {
         this.enemies.delete(id);
@@ -1031,17 +965,12 @@ export class NetPlay {
     }
   }
 
-  /** The player's companions as drawn: the hub flies them, so they come in snapshots. */
-  private ownCompanions(): Remote[] {
-    return [...this.remotes.values()].filter((r) => r.ownerId !== '' && r.ownerId === this.playerId);
-  }
-
   /** The enemies as drawn, as targets for hits and seeking shots. */
   private enemyTargets(): Target<number>[] {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
 
-  /** How far the nearest squadmate, a player or companion of the same squadron, is; Infinity for none. */
+  /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance(): number {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
   }
@@ -1064,15 +993,14 @@ export class NetPlay {
   private nearestUp(which: (r: Remote) => boolean): { x: number; y: number; name: string; distance: number } | undefined {
     const { ship } = this.options.sim;
     let best: { x: number; y: number; name: string; distance: number } | undefined;
-    for (const [id, r] of this.remotes) {
+    for (const r of this.remotes.values()) {
       const s = r.drawn;
       if (s === undefined || s.damage >= MAX_DAMAGE || !which(r)) {
         continue;
       }
       const distance = Math.hypot(s.x - ship.x, s.y - ship.y);
       if (best === undefined || distance < best.distance) {
-        const name = r.ownerId === '' ? r.name : `${r.name} ${id.slice(r.ownerId.length + 1)}`;
-        best = { x: s.x, y: s.y, name, distance };
+        best = { x: s.x, y: s.y, name: r.name, distance };
       }
     }
 
@@ -1180,14 +1108,6 @@ export class NetPlay {
     return key;
   }
 
-  /** Whether a point is within range of the player or one of their companions. */
-  private nearWing(x: number, y: number, range: number): boolean {
-    const { ship } = this.options.sim;
-    const ships = [{ x: ship.x, y: ship.y }, ...this.ownCompanions().map((c) => ({ x: c.view.root.x, y: c.view.root.y }))];
-
-    return ships.some((s) => Math.hypot(s.x - x, s.y - y) <= range);
-  }
-
   /**
    * Spawns a volley's bullets from where the enemy is at its tick, unless it
    * was shot down first or is too far away to matter.
@@ -1198,17 +1118,14 @@ export class NetPlay {
       return;
     }
     const origin = enemy.buffer.sample(volley.tick) ?? volley;
-    // Companions can be far from the player (holding a point), and enemies fire at them too.
-    if (!this.nearWing(origin.x, origin.y, ENEMY_VOLLEY_RANGE)) {
+    const ship = this.options.sim.ship;
+    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) > ENEMY_VOLLEY_RANGE) {
       return;
     }
     for (const bullet of this.options.sim.enemyPattern(volley.kind, volley.faction, origin.x, origin.y, volley.angle, volley.seed)) {
       this.options.sim.projectiles.spawn(bullet, { ageSeconds, faction: 'enemy', owner: String(volley.enemyId) });
     }
-    const ship = this.options.sim.ship;
-    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) <= ENEMY_VOLLEY_RANGE) {
-      this.options.audio.enemyShot();
-    }
+    this.options.audio.enemyShot();
   }
 
   private enemyFired(fired: EnemyFired): void {
@@ -1245,12 +1162,11 @@ export class NetPlay {
     if (destroyed.byPlayerId === this.playerId) {
       this.enemiesDestroyed++;
       this.lastEnemyDestroyed = destroyed.enemyId;
-    } else if (this.playerId !== undefined && destroyed.byPlayerId.startsWith(`${this.playerId}/`)) {
-      this.companionKills++;
     }
   }
 
   private welcome(welcome: Welcome): void {
+    this.welcomes++;
     this.status = 'online';
     this.playerId = welcome.playerId;
     this.name = welcome.name;
@@ -1285,7 +1201,6 @@ export class NetPlay {
         this.options.pickups.add(pickup, this.unlocks);
       }
     }
-    this.companionLimit = welcome.companionLimit;
     this.development = welcome.development;
     this.squadrons = welcome.squadrons;
     this.squadron = welcome.squadron;
@@ -1396,9 +1311,8 @@ export class NetPlay {
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
       const remote =
-        this.remotes.get(player.playerId) ??
-        this.add(player.playerId, player.name, player.color, player.ownerId, player.squadron);
-      if (player.ownerId === '' && remote.squadron !== player.squadron) {
+        this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
         remote.view.setLabel(
           this.options.scene,
@@ -1436,16 +1350,11 @@ export class NetPlay {
     }
   }
 
-  /** A remote ship: another player, or (with an owner) one of their companions. */
-  private add(id: string, name: string, color: number, ownerId: string, squadron: string): Remote {
+  /** Another player's ship. */
+  private add(id: string, name: string, color: number, squadron: string): Remote {
     const { scene, ships } = this.options;
     const view = new ShipView(scene, ships, 0, 0);
-    // A companion's seat is "<owner>/<n>": tinted in its owner's color, labeled "name n".
-    const label = ownerId === '' ? playerLabel(name, squadron) : `${name} ${id.slice(ownerId.length + 1)}`;
-    if (ownerId !== '') {
-      view.setTint(color);
-    }
-    view.setLabel(scene, ships, label, color, this.options.labelResolution());
+    view.setLabel(scene, ships, playerLabel(name, squadron), color, this.options.labelResolution());
     const remote: Remote = {
       view,
       buffer: new StateBuffer<RemoteShip>(this.tickRate),
@@ -1453,7 +1362,6 @@ export class NetPlay {
       weapon: 'autoCannon',
       name,
       color,
-      ownerId,
       squadron,
       drawn: undefined,
       shotsSeen: 0,

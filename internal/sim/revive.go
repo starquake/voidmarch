@@ -58,24 +58,6 @@ func RescueStep(progress, dt, helperDistance float64) (float64, bool) {
 	return math.Min(progress, 1), progress >= 1
 }
 
-// Helpers is how far from (x, y) the nearest friend that is up is, and the
-// nearest such squadmate; NoSquadmate when there's none.
-func Helpers(x, y float64, friends []Friend) (friend, squadmate float64) {
-	friend, squadmate = NoSquadmate, NoSquadmate
-	for _, f := range friends {
-		if f.Downed {
-			continue
-		}
-		d := math.Hypot(f.X-x, f.Y-y)
-		friend = math.Min(friend, d)
-		if f.Squadmate {
-			squadmate = math.Min(squadmate, d)
-		}
-	}
-
-	return friend, squadmate
-}
-
 // CanRespawn reports whether a downed ship's player may respawn yet.
 func CanRespawn(s *Ship) bool {
 	return s.Downed() && s.DownFor >= RespawnDelay

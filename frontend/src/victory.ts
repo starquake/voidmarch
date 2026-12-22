@@ -15,7 +15,6 @@ export interface SeasonResult {
 export interface VictoryRow {
   name: string;
   kills: string;
-  companionKills: string;
   hitRate: string;
   killsDeaths: string;
   rescues: string;
@@ -42,7 +41,6 @@ export function victoryRows(result: SeasonResult, playerId: string | undefined):
   const rows = result.players.map((p) => ({
     name: p.name,
     kills: String(p.kills),
-    companionKills: String(p.companionKills),
     hitRate: hitRate(p.hits, p.shots),
     killsDeaths: `${String(p.kills)} / ${String(p.deaths)}`,
     rescues: String(p.rescues),
@@ -53,7 +51,6 @@ export function victoryRows(result: SeasonResult, playerId: string | undefined):
   rows.push({
     name: 'Everyone',
     kills: String(kills),
-    companionKills: String(sum((p) => p.companionKills)),
     hitRate: hitRate(
       sum((p) => p.hits),
       sum((p) => p.shots),
@@ -67,7 +64,7 @@ export function victoryRows(result: SeasonResult, playerId: string | undefined):
   return rows;
 }
 
-const COLUMNS = ['name', 'kills', 'companionKills', 'hitRate', 'killsDeaths', 'rescues', 'sectors'] as const;
+const COLUMNS = ['name', 'kills', 'hitRate', 'killsDeaths', 'rescues', 'sectors'] as const;
 
 /** The victory screen (#156): shown over the running game when the season is won, and reopened with O. */
 export class VictoryScreen {
@@ -119,9 +116,6 @@ export class VictoryScreen {
     for (const column of COLUMNS) {
       const td = doc.createElement('td');
       td.textContent = row[column];
-      if (column === 'companionKills') {
-        td.className = 'dim';
-      }
       tr.append(td);
     }
 

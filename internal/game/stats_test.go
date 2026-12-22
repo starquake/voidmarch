@@ -89,20 +89,11 @@ func TestStats_CountWhatAPlayersOwnShipDoes(t *testing.T) {
 	}
 }
 
-func TestStats_ACompanionsKillIsItsOwners(t *testing.T) {
-	t.Parallel()
-
-	got := KillsCounted("a", "a/1", "a/2", "b/1")
-	if want := (players.Stats{Kills: 1, CompanionKills: 2}); got != want {
-		t.Errorf("a's stats = %+v, want %+v: b's companion's kill isn't a's", got, want)
-	}
-}
-
 func TestStats_ARescueCountsForThePlayerWhoDockedIt(t *testing.T) {
 	t.Parallel()
 
 	saved := &savedStats{}
-	hub, tick := testHub(t, WithDerelictAt(0, -600), WithPoolStart(3), WithSaveStats(saved.save))
+	hub, tick := testHub(t, WithDerelictAt(0, -600), WithSaveStats(saved.save))
 	a, _ := join(t, hub, "a")
 	for range rescueTicks + 2 {
 		latest(t, a, tick, 1, 60, -600)

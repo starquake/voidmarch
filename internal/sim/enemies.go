@@ -214,7 +214,7 @@ func LeadAngle(x, y, tx, ty, vx, vy, speed, delay float64) float64 {
 }
 
 // DreadnoughtMaxHP is the Dreadnought's maximum health for the weight of the
-// players online: each player weighs 1, each companion FrigateCompanionWeight.
+// players online, each weighing 1.
 func DreadnoughtMaxHP(weight float64) float64 {
 	return DreadnoughtBaseHP + DreadnoughtHPPerPlayer*weight
 }
@@ -230,14 +230,13 @@ func DreadnoughtRegen(share, hours float64) float64 {
 }
 
 // FrigateHP is a Frigate's hit points for the weight of the players online:
-// each player weighs 1, each companion FrigateCompanionWeight.
+// each player weighs 1.
 func FrigateHP(weight float64) float64 {
 	return FrigateBaseHP + FrigateHPPerPlayer*weight
 }
 
 // BattlecruiserHP is the Battlecruiser's hit points for the weight of the
-// players online: each player weighs 1, each companion
-// FrigateCompanionWeight.
+// players online: each player weighs 1.
 func BattlecruiserHP(weight float64) float64 {
 	return BattlecruiserBaseHP + BattlecruiserHPPerPlayer*weight
 }

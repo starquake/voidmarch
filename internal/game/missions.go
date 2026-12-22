@@ -45,19 +45,13 @@ func (h *Hub) moveMissionsOn(s sim.Sector) {
 	}
 }
 
-// rewardClear adds a ship to the hangar, within the fleet cap, and grants
-// every player online a part they can use (#101, decisions 5 and 7). It
-// returns what each gained.
+// rewardClear grants every player online a part they can use (#101,
+// decision 7). It returns what each gained.
 func (h *Hub) rewardClear() []*pb.PickupGain {
-	if h.fleet() < sim.MaxFleet {
-		h.hangar++
-	}
 	var gains []*pb.PickupGain
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
-		if m := h.members[id]; !m.gone {
-			if gain := h.grantPart(id, m); gain != nil {
-				gains = append(gains, gain)
-			}
+		if gain := h.grantPart(id, h.members[id]); gain != nil {
+			gains = append(gains, gain)
 		}
 	}
 

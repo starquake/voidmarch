@@ -57,21 +57,21 @@ test('buttons and the minimap take their touches before the sticks', () => {
   const buttons = touchButtons(screen);
   assert.deepEqual(
     buttons.map((b) => b.button),
-    ['summon', 'settings', 'help'],
+    ['settings', 'help'],
   );
-  const summon = buttons[0];
-  assert.ok(summon);
+  const settings = buttons[0];
+  assert.ok(settings);
   const t = new TouchControls();
-  assert.equal(t.start(1, summon.x + 5, summon.y + 5, 1000, buttons, false, 1), 'summon');
-  t.moveTo(1, 10, 10);
-  assert.equal(t.held('summon'), true);
+  assert.equal(t.start(1, settings.x + 5, settings.y + 5, 1000, buttons, false, 1), 'settings');
+  t.moveTo(1, 500, 500);
+  assert.equal(t.held('settings'), true);
   assert.equal(t.start(2, 900, 20, 1000, buttons, true, 1), 'map');
   assert.equal(buttonAt(buttons, 0, 0), undefined);
   assert.equal(t.held('aim'), false);
 });
 
 test('while down, only the respawns show, outside a squadron', () => {
-  assert.equal(play(screen).length, 1);
+  assert.deepEqual(play(screen), [], 'none while up');
   assert.deepEqual(play({ ...screen, down: true }), [], 'not yet allowed to respawn');
   const respawns = play({ ...screen, down: true, canRespawn: true, beside: 'Mira' });
   assert.deepEqual(
@@ -95,7 +95,7 @@ test('without a respawn charge, the button beside a squadmate is gray and says h
 test('while down in a squadron, a Squadron button sits beside the respawns, or alone before them (#45)', () => {
   assert.deepEqual(
     play({ ...screen, squadron: true }).map((b) => b.button),
-    ['summon'],
+    [],
     'only while down',
   );
   const waiting = play({ ...screen, down: true, squadron: true });
@@ -116,7 +116,7 @@ test('while down in a squadron, a Squadron button sits beside the respawns, or a
   assert.ok(home && squadron);
   assert.equal(home.x + (squadron.x + squadron.width), 1000, 'centered as a row');
   assert.ok(row.every((b) => b.y === home.y && b.height === home.height), 'in one row');
-  assert.equal(squadron.width, TOUCH_BUTTON_WIDTH_PX, 'as wide as Summon');
+  assert.equal(squadron.width, TOUCH_BUTTON_WIDTH_PX, 'as wide as a small button');
 });
 
 test('touch shows on a touch screen without a mouse, or when the page asks', () => {
@@ -149,8 +149,7 @@ test('a touch that starts on the minimap and moves aims instead of opening the m
 
 test('the buttons keep clear of a notch', () => {
   const plain = touchButtons({ ...screen, fullscreen: false });
-  const notched = touchButtons({ ...screen, fullscreen: false, insetLeft: 40, insetRight: 30 });
-  assert.equal((notched[0]?.x ?? 0) - (plain[0]?.x ?? 0), -30, 'Summon moves in from the right');
+  const notched = touchButtons({ ...screen, fullscreen: false, insetLeft: 40 });
   assert.equal((notched.at(-1)?.x ?? 0) - (plain.at(-1)?.x ?? 0), 40, 'the top-left buttons move in from the left');
 });
 

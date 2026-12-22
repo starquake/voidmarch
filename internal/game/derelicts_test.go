@@ -2,9 +2,7 @@ package game_test
 
 import (
 	"cmp"
-	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"slices"
 	"testing"
@@ -41,7 +39,7 @@ func heldBeside(snap *snapshot) *pb.DerelictState {
 func TestDerelicts_AFrigateHoldsOneBesideItUntilItsFleetIsGone(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithEveryEnemy(), WithMap(frigateMap), WithPoolStart(3), NoEvents)
+	hub, tick := testHub(t, WithEveryEnemy(), WithMap(frigateMap), NoEvents)
 	a, _ := join(t, hub, "a")
 	snap := must(latest(t, a, tick, 1, 0, 0))
 	d := heldBeside(snap)
@@ -74,7 +72,7 @@ func TestDerelicts_AFrigateHoldsOneBesideItUntilItsFleetIsGone(t *testing.T) {
 func TestDerelicts_AHeldOneCantBeRescued(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithMap(frigateMap), WithPoolStart(3))
+	hub, tick := testHub(t, WithMap(frigateMap))
 	a, _ := join(t, hub, "a")
 	d := heldBeside(must(latest(t, a, tick, 1, 0, 0)))
 	if d == nil {
@@ -94,7 +92,7 @@ func TestDerelicts_AHeldOneCantBeRescued(t *testing.T) {
 func TestDerelicts_OnePerFrigateSpot(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithMap(frigateMap), WithPoolStart(3), NoEvents)
+	hub, tick := testHub(t, WithMap(frigateMap), NoEvents)
 	a, _ := join(t, hub, "a")
 	f := frigateIn(must(latest(t, a, tick, 1, 0, 0)))
 	for shot := range uint32(10) {
@@ -112,7 +110,7 @@ func TestDerelicts_OnePerFrigateSpot(t *testing.T) {
 func TestDerelicts_APlayerHoveringBesideRescuesIt(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithDerelictAt(0, -600), WithPoolStart(3))
+	hub, tick := testHub(t, WithDerelictAt(0, -600))
 	a, _ := join(t, hub, "a")
 	snap, _ := latest(t, a, tick, rescueTicks/2, 60, -600)
 	if got := snap.GetDerelicts()[0].GetRescue(); got < 0.4 || got > 0.6 {
@@ -120,23 +118,18 @@ func TestDerelicts_APlayerHoveringBesideRescuesIt(t *testing.T) {
 	}
 
 	var rescued *pb.DerelictRescued
-	var hangar *pb.Squadrons
 	for range rescueTicks {
 		var others []*message
 		snap, others = latest(t, a, tick, 1, 60, -600)
 		for _, msg := range others {
 			rescued = cmp.Or(msg.GetDerelictRescued(), rescued)
-			hangar = cmp.Or(msg.GetSquadrons(), hangar)
 		}
 		if rescued != nil {
 			break
 		}
 	}
-	if rescued.GetPlayerId() != "a" || rescued.GetHangar() != 4 || !rescued.GetDocked() {
-		t.Errorf("rescued %+v, want by a, with 4 ships in the hangar", rescued)
-	}
-	if got := hangar.GetHangar(); got != 4 {
-		t.Errorf("Squadrons hangar = %d, want 4", got)
+	if rescued.GetPlayerId() != "a" {
+		t.Errorf("rescued %+v, want by a", rescued)
 	}
 	if len(snap.GetDerelicts()) != 0 {
 		t.Errorf("%d derelicts after the rescue, want 0", len(snap.GetDerelicts()))
@@ -146,7 +139,7 @@ func TestDerelicts_APlayerHoveringBesideRescuesIt(t *testing.T) {
 func TestDerelicts_TheRescueDrainsWithNobodyNear(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithDerelictAt(0, -600), WithPoolStart(3))
+	hub, tick := testHub(t, WithDerelictAt(0, -600))
 	a, _ := join(t, hub, "a")
 	latest(t, a, tick, rescueTicks/2, 60, -600)
 	snap, _ := latest(t, a, tick, rescueTicks, 400, -600)
@@ -156,32 +149,10 @@ func TestDerelicts_TheRescueDrainsWithNobodyNear(t *testing.T) {
 	}
 }
 
-func TestDerelicts_ACompanionRescuesItForItsOwner(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := testHub(t, WithDerelictAt(250, 0), WithPoolStart(3))
-	a, _ := pilot(t, hub, "a")
-	must(latest(t, a, tick, 1, 0, 0))
-	grant(t, a)
-	for range 20 * TickRate {
-		_, others := latest(t, a, tick, 1, 0, 0)
-		for _, msg := range others {
-			if r := msg.GetDerelictRescued(); r != nil {
-				if r.GetPlayerId() != "a" {
-					t.Errorf("rescued by %q, want the companion's owner a", r.GetPlayerId())
-				}
-
-				return
-			}
-		}
-	}
-	t.Error("the companion never rescued the derelict 250 px from its owner")
-}
-
 func TestDerelicts_GoneWhenTheirTimeIsUp(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t, WithDerelictAt(0, -600), WithPoolStart(3))
+	hub, tick := testHub(t, WithDerelictAt(0, -600))
 	tick(int(DerelictTicks) - 2)
 	a, _ := join(t, hub, "a")
 	if snap, _ := latest(t, a, tick, 1, 0, 0); len(snap.GetDerelicts()) != 1 {
@@ -192,34 +163,11 @@ func TestDerelicts_GoneWhenTheirTimeIsUp(t *testing.T) {
 	}
 }
 
-func TestDerelicts_AFullFleetStillGetsThemButDocksNone(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := testHub(t, WithDerelictAt(0, -600), WithPoolStart(sim.MaxFleet))
-	a, _ := join(t, hub, "a")
-	if snap, _ := latest(t, a, tick, 1, 0, 0); len(snap.GetDerelicts()) != 1 {
-		t.Fatalf("%d derelicts with a full fleet, want the one released", len(snap.GetDerelicts()))
-	}
-	for range rescueTicks + 1 {
-		_, others := latest(t, a, tick, 1, 60, -600)
-		for _, msg := range others {
-			if r := msg.GetDerelictRescued(); r != nil {
-				if r.GetDocked() || r.GetHangar() != sim.MaxFleet {
-					t.Errorf("rescued %+v with a full fleet, want it counted but not docked", r)
-				}
-
-				return
-			}
-		}
-	}
-	t.Error("the derelict was never rescued")
-}
-
 func TestDerelicts_AMapSpotAlwaysHasOneWaiting(t *testing.T) {
 	t.Parallel()
 
 	m := &world.Map{Name: "test", Derelicts: []world.Spot{{X: 0, Y: -600}}}
-	hub, tick := testHub(t, WithMap(m), WithPoolStart(3))
+	hub, tick := testHub(t, WithMap(m))
 	a, _ := join(t, hub, "a")
 	first := must(latest(t, a, tick, 1, 0, 0)).GetDerelicts()
 	if len(first) != 1 || first[0].GetX() != 0 || first[0].GetY() != -600 {
@@ -232,46 +180,6 @@ func TestDerelicts_AMapSpotAlwaysHasOneWaiting(t *testing.T) {
 	}
 	if len(again) != 1 || again[0].GetDerelictId() == first[0].GetDerelictId() {
 		t.Errorf("derelicts after the rescue = %+v, want a new one at the spot", again)
-	}
-}
-
-func TestDerelicts_ARescueSavesTheBiggerFleet(t *testing.T) {
-	t.Parallel()
-
-	saves := &fleetSaves{}
-	ctx, cancel := context.WithCancel(t.Context())
-	ticks := make(chan time.Time)
-	hub := NewHub(
-		slog.New(slog.DiscardHandler),
-		WithSeed(1),
-		WithPoolStart(3),
-		WithSaveFleet(saves.save),
-		WithDerelictAt(0, -600),
-	)
-	done := make(chan struct{})
-	go func() {
-		hub.Run(ctx, ticks)
-		close(done)
-	}()
-
-	a, _ := join(t, hub, "a")
-	for range rescueTicks + 1 {
-		a.Send(state(60, -600))
-		ticks <- time.Time{}
-		drain(a)
-	}
-	cancel()
-	<-done
-
-	// A waiting save is replaced by a newer one, so the 3 may never be saved.
-	got := saves.all()
-	if len(got) == 0 || got[len(got)-1] != 4 {
-		t.Errorf("saved fleets = %v, want the last to be 4", got)
-	}
-	for _, ships := range got {
-		if ships != 3 && ships != 4 {
-			t.Errorf("saved fleets = %v, want only 3 and 4", got)
-		}
 	}
 }
 
@@ -359,7 +267,6 @@ func TestDerelicts_ARescueGivesEveryPlayerShipUpNearARespawnCharge(t *testing.T)
 	hub, tick := testHub(
 		t,
 		WithDerelictAt(0, -600),
-		WithPoolStart(3),
 		WithSaveRespawnCharges(saves.save),
 	)
 	ids := []string{"a", "b", "c", "d"}
@@ -418,7 +325,6 @@ func TestDerelicts_ARescueGivesNoChargeAtTheMost(t *testing.T) {
 	hub, tick := testHub(
 		t,
 		WithDerelictAt(0, -600),
-		WithPoolStart(3),
 		WithSaveRespawnCharges(saves.save),
 	)
 	a, w := joinCharged(t, hub, sim.MaxRespawnCharges)

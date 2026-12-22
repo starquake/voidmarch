@@ -86,14 +86,13 @@ var SECTOR_RADIUS = 990;
 var GRID_RINGS = 3;
 var WORLD_APOTHEM = 5445;
 var WORLD_EDGE_BAND = 200;
-var SAFE_ZONE_RADIUS = 300;
 var DERELICT_HOLD_RADIUS = 600;
 var SHIP_RADIUS = 12;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
 var MAX_RESPAWN_CHARGES = 3;
 var HOME_SPAWN_Y = 160;
-var BRAIN_SPACING = 40;
+var RESPAWN_SPACING = 40;
 var RAM_DAMAGE = 2;
 var SHARD_DAMAGE = 2;
 var TIER_NAMES = ["", "Super", "Mega", "Hyper"];
@@ -321,6 +320,7 @@ var MISSION_CSS = "#ffd27a";
 var MISSION_ARROW_SIZE_PX = 24;
 var MISSION_ARROW_MARGIN_PX = 44;
 var MISSION_LABEL_OFFSET = 1.4;
+var NOTICE_MS = 4e3;
 var MISSION_BANNER_MS = 6e3;
 var MISSION_BANNER_Y = 0.22;
 var MISSION_BANNER_ALPHA = 0.6;
@@ -387,7 +387,6 @@ var TOUCH_BUTTON_WIDTH_PX = 96;
 var TOUCH_WIDE_BUTTON_PX = 240;
 var TOUCH_BUTTON_GAP_PX = 14;
 var TOUCH_EDGE_PX = 24;
-var TOUCH_BUTTONS_Y = 0.37;
 var TOUCH_RESPAWN_Y = 0.66;
 var TOUCH_FULL_HEIGHT_PX = 700;
 var TOUCH_SMALL_SHARE = 0.55;
@@ -1319,10 +1318,10 @@ import { fromBinary, fromJsonString, toBinary, toJsonString } from "./vendor/pro
 
 // src/gen/voidmarch/v1/messages_pb.js
 import { enumDesc, fileDesc, messageDesc, tsEnum } from "./vendor/protobuf-codegenv2.js";
-var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoUBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCEhEKCWNvbXBhbmlvbhgHIAEoDSJvCgNIaXQSEAoIZW5lbXlfaWQYASABKA0SDwoHc2hvdF9pZBgCIAEoDRIOCgZkYW1hZ2UYAyABKA0SFQoJY29tcGFuaW9uGAQgASgNQgIYARINCgVzaGFyZBgFIAEoDRIPCgdnb2VzX29uGAYgASgIIggKBlN1bW1vbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIhwKB0Rpc21pc3MSEQoJY29tcGFuaW9uGAEgASgNItEFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASJgoGc3VtbW9uGAUgASgLMhQudm9pZG1hcmNoLnYxLlN1bW1vbkgAEigKB2Rpc21pc3MYByABKAsyFS52b2lkbWFyY2gudjEuRGlzbWlzc0gAEjcKD2Nob29zZV9zcXVhZHJvbhgIIAEoCzIcLnZvaWRtYXJjaC52MS5DaG9vc2VTcXVhZHJvbkgAEigKB2NvbGxlY3QYCiABKAsyFS52b2lkbWFyY2gudjEuQ29sbGVjdEgAEjEKDHBpY2tfbWlzc2lvbhgLIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrTWlzc2lvbkgAEjgKEGRldl9zdGFydF9hdHRhY2sYDCABKAsyHC52b2lkbWFyY2gudjEuRGV2U3RhcnRBdHRhY2tIABI0Cg5kZXZfc2Vhc29uX3dvbhgNIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTZWFzb25Xb25IABI0Cg5kZXZfc3RhcnRfcmFpZBgOIAEoCzIaLnZvaWRtYXJjaC52MS5EZXZTdGFydFJhaWRIABIxCgxyZXNwYXduX2hvbWUYDyABKAsyGS52b2lkbWFyY2gudjEuUmVzcGF3bkhvbWVIABI1Cg5yZXNwYXduX2Jlc2lkZRgQIAEoCzIbLnZvaWRtYXJjaC52MS5SZXNwYXduQmVzaWRlSABCBgoEa2luZEoECAYQB0oECAkQClIJY29tcGFuaW9uUg5zcXVhZHJvbl9vcmRlciINCgtSZXNwYXduSG9tZSIPCg1SZXNwYXduQmVzaWRlIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIoYFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SFwoPY29tcGFuaW9uX2xpbWl0GAcgASgNEgwKBG5hbWUYCSABKAkSEgoKY29tcGFuaW9ucxgKIAMoDRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA1KBAgIEAlSD3N1bW1vbl9hbnl3aGVyZSJHCglTdGFuZGluZ3MSKgoHcGxheWVycxgBIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIOCgZzZWFzb24YAiABKAMiaQoJU2Vhc29uV29uEg4KBnNlYXNvbhgBIAEoAxIPCgdzZWNvbmRzGAIgASgEEioKB3BsYXllcnMYAyADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMSDwoHc2VjdG9ycxgEIAEoDSKlAQoLUGxheWVyU3RhdHMSEQoJcGxheWVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFa2lsbHMYAyABKA0SFwoPY29tcGFuaW9uX2tpbGxzGAQgASgNEg0KBXNob3RzGAUgASgNEgwKBGhpdHMYBiABKA0SDgoGZGVhdGhzGAcgASgNEg8KB3Jlc2N1ZXMYCCABKA0SDwoHc2VjdG9ycxgJIAEoDSJFCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpjb21wYW5pb25zGAMgASgNImgKDFNxdWFkcm9uSW5mbxIMCgRuYW1lGAEgASgJEi0KB21lbWJlcnMYAiADKAsyHC52b2lkbWFyY2gudjEuU3F1YWRyb25NZW1iZXISDwoHbWlzc2lvbhgEIAEoCUoECAMQBFIEbW9kZSJdCglTcXVhZHJvbnMSLQoJc3F1YWRyb25zGAEgAygLMhoudm9pZG1hcmNoLnYxLlNxdWFkcm9uSW5mbxIRCgluZXh0X25hbWUYAiABKAkSDgoGaGFuZ2FyGAMgASgNIlMKDlNxdWFkcm9uSm9pbmVkEgwKBG5hbWUYASABKAkSEQoJdG9va19vdmVyGAMgASgIEgkKAXgYBCABKAISCQoBeRgFIAEoAkoECAIQA1IEbW9kZSIhCg9TcXVhZHJvblJlZnVzZWQSDgoGcmVhc29uGAEgASgJIsEBCghTbmFwc2hvdBIMCgR0aWNrGAEgASgNEi4KCWRlcmVsaWN0cxgEIAMoCzIbLnZvaWRtYXJjaC52MS5EZXJlbGljdFN0YXRlEiYKBXNlYXRzGAUgAygLMhcudm9pZG1hcmNoLnYxLlNlYXRTdGF0ZRIxCg5lbmVteV9zdGF0dXNlcxgGIAMoCzIZLnZvaWRtYXJjaC52MS5FbmVteVN0YXR1c0oECAIQA0oECAMQBFIHcGxheWVyc1IHZW5lbWllcyKIAQoKUGxheWVySW5mbxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVjb2xvchgDIAEoDRIQCghvd25lcl9pZBgEIAEoCRIQCghzcXVhZHJvbhgFIAEoCRImCgdsb2Fkb3V0GAYgASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIm8KCUVuZW15SW5mbxIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZtYXhfaHAYAyABKAIixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSI7ChBDb21wYW5pb25HcmFudGVkEhEKCWNvbXBhbmlvbhgBIAEoDRIJCgF4GAIgASgCEgkKAXkYAyABKAIiIgoQQ29tcGFuaW9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiOQoSQ29tcGFuaW9uRGlzbWlzc2VkEhEKCWNvbXBhbmlvbhgBIAEoDRIQCgh0YWtlbl9ieRgCIAEoCSIGCgRGdWxsIjYKBUJhdGNoEi0KCG1lc3NhZ2VzGAEgAygLMhsudm9pZG1hcmNoLnYxLlNlcnZlck1lc3NhZ2UiqgsKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABI7ChFjb21wYW5pb25fZ3JhbnRlZBgJIAEoCzIeLnZvaWRtYXJjaC52MS5Db21wYW5pb25HcmFudGVkSAASOwoRY29tcGFuaW9uX3JlZnVzZWQYCiABKAsyHi52b2lkbWFyY2gudjEuQ29tcGFuaW9uUmVmdXNlZEgAEj8KE2NvbXBhbmlvbl9kaXNtaXNzZWQYCyABKAsyIC52b2lkbWFyY2gudjEuQ29tcGFuaW9uRGlzbWlzc2VkSAASLAoJc3F1YWRyb25zGAwgASgLMhcudm9pZG1hcmNoLnYxLlNxdWFkcm9uc0gAEjcKD3NxdWFkcm9uX2pvaW5lZBgNIAEoCzIcLnZvaWRtYXJjaC52MS5TcXVhZHJvbkpvaW5lZEgAEjkKEHNxdWFkcm9uX3JlZnVzZWQYDiABKAsyHS52b2lkbWFyY2gudjEuU3F1YWRyb25SZWZ1c2VkSAASNQoOcGlja3VwX2Ryb3BwZWQYECABKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZEgAEjEKDHBpY2t1cF90YWtlbhgRIAEoCzIZLnZvaWRtYXJjaC52MS5QaWNrdXBUYWtlbkgAEjkKEGRlcmVsaWN0X3Jlc2N1ZWQYEiABKAsyHS52b2lkbWFyY2gudjEuRGVyZWxpY3RSZXNjdWVkSAASNQoOc2VjdG9yX2NsZWFyZWQYEyABKAsyGy52b2lkbWFyY2gudjEuU2VjdG9yQ2xlYXJlZEgAEjMKDWV2ZW50X3N0YXJ0ZWQYFCABKAsyGi52b2lkbWFyY2gudjEuRXZlbnRTdGFydGVkSAASLwoLZXZlbnRfZW5kZWQYFSABKAsyGC52b2lkbWFyY2gudjEuRXZlbnRFbmRlZEgAEioKCGZyb250aWVyGBYgASgLMhYudm9pZG1hcmNoLnYxLkZyb250aWVySAASKwoJYm9zc19mZWxsGBcgASgLMhYudm9pZG1hcmNoLnYxLkJvc3NGZWxsSAASLQoKc2Vhc29uX3dvbhgYIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb25IABIsCglzdGFuZGluZ3MYGSABKAsyFy52b2lkbWFyY2gudjEuU3RhbmRpbmdzSAASLwoLcmFpZF93YXJuZWQYGiABKAsyGC52b2lkbWFyY2gudjEuUmFpZFdhcm5lZEgAEi0KCnJhaWRfZW5kZWQYGyABKAsyFy52b2lkbWFyY2gudjEuUmFpZEVuZGVkSAASJAoFYmF0Y2gYHCABKAsyEy52b2lkbWFyY2gudjEuQmF0Y2hIABI3Cg9yZXNwYXduX2NoYXJnZXMYHSABKAsyHC52b2lkbWFyY2gudjEuUmVzcGF3bkNoYXJnZXNIAEIGCgRraW5kSgQIDxAQUhBzcXVhZHJvbl9vcmRlcmVkIiEKDlJlc3Bhd25DaGFyZ2VzEg8KB2NoYXJnZXMYASABKA0iVwoKUmFpZFdhcm5lZBIrCgdmYWN0aW9uGAEgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZzZWN0b3IYAiABKAkSDAoEdGljaxgDIAEoDSKVAQoJUmFpZEVuZGVkEhAKCGVuZW15X2lkGAEgASgNEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEhIKCmRyaXZlbl9vZmYYAyABKAgSJwoFZ2FpbnMYBCADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAUgASgNIpUBCghCb3NzRmVsbBIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBInCgVnYWlucxgCIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYAyABKA0SKwoHZmFjdGlvbhgEIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24iLgoIRnJvbnRpZXISEgoKb3Blbl9yaW5ncxgBIAEoDRIOCgZvcGVuZWQYAiADKAkidAoNUGlja3VwRHJvcHBlZBIKCgJpZBgBIAEoDRIgCgRwYXJ0GAIgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSCQoBeBgDIAEoAhIJCgF5GAQgASgCEgwKBHRpY2sYBSABKA0SEQoJZ29uZV90aWNrGAYgASgNIlUKC1BpY2t1cFRha2VuEgoKAmlkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluIlsKCldvcmxkRXZlbnQSKgoEa2luZBgBIAEoDjIcLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50S2luZBIOCgZzZWN0b3IYAiABKAkSEQoJZW5kc190aWNrGAMgASgNIkgKDEV2ZW50U3RhcnRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50Eg8KB29uZ29pbmcYAiABKAgiQgoKRXZlbnRFbmRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50EgsKA3dvbhgCIAEoCCKCAQoNU2VjdG9yQ2xlYXJlZBIOCgZzZWN0b3IYASABKAkSDAoEdGljaxgCIAEoDRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEioKB21pc3Npb24YBCADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMiZwoPRGVyZWxpY3RSZXNjdWVkEhMKC2RlcmVsaWN0X2lkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRIMCgR0aWNrGAMgASgNEg4KBmhhbmdhchgEIAEoDRIOCgZkb2NrZWQYBSABKAgiRQoKUGlja3VwR2FpbhIRCglwbGF5ZXJfaWQYASABKAkSJAoGdW5sb2NrGAIgASgLMhQudm9pZG1hcmNoLnYxLlVubG9jayp5CgZXZWFwb24SFgoSV0VBUE9OX1VOU1BFQ0lGSUVEEAASFgoSV0VBUE9OX0FVVE9fQ0FOTk9OEAESEgoOV0VBUE9OX1JPQ0tFVFMQAhIYChRXRUFQT05fQklHX1NQQUNFX0dVThADEhEKDVdFQVBPTl9aQVBQRVIQBCpyCgZFbmdpbmUSFgoSRU5HSU5FX1VOU1BFQ0lGSUVEEAASDwoLRU5HSU5FX0JBU0UQARIUChBFTkdJTkVfQklHX1BVTFNFEAISEAoMRU5HSU5FX0JVUlNUEAMSFwoTRU5HSU5FX1NVUEVSQ0hBUkdFRBAEKnkKBlNoaWVsZBIWChJTSElFTERfVU5TUEVDSUZJRUQQABIQCgxTSElFTERfRlJPTlQQARIZChVTSElFTERfRlJPTlRfQU5EX1NJREUQAhIQCgxTSElFTERfUk9VTkQQAxIYChRTSElFTERfSU5WSU5DSUJJTElUWRAEKu4BCglFbmVteUtpbmQSGgoWRU5FTVlfS0lORF9VTlNQRUNJRklFRBAAEhQKEEVORU1ZX0tJTkRfU0NPVVQQARIWChJFTkVNWV9LSU5EX0ZJR0hURVIQAhIWChJFTkVNWV9LSU5EX0ZSSUdBVEUQAxIaChZFTkVNWV9LSU5EX0RSRUFETk9VR0hUEAQSFQoRRU5FTVlfS0lORF9CT01CRVIQBRIWChJFTkVNWV9LSU5EX1RPUlBFRE8QBhIWChJFTkVNWV9LSU5EX1NVUFBPUlQQBxIcChhFTkVNWV9LSU5EX0JBVFRMRUNSVUlTRVIQCCp8CgxFbmVteUZhY3Rpb24SHQoZRU5FTVlfRkFDVElPTl9VTlNQRUNJRklFRBAAEhcKE0VORU1ZX0ZBQ1RJT05fS0xBRUQQARIYChRFTkVNWV9GQUNUSU9OX05BSVJBThACEhoKFkVORU1ZX0ZBQ1RJT05fTkFVVE9MQU4QAypuCg5Xb3JsZEV2ZW50S2luZBIgChxXT1JMRF9FVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXV09STERfRVZFTlRfS0lORF9BVFRBQ0sQARIdChlXT1JMRF9FVkVOVF9LSU5EX0RJU1RSRVNTEAJCRlpEZ2l0aHViLmNvbS9zdGFycXVha2Uvdm9pZG1hcmNoL2ludGVybmFsL2dlbi92b2lkbWFyY2gvdjE7dm9pZG1hcmNodjFiBnByb3RvMw");
+var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoMBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCSgQIBxAIUgljb21wYW5pb24iaQoDSGl0EhAKCGVuZW15X2lkGAEgASgNEg8KB3Nob3RfaWQYAiABKA0SDgoGZGFtYWdlGAMgASgNEg0KBXNoYXJkGAUgASgNEg8KB2dvZXNfb24YBiABKAhKBAgEEAVSCWNvbXBhbmlvbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIv0ECg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASNwoPY2hvb3NlX3NxdWFkcm9uGAggASgLMhwudm9pZG1hcmNoLnYxLkNob29zZVNxdWFkcm9uSAASKAoHY29sbGVjdBgKIAEoCzIVLnZvaWRtYXJjaC52MS5Db2xsZWN0SAASMQoMcGlja19taXNzaW9uGAsgASgLMhkudm9pZG1hcmNoLnYxLlBpY2tNaXNzaW9uSAASOAoQZGV2X3N0YXJ0X2F0dGFjaxgMIAEoCzIcLnZvaWRtYXJjaC52MS5EZXZTdGFydEF0dGFja0gAEjQKDmRldl9zZWFzb25fd29uGA0gASgLMhoudm9pZG1hcmNoLnYxLkRldlNlYXNvbldvbkgAEjQKDmRldl9zdGFydF9yYWlkGA4gASgLMhoudm9pZG1hcmNoLnYxLkRldlN0YXJ0UmFpZEgAEjUKDnJlc3Bhd25fYmVzaWRlGBAgASgLMhsudm9pZG1hcmNoLnYxLlJlc3Bhd25CZXNpZGVIAEIGCgRraW5kSgQIBhAHSgQICRAKSgQIBRAGSgQIBxAISgQIDxAQUgljb21wYW5pb25SDnNxdWFkcm9uX29yZGVyUgZzdW1tb25SB2Rpc21pc3NSDHJlc3Bhd25faG9tZSIPCg1SZXNwYXduQmVzaWRlIg4KDERldlN0YXJ0UmFpZCIgCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkiDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIoIFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SDAoEbmFtZRgJIAEoCRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA1KBAgIEAlKBAgHEAhKBAgKEAtSD3N1bW1vbl9hbnl3aGVyZVIPY29tcGFuaW9uX2xpbWl0Ugpjb21wYW5pb25zIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqMBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRINCgVzaG90cxgFIAEoDRIMCgRoaXRzGAYgASgNEg4KBmRlYXRocxgHIAEoDRIPCgdyZXNjdWVzGAggASgNEg8KB3NlY3RvcnMYCSABKA1KBAgEEAVSD2NvbXBhbmlvbl9raWxscyJDCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCUoECAMQBFIKY29tcGFuaW9ucyJoCgxTcXVhZHJvbkluZm8SDAoEbmFtZRgBIAEoCRItCgdtZW1iZXJzGAIgAygLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uTWVtYmVyEg8KB21pc3Npb24YBCABKAlKBAgDEARSBG1vZGUiWwoJU3F1YWRyb25zEi0KCXNxdWFkcm9ucxgBIAMoCzIaLnZvaWRtYXJjaC52MS5TcXVhZHJvbkluZm8SEQoJbmV4dF9uYW1lGAIgASgJSgQIAxAEUgZoYW5nYXIiTQoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBlIEbW9kZVIJdG9va19vdmVyUgF4UgF5IiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIoYBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dEoECAQQBVIIb3duZXJfaWQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIm8KCUVuZW15SW5mbxIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZtYXhfaHAYAyABKAIixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSIGCgRGdWxsIjYKBUJhdGNoEi0KCG1lc3NhZ2VzGAEgAygLMhsudm9pZG1hcmNoLnYxLlNlcnZlck1lc3NhZ2UivAoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABIsCglzcXVhZHJvbnMYDCABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zSAASNwoPc3F1YWRyb25fam9pbmVkGA0gASgLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uSm9pbmVkSAASOQoQc3F1YWRyb25fcmVmdXNlZBgOIAEoCzIdLnZvaWRtYXJjaC52MS5TcXVhZHJvblJlZnVzZWRIABI1Cg5waWNrdXBfZHJvcHBlZBgQIAEoCzIbLnZvaWRtYXJjaC52MS5QaWNrdXBEcm9wcGVkSAASMQoMcGlja3VwX3Rha2VuGBEgASgLMhkudm9pZG1hcmNoLnYxLlBpY2t1cFRha2VuSAASOQoQZGVyZWxpY3RfcmVzY3VlZBgSIAEoCzIdLnZvaWRtYXJjaC52MS5EZXJlbGljdFJlc2N1ZWRIABI1Cg5zZWN0b3JfY2xlYXJlZBgTIAEoCzIbLnZvaWRtYXJjaC52MS5TZWN0b3JDbGVhcmVkSAASMwoNZXZlbnRfc3RhcnRlZBgUIAEoCzIaLnZvaWRtYXJjaC52MS5FdmVudFN0YXJ0ZWRIABIvCgtldmVudF9lbmRlZBgVIAEoCzIYLnZvaWRtYXJjaC52MS5FdmVudEVuZGVkSAASKgoIZnJvbnRpZXIYFiABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXJIABIrCglib3NzX2ZlbGwYFyABKAsyFi52b2lkbWFyY2gudjEuQm9zc0ZlbGxIABItCgpzZWFzb25fd29uGBggASgLMhcudm9pZG1hcmNoLnYxLlNlYXNvbldvbkgAEiwKCXN0YW5kaW5ncxgZIAEoCzIXLnZvaWRtYXJjaC52MS5TdGFuZGluZ3NIABIvCgtyYWlkX3dhcm5lZBgaIAEoCzIYLnZvaWRtYXJjaC52MS5SYWlkV2FybmVkSAASLQoKcmFpZF9lbmRlZBgbIAEoCzIXLnZvaWRtYXJjaC52MS5SYWlkRW5kZWRIABIkCgViYXRjaBgcIAEoCzITLnZvaWRtYXJjaC52MS5CYXRjaEgAEjcKD3Jlc3Bhd25fY2hhcmdlcxgdIAEoCzIcLnZvaWRtYXJjaC52MS5SZXNwYXduQ2hhcmdlc0gAQgYKBGtpbmRKBAgPEBBKBAgJEApKBAgKEAtKBAgLEAxSEHNxdWFkcm9uX29yZGVyZWRSEWNvbXBhbmlvbl9ncmFudGVkUhFjb21wYW5pb25fcmVmdXNlZFITY29tcGFuaW9uX2Rpc21pc3NlZCIhCg5SZXNwYXduQ2hhcmdlcxIPCgdjaGFyZ2VzGAEgASgNIlcKClJhaWRXYXJuZWQSKwoHZmFjdGlvbhgBIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SDgoGc2VjdG9yGAIgASgJEgwKBHRpY2sYAyABKA0ilQEKCVJhaWRFbmRlZBIQCghlbmVteV9pZBgBIAEoDRIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhISCgpkcml2ZW5fb2ZmGAMgASgIEicKBWdhaW5zGAQgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgFIAEoDSKVAQoIQm9zc0ZlbGwSJQoEa2luZBgBIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSJwoFZ2FpbnMYAiADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAMgASgNEisKB2ZhY3Rpb24YBCABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIi4KCEZyb250aWVyEhIKCm9wZW5fcmluZ3MYASABKA0SDgoGb3BlbmVkGAIgAygJInQKDVBpY2t1cERyb3BwZWQSCgoCaWQYASABKA0SIAoEcGFydBgCIAEoCzISLnZvaWRtYXJjaC52MS5QYXJ0EgkKAXgYAyABKAISCQoBeRgEIAEoAhIMCgR0aWNrGAUgASgNEhEKCWdvbmVfdGljaxgGIAEoDSJVCgtQaWNrdXBUYWtlbhIKCgJpZBgBIAEoDRIRCglwbGF5ZXJfaWQYAiABKAkSJwoFZ2FpbnMYAyADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbiJbCgpXb3JsZEV2ZW50EioKBGtpbmQYASABKA4yHC52b2lkbWFyY2gudjEuV29ybGRFdmVudEtpbmQSDgoGc2VjdG9yGAIgASgJEhEKCWVuZHNfdGljaxgDIAEoDSJICgxFdmVudFN0YXJ0ZWQSJwoFZXZlbnQYASABKAsyGC52b2lkbWFyY2gudjEuV29ybGRFdmVudBIPCgdvbmdvaW5nGAIgASgIIkIKCkV2ZW50RW5kZWQSJwoFZXZlbnQYASABKAsyGC52b2lkbWFyY2gudjEuV29ybGRFdmVudBILCgN3b24YAiABKAgiggEKDVNlY3RvckNsZWFyZWQSDgoGc2VjdG9yGAEgASgJEgwKBHRpY2sYAiABKA0SJwoFZ2FpbnMYAyADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIqCgdtaXNzaW9uGAQgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzImMKD0RlcmVsaWN0UmVzY3VlZBITCgtkZXJlbGljdF9pZBgBIAEoDRIRCglwbGF5ZXJfaWQYAiABKAkSDAoEdGljaxgDIAEoDUoECAQQBUoECAUQBlIGaGFuZ2FyUgZkb2NrZWQiRQoKUGlja3VwR2FpbhIRCglwbGF5ZXJfaWQYASABKAkSJAoGdW5sb2NrGAIgASgLMhQudm9pZG1hcmNoLnYxLlVubG9jayp5CgZXZWFwb24SFgoSV0VBUE9OX1VOU1BFQ0lGSUVEEAASFgoSV0VBUE9OX0FVVE9fQ0FOTk9OEAESEgoOV0VBUE9OX1JPQ0tFVFMQAhIYChRXRUFQT05fQklHX1NQQUNFX0dVThADEhEKDVdFQVBPTl9aQVBQRVIQBCpyCgZFbmdpbmUSFgoSRU5HSU5FX1VOU1BFQ0lGSUVEEAASDwoLRU5HSU5FX0JBU0UQARIUChBFTkdJTkVfQklHX1BVTFNFEAISEAoMRU5HSU5FX0JVUlNUEAMSFwoTRU5HSU5FX1NVUEVSQ0hBUkdFRBAEKnkKBlNoaWVsZBIWChJTSElFTERfVU5TUEVDSUZJRUQQABIQCgxTSElFTERfRlJPTlQQARIZChVTSElFTERfRlJPTlRfQU5EX1NJREUQAhIQCgxTSElFTERfUk9VTkQQAxIYChRTSElFTERfSU5WSU5DSUJJTElUWRAEKu4BCglFbmVteUtpbmQSGgoWRU5FTVlfS0lORF9VTlNQRUNJRklFRBAAEhQKEEVORU1ZX0tJTkRfU0NPVVQQARIWChJFTkVNWV9LSU5EX0ZJR0hURVIQAhIWChJFTkVNWV9LSU5EX0ZSSUdBVEUQAxIaChZFTkVNWV9LSU5EX0RSRUFETk9VR0hUEAQSFQoRRU5FTVlfS0lORF9CT01CRVIQBRIWChJFTkVNWV9LSU5EX1RPUlBFRE8QBhIWChJFTkVNWV9LSU5EX1NVUFBPUlQQBxIcChhFTkVNWV9LSU5EX0JBVFRMRUNSVUlTRVIQCCp8CgxFbmVteUZhY3Rpb24SHQoZRU5FTVlfRkFDVElPTl9VTlNQRUNJRklFRBAAEhcKE0VORU1ZX0ZBQ1RJT05fS0xBRUQQARIYChRFTkVNWV9GQUNUSU9OX05BSVJBThACEhoKFkVORU1ZX0ZBQ1RJT05fTkFVVE9MQU4QAypuCg5Xb3JsZEV2ZW50S2luZBIgChxXT1JMRF9FVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXV09STERfRVZFTlRfS0lORF9BVFRBQ0sQARIdChlXT1JMRF9FVkVOVF9LSU5EX0RJU1RSRVNTEAJCRlpEZ2l0aHViLmNvbS9zdGFycXVha2Uvdm9pZG1hcmNoL2ludGVybmFsL2dlbi92b2lkbWFyY2gvdjE7dm9pZG1hcmNodjFiBnByb3RvMw");
 var ShipStateSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 3);
-var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 10);
-var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 43);
+var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 8);
+var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 37);
 var WeaponSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 0);
 var Weapon = /* @__PURE__ */ tsEnum(WeaponSchema);
 var EngineSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 1);
@@ -2053,6 +2052,12 @@ function hullPips(damage) {
 function shieldPips(shield, strength) {
   return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
 }
+function startNotice(text, nowMs) {
+  return { text, untilMs: nowMs + NOTICE_MS };
+}
+function noticeAt(notice, nowMs) {
+  return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
+}
 function joinNames(names) {
   if (names.length <= 1) {
     return names[0] ?? "";
@@ -2066,15 +2071,8 @@ function panelRows(state) {
   };
   const { squadron } = state;
   if (squadron !== void 0) {
-    const companions = squadron.companions === 0 ? [] : [`${String(squadron.companions)} companion${squadron.companions === 1 ? "" : "s"}`];
-    const others = [...squadron.others, ...companions];
+    const { others } = squadron;
     row("Squadron", others.length === 0 ? squadron.name : `${squadron.name}, with ${joinNames(others)}`);
-  }
-  if (state.hangar !== void 0) {
-    row("Hangar", state.hangar === 0 ? "empty" : `${String(state.hangar)} ship${state.hangar === 1 ? "" : "s"} to summon`);
-  }
-  if (state.companions !== void 0 && state.companions.limit > 0) {
-    row("Companions", `${String(state.companions.out)} of ${String(state.companions.limit)} out`);
   }
   if (state.sector !== void 0) {
     const { name, state: what } = state.sector;
@@ -2202,7 +2200,6 @@ function victoryRows(result, playerId) {
   const rows = result.players.map((p) => ({
     name: p.name,
     kills: String(p.kills),
-    companionKills: String(p.companionKills),
     hitRate: hitRate(p.hits, p.shots),
     killsDeaths: `${String(p.kills)} / ${String(p.deaths)}`,
     rescues: String(p.rescues),
@@ -2213,7 +2210,6 @@ function victoryRows(result, playerId) {
   rows.push({
     name: "Everyone",
     kills: String(kills),
-    companionKills: String(sum((p) => p.companionKills)),
     hitRate: hitRate(
       sum((p) => p.hits),
       sum((p) => p.shots)
@@ -2225,7 +2221,7 @@ function victoryRows(result, playerId) {
   });
   return rows;
 }
-var COLUMNS = ["name", "kills", "companionKills", "hitRate", "killsDeaths", "rescues", "sectors"];
+var COLUMNS = ["name", "kills", "hitRate", "killsDeaths", "rescues", "sectors"];
 var VictoryScreen = class _VictoryScreen {
   form;
   took;
@@ -2270,9 +2266,6 @@ var VictoryScreen = class _VictoryScreen {
     for (const column of COLUMNS) {
       const td = doc.createElement("td");
       td.textContent = row[column];
-      if (column === "companionKills") {
-        td.className = "dim";
-      }
       tr.append(td);
     }
     return tr;
@@ -2948,7 +2941,7 @@ var Sandbox = class {
     this.read();
     return done;
   }
-  /** Puts the ship at (x, y) at rest, as a spawn or a takeover does. */
+  /** Puts the ship at (x, y) at rest, as a spawn does. */
   placeShip(x, y) {
     this.exports.placeShip(x, y);
     this.read();
@@ -3446,7 +3439,7 @@ function touchButtons(screen) {
   };
   const help = { ...settings, button: "help", label: "Help", x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
   const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
-  return [...playButtons(screen, dpr), settings, help, ...switcher];
+  return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
 function mouseButtons(screen) {
   const dpr = touchUnit(screen.height, screen.dpr);
@@ -3468,38 +3461,35 @@ function fullscreenSwitch(fullscreen, x, dpr) {
     }
   ];
 }
-function playButtons(screen, dpr) {
+function downButtons(screen, dpr) {
+  if (!screen.down) {
+    return [];
+  }
   const { width, height } = screen;
   const h = TOUCH_BUTTON_PX * dpr;
   const gap = TOUCH_BUTTON_GAP_PX * dpr;
-  if (screen.down) {
-    const wide = TOUCH_WIDE_BUTTON_PX * dpr;
-    const row = [];
-    if (screen.canRespawn) {
-      row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
-      if (screen.beside !== void 0) {
-        row.push(
-          screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
+  const wide = TOUCH_WIDE_BUTTON_PX * dpr;
+  const row = [];
+  if (screen.canRespawn) {
+    row.push({ button: "respawnHome", label: "Respawn at home", gold: true, width: wide });
+    if (screen.beside !== void 0) {
+      row.push(
+        screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
 ${String(screen.charges)} left`, gold: false, width: wide } : { button: "respawnBeside", label: `Respawn beside ${screen.beside}
 rescue a derelict first`, gold: false, width: wide, dim: true }
-        );
-      }
+      );
     }
-    if (screen.squadron) {
-      row.push({ button: "squadron", label: "Squadron", gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
-    }
-    const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
-    let x = (width - total) / 2;
-    return row.map((b) => {
-      const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
-      x += b.width + gap;
-      return rect;
-    });
   }
-  const w = TOUCH_BUTTON_WIDTH_PX * dpr;
-  const right = width - TOUCH_EDGE_PX * dpr - w - (screen.insetRight ?? 0);
-  const top = height * TOUCH_BUTTONS_Y;
-  return [{ button: "summon", label: "Summon", x: right, y: top, width: w, height: h, gold: false }];
+  if (screen.squadron) {
+    row.push({ button: "squadron", label: "Squadron", gold: false, width: TOUCH_BUTTON_WIDTH_PX * dpr });
+  }
+  const total = row.reduce((sum, b) => sum + b.width, 0) + Math.max(0, row.length - 1) * gap;
+  let x = (width - total) / 2;
+  return row.map((b) => {
+    const rect = { ...b, x, y: height * TOUCH_RESPAWN_Y, height: h };
+    x += b.width + gap;
+    return rect;
+  });
 }
 function buttonAt(buttons, x, y) {
   return buttons.find((b) => x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height);
@@ -3675,35 +3665,24 @@ function squadronChoices(list, current = "") {
   const full = [];
   for (const info of list.squadrons) {
     const players = info.members.map((m) => m.name);
-    const companions = info.members.reduce((n, m) => n + m.companions, 0);
     const own = info.name === current;
     if (players.length >= SQUADRON_CAP && !own) {
       full.push(info.name);
       continue;
     }
-    const ships = Math.min(SQUADRON_CAP, players.length + companions);
-    const shown = ships - players.length;
-    const free = SQUADRON_CAP - ships;
+    const free = Math.max(0, SQUADRON_CAP - players.length);
     choices.push({
       name: info.name,
       players,
-      companions,
-      seats: "\u25A0".repeat(players.length) + "\u25A3".repeat(shown) + "\u25A1".repeat(free),
-      note: own ? "your squadron" : free === 0 ? "you take over one of the companions" : `${String(free)} seat${free === 1 ? "" : "s"} free`,
+      seats: "\u25A0".repeat(players.length) + "\u25A1".repeat(free),
+      note: own ? "your squadron" : `${String(free)} seat${free === 1 ? "" : "s"} free`,
       current: own
     });
   }
   return { choices, full };
 }
 function moveNotice(move) {
-  const parts = [move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`];
-  if (move.tookOver) {
-    parts.push("in a companion's seat");
-  }
-  if (move.sentHome > 0) {
-    parts.push(`${move.sentHome === 1 ? "a companion" : `${String(move.sentHome)} companions`} went home, no room`);
-  }
-  return parts.join(", ");
+  return move.started ? `Started squadron ${move.name}` : `Moved to ${move.name}`;
 }
 function pickFirst(choices, last) {
   return choices.find((c) => c.name === last)?.name ?? choices[0]?.name;
@@ -3794,12 +3773,6 @@ var SquadronScreen = class {
     const who = doc.createElement("span");
     who.className = "who";
     who.textContent = c.players.join(", ");
-    if (c.companions > 0) {
-      const ai = doc.createElement("span");
-      ai.className = "ai";
-      ai.textContent = ` + ${String(c.companions)} companion${c.companions === 1 ? "" : "s"}`;
-      who.append(ai);
-    }
     const join = doc.createElement("button");
     join.type = "button";
     join.textContent = c.current ? "Stay" : "Join";
@@ -4532,7 +4505,6 @@ var fromPlayerStats = (p) => ({
   playerId: p.playerId,
   name: p.name,
   kills: p.kills,
-  companionKills: p.companionKills,
   shots: p.shots,
   hits: p.hits,
   deaths: p.deaths,
@@ -4651,7 +4623,6 @@ var SnapshotReader = class {
         playerId: info.playerId,
         name: info.name,
         color: info.color,
-        ownerId: info.ownerId,
         squadron: info.squadron,
         ship: fromSeat(seat, info.loadout)
       });
@@ -4736,7 +4707,7 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "state", value: toShipState(ship) } }));
     }
   }
-  /** Sends the ship's state at the server's tick rate; the hub flies the companions. */
+  /** Sends the ship's state at the server's tick rate. */
   sendState(ship, nowMs) {
     if (!this.welcomed || nowMs - this.lastStateAt < this.stateIntervalMs) {
       return;
@@ -4751,24 +4722,6 @@ var Connection = class {
   sendChooseSquadron(name) {
     if (this.welcomed) {
       this.send(create2(ClientMessageSchema, { kind: { case: "chooseSquadron", value: { name } } }));
-    }
-  }
-  /** Asks the server for a companion. */
-  sendSummon() {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "summon", value: {} } }));
-    }
-  }
-  /** Gives a companion's seat back. */
-  sendDismiss(companion) {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "dismiss", value: { companion } } }));
-    }
-  }
-  /** Says our ship, down, respawned at home, so the server docks our downed companions (#271). */
-  sendRespawnHome() {
-    if (this.welcomed) {
-      this.send(create2(ClientMessageSchema, { kind: { case: "respawnHome", value: {} } }));
     }
   }
   /** Says our ship, down, respawned beside a squadmate, which uses a respawn charge (#433). */
@@ -4890,15 +4843,6 @@ var Connection = class {
         break;
       case "shotEnded":
         events.shotEnded(message.kind.value);
-        break;
-      case "companionGranted":
-        events.companionGranted(message.kind.value);
-        break;
-      case "companionRefused":
-        events.companionRefused(message.kind.value.reason);
-        break;
-      case "companionDismissed":
-        events.companionDismissed(message.kind.value.companion, message.kind.value.takenBy);
         break;
       case "squadrons":
         events.squadrons(message.kind.value);
@@ -5144,7 +5088,6 @@ var ShipView = class {
   revive = 0;
   layer;
   loadout;
-  tint;
   thrusting = false;
   /** The state last drawn, so a drop flashes; undefined until the first. */
   damage;
@@ -5189,13 +5132,6 @@ var ShipView = class {
   get labelPart() {
     return this.partLabel?.text;
   }
-  /** Tints every part, for a companion in its owner's color (0xRRGGBB). */
-  setTint(color) {
-    this.tint = color;
-    for (const part of [this.engine, this.flame, this.hull, this.weapon, this.shield]) {
-      part.setTint(color).setTintMode(Phaser7.TintModes.MULTIPLY);
-    }
-  }
   /** Fits the parts; unchanged parts keep their animation running. */
   setLoadout(loadout) {
     const old = this.loadout;
@@ -5214,12 +5150,12 @@ var ShipView = class {
       this.restoreTint(part);
     }
   }
-  /** A part's own tint: the owner's color for a companion, else its tier's (#77, decision 12). */
+  /** A part's own tint: its tier's (#77, decision 12). */
   restoreTint(part) {
     part.setTintMode(Phaser7.TintModes.MULTIPLY);
     const l = this.loadout;
     const tier = l === void 0 ? 0 : part === this.weapon ? l.weaponTier : part === this.engine ? l.engineTier : part === this.shield ? l.shieldTier : 0;
-    const color = this.tint ?? tierColor(tier);
+    const color = tierColor(tier);
     if (color === void 0) {
       part.clearTint();
     } else {
@@ -5616,8 +5552,8 @@ function heldLabel(holders2) {
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
-function rescueNotice(name, hangar, docked, charges) {
-  const rescued = docked ? `${name} rescued a ship \xB7 hangar ${String(hangar)}` : `${name} rescued a ship \xB7 the hangar is full`;
+function rescueNotice(name, charges) {
+  const rescued = `${name} rescued a ship`;
   return charges === void 0 ? rescued : `${rescued} \xB7 respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }
 
@@ -5703,7 +5639,7 @@ function eventStartBanner(event) {
 }
 function eventEndBanner(event, won) {
   if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} held!`, "A ship joins the hangar."] : [`Sector ${event.sector} has fallen`];
+    return won ? [`Sector ${event.sector} held!`] : [`Sector ${event.sector} has fallen`];
   }
   return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];
 }
@@ -5741,12 +5677,13 @@ function logNotice(log, text) {
 }
 
 // src/scenes/netplay.ts
-var NOTICE_MS = 4e3;
 var ENEMIES_GONE_KEPT = 20;
 var now = () => performance.now();
 var playerLabel = (name, squadron) => squadron === "" ? name : `${name} \xB7 ${squadron}`;
 var NetPlay = class {
   status = "connecting";
+  /** How many times the server welcomed this page: one per connection. */
+  welcomes = 0;
   playerId;
   options;
   connection;
@@ -5764,7 +5701,7 @@ var NetPlay = class {
   departingRaiders = /* @__PURE__ */ new Set();
   /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
   derelictsSeen = false;
-  /** Derelicts this player, or their companions, rescued (#52). */
+  /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
@@ -5810,14 +5747,10 @@ var NetPlay = class {
   /** Rams the local ship made or took. */
   rams = 0;
   bumpKeys = /* @__PURE__ */ new Map();
-  /** Enemies this player's companions shot down. */
-  companionKills = 0;
-  /** How many companions the server allows each player. */
-  companionLimit = 0;
   /** The squadrons as the server last listed them, and the player's own, "" before choosing. */
   squadrons;
   squadron = "";
-  /** A move to another squadron asked for and not yet answered, with the companions it sent home so far (#45). */
+  /** A move to another squadron asked for and not yet answered (#45). */
   moving;
   notice;
   /** The parts this player owns, at their tiers (#77); the server's word. */
@@ -5848,14 +5781,11 @@ var NetPlay = class {
         },
         shot: (remote) => {
           const shot = remote.shot;
-          const owner = remote.playerId.split("/")[0] ?? "";
-          if (shot === void 0 || !this.remotes.has(remote.playerId) && !this.remotes.has(owner)) {
+          const shooter = this.remotes.get(remote.playerId);
+          if (shot === void 0 || shooter === void 0) {
             return;
           }
-          const shooter = this.remotes.get(remote.playerId);
-          if (shooter !== void 0) {
-            shooter.shotsSeen++;
-          }
+          shooter.shotsSeen++;
           this.shots.add(remote.tick, {
             from: remote.playerId,
             id: shot.id,
@@ -5906,11 +5836,6 @@ var NetPlay = class {
         },
         shotEnded: (ended) => {
           this.shotEnds.add(ended.tick, { owner: ended.playerId, shotId: ended.shotId, shard: ended.shard });
-        },
-        companionGranted: () => {
-        },
-        companionRefused: (reason) => {
-          this.say(reason);
         },
         squadrons: (list) => {
           this.squadrons = list;
@@ -5976,7 +5901,7 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, rescued.hangar, rescued.docked, this.chargeEarned ? this.respawnCharges : void 0));
+          this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
           if (rescued.playerId === this.playerId) {
             this.rescues++;
@@ -5984,12 +5909,6 @@ var NetPlay = class {
         },
         pickupTaken: (taken) => {
           this.pickupTaken(taken);
-        },
-        companionDismissed: (number, takenBy) => {
-          if (this.moving !== void 0 && takenBy === "") {
-            this.moving.sentHome++;
-          }
-          this.say(takenBy === "" ? `companion ${String(number)} went home` : `${takenBy} took over companion ${String(number)}`);
         }
       }
     });
@@ -6017,7 +5936,7 @@ var NetPlay = class {
     this.departingRaiders.clear();
     this.raidersLeaving.clear();
   }
-  /** Other players and their companions, for the HUD and the E2E tests. */
+  /** Other players, for the HUD and the E2E tests. */
   get others() {
     return [...this.remotes.entries()].map(([id, r]) => ({
       id,
@@ -6025,7 +5944,6 @@ var NetPlay = class {
       color: r.color,
       x: r.view.root.x,
       y: r.view.root.y,
-      ownerId: r.ownerId,
       shotsSeen: r.shotsSeen
     }));
   }
@@ -6039,15 +5957,7 @@ var NetPlay = class {
   }
   /** The latest notice for the HUD, while it lasts. */
   get noticeText() {
-    return this.notice !== void 0 && now() < this.notice.untilMs ? this.notice.text : void 0;
-  }
-  /** Companion ships waiting in the shared hangar, once the server has listed them. */
-  get hangar() {
-    return this.squadrons?.hangar;
-  }
-  /** How many companions the player has out, as the server last listed them. */
-  get companionCount() {
-    return this.squadronInfo?.members.find((m) => m.playerId === this.playerId)?.companions ?? 0;
+    return noticeAt(this.notice, now());
   }
   /** The player's squadron as the server last listed it. */
   get squadronInfo() {
@@ -6116,7 +6026,7 @@ var NetPlay = class {
       ),
       attack: this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : void 0,
       you,
-      squadmates: [...this.remotes.values()].filter((r) => r.ownerId === "" && this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
+      squadmates: [...this.remotes.values()].filter((r) => this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
     };
   }
   /** Sends the squadron to another sector, picked on the full map (#100). */
@@ -6172,25 +6082,6 @@ var NetPlay = class {
   sendStateNow() {
     this.connection.sendStateNow(this.options.sim.ship);
   }
-  /** Asks the server for a companion, or says why there can't be one. */
-  summon() {
-    const { ship } = this.options.sim;
-    if (this.status !== "online") {
-      this.say("companions need the server");
-    } else if (this.companionCount >= this.companionLimit) {
-      this.say("all your companions are already out");
-    } else if (Math.hypot(ship.x, ship.y) > SAFE_ZONE_RADIUS) {
-      this.say("summon companions at the home planet");
-    } else if (this.hangar === 0) {
-      this.say("the hangar is empty");
-    } else {
-      this.connection.sendSummon();
-    }
-  }
-  /** Tells the server our ship respawned at home, so it docks our downed companions (#271). */
-  respawnedHome() {
-    this.connection.sendRespawnHome();
-  }
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside() {
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
@@ -6226,7 +6117,7 @@ var NetPlay = class {
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
-          this.say("Derelict released: hover beside it to rescue it into the hangar");
+          this.say("Derelict released: hover beside it to rescue it");
         }
       }
       drawn.state = state;
@@ -6329,13 +6220,7 @@ var NetPlay = class {
         remote.animator = new WeaponAnimator(weaponTiming(remote.weapon));
       }
       remote.view.setLoadout(ship.loadout);
-      if (remote.ownerId === "") {
-        remote.view.setLabelPart(
-          partLabel(ship.loadout.weapon, ship.loadout.weaponTier),
-          tierCss(ship.loadout.weaponTier),
-          this.options.labelResolution()
-        );
-      }
+      remote.view.setLabelPart(partLabel(ship.loadout.weapon, ship.loadout.weaponTier), tierCss(ship.loadout.weaponTier), this.options.labelResolution());
       remote.view.setDamage(ship.damage);
       remote.view.setShield(ship.shield);
       remote.view.setDown(ship.damage >= MAX_DAMAGE, ship.revive, this.options.labelResolution());
@@ -6412,29 +6297,26 @@ var NetPlay = class {
       list,
       this.squadron,
       (name) => {
-        this.moving = { started: name === "", sentHome: 0 };
+        this.moving = { started: name === "" };
         this.connection.sendChooseSquadron(name);
       },
       this.squadron
     );
     return true;
   }
-  /** In a squadron now; a takeover puts the ship where the companion was, and a move says so. */
+  /** In a squadron now; a move says so. */
   squadronJoined(joined) {
     this.options.squadronScreen.hide();
     if (this.moving !== void 0 && joined.name !== this.squadron) {
-      this.say(moveNotice({ ...this.moving, name: joined.name, tookOver: joined.tookOver }));
+      this.say(moveNotice({ ...this.moving, name: joined.name }));
     }
     this.moving = void 0;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
-    if (joined.tookOver) {
-      this.options.sim.placeShip(joined.x, joined.y);
-    }
   }
   /** Shows a notice in the HUD for a few seconds. */
   say(text) {
-    this.notice = { text, untilMs: now() + NOTICE_MS };
+    this.notice = startNotice(text, now());
     logNotice(this.notices, text);
   }
   drawEnemies(renderTick, frame) {
@@ -6479,15 +6361,11 @@ var NetPlay = class {
       this.options.audio.teleported();
     }
   }
-  /** The player's companions as drawn: the hub flies them, so they come in snapshots. */
-  ownCompanions() {
-    return [...this.remotes.values()].filter((r) => r.ownerId !== "" && r.ownerId === this.playerId);
-  }
   /** The enemies as drawn, as targets for hits and seeking shots. */
   enemyTargets() {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
-  /** How far the nearest squadmate, a player or companion of the same squadron, is; Infinity for none. */
+  /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance() {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
   }
@@ -6506,15 +6384,14 @@ var NetPlay = class {
   nearestUp(which) {
     const { ship } = this.options.sim;
     let best;
-    for (const [id, r] of this.remotes) {
+    for (const r of this.remotes.values()) {
       const s = r.drawn;
       if (s === void 0 || s.damage >= MAX_DAMAGE || !which(r)) {
         continue;
       }
       const distance = Math.hypot(s.x - ship.x, s.y - ship.y);
       if (best === void 0 || distance < best.distance) {
-        const name = r.ownerId === "" ? r.name : `${r.name} ${id.slice(r.ownerId.length + 1)}`;
-        best = { x: s.x, y: s.y, name, distance };
+        best = { x: s.x, y: s.y, name: r.name, distance };
       }
     }
     return best;
@@ -6611,12 +6488,6 @@ var NetPlay = class {
     }
     return key;
   }
-  /** Whether a point is within range of the player or one of their companions. */
-  nearWing(x, y, range) {
-    const { ship } = this.options.sim;
-    const ships = [{ x: ship.x, y: ship.y }, ...this.ownCompanions().map((c) => ({ x: c.view.root.x, y: c.view.root.y }))];
-    return ships.some((s) => Math.hypot(s.x - x, s.y - y) <= range);
-  }
   /**
    * Spawns a volley's bullets from where the enemy is at its tick, unless it
    * was shot down first or is too far away to matter.
@@ -6627,16 +6498,14 @@ var NetPlay = class {
       return;
     }
     const origin = enemy.buffer.sample(volley.tick) ?? volley;
-    if (!this.nearWing(origin.x, origin.y, ENEMY_VOLLEY_RANGE)) {
+    const ship = this.options.sim.ship;
+    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) > ENEMY_VOLLEY_RANGE) {
       return;
     }
     for (const bullet of this.options.sim.enemyPattern(volley.kind, volley.faction, origin.x, origin.y, volley.angle, volley.seed)) {
       this.options.sim.projectiles.spawn(bullet, { ageSeconds, faction: "enemy", owner: String(volley.enemyId) });
     }
-    const ship = this.options.sim.ship;
-    if (Math.hypot(origin.x - ship.x, origin.y - ship.y) <= ENEMY_VOLLEY_RANGE) {
-      this.options.audio.enemyShot();
-    }
+    this.options.audio.enemyShot();
   }
   enemyFired(fired) {
     if (fired.warnTicks > 0) {
@@ -6671,11 +6540,10 @@ var NetPlay = class {
     if (destroyed.byPlayerId === this.playerId) {
       this.enemiesDestroyed++;
       this.lastEnemyDestroyed = destroyed.enemyId;
-    } else if (this.playerId !== void 0 && destroyed.byPlayerId.startsWith(`${this.playerId}/`)) {
-      this.companionKills++;
     }
   }
   welcome(welcome) {
+    this.welcomes++;
     this.status = "online";
     this.playerId = welcome.playerId;
     this.name = welcome.name;
@@ -6710,7 +6578,6 @@ var NetPlay = class {
         this.options.pickups.add(pickup, this.unlocks);
       }
     }
-    this.companionLimit = welcome.companionLimit;
     this.development = welcome.development;
     this.squadrons = welcome.squadrons;
     this.squadron = welcome.squadron;
@@ -6811,8 +6678,8 @@ var NetPlay = class {
     this.timeline.snapshot(snapshot.tick, now());
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.ownerId, player.squadron);
-      if (player.ownerId === "" && remote.squadron !== player.squadron) {
+      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
         remote.view.setLabel(
           this.options.scene,
@@ -6848,15 +6715,11 @@ var NetPlay = class {
       enemy.buffer.push(snapshot.tick, { x: state.x, y: state.y, angle: state.angle, vx: state.vx, vy: state.vy });
     }
   }
-  /** A remote ship: another player, or (with an owner) one of their companions. */
-  add(id, name, color, ownerId, squadron) {
+  /** Another player's ship. */
+  add(id, name, color, squadron) {
     const { scene, ships } = this.options;
     const view = new ShipView(scene, ships, 0, 0);
-    const label = ownerId === "" ? playerLabel(name, squadron) : `${name} ${id.slice(ownerId.length + 1)}`;
-    if (ownerId !== "") {
-      view.setTint(color);
-    }
-    view.setLabel(scene, ships, label, color, this.options.labelResolution());
+    view.setLabel(scene, ships, playerLabel(name, squadron), color, this.options.labelResolution());
     const remote = {
       view,
       buffer: new StateBuffer(this.tickRate),
@@ -6864,7 +6727,6 @@ var NetPlay = class {
       weapon: "autoCannon",
       name,
       color,
-      ownerId,
       squadron,
       drawn: void 0,
       shotsSeen: 0
@@ -7335,7 +7197,7 @@ var SandboxScene = class extends Phaser14.Scene {
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   switchPressed = false;
   /** The notch's safe area, read on resize (#180). */
-  insets = { insetLeft: 0, insetRight: 0 };
+  insets = { insetLeft: 0 };
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -7506,7 +7368,7 @@ var SandboxScene = class extends Phaser14.Scene {
         lastShotVolume: 0,
         fadingMusic: 0
       },
-      net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0 },
+      net: { status: "offline", playerId: void 0, others: [], delayTicks: 0, targetDelayTicks: 0, welcomes: 0 },
       enemies: [],
       enemiesGone: [],
       enemiesDestroyed: 0,
@@ -7523,8 +7385,6 @@ var SandboxScene = class extends Phaser14.Scene {
       revives: 0,
       downPanel: void 0,
       respawnCharges: 0,
-      companions: [],
-      companionKills: 0,
       notice: void 0,
       notices: { said: 0, recent: [] },
       hud: { panel: [], toasts: [] },
@@ -7556,8 +7416,7 @@ var SandboxScene = class extends Phaser14.Scene {
       derelicts: [],
       rescues: 0,
       teleports: 0,
-      departing: 0,
-      hangar: void 0
+      departing: 0
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
     this.ready();
@@ -8367,10 +8226,6 @@ var SandboxScene = class extends Phaser14.Scene {
       case "KeyJ":
         this.respawn(true);
         break;
-      case "KeyG":
-        this.net?.summon();
-        this.updateHud();
-        break;
       default:
     }
   }
@@ -8482,15 +8337,15 @@ var SandboxScene = class extends Phaser14.Scene {
       victory?.removeEventListener("click", closeVictory);
     });
   }
-  /** The notch's safe area on the left and right, in canvas pixels, from the page's safe-area probe. */
+  /** The notch's safe area on the left, in canvas pixels, from the page's safe-area probe. */
   safeInsets() {
     const probe = document.querySelector("#safe-area");
     if (probe === null) {
-      return { insetLeft: 0, insetRight: 0 };
+      return { insetLeft: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
-    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0, insetRight: parseFloat(style.paddingRight) * toCanvas || 0 };
+    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0 };
   }
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
   touchStart(id, p) {
@@ -8527,9 +8382,6 @@ var SandboxScene = class extends Phaser14.Scene {
   /** A touch lifts: a button does its job on release, like its key. */
   touchEnd(id) {
     switch (this.touch.end(id)) {
-      case "summon":
-        this.net?.summon();
-        break;
       case "settings":
         this.openSettings();
         break;
@@ -8691,7 +8543,6 @@ var SandboxScene = class extends Phaser14.Scene {
     if (!beside) {
       if (this.sim.respawn(0, HOME_SPAWN_Y)) {
         this.respawned = true;
-        this.net?.respawnedHome();
       }
       return;
     }
@@ -8699,7 +8550,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (mate === void 0 || this.net === void 0 || this.net.respawnCharges <= 0) {
       return;
     }
-    if (this.sim.respawn(mate.x + BRAIN_SPACING, mate.y)) {
+    if (this.sim.respawn(mate.x + RESPAWN_SPACING, mate.y)) {
       this.respawned = true;
       this.net.respawnedBeside();
     }
@@ -8926,12 +8777,8 @@ var SandboxScene = class extends Phaser14.Scene {
       rows: panelRows({
         squadron: info === void 0 ? void 0 : {
           name: info.name,
-          others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name),
-          companions: info.members.reduce((n, m) => n + m.companions, 0)
+          others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name)
         },
-        hangar: Math.hypot(ship.x, ship.y) <= SAFE_ZONE_RADIUS ? net?.hangar : void 0,
-        // How many of your companions are out, which the loadout screen showed until #191.
-        companions: online ? { out: net.companionCount, limit: net.companionLimit } : void 0,
         sector: here === void 0 ? void 0 : { name: here, state: sectorState(here, online ? net.clearedSectors : void 0, net?.frontier) },
         mission: net?.mission,
         event: net?.eventLine(performance.now()) ?? ""
@@ -8989,6 +8836,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.net.others = this.net?.others ?? [];
     this.debug.net.delayTicks = this.net?.delayTicks ?? 0;
     this.debug.net.targetDelayTicks = this.net?.targetDelayTicks ?? 0;
+    this.debug.net.welcomes = this.net?.welcomes ?? 0;
     this.debug.enemies = this.net?.enemyList ?? [];
     this.debug.enemiesGone = this.net?.enemiesGone ?? [];
     this.debug.enemiesDestroyed = this.net?.enemiesDestroyed ?? 0;
@@ -9003,12 +8851,9 @@ var SandboxScene = class extends Phaser14.Scene {
     this.debug.revives = this.revives;
     this.debug.downPanel = this.downPanel.visible ? [this.downPanel.text, ...this.downPanelHint.visible ? [this.downPanelHint.text] : []].join("\n") : void 0;
     this.debug.respawnCharges = this.net?.respawnCharges ?? 0;
-    this.debug.companions = (this.net?.others ?? []).filter((o) => o.ownerId !== "" && o.ownerId === this.net?.playerId).map((o) => ({ number: Number(o.id.slice(o.ownerId.length + 1)), x: o.x, y: o.y }));
-    this.debug.companionKills = this.net?.companionKills ?? 0;
     this.debug.notice = this.net?.noticeText;
     this.debug.notices = this.net?.notices ?? this.debug.notices;
     this.debug.squadron = this.net?.squadron ?? "";
-    this.debug.hangar = this.net?.hangar;
     this.debug.squadronScreen = this.squadronScreen.open;
     this.debug.victoryScreen = this.victoryScreen.open;
     this.debug.settingsScreen = this.settingsScreen.open;

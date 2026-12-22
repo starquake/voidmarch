@@ -14,12 +14,10 @@ const state = (page: Page): Promise<DebugState> =>
     return structuredClone(window.voidmarch);
   });
 
-test('a hidden tab stays in the world, with its squadron and companion', async ({ page }) => {
+test('a hidden tab stays in the world, with its squadron', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
-  await page.keyboard.press('g');
-  await expect.poll(async () => (await state(page)).companions.length).toBe(1);
   const before = await state(page);
 
   // Longer than the server's 10 s silence limit: without the background tick,
@@ -31,7 +29,8 @@ test('a hidden tab stays in the world, with its squadron and companion', async (
 
   expect(hidden.net.status).toBe('online');
   const after = await state(page);
+  // A drop would have closed the connection, and the reconnect brings a second welcome.
+  expect(before.net.welcomes).toBe(1);
+  expect(after.net.welcomes).toBe(1);
   expect(after.squadron).toBe(before.squadron);
-  // A drop would have sent the companion back to the hangar.
-  await expect.poll(async () => (await state(page)).companions.map((c) => c.number)).toEqual([1]);
 });

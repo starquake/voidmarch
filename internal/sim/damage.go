@@ -68,11 +68,6 @@ type ShipTarget struct {
 	Charges float64
 }
 
-// TargetOf is the ship as a target.
-func TargetOf(s *Ship) ShipTarget {
-	return ShipTarget{X: s.X, Y: s.Y, Angle: s.Angle, Shield: s.Loadout.Shield, Charges: s.Shield}
-}
-
 // ShipHitAlong is where a bullet flying from (x0, y0) to (x1, y1) first
 // meets the ship: how far along its path (0 to 1), and the direction of the
 // contact as seen from the ship, for TakeHit. A charged shield meets it

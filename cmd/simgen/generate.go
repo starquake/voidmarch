@@ -85,7 +85,7 @@ func writeTunables(w writer) {
 	writeGoingDown(w)
 	w("export const WEAPON_SWAP_SECONDS = %s;\n", num(sim.WeaponSwapSeconds))
 	w("export const HOME_SPAWN_Y = %d;\n", sim.HomeSpawnY)
-	w("export const BRAIN_SPACING = %d;\n", sim.BrainSpacing)
+	w("export const RESPAWN_SPACING = %d;\n", sim.RespawnSpacing)
 	w("export const RAM_DAMAGE = %d;\n", sim.RammingDamage)
 	w("export const RAM_SPEED = %s;\n", num(sim.RammingSpeed))
 	w("export const SHARD_DAMAGE = %s;\n", num(sim.ShotDamage(sim.ProjectileShard)))

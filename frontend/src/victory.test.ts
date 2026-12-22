@@ -7,7 +7,6 @@ const player = (playerId: string, stats: Partial<PlayerResult>): PlayerResult =>
   playerId,
   name: `name-${playerId}`,
   kills: 0,
-  companionKills: 0,
   shots: 0,
   hits: 0,
   deaths: 0,
@@ -29,8 +28,8 @@ test('the rows show each player, their own marked, and everyone', () => {
       seconds: 3600,
       sectors: 37,
       players: [
-        player('a', { kills: 212, companionKills: 64, shots: 4310, hits: 2245, deaths: 6, rescues: 4, sectors: 17 }),
-        player('b', { kills: 41, companionKills: 12, rescues: 1, sectors: 6 }),
+        player('a', { kills: 212, shots: 4310, hits: 2245, deaths: 6, rescues: 4, sectors: 17 }),
+        player('b', { kills: 41, rescues: 1, sectors: 6 }),
       ],
     },
     'b',
@@ -38,7 +37,6 @@ test('the rows show each player, their own marked, and everyone', () => {
   assert.deepEqual(rows[0], {
     name: 'name-a',
     kills: '212',
-    companionKills: '64',
     hitRate: '52%',
     killsDeaths: '212 / 6',
     rescues: '4',
@@ -52,7 +50,6 @@ test('the rows show each player, their own marked, and everyone', () => {
   assert.deepEqual(rows[2], {
     name: 'Everyone',
     kills: '253',
-    companionKills: '76',
     hitRate: '52%',
     killsDeaths: '253 / 6',
     rescues: '5',

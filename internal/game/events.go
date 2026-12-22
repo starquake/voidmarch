@@ -57,10 +57,7 @@ func WithForgetSector(forget func(name string)) HubOption {
 // starts the next on schedule: every few minutes with anyone online, every
 // few hours with nobody on.
 func (h *Hub) stepEvents() {
-	online := slices.ContainsFunc(
-		slices.Collect(maps.Values(h.members)),
-		func(m *member) bool { return !m.gone },
-	)
+	online := len(h.members) > 0
 	if online {
 		h.lastOnline = h.tick
 		h.nextOffline = later(h.tick, h.eventTimes.offlineEvery)
@@ -272,20 +269,15 @@ func (h *Hub) loseSector(s sim.Sector) {
 	}
 }
 
-// endEvent tells everyone the event is over; a won attack adds a ship to
-// the hangar, within the fleet cap (#102, decision 10).
+// endEvent tells everyone the event is over (#102), and the squadrons, whose
+// missions a lost sector may have changed.
 //
 //nolint:revive // won is the outcome everyone is told, not a mode.
 func (h *Hub) endEvent(won bool) {
 	e := h.event
 	h.event = nil
-	if e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK {
-		if h.garrisons[e.sector] == e.force {
-			delete(h.garrisons, e.sector)
-		}
-		if won && h.fleet() < sim.MaxFleet {
-			h.hangar++
-		}
+	if e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK && h.garrisons[e.sector] == e.force {
+		delete(h.garrisons, e.sector)
 	}
 	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_EventEnded{EventEnded: &pb.EventEnded{
 		Event: eventMessage(e),

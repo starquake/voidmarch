@@ -29,7 +29,6 @@ func TestSeason_TheFinalesFallTellsEveryoneTheResult(t *testing.T) {
 			{ID: "z", Name: "Zed", Stats: players.Stats{Kills: 9, Shots: 30}},
 			{ID: "idle", Name: "Idle"},
 		}),
-		WithPoolStart(3),
 		NoEvents,
 	)
 	a, _ := join(t, hub, "a")

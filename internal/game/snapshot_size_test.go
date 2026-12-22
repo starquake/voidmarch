@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -95,21 +96,17 @@ func TestSnapshot_Size(t *testing.T) {
 					WithMap(emptyMap()),
 					NoEvents,
 					WithEveryEnemy(),
-					WithCompanionsHoldingFire(),
 				},
 				crowd(tc.enemies, -1500, 450)...,
 			)
 			hub, tick := testHub(t, opts...)
-			// Ids as players.Store makes them, 16 hex digits, which every
-			// snapshot before #240 carried for each ship.
-			sessions := fillSeatsAs(
-				t,
-				hub,
-				"3f9a1c07e2b4d856",
-				"a0d7e4c91b3f2865",
-				"5c2e8b0f7a16d4e9",
-				"e71b9d3a04c8f25b",
-			)
+			sessions := make([]*Session, 0, MaxPlayers)
+			for i := range MaxPlayers {
+				// Ids as players.Store makes them, 16 hex digits, which every
+				// snapshot before #240 carried for each ship.
+				s, _ := pilot(t, hub, fmt.Sprintf("%016x", 0x3f9a1c07e2b4d856+i))
+				sessions = append(sessions, s)
+			}
 			var first, snap *snapshot
 			for n := range 3 * TickRate {
 				for i, s := range sessions {

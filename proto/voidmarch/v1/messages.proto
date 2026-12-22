@@ -118,9 +118,9 @@ message ShotFired {
   float x = 4;
   float y = 5;
   float angle = 6;
-  // 0 for the player's own ship, n for their companion n. Only the hub sets
-  // it: it fires the companions' shots (#51) and ignores a client's.
-  uint32 companion = 7;
+  // Was companion: the hub fired its companions' shots until #433.
+  reserved 7;
+  reserved "companion";
 }
 
 // Hit reports that one of the player's shots hit an enemy; the client is
@@ -130,9 +130,9 @@ message Hit {
   // The shot that hit, or 0 for a ram (#48).
   uint32 shot_id = 2;
   uint32 damage = 3;
-  // Deprecated: the hub tests its companions' shots itself (#51); a hit with
-  // a companion set is ignored.
-  uint32 companion = 4 [deprecated = true];
+  // Was companion: clients reported their companions' hits until #51.
+  reserved 4;
+  reserved "companion";
   // The shard of the shot's burst that hit, from 1; 0 for the shot itself
   // (#72).
   uint32 shard = 5;
@@ -140,18 +140,10 @@ message Hit {
   bool goes_on = 6;
 }
 
-// Summon asks for a companion seat (docs/design.md, section 13).
-message Summon {}
-
 // ChooseSquadron joins the named squadron, or starts a new one when the name
 // is empty (docs/design.md, section 13).
 message ChooseSquadron {
   string name = 1;
-}
-
-// Dismiss gives a companion's seat back.
-message Dismiss {
-  uint32 companion = 1;
 }
 
 // ClientMessage is everything a browser sends.
@@ -161,15 +153,12 @@ message ClientMessage {
     ShipState state = 2;
     ShotFired shot = 3;
     Hit hit = 4;
-    Summon summon = 5;
-    Dismiss dismiss = 7;
     ChooseSquadron choose_squadron = 8;
     Collect collect = 10;
     PickMission pick_mission = 11;
     DevStartAttack dev_start_attack = 12;
     DevSeasonWon dev_season_won = 13;
     DevStartRaid dev_start_raid = 14;
-    RespawnHome respawn_home = 15;
     RespawnBeside respawn_beside = 16;
   }
   // Was companion: clients flew their own companions until #51.
@@ -178,12 +167,11 @@ message ClientMessage {
   // Was squadron_order: companions took orders until #325.
   reserved 9;
   reserved "squadron_order";
+  // Were summon, dismiss and respawn_home: companions, and the hangar their
+  // ships came from, until #433.
+  reserved 5, 7, 15;
+  reserved "summon", "dismiss", "respawn_home";
 }
-
-// RespawnHome says this player, down, respawned at the home planet: the
-// server docks their downed companions in the hangar, but for any with a
-// squadmate up nearby to revive it (#271).
-message RespawnHome {}
 
 // RespawnBeside says this player, down, respawned beside a squadmate: it
 // uses one of their respawn charges (#433). The server ignores it with none
@@ -225,16 +213,14 @@ message Welcome {
   float spawn_y = 4;
   uint32 tick = 5;
   uint32 tick_rate = 6;
-  // How many companions the player may have at once.
-  uint32 companion_limit = 7;
   // Was summon_anywhere: development servers lifted the companion limits.
   reserved 8;
   reserved "summon_anywhere";
-  // The player's name, for labeling their own companions.
+  // Were companion_limit and companions: the player's companions, until #433.
+  reserved 7, 10;
+  reserved "companion_limit", "companions";
+  // The player's name.
   string name = 9;
-  // The player's companions the server kept (a reconnect), so the client can
-  // fly on with them and give back any it doesn't know.
-  repeated uint32 companions = 10;
   // The squadrons to choose from.
   Squadrons squadrons = 11;
   // The player's squadron, kept on a reconnect; empty until they choose one.
@@ -290,7 +276,9 @@ message PlayerStats {
   string player_id = 1;
   string name = 2;
   uint32 kills = 3;
-  uint32 companion_kills = 4;
+  // Was companion_kills, until #433.
+  reserved 4;
+  reserved "companion_kills";
   uint32 shots = 5;
   uint32 hits = 6;
   uint32 deaths = 7;
@@ -298,11 +286,13 @@ message PlayerStats {
   uint32 sectors = 9;
 }
 
-// SquadronMember is one human in a squadron, with their companions.
+// SquadronMember is one player in a squadron.
 message SquadronMember {
   string player_id = 1;
   string name = 2;
-  uint32 companions = 3;
+  // Was companions: the player's companions out, until #433.
+  reserved 3;
+  reserved "companions";
 }
 
 // SquadronInfo is one squadron as the join screen and the HUD show it.
@@ -323,20 +313,21 @@ message SquadronInfo {
 message Squadrons {
   repeated SquadronInfo squadrons = 1;
   string next_name = 2;
-  // Companion ships waiting in the shared hangar, for anyone to draw.
-  uint32 hangar = 3;
+  // Was hangar: the companion ships waiting to be drawn, until #433.
+  reserved 3;
+  reserved "hangar";
 }
 
-// SquadronJoined answers ChooseSquadron. Taking over a companion puts the
-// player where it was.
+// SquadronJoined answers ChooseSquadron.
 message SquadronJoined {
   string name = 1;
   // Was mode: the squadron's orders for its companions, until #325.
   reserved 2;
   reserved "mode";
-  bool took_over = 3;
-  float x = 4;
-  float y = 5;
+  // Were took_over, x and y: a joiner taking over a companion's seat, and
+  // where it was, until #433.
+  reserved 3, 4, 5;
+  reserved "took_over", "x", "y";
 }
 
 // SquadronRefused answers ChooseSquadron when the squadron is full.
@@ -354,25 +345,24 @@ message Snapshot {
   reserved "players", "enemies";
   // Derelict ships waiting to be rescued (#52).
   repeated DerelictState derelicts = 4;
-  // Every other ship, and the player's own companions, by seat (#240).
+  // Every other player's ship, by seat (#240).
   repeated SeatState seats = 5;
   // The enemies near this player, and every boss (#231): those within
-  // sim.InterestRadius of their ship or companions, kept until they're past it
-  // by sim.InterestMargin.
+  // sim.InterestRadius of their ship, kept until they're past it by
+  // sim.InterestMargin.
   repeated EnemyStatus enemy_statuses = 6;
 }
 
 // PlayerInfo is what rarely changes about the ship in a seat (#240).
 message PlayerInfo {
-  // The player's id, or the companion's seat id "<owner_id>/<n>".
   string player_id = 1;
   string name = 2;
   // The name color as 0xRRGGBB.
   uint32 color = 3;
-  // Set for a companion: the player who owns it. Its name and color are its
-  // owner's.
-  string owner_id = 4;
-  // The squadron the player, or the companion's owner, flies in.
+  // Was owner_id: the player who owned a companion's seat, until #433.
+  reserved 4;
+  reserved "owner_id";
+  // The squadron the player flies in.
   string squadron = 5;
   Loadout loadout = 6;
 }
@@ -501,26 +491,6 @@ message PlayerLeft {
   string player_id = 1;
 }
 
-// CompanionGranted answers Summon: the companion's number and where to put it.
-message CompanionGranted {
-  uint32 companion = 1;
-  float x = 2;
-  float y = 3;
-}
-
-// CompanionRefused answers Summon when no companion can come.
-message CompanionRefused {
-  string reason = 1;
-}
-
-// CompanionDismissed says the server took a companion's seat back: for a
-// human joining a full world, or taken over by a player joining its squadron.
-message CompanionDismissed {
-  uint32 companion = 1;
-  // Set when a player joining the squadron took the companion over.
-  string taken_by = 2;
-}
-
 // Full says the frontier has no room; the server closes the connection after it.
 message Full {}
 
@@ -542,9 +512,6 @@ message ServerMessage {
     EnemyFired enemy_fired = 6;
     EnemyDestroyed enemy_destroyed = 7;
     ShotEnded shot_ended = 8;
-    CompanionGranted companion_granted = 9;
-    CompanionRefused companion_refused = 10;
-    CompanionDismissed companion_dismissed = 11;
     Squadrons squadrons = 12;
     SquadronJoined squadron_joined = 13;
     SquadronRefused squadron_refused = 14;
@@ -566,6 +533,10 @@ message ServerMessage {
   // Was squadron_ordered: a squadmate's order, until #325.
   reserved 15;
   reserved "squadron_ordered";
+  // Were companion_granted, companion_refused and companion_dismissed:
+  // answers about companions, until #433.
+  reserved 9, 10, 11;
+  reserved "companion_granted", "companion_refused", "companion_dismissed";
 }
 
 // RespawnCharges is this player's respawn charges, sent to them only when
@@ -675,17 +646,15 @@ message SectorCleared {
   repeated PlayerStats mission = 4;
 }
 
-// DerelictRescued is a derelict docked in the hangar (#52).
+// DerelictRescued is a derelict rescued (#52).
 message DerelictRescued {
   uint32 derelict_id = 1;
-  // The player who finished the rescue, or whose companion did.
+  // The player who finished the rescue.
   string player_id = 2;
   uint32 tick = 3;
-  // The hangar's ships after it docked.
-  uint32 hangar = 4;
-  // Whether it joined the hangar: not with the fleet full, though the rescue
-  // still counts (@starquake, 2026-10-01).
-  bool docked = 5;
+  // Were hangar and docked: the hangar's ships after it docked, until #433.
+  reserved 4, 5;
+  reserved "hangar", "docked";
 }
 
 // PickupGain is one player's new tier of a part (0 when newly unlocked).

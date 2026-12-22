@@ -20,12 +20,11 @@ export function holders(x: number, y: number, enemies: readonly { x: number; y: 
 }
 
 /**
- * The HUD notice for a rescue: who did it, and the hangar now, or that it's
- * full and the ship didn't join; with the respawn charges this player now
- * holds when the rescue earned them one (#433).
+ * The HUD notice for a rescue: who did it, with the respawn charges this
+ * player now holds when the rescue earned them one (#433).
  */
-export function rescueNotice(name: string, hangar: number, docked: boolean, charges?: number): string {
-  const rescued = docked ? `${name} rescued a ship · hangar ${String(hangar)}` : `${name} rescued a ship · the hangar is full`;
+export function rescueNotice(name: string, charges?: number): string {
+  const rescued = `${name} rescued a ship`;
 
   return charges === undefined ? rescued : `${rescued} · respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
 }

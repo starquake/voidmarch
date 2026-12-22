@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { ENEMY_VOLLEY_RANGE, INTEREST_RADIUS } from './tuning.ts';
 
-/** The farthest an enemy moves while its weapon warns: TestVolleyRange_InsideInterest computes it from the hub's stats. */
+/** The farthest an enemy moves while its weapon warns: TestWarningTravel_StaysInsideTheClientsAllowance checks it against the hub's stats. */
 const WARNING_TRAVEL = 60;
 
 test('every volley the client draws comes from an enemy the server sends it', () => {

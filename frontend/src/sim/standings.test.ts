@@ -7,7 +7,6 @@ const p = (playerId: string, stats: Partial<PlayerStatsRow>): PlayerStatsRow => 
   playerId,
   name: `name-${playerId}`,
   kills: 0,
-  companionKills: 0,
   shots: 0,
   hits: 0,
   deaths: 0,

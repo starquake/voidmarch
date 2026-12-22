@@ -20,7 +20,6 @@ test('a seat keeps the info it came with, and its numbers come back in px and ra
       playerId: 'mo',
       name: 'Mo',
       color: 0xffb070,
-      ownerId: '',
       squadron: 'Alpha',
       ship: {
         x: 10,
@@ -56,14 +55,14 @@ test('a changed or reused seat reads as its new ship', () => {
   const changed = reader.read(snapshot({ tick: 2, seats: [{ seat: 1, info: { ...mo, squadron: 'Beta' } }] }));
   assert.equal(changed.players[0]?.squadron, 'Beta');
 
-  // Mo left, and Sanne's companion took the seat.
-  const reused = reader.read(snapshot({ tick: 3, seats: [{ seat: 1, info: { playerId: 'sanne/1', name: 'Sanne', ownerId: 'sanne' } }] }));
+  // Mo left, and Sanne took the seat.
+  const reused = reader.read(snapshot({ tick: 3, seats: [{ seat: 1, info: { playerId: 'sanne', name: 'Sanne' } }] }));
   assert.deepEqual(
-    reused.players.map((p) => [p.playerId, p.ownerId]),
-    [['sanne/1', 'sanne']],
+    reused.players.map((p) => [p.playerId, p.name]),
+    [['sanne', 'Sanne']],
   );
   const after = reader.read(snapshot({ tick: 4, seats: [{ seat: 1 }] }));
-  assert.equal(after.players[0]?.playerId, 'sanne/1');
+  assert.equal(after.players[0]?.playerId, 'sanne');
 });
 
 test('an enemy keeps its info while it is in the snapshots, and needs it again once it was out', () => {
