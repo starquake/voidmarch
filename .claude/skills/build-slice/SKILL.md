@@ -179,7 +179,10 @@ after `## Plan` in the ticket body:
   the approval after the test confirms them all. @starquake can change any
   of them before that; build the other option, and the PR goes on test
   again. Such a line makes a test plan, even with no box, so the PR always
-  waits in `Your test`:
+  waits in `Your test`. If the ticket has no test plan yet, add a
+  `## Test plan` section after `## Plan` for it (`merge-pr` looks for that
+  heading). Then change the PR body: its `Test plan:` line links to it, and
+  its `User-facing:` line says `yes`, since players see or feel the line:
 
   ```markdown
   ### Chosen while building
