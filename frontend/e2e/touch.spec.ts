@@ -73,7 +73,7 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
 });
 
 // A phone in landscape: the minimap covers much of the right half, so a thumb that lands on it and moves aims.
-test('on a phone the controls shrink, and aiming can start on the minimap', async ({ page }) => {
+test("on a phone the controls shrink, aiming can start on the minimap, and a tap near Settings' end opens it", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
