@@ -321,6 +321,17 @@ process Claude didn't start.
   ways and stages can be skipped: a bug or tweak goes straight to
   `Your sign-off`.
 
+- **Who does what** (#507): the board session runs the loop and works
+  through GitHub; its chat only reports. @starquake talks to the Assistant
+  session. The one message the Assistant sends the board session is "start
+  the board" (or `/board`) or "stop the board". The loop's monitor is
+  `.claude/scripts/board-monitor.sh`. Every hour a scheduled task in the app
+  (`.claude/scheduled-tasks/voidmarch-board-check/`) runs
+  `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks the
+  board session to start it, and if that didn't help an hour later, it tells
+  the Assistant session once. "Stop the board" leaves a marker, so the check
+  leaves a loop that was stopped on purpose alone.
+
 - **The test round runs `Your test` from the top** (#490). The lane's order is
   the test order, and @starquake can drag cards to change it. Its top card is
   the one on test, and its PR is the only one with the `deploy:test` label,
