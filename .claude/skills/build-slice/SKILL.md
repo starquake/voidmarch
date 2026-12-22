@@ -231,8 +231,8 @@ recommendation, they mostly wanted it done now.
   comment, a name from an earlier iteration, a test that does not test what it
   says. **Fix it without asking**, in its own commit. Not sure it is a
   defect? Sort it as a call, below.
-- **Ask @starquake only about these**, at most three per PR. The first two
-  kinds are always asked, also as a fourth:
+- **Ask @starquake only about these**, at most three questions per PR in
+  total. Only the first two kinds may go past three:
   - what a later commit can't undo outside the game, such as anything
     public. **A breaking change to the game is fine until it has a public
     release**, saved data and the protocol included (@starquake: "It's a
@@ -245,7 +245,8 @@ recommendation, they mostly wanted it done now.
   - two options that are both good, where players would notice the
     difference.
 
-  More than three of the last two kinds? Ask the three that matter most, and
+  Ask every question of the first two kinds. Then ask the last two kinds,
+  most important first, only while the total stays at three or below, and
   decide the rest like any other call.
 - **Decide everything else yourself, after two checks:**
   - **Would a player miss it or run into it, and is the fix small and inside

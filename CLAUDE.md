@@ -216,11 +216,12 @@ process Claude didn't start.
   conclusions, at the effort the change needs. It looks for what the gates
   cannot see (leftovers from earlier iterations, behaviour against the
   ticket, input and state edge cases, the art rule). Claude fixes a defect
-  straight away. **It asks only about** what a later commit can't undo
+  straight away. **Claude asks only about** what a later commit can't undo
   outside the game, such as anything public; accounts, money, security
   and the merge rules; a change to @starquake's own words or an approved
   mockup; and two good options that players would tell apart. That is at
-  most three per PR, but the first two kinds are always asked (#506).
+  most three questions per PR in total; only the first two kinds may go
+  past three (#506).
   A breaking change to the game, saved data and the protocol included, is
   fine until it has a public release (@starquake: "It's a game with friends
   and there isn't a public release (yet) so breaking changes are fine").
