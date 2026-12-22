@@ -326,6 +326,8 @@ automated tests but if it needs manual tests: you do it.").
   hand on a server of your own (`make server`, in the built-in browser pane
   or with Playwright), never on test. Look at every screenshot you take, not
   only at the page's state. Check each *Chosen while building* line too.
+  Any commit made in this step, a spec or a fix, makes a new head: have it
+  reviewed (a new `Reviewed at` line).
 - **What the hand check looks for**, from what @starquake found in earlier
   tests:
   - Chromium and Firefox both, a normal computer window (1280x720 or
@@ -340,8 +342,8 @@ automated tests but if it needs manual tests: you do it.").
   - Which setting changes which sound (#437), and loading over a slow
     connection, on a first visit and a return (#469).
   - Looks: sizes, capitals, margins, alignment and the mouse cursor.
-- **A mistake you are certain of is fixed first**: fix it, have the new head
-  reviewed (a new `Reviewed at` line), and run that check again. A big
+- **A mistake you are certain of is fixed first**: fix it, and run that
+  check again. A big
   change is discussed on the ticket: move the card to `Your input` until it
   is settled.
 - **Post the outcome on the ticket in three lists**, with screenshots:

@@ -163,9 +163,10 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   tracked by `PRAGMA user_version`; add a new file, never edit an applied
   one, since a database that ran it won't run it again. Until a public
   release, a new migration may drop or reset saved data (#506), but the
-  server must still start on an existing database. Queries are SQL in `internal/store/queries/*.sql`; sqlc generates the
-  typed Go in `internal/db` (committed, never edited; `make sqlc-check` fails
-  when it is stale). It keeps players (`players.Store`, tokens as SHA-256
+  server must still start on an existing database. Queries are SQL in
+  `internal/store/queries/*.sql`; sqlc generates the typed Go in
+  `internal/db` (committed, never edited; `make sqlc-check` fails when it is
+  stale). It keeps players (`players.Store`, tokens as SHA-256
   hashes) and the world. Tests open a real temporary database with `testutil.OpenDB`;
   `startServer` and each E2E server get their own file, and E2E sets
   `REGISTER_LIMIT=0`.
