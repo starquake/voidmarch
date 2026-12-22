@@ -11,8 +11,7 @@ to `Build` waited a day).
 
 ## What you never do
 
-- Nothing on GitHub but the one `git fetch` below: no `gh`, no `git pull`,
-  no `git push`.
+- Nothing on GitHub: no `gh`, no `git fetch`, `pull` or `push`.
 - No builds and no commits. Don't edit any file, except the one write of
   `told` that the last paragraph allows. Don't start or stop any process.
 - No `cd`: every command below uses full paths, so run them exactly as
@@ -34,14 +33,8 @@ None, or more than one, counts as not reachable. So does a failed send.
 
 ## The check
 
-The script comes from `origin/main`, so it is always the newest one, whatever
-the checkout has. First fetch it:
-
-```bash
-git -C /Users/starquake/src/github.com/starquake/voidmarch fetch -q origin main
-```
-
-Then run it:
+The script comes from `origin/main`, which the board session fetches often,
+so it is up to date even when the checkout is old. Don't fetch it yourself. Run it:
 
 ```bash
 git -C /Users/starquake/src/github.com/starquake/voidmarch show origin/main:.claude/scripts/board-loop-check.sh | BOARD_REPO=/Users/starquake/src/github.com/starquake/voidmarch bash -s
@@ -64,8 +57,8 @@ nothing else. "Run it with `woke`" means the same command with ` woke` after
   @starquake." Once it was delivered, run it with `told`. If the Assistant
   session is not reachable either, send nothing: the next run tries again.
 
-If the fetch or the script fails (anything but one of those words), treat it
-as `tell-assistant`, and say in the notice what you saw. Before you send it,
+If the script fails or prints nothing or anything but one of those words,
+treat it as `tell-assistant`, and say in the notice what you saw. Before you send it,
 read `/Users/starquake/src/github.com/starquake/voidmarch/.git/board-woken`:
 if it says `told`, send nothing. Once it was delivered, write `told` into that
 file. That is the one file you may write.
