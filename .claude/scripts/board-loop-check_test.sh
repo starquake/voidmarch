@@ -20,8 +20,9 @@ git_init() {
 }
 
 # setup: Voidmarch with a worktree, a look-alike clone beside it, another
-# project, and stubs. The pids file lists what pgrep finds, one per line;
-# cwd.PID holds where lsof says that process runs.
+# project, and stubs. The procs file lists the running processes, one
+# "PID COMMAND LINE" per line, and the pgrep stub matches its pattern against
+# them as pgrep -f does; cwd.PID holds where lsof says that process runs.
 setup() {
   t="$(cd "$(mktemp -d)" && pwd -P)"
   vm="$t/voidmarch"
@@ -37,17 +38,24 @@ setup() {
 
   stub="$t/stub"
   mkdir -p "$stub"
-  : > "$stub/pids"
+  : > "$stub/procs"
   cat > "$stub/pgrep" << 'STUB'
 #!/bin/sh
 echo "pgrep $*" >> "$STUB/calls"
 n=$(cat "$STUB/count" 2>/dev/null || echo 0)
 echo $((n + 1)) > "$STUB/count"
-# pids.N, when present, answers the Nth call instead of pids.
-f="$STUB/pids"
-[ -f "$STUB/pids.$((n + 1))" ] && f="$STUB/pids.$((n + 1))"
-[ -s "$f" ] || exit 1
-cat "$f"
+# procs.N, when present, answers the Nth call instead of procs.
+f="$STUB/procs"
+[ -f "$STUB/procs.$((n + 1))" ] && f="$STUB/procs.$((n + 1))"
+[ "$1" = -f ] || exit 3
+found=1
+while read -r pid cmd; do
+  if printf '%s\n' "$cmd" | grep -Eq -- "$2"; then
+    echo "$pid"
+    found=0
+  fi
+done < "$f"
+exit $found
 STUB
   cat > "$stub/lsof" << 'STUB'
 #!/bin/sh
@@ -66,9 +74,10 @@ teardown() {
   rm -rf "$t"
 }
 
-# monitor PID DIR: a board monitor with this pid runs in DIR.
+# monitor PID DIR [COMMAND]: a process with this pid runs COMMAND in DIR; by
+# default the monitor as the skills start it.
 monitor() {
-  echo "$1" >> "$stub/pids"
+  echo "$1 ${3:-bash .claude/scripts/board-monitor.sh}" >> "$stub/procs"
   echo "$2" > "$stub/cwd.$1"
 }
 
@@ -97,9 +106,6 @@ test_no_monitor() {
   setup
   check
   expect "no monitor" wake-board
-  if ! grep -qF -- "-f board-monitor\.sh$" "$stub/calls"; then
-    fail "no monitor: pgrep was called as '$(head -n 1 "$stub/calls")'"
-  fi
   if [ "$(wc -l < "$stub/calls" | tr -d ' ')" != 2 ]; then
     fail "no monitor: pgrep ran $(wc -l < "$stub/calls" | tr -d ' ') times, want 2 (it looks twice)"
   fi
@@ -130,6 +136,21 @@ test_check_from_worktree() {
   teardown
 }
 
+test_how_it_runs() {
+  setup
+  monitor 101 "$wt" "/bin/bash /private/tmp/scratchpad/vm-board-monitor.sh"
+  check
+  expect "a copy run by bash" running
+  : > "$stub/procs"
+  monitor 102 "$wt" "tail -f .claude/scripts/board-monitor.sh"
+  monitor 103 "$wt" "vim .claude/scripts/board-monitor.sh"
+  monitor 104 "$wt" "/bin/bash -c bash .claude/scripts/board-monitor.sh < /dev/null && pwd -P >| /tmp/cwd"
+  monitor 105 "$wt" "bash .claude/scripts/board-monitor.sh.orig"
+  check
+  expect "an editor, a tail, a wrapper shell or another file" wake-board
+  teardown
+}
+
 test_other_projects_monitor() {
   setup
   monitor 201 "$t/seatsome"
@@ -150,7 +171,7 @@ test_not_a_checkout_or_gone() {
   setup
   monitor 201 "$t/plain"
   monitor 202 "$t/gone"
-  echo 203 >> "$stub/pids"
+  echo "203 bash .claude/scripts/board-monitor.sh" >> "$stub/procs"
   check
   expect "monitors outside any checkout, or with no folder" wake-board
   teardown
@@ -167,8 +188,8 @@ test_ours_among_others() {
 
 test_second_look() {
   setup
-  : > "$stub/pids.1"
-  echo 101 > "$stub/pids.2"
+  : > "$stub/procs.1"
+  echo "101 bash .claude/scripts/board-monitor.sh" > "$stub/procs.2"
   echo "$wt" > "$stub/cwd.101"
   check
   expect "a monitor armed between the two looks" running
@@ -213,9 +234,45 @@ test_wake_then_tell_then_quiet() {
   check
   expect "back up" running
   [ ! -e "$vm/.git/board-woken" ] || fail "running: the wake-up record is still there"
-  : > "$stub/pids"
+  : > "$stub/procs"
   check
   expect "down again" wake-board
+  teardown
+}
+
+test_grace_period() {
+  setup
+  check woke
+  local then stamp
+  then=$(($(date +%s) - 45 * 60))
+  stamp=$(date -u -d "@$then" +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -r "$then" +%Y-%m-%dT%H:%M:%SZ)
+  touch -d "$stamp" "$vm/.git/board-woken"
+  check
+  expect "woken 45 minutes ago" tell-assistant
+  teardown
+}
+
+# piped DIR [ARG]: run the script as the task does, from standard input with
+# BOARD_REPO set to DIR, in a folder outside any checkout.
+piped() {
+  out=$(cd "$t/plain" && STUB="$stub" PATH="$stub:$PATH" BOARD_CHECK_PAUSE=0 BOARD_REPO="$1" \
+    bash -s ${2:+"$2"} < "$source_script" 2>&1)
+  code=$?
+}
+
+test_board_repo() {
+  setup
+  piped "$vm"
+  expect "piped, down" wake-board
+  piped "$vm" woke
+  [ "$(cat "$vm/.git/board-woken" 2> /dev/null)" = woken ] || fail "piped woke: no record in the main checkout's .git"
+  piped "$wt" told
+  [ "$(cat "$vm/.git/board-woken" 2> /dev/null)" = told ] || fail "piped told from a worktree: no record in the main checkout's .git"
+  monitor 101 "$wt"
+  piped "$vm"
+  expect "piped, running" running
+  piped "$t/plain"
+  [ "$code" -eq 1 ] || fail "BOARD_REPO outside a checkout: exit $code, want 1"
   teardown
 }
 
@@ -274,6 +331,7 @@ test_no_monitor
 test_monitor_in_worktree
 test_monitor_in_main_checkout_subfolder
 test_check_from_worktree
+test_how_it_runs
 test_other_projects_monitor
 test_look_alike_clone
 test_not_a_checkout_or_gone
@@ -284,6 +342,8 @@ test_wake_then_tell_then_quiet
 test_stop_clears_the_wake_up
 test_failed_start_still_reaches_the_assistant
 test_stopped_clears_the_wake_up
+test_grace_period
+test_board_repo
 test_bad_arguments
 test_outside_a_checkout
 
