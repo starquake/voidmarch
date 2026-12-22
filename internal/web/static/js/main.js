@@ -398,6 +398,7 @@ var TOUCH_BUTTON_WIDTH_PX = 96;
 var TOUCH_WIDE_BUTTON_PX = 240;
 var TOUCH_BUTTON_GAP_PX = 14;
 var TOUCH_EDGE_PX = 24;
+var TOUCH_SETTINGS_WIDTH_PX = 136;
 var TOUCH_RESPAWN_Y = 0.66;
 var TOUCH_FULL_HEIGHT_PX = 700;
 var TOUCH_SMALL_SHARE = 0.55;
@@ -3449,9 +3450,15 @@ function touchButtons(screen) {
     button: "settings",
     label: "Settings",
     x: TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0),
+    width: TOUCH_SETTINGS_WIDTH_PX * dpr * TOUCH_SMALL_SHARE
+  };
+  const help = {
+    ...settings,
+    button: "help",
+    label: "Help",
+    x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr,
     width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE
   };
-  const help = { ...settings, button: "help", label: "Help", x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
   const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
   return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
