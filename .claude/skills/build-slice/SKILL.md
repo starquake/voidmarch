@@ -400,5 +400,7 @@ automated tests but if it needs manual tests: you do it.").
     move the card to **`Your review`** (NOT `Your sign-off`, which is the
     pre-build gate). *Next: approve the PR on GitHub (it touches `.github/`
     or `deployments/`), or answer its open review comments.*
-    A user-facing PR whose last question is answered, and which isn't
-    approved yet, then goes to `Your test`.
+    A PR that players can see or feel, or whose ticket has a test plan,
+    goes to `Your test` once its last question is answered and it isn't
+    approved yet. Run the test plan yourself first (*Run the test plan
+    yourself*), again if a `fix` reply added commits.
