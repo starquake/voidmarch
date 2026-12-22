@@ -323,8 +323,8 @@ process Claude didn't start.
 
 - **Who does what** (#507): the board session runs the loop and works
   through GitHub; its chat only reports. @starquake talks to the Assistant
-  session. The one message the Assistant sends the board session is "start"
-  or "stop the board". The loop's monitor is
+  session. The one message the Assistant sends the board session is "start
+  the board" (or `/board`) or "stop the board". The loop's monitor is
   `.claude/scripts/board-monitor.sh`. Every hour a scheduled task in the app
   (`.claude/scheduled-tasks/voidmarch-board-check/`) runs
   `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks the
