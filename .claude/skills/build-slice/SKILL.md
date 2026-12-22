@@ -255,8 +255,8 @@ recommendation, they mostly wanted it done now.
   - **Would a player miss it or run into it, and is the fix small and inside
     this ticket?** Then fix it now. Don't leave it and don't file it.
   - **Is it about what a player sees?** Then look at it in the running game
-    first (`make server` in the built-in browser pane, or Playwright), not
-    only in the code. On #480 the recommendation rested on a fact the game
+    first, on a server of your own (*Run the test plan yourself*), not only
+    in the code. On #480 the recommendation rested on a fact the game
     would have shown was wrong.
 - **Write each decided call down.** One that players can see or feel goes in
   the ticket's test plan, under *Chosen while building* (*The test plan*).
@@ -327,8 +327,10 @@ before its card moves to `Your test` (#506; @starquake: "I always prefer
 automated tests but if it needs manual tests: you do it.").
 
 - **A check that a spec can do becomes a spec**, in this PR. Do the rest by
-  hand on a server of your own (`make server`, in the built-in browser pane
-  or with Playwright), never on test. Look at every screenshot you take, not
+  hand on a server of your own, never on test: `PORT=<free port>
+  DB_PATH=<scratch file> make server`, in the built-in browser pane or with
+  Playwright. Up to three builds run at once, so never use the default port
+  or database, and stop the server when you are done. Look at every screenshot you take, not
   only at the page's state. Check each *Chosen while building* line too.
   Any commit made in this step, a spec or a fix, makes a new head: have it
   reviewed (a new `Reviewed at` line).
