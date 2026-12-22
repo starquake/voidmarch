@@ -112,8 +112,9 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `frontend/src/gen/` come from `make proto`, and `make proto-check` fails when
   they are stale. A Dependabot bump of `google.golang.org/protobuf` or
   `@bufbuild/*` that fails only on proto drift gets `make proto` committed onto
-  its branch, like bundle drift. Change `proto/` in backward-compatible steps
-  (new field numbers, never reused).
+  its branch, like bundle drift. Until the game has a public release, a change
+  to `proto/` may break the protocol (#506); after it, change `proto/` in
+  backward-compatible steps (new field numbers, never reused).
 - **Clients are trusted for their own ships** (design §9). `internal/game`'s
   hub relays: it keeps each player's latest state and stamps shots with its
   tick. The client draws others 2 to 5 ticks (100 to 250 ms) in the past,
@@ -160,7 +161,9 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `modernc.org/sqlite`, pure Go so the build stays cgo-free. Migrations are
   embedded `internal/store/migrations/NNN_*.sql`, applied in order and
   tracked by `PRAGMA user_version`; add a new file, never edit an applied
-  one. Queries are SQL in `internal/store/queries/*.sql`; sqlc generates the
+  one, since a database that ran it won't run it again. Until a public
+  release, a new migration may drop or reset saved data (#506), but the
+  server must still start on an existing database. Queries are SQL in `internal/store/queries/*.sql`; sqlc generates the
   typed Go in `internal/db` (committed, never edited; `make sqlc-check` fails
   when it is stale). It keeps players (`players.Store`, tokens as SHA-256
   hashes) and the world. Tests open a real temporary database with `testutil.OpenDB`;
@@ -213,10 +216,13 @@ process Claude didn't start.
   cannot see (leftovers from earlier iterations, behaviour against the
   ticket, input and state edge cases, the art rule). Claude fixes a defect
   straight away. **It asks only about** what a later commit can't undo
-  (saved data, a server's state, anything public); accounts, money, security
+  outside the game, such as anything public; accounts, money, security
   and the merge rules; a change to @starquake's own words or an approved
   mockup; and two good options that players would tell apart. That is at
   most three per PR, but the first two kinds are always asked (#506).
+  A breaking change to the game, saved data and the protocol included, is
+  fine until it has a public release (@starquake: "It's a game with friends
+  and there isn't a public release (yet) so breaking changes are fine").
   Claude decides the rest: a small fix inside the ticket that a player would
   miss or run into is made now, not left or filed, and a call about what
   players see is checked in the running game first. A decided call that

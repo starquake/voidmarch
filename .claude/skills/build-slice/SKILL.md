@@ -233,8 +233,12 @@ recommendation, they mostly wanted it done now.
   defect? Sort it as a call, below.
 - **Ask @starquake only about these**, at most three per PR. The first two
   kinds are always asked, also as a fourth:
-  - what a later commit can't undo: saved data, a server's state, anything
-    public;
+  - what a later commit can't undo outside the game, such as anything
+    public. **A breaking change to the game is fine until it has a public
+    release**, saved data and the protocol included (@starquake: "It's a
+    game with friends and there isn't a public release (yet) so breaking
+    changes are fine"). Decide those yourself, but the server must still
+    start on an existing database;
   - accounts, money, security and the merge rules;
   - a change to something @starquake said in their own words, or to an
     approved mockup. A change to a plan you wrote yourself doesn't count;
@@ -344,7 +348,8 @@ automated tests but if it needs manual tests: you do it.").
   - **Works:** each box, and whether a spec or a hand check covers it.
   - **For @starquake:** only what is hard for you to check (a real phone,
     sound, feel), what is a matter of taste, and what is hard to undo after
-    the merge. If the list is empty, say so.
+    the merge (not a breaking change to the game, *Review the whole diff*).
+    If the list is empty, say so.
   - **Fixed:** what you found and fixed.
 
   The boxes stay for @starquake to tick, and the outcome is not their
