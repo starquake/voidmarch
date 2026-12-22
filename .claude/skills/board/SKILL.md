@@ -18,7 +18,7 @@ it; this file only decides *which form* to run and *with what defaults*.
 | `/board`, `board`, `run the board` | **Loop form, 60-minute interval, monitor armed** |
 | `/board 30m`, `board every 30m` | Loop form at that interval, monitor armed |
 | `/board once`, `work the board` | **One pass**, no monitor |
-| `/board stop`, `stop the board` | End the loop, stop the monitor, leave the stop marker |
+| `/board stop`, `stop the board` | Leave the stop marker, stop the monitor, end the loop |
 
 **60 minutes is the default on purpose.** The monitor makes the loop react to
 a maintainer comment, an approving review or a card move within about a minute;
@@ -33,8 +33,9 @@ the timed tick is only a backstop for things no event announces.
    `BOARD_CHECK_PAUSE=0 bash .claude/scripts/board-loop-check.sh` prints
    `running` when one is. Two monitors mean two notifications per event.
 3. **Arm the monitor**, persistent: `bash .claude/scripts/board-monitor.sh`,
-   started from inside the Voidmarch checkout or one of its worktrees, as
-   `work-the-board` says. The check counts a process whose command line is
+   started from inside the Voidmarch checkout or one of its worktrees, up to
+   date with `main` (an old branch runs an old monitor), as `work-the-board`
+   says. The check counts a process whose command line is
    `bash ...board-monitor.sh` and whose working folder is in the Voidmarch
    checkout or one of its worktrees. Don't hand-roll a trimmed version or run
    a copy from a temporary folder: a watch without comments drops the

@@ -421,7 +421,8 @@ stopping (the `board` skill has the same steps):
    `BOARD_CHECK_PAUSE=0 bash .claude/scripts/board-loop-check.sh`: `running`
    means a monitor is up already, and a second one would send every event
    twice. Otherwise arm it as a persistent Monitor, from inside the Voidmarch
-   checkout or one of its worktrees:
+   checkout or one of its worktrees, up to date with `main` (an old branch
+   runs an old monitor):
 
    ```bash
    bash .claude/scripts/board-monitor.sh
