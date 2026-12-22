@@ -4,6 +4,7 @@ import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 
 import type { DebugState } from '../src/debug.ts';
 import { wrapAngle } from '../src/sim/math.ts';
+import { SHIP_RADIUS } from '../src/sim/rules.gen.ts';
 
 const state = (page: Page): Promise<DebugState> =>
   page.evaluate(() => {
@@ -90,9 +91,10 @@ interface GapWatch {
 }
 
 /**
- * Watches, every frame, how close the page's ship comes to the other ship
- * named other, as the page draws her. A poll from the test looks only a few
- * times a second on a slow runner, too seldom to catch the touch (#505).
+ * Watches, every frame, how close the page's ship comes to the ship named
+ * `other`, as the page draws her. So the touch and the floor are checked on
+ * every frame, not only when the test looks, which on a slow runner is a few
+ * times a second, too seldom to catch the touch (#505).
  */
 const watchGap = (page: Page, other: string): Promise<void> =>
   page.evaluate((name) => {
@@ -132,7 +134,7 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
 
     return { dx, dy, distance: Math.hypot(dx, dy) };
   };
-  const SHIPS_TOUCH = 24;
+  const SHIPS_TOUCH = 2 * SHIP_RADIUS;
   try {
     // Mo spawns on the ring's next free spot, or on hers if the server has no state for her yet.
     await expect
@@ -185,7 +187,7 @@ test('two ships flown into each other bump apart', async ({ browser, baseURL }) 
         },
         { message: 'Mo flies into Sanne until the ships touch', intervals: [50] },
       )
-      .toBeLessThanOrEqual(SHIPS_TOUCH + 4);
+      .toBeLessThanOrEqual(SHIPS_TOUCH + 1);
     // He keeps pushing for half a second of his game's time.
     const until = (await state(mo)).simTicks + 30;
     while ((await state(mo)).simTicks < until) {
