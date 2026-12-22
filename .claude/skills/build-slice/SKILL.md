@@ -315,22 +315,43 @@ are part of the review.
 ## Run the test plan yourself
 
 A ticket with a test plan gets your own run of it after the review and
-before its card moves to `Your test` (#506; @starquake on #485 and #478:
-"Can you test it?", "Add the screenshots and test outcome here").
+before its card moves to `Your test` (#506; @starquake: "I always prefer
+automated tests but if it needs manual tests: you do it.").
 
-- The PR isn't on test yet, so run it on `make server`, in the built-in
-  browser pane or with Playwright. Go box by box, and look at each
-  *Chosen while building* line too. Don't tick the boxes: they are
-  @starquake's.
-- Post the outcome on the ticket: each check, what happened, and where it
-  ran, with screenshots. Say what you couldn't check: a real phone, sound,
-  feel. The screenshots go on the orphan branch `test-screenshots` under
-  `<issue>/` (it is never merged or deleted), embedded as
+- **A check that a spec can do becomes a spec**, in this PR. Do the rest by
+  hand on a server of your own (`make server`, in the built-in browser pane
+  or with Playwright), never on test. Look at every screenshot you take, not
+  only at the page's state. Check each *Chosen while building* line too.
+- **What the hand check looks for**, from what @starquake found in earlier
+  tests:
+  - Chromium and Firefox both, a normal computer window (1280x720 or
+    larger) and a phone in landscape. The specs' 640x360 page hides a lot.
+  - What comes after a change of state: go down, respawn and do it again;
+    leave fullscreen with Esc; reload; switch squadron. (Rescues stopped
+    working after a death; the menu still said fullscreen after Esc.)
+  - Whether @starquake can do each box on the test server. Development keys
+    do nothing there.
+  - Whether there is a difference to see, and whether the ticket's reason
+    is true in the running game (#480).
+  - Which setting changes which sound (#437), and loading over a slow
+    connection, on a first visit and a return (#469).
+  - Looks: sizes, capitals, margins, alignment and the mouse cursor.
+- **A mistake you are certain of is fixed first**: fix it, have the new head
+  reviewed (a new `Reviewed at` line), and run that check again. A big
+  change is discussed on the ticket: move the card to `Your input` until it
+  is settled.
+- **Post the outcome on the ticket in three lists**, with screenshots:
+  - **Works:** each box, and whether a spec or a hand check covers it.
+  - **For @starquake:** only what is hard for you to check (a real phone,
+    sound, feel), what is a matter of taste, and what is hard to undo after
+    the merge. If the list is empty, say so.
+  - **Fixed:** what you found and fixed.
+
+  The boxes stay for @starquake to tick, and the outcome is not their
+  approval. The screenshots go on the orphan branch `test-screenshots`
+  under `<issue>/` (it is never merged or deleted), embedded as
   `https://github.com/starquake/voidmarch/raw/test-screenshots/<issue>/<file>.png`.
   Never on the PR's branch, which would carry them to `main`.
-- A small fault with a sure fix: fix it, have the new head reviewed (a new
-  `Reviewed at` line), and run that check again. A bigger change: say so on
-  the ticket and move the card to `Your input` until it is settled.
 
 ## Finish
 

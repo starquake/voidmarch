@@ -464,8 +464,12 @@ process Claude didn't start.
   or feel is one line in it, under *Chosen while building*: what Claude
   chose, the other option, and where to see it (#506). The approval after
   the test confirms these lines. Before the card moves to `Your test`,
-  Claude runs the test plan itself and posts the outcome and screenshots on
-  the ticket, with what it couldn't check.
+  Claude runs the test plan itself (@starquake: "I always prefer automated
+  tests but if it needs manual tests: you do it."): a check a spec can do
+  becomes a spec, and Claude does the rest by hand on a server of its own,
+  never on test. The outcome goes on the ticket in three lists (Works, For
+  @starquake, Fixed), with screenshots. The boxes stay @starquake's to tick
+  (`build-slice`, *Run the test plan yourself*).
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot
