@@ -495,11 +495,10 @@ process Claude didn't start.
   tests but if it needs manual tests: you do it."): a check a spec can do
   becomes a spec, and Claude does the rest by hand on a server of its own,
   never on test. The outcome goes on the ticket in three lists (Works, For
-  @starquake, Fixed), with screenshots. "For @starquake" holds only what is
-  hard for Claude to check or judge (a real phone, sound, feel, a matter of
-  taste), two good options that players would notice, and what is hard to
-  undo after the merge; when it is empty, Claude merges a user-facing PR
-  itself (#514). The boxes stay @starquake's to tick
+  @starquake, Fixed), with screenshots. "For @starquake" holds only how
+  something looks, sounds or feels, a check that needs a real phone, two
+  good options that players would notice, and what is hard to undo after
+  the merge; when it is empty, Claude merges a user-facing PR itself (#514). The boxes stay @starquake's to tick
   (`build-slice`, *Run the test plan yourself*).
 - **Nothing becomes public without asking**: the board, a release or a tag.
 

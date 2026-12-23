@@ -370,12 +370,11 @@ who merges (#514): with nothing left for @starquake, you do.
   `Your input` until it is settled.
 - **Post the outcome on the ticket in three lists**, with screenshots:
   - **Works:** each box, and whether a spec or a hand check covers it.
-  - **For @starquake:** only what is hard for you to check or judge (a
-    real phone, sound, feel, how something looks when it is a matter of
-    taste), two good options that players would notice, and what is hard
-    to undo after the merge (not a breaking change to the game, *Review the
-    whole diff*). A *Chosen while building* line goes here only when it is
-    one of these.
+  - **For @starquake:** only how something looks, sounds or feels, a
+    check that needs a real phone, two good options that players would
+    notice, and what is hard to undo after the merge (not a breaking change
+    to the game, *Review the whole diff*). A *Chosen while building* line
+    goes here only when it is one of these.
     If the list is empty, say so.
   - **Fixed:** what you found and fixed.
 
