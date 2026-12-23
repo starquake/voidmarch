@@ -17,12 +17,12 @@ const player = (id: string, squadron: string, more: Partial<PlayerVitals> = {}):
   ...more,
 });
 
-/** In the order they joined: Daan, Mira, Nautilus, Jo. */
+/** In the order this client met them: Daan, Mira, Nautilus, Jo. */
 const JOINED = [player('Daan', 'Beta'), player('Mira', 'Alpha'), player('Nautilus', 'Beta'), player('Jo', 'Alpha')];
 
 const ids = (players: readonly PlayerVitals[], squadron: string): string[] => playerCards(players, squadron).map((c) => c.id);
 
-test('only your squadmates get a card, in the order they joined (decisions 1 and 6)', () => {
+test('only your squadmates get a card (decision 1)', () => {
   assert.deepEqual(ids(JOINED, 'Alpha'), ['Mira', 'Jo']);
   assert.deepEqual(ids(JOINED, 'Beta'), ['Daan', 'Nautilus']);
   assert.deepEqual(ids(JOINED, 'Gamma'), [], 'nobody else in your squadron');

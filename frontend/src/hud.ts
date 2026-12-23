@@ -42,7 +42,7 @@ export interface HudFrame {
   column: GaugeColumn | undefined;
   rows: readonly PanelRow[];
   toasts: readonly string[];
-  /** The other players, in the order they joined, for their cards (#526). */
+  /** The other players' vitals, for their cards (#526); `joined` orders them. */
   players: readonly PlayerVitals[];
   /** Your squadron: its players get the cards. */
   squadron: string;
@@ -51,9 +51,9 @@ export interface HudFrame {
 }
 
 /**
- * The HUD's page elements (#91): the gauge bottom left, the panel top left
- * and the toasts at the top. Each part redraws only when what it shows
- * changes.
+ * The HUD's page elements (#91): the gauge bottom left, the panel top left,
+ * the squadmates' cards under the panel and the toasts at the top. Each part
+ * redraws only when what it shows changes.
  */
 export class HudView {
   private readonly root: HTMLElement | null;

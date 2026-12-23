@@ -1966,7 +1966,7 @@ export class SandboxScene extends Phaser.Scene {
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
   }
 
-  /** Draws the gauge, the panel and the toasts (#91). */
+  /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
   private updateHudView(): void {
     const { ship } = this.sim;
     const { loadout } = ship;

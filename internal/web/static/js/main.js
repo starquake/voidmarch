@@ -9034,7 +9034,7 @@ var SandboxScene = class extends Phaser15.Scene {
     const dpr = this.dpr();
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
   }
-  /** Draws the gauge, the panel and the toasts (#91). */
+  /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
   updateHudView() {
     const { ship } = this.sim;
     const { loadout } = ship;
