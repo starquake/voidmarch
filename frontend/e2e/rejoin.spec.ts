@@ -21,8 +21,8 @@ test('a new player has three empty REJOIN blocks and no kills; a kill adds one, 
   await expect(kills(page)).toHaveText('0');
 
   await shootOneDown(page);
-  // Counted on arrival; 5 s allows a slow runner and stays under the 10 s between Standings.
-  await expect(kills(page), 'the kill shows in the gauge at once').not.toHaveText('0', { timeout: 5000 });
+  // 5 s allows a slow runner; kills.test.ts pins the count on arrival.
+  await expect(kills(page), 'the kill shows in the gauge').not.toHaveText('0', { timeout: 5000 });
 
   await flyHome(page);
   await page.keyboard.down('Tab');
