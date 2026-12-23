@@ -259,6 +259,7 @@ case "$DEPLOY_ENV" in
     ;;
 esac
 
+replaced_image="$(sed -n 's/^Image=//p' "$UNITS/$installed" 2> /dev/null || true)"
 mkdir -p "$UNITS"
 chmod 644 "$tmp/units/$installed"
 mv -f "$tmp/units/$installed" "$UNITS/$installed"
@@ -275,3 +276,8 @@ until curl -fsS --max-time 5 "http://127.0.0.1:$port/healthz" > /dev/null 2>&1; 
   sleep "$HEALTH_SLEEP"
 done
 echo "Voidmarch $DEPLOY_ENV is healthy on 127.0.0.1:$port ($IMAGE)."
+# Only a preview's: an environment's rollback may want its old image.
+# Another preview may still run it: then it stays.
+if [ "$DEPLOY_ENV" = preview ] && [ -n "$replaced_image" ] && [ "$replaced_image" != "$IMAGE" ]; then
+  podman image rm "$replaced_image" > /dev/null 2>&1 || true
+fi

@@ -66,8 +66,12 @@ if [ "$1" = unshare ]; then
 fi
 [ "$1" != image ]
 STUB
-  # shellcheck disable=SC2016 # the stub expands its own arguments
-  printf '#!/bin/sh\necho "curl $*" >> "$HOME/calls"\n' > "$home/bin/curl"
+  # CURL_FAIL makes the server never healthy.
+  cat > "$home/bin/curl" <<'STUB'
+#!/bin/sh
+echo "curl $*" >> "$HOME/calls"
+[ -z "${CURL_FAIL:-}" ]
+STUB
   cat > "$home/bin/quadlet" <<'STUB'
 #!/bin/sh
 echo "quadlet $*" >> "$HOME/calls"
@@ -216,6 +220,35 @@ deploy preview run3 PR_NUMBER=534 || fail "preview #534 again: $(cat "$home/out"
 [[ -e "$home/data/pr-534/marker" ]] || fail "redeploying preview #534 emptied its database"
 [[ "$(previews)" == "534 1234" ]] || fail "previews = '$(previews)', want 534 1234"
 [[ -z "$(copies)" ]] || fail "a preview made a copy of its database: $(copies)"
+rm -rf "$home"
+
+# A preview's redeploy with a new image removes the one it ran before, once
+# the new one is healthy. Podman refuses one still in use (the stub's
+# "image" calls all fail), which the deploy doesn't mind.
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 IMAGE="$old_image" || fail "preview #534 on the old image: $(cat "$home/out")"
+rm "$home/calls"
+upload preview run2
+deploy preview run2 PR_NUMBER=534 || fail "preview #534 on a new image: $(cat "$home/out")"
+grep -qx "podman image rm $old_image" "$home/calls" || fail "a redeploy kept the image it replaced: $(grep '^podman' "$home/calls")"
+if grep -q "^podman image rm $image" "$home/calls"; then
+  fail "a redeploy removed its own new image"
+fi
+rm "$home/calls"
+upload preview run3
+deploy preview run3 PR_NUMBER=534 || fail "preview #534 on the same image: $(cat "$home/out")"
+if grep -q '^podman image rm' "$home/calls"; then
+  fail "a redeploy on the same image removed an image"
+fi
+rm "$home/calls"
+upload preview run4
+if deploy preview run4 PR_NUMBER=534 IMAGE="$old_image" CURL_FAIL=1 HEALTH_TRIES=2; then
+  fail "a preview that never got healthy deployed"
+fi
+if grep -q '^podman image rm' "$home/calls"; then
+  fail "a preview that never got healthy removed the image before it"
+fi
 rm -rf "$home"
 
 # Only pull requests 100 to 9999 have a name in the server's Caddy site.
