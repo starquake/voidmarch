@@ -1,5 +1,5 @@
 /** The HUD (#91): the ship's gauge, the panel's rows and the toasts, worked out from the game's state. */
-import { MAX_DAMAGE } from './rules.gen.ts';
+import { MAX_DAMAGE, MAX_RESPAWN_CHARGES } from './rules.gen.ts';
 import { NOTICE_MS } from './tuning.ts';
 
 /** Filled pips out of all of them. */
@@ -16,6 +16,11 @@ export function hullPips(damage: number): Pips {
 /** The shield's pips: one per whole charge, out of the shield's strength. */
 export function shieldPips(shield: number, strength: number): Pips {
   return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
+}
+
+/** REJOIN's pips (#525): one per respawn charge held, out of the most a player holds; none offline, where there are no charges. */
+export function rejoinPips(charges: number, online: boolean): Pips | undefined {
+  return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : undefined;
 }
 
 /** A notice for the toasts (a rescue, a squadron move) and when it ends (#91). */
