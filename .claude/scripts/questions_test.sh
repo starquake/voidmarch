@@ -233,7 +233,7 @@ poll 2026-12-23T10:02:00Z
 if [[ "$code" -eq 0 || -n "$out" ]]; then
   fail "a failed GraphQL call: got '$out' (exit $code), want nothing and an error"
 fi
-# A minute early, for a clock that runs behind GitHub's.
+# A minute early, for a local clock ahead of GitHub's, or a comment the list shows late.
 if ! grep -q "since=2026-12-23T09:59:00Z" "$stub/calls"; then
   fail "a failed REST call: the next poll didn't start from the same time: $(cat "$stub/calls")"
 fi
@@ -284,6 +284,20 @@ want "a tick after the state folder came back" \
 teardown
 
 setup
+: > "$state/start"
+rest issue_comments.json starquake-bot "$(q_card x ' ' ' ')"
+node IC_1 starquake 2026-12-23T09:59:00Z "$(q_card x ' ' ' ')"
+poll 2026-12-23T10:01:00Z
+want "an empty start file starts again" ""
+if [[ -f "$stub/calls" ]]; then
+  fail "an empty start file: called gh: $(cat "$stub/calls")"
+fi
+if [[ "$(cat "$state/start")" != 2026-12-23T10:01:00Z ]]; then
+  fail "an empty start file: start is '$(cat "$state/start")'"
+fi
+teardown
+
+setup
 rm -rf "$state"
 mkdir -p "$state"
 rest issue_comments.json starquake-bot "$(q_card x ' ' ' ')"
@@ -318,6 +332,14 @@ rest issue_comments.json starquake-bot "$(q_plain x ' ')"
 node IC_1 starquake 2026-12-23T10:00:10Z "$(q_plain x ' ')"
 poll 2026-12-23T10:01:10Z
 want "a star with a variation selector" "ANSWER on #526: Which map? = The small one https://example.test/IC_1"
+teardown
+
+setup
+body="$(q_card x ' ' ' ')"$'\n\n'"$(results)"
+rest issue_comments.json starquake-bot "$body"
+node IC_1 starquake 2026-12-23T10:00:10Z "$body"
+poll 2026-12-23T10:01:10Z
+want "a blank line ends the question" "ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"
 teardown
 
 # --- open: what a board pass reads ---

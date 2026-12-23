@@ -15,9 +15,9 @@
 #
 # NOW is the time as GitHub writes it (2026-12-23T10:00:00Z). `poll` keeps its
 # state in DIR: `start`, `since`, `pending` (comment ids) and `done` (id|edit
-# time). The first `poll`, or one whose DIR is gone, only writes `start` and
-# `since`; an edit from before `start` is never reported, so a restarted
-# monitor doesn't repeat old answers. A failed call prints nothing, exits 1
+# time). The first `poll`, or one whose DIR, `start` or `since` is gone or
+# empty, only writes `start` and `since`; an edit from before `start` is never
+# reported, so a restarted monitor doesn't repeat old answers. A failed call prints nothing, exits 1
 # and keeps the state, so the next poll reads the same minutes again.
 #
 # The lines, one per comment:
@@ -96,12 +96,13 @@ usage() {
 poll() {
   local dir="$1" now="$2" since f ids query
   mkdir -p "$dir" || exit 1
-  if [[ ! -f "$dir/since" || ! -f "$dir/start" ]]; then
+  if [[ ! -s "$dir/since" || ! -s "$dir/start" ]]; then
     echo "$now" > "$dir/start"
     echo "$now" > "$dir/since"
     exit 0
   fi
-  # A minute early, for a clock that runs behind GitHub's: a repeat is dropped below.
+  # A minute early, for a local clock ahead of GitHub's, or a comment the list
+  # shows late: a repeat is dropped below.
   since="$(jq -rn --arg s "$(cat "$dir/since")" '$s | fromdateiso8601 - 60 | todateiso8601')" || exit 1
   touch "$dir/pending" "$dir/done"
 
