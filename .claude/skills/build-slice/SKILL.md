@@ -142,12 +142,15 @@ sensitive PR, or an open question).
    the script counts them whatever the line says.
 2. **A `Test plan:` line** linking to the ticket's `## Test plan`
    (*The test plan*), or saying in a few words why there is none (#435).
-3. **`## Where to look`**: the two or three judgement calls the maintainer
+3. **`## Where to look`**: the two or three choices the maintainer
    might disagree with, each naming its file. None? Say so in one line.
 4. **A PR that adds or grows assets** gives the boot download size before
    and after (#465). Waiting for the download is fine, so there is no
    budget, but the size is on record.
-5. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+5. **A breaking change gets a `Breaking:` line**, saying in a few words what
+   breaks: saved data, the protocol, or both (#506). The release notes list
+   the PRs that have one. A PR that breaks nothing leaves it out.
+6. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -173,6 +176,22 @@ after `## Plan` in the ticket body:
   decide between `Closes` and `Part of`.
 - Keep it current when a review changes what to check. A failed check comes
   back as a comment on the PR.
+- **A call you decided in review that players can see or feel** gets one
+  line at its end, under `### Chosen while building` (#506): what you
+  chose, the other option, and where to see it. These lines are not boxes:
+  the approval after the test confirms them all. @starquake can change any
+  of them before that; build the other option, and the PR goes on test
+  again. Such a line makes a test plan, even with no box, so the PR always
+  waits in `Your test`. If the ticket has no test plan yet, add a
+  `## Test plan` section after `## Plan` for it (`merge-pr` looks for that
+  heading). Then change the PR body: its `Test plan:` line links to it, and
+  its `User-facing:` line says `yes`, since players see or feel the line:
+
+  ```markdown
+  ### Chosen while building
+  - C opens the squadron screen only while the ship is down. Other option:
+    at any time. See it: press C while flying, then while down.
+  ```
 
 ## Review the whole diff
 
@@ -210,19 +229,45 @@ The gates prove it compiles, lints and passes its tests. They cannot see:
   "Void" packs, changed by recolor or tint at most, and is named in the
   ticket's *Art constraint*.
 
-**Sort each finding into one of two kinds** (starquake-recompiled#74):
+**Sort each finding by this rule** (#506). It comes from how @starquake
+answered 103 findings: when they chose something other than the
+recommendation, they mostly wanted it done now.
 
-- **A defect**, with one right answer: a bug, leftover code or a stale
+- **A defect** has one right answer: a bug, leftover code or a stale
   comment, a name from an earlier iteration, a test that does not test what it
-  says. **Fix it without asking**, in its own commit.
-- **A judgement call**: anything that changes what the player sees or how it
-  behaves, departs from the ticket's *Decisions* or the approved mockup,
-  widens or narrows the scope, or leaves the art rule in doubt. **When you
-  have one recommended answer, decide it yourself**: fix it or keep it, and
-  say so in the PR's *Found in review* (@starquake, #374). **Ask
-  only when it is genuinely open**, or the maintainer's by nature (their
-  accounts, their machine, security settings, the merge rules). When unsure
-  which kind a finding is, or which answer is right, ask.
+  says. **Fix it without asking**, in its own commit. Not sure it is a
+  defect? Sort it as a call, below.
+- **Ask @starquake only about these**, at most three questions per PR in
+  total. Only the first two kinds may go past three:
+  - what a later commit can't undo outside the game, such as anything
+    public. **A breaking change to the game is fine except in the middle of
+    a game**, saved data and the protocol included (@starquake: "There
+    should be no breaking changes when we are in the middle of a game.
+    Which is unlikely to be the case."). Decide those yourself and give
+    the PR body a `Breaking:` line (*The PR*), so the release notes can
+    name it: real
+    games run on production, which changes only with a release @starquake
+    makes, between games. The server must still start on an existing
+    database;
+  - accounts, money, security and the merge rules;
+  - a change to something @starquake said in their own words, or to an
+    approved mockup. A change to a plan you wrote yourself doesn't count;
+  - two options that are both good, where players would notice the
+    difference.
+
+  Ask every question of the first two kinds. Then ask the last two kinds,
+  most important first, only while the total stays at three or below, and
+  decide the rest like any other call.
+- **Decide everything else yourself, after two checks:**
+  - **Would a player miss it or run into it, and is the fix small and inside
+    this ticket?** Then fix it now. Don't leave it and don't file it.
+  - **Is it about what a player sees?** Then look at it in the running game
+    first, on a server of your own (*Run the test plan yourself*), not only
+    in the code. On #480 the recommendation rested on a fact the game
+    would have shown was wrong.
+- **Write each decided call down.** One that players can see or feel goes in
+  the ticket's test plan, under *Chosen while building* (*The test plan*).
+  Any other goes in the PR's *Found in review*.
 
 Ask by posting a review comment on the line it is about. It says what is
 wrong and what you recommend, and **ends with
@@ -273,13 +318,59 @@ changed line, saying so.
 
 The PR body gets a *Found in review* section. It opens with the line
 `Reviewed at <full sha>` for the head the separate agent read, then lists
-each defect fixed, with its commit; each judgement call you decided, fixed
-or kept, with its reason; and how many are waiting as comments (or that
-there were none). `merge-pr` merges only that commit or a rebase of it, so
-the fixes themselves get reviewed again: have the agent read the new head
-and add a new `Reviewed at` line (the last one counts). A PR with judgement
-calls still open moves to `Your review`; the maintainer's replies are part
-of the review.
+each defect fixed, with its commit; each call you decided that players
+can't see or feel, fixed or kept, with its reason; how many are under
+*Chosen while building* in the test plan; and how many are waiting as
+comments (or that there were none). `merge-pr` merges only that commit or a
+rebase of it, so the fixes themselves get reviewed again: have the agent read
+the new head and add a new `Reviewed at` line (the last one counts). A PR
+with questions still open moves to `Your review`; the maintainer's replies
+are part of the review.
+
+## Run the test plan yourself
+
+A ticket with a test plan gets your own run of it after the review and
+before its card moves to `Your test` (#506; @starquake: "I always prefer
+automated tests but if it needs manual tests: you do it.").
+
+- **A check that a spec can do becomes a spec**, in this PR. Do the rest by
+  hand on a server of your own, never on test: `PORT=<free port>
+  DB_PATH=<scratch file> make server`, in the built-in browser pane or with
+  Playwright. Up to three builds run at once, so never use the default port
+  or database, and stop the server when you are done. Look at every screenshot you take, not
+  only at the page's state. Check each *Chosen while building* line too.
+  Any commit made in this step, a spec or a fix, makes a new head: have it
+  reviewed (a new `Reviewed at` line).
+- **What the hand check looks for**, from what @starquake found in earlier
+  tests:
+  - Chromium and Firefox both, a normal computer window (1280x720 or
+    larger) and a phone in landscape. The specs' 640x360 page hides a lot.
+  - What comes after a change of state: go down, respawn and do it again;
+    leave fullscreen with Esc; reload; switch squadron. (Rescues stopped
+    working after a death; the menu still said fullscreen after Esc.)
+  - Whether @starquake can do each box on the test server. Development keys
+    do nothing there.
+  - Whether there is a difference to see, and whether the ticket's reason
+    is true in the running game (#480).
+  - Which setting changes which sound (#437), and loading over a slow
+    connection, on a first visit and a return (#469).
+  - Looks: sizes, capitals, margins, alignment and the mouse cursor.
+- **A mistake you are certain of is fixed first**: fix it, and run that
+  check again. A big change is discussed on the ticket: move the card to
+  `Your input` until it is settled.
+- **Post the outcome on the ticket in three lists**, with screenshots:
+  - **Works:** each box, and whether a spec or a hand check covers it.
+  - **For @starquake:** only what is hard for you to check (a real phone,
+    sound, feel), what is a matter of taste, and what is hard to undo after
+    the merge (not a breaking change to the game, *Review the whole diff*).
+    If the list is empty, say so.
+  - **Fixed:** what you found and fixed.
+
+  The boxes stay for @starquake to tick, and the outcome is not their
+  approval. The screenshots go on the orphan branch `test-screenshots`
+  under `<issue>/` (it is never merged or deleted), embedded as
+  `https://github.com/starquake/voidmarch/raw/test-screenshots/<issue>/<file>.png`.
+  Never on the PR's branch, which would carry them to `main`.
 
 ## Finish
 
@@ -303,8 +394,10 @@ of the review.
   the merge, with whose it is.
   - **Not sensitive, no thread open, no test plan:** merge it now
     (`merge-pr`).
-  - **Players can see it, or its ticket has a test plan, and it touches no
-    `.github/` or `deployments/` file and has no judgement call waiting:**
+  - **Players can see it, or its ticket has a test plan (a *Chosen while
+    building* line makes one), and it touches no `.github/` or
+    `deployments/` file and has no question waiting:** run the test plan
+    yourself first (*Run the test plan yourself*), then
     move the card to **`Your test`** (#490), at the
     bottom, since the lane's order is the test order. *Next: @starquake tries
     it on test when it is its turn (the ticket's test plan, linked, if it has
@@ -314,9 +407,11 @@ of the review.
     off (#482). After the test, label the next PR first, then take the label
     off this one, so test doesn't go back to `main` in between. Their
     "works, approved" is the approval: `merge-pr` records it and merges.
-  - **It touches `.github/` or `deployments/`, or a judgement call waits:**
+  - **It touches `.github/` or `deployments/`, or a question waits:**
     move the card to **`Your review`** (NOT `Your sign-off`, which is the
     pre-build gate). *Next: approve the PR on GitHub (it touches `.github/`
     or `deployments/`), or answer its open review comments.*
-    A user-facing PR whose last question is answered, and which isn't
-    approved yet, then goes to `Your test`.
+    A PR that players can see or feel, or whose ticket has a test plan,
+    goes to `Your test` once its last question is answered and it isn't
+    approved yet. Run the test plan yourself first (*Run the test plan
+    yourself*), again if a `fix` reply added commits.
