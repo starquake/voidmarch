@@ -27,11 +27,14 @@ async function withInsets(page: Page): Promise<void> {
   expect(read, 'the page sees the safe area').toEqual([INSETS.top, INSETS.right, INSETS.bottom, INSETS.left].map((n) => `${String(n)}px`));
 }
 
-/** Where the open screen reaches into the safe area's insets, or runs off or under something. */
+/** The enemies' sheets, held back so the loading strip stays up under the first intro. */
+const ENEMY_SHEETS = /\/static\/assets\/(klaed|nairan|nautolan)\//;
+
+/** Where the open screen or the loading strip reaches into the safe area's insets, or a screen runs off or under something. */
 async function outsideSafeArea(page: Page): Promise<string[]> {
   const out = await page.evaluate((insets) => {
     const found: string[] = [];
-    for (const screen of document.querySelectorAll<HTMLElement>('.name-screen:not([hidden]):not([inert])')) {
+    for (const screen of document.querySelectorAll<HTMLElement>('.name-screen:not([hidden]):not([inert]), .loading-strip:not([hidden])')) {
       const box = screen.getBoundingClientRect();
       if (box.left < insets.left || box.top < insets.top || box.right > window.innerWidth - insets.right || box.bottom > window.innerHeight - insets.bottom) {
         found.push(`${screen.id} at ${String(box.left)},${String(box.top)} to ${String(box.right)},${String(box.bottom)}`);
@@ -44,14 +47,32 @@ async function outsideSafeArea(page: Page): Promise<string[]> {
   return [...out, ...(await coveredOnScreen(page))];
 }
 
-fresh('the name screen and the first intro keep clear of the camera island (#516)', async ({ page }) => {
+fresh('the name screen, the first intro and the loading strip keep clear of the camera island and the home bar (#516)', async ({ page }) => {
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(ENEMY_SHEETS, async (route) => {
+    await gate;
+    await route.continue();
+  });
   await withInsets(page);
   await expect(page.locator('#name-form')).toBeVisible();
   expect(await outsideSafeArea(page)).toEqual([]);
 
   await page.getByLabel('Pick a name').fill('Island');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.locator('#intro-form')).toBeVisible();
+  const intro = page.locator('#intro-form');
+  const strip = page.locator('#loading-strip');
+  await expect(intro).toBeVisible();
+  await expect(strip).toBeVisible();
+  expect(await outsideSafeArea(page)).toEqual([]);
+  const introBox = await intro.boundingBox();
+  const stripBox = await strip.boundingBox();
+  expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'the intro sits above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
+
+  release();
+  await expect(strip).toBeHidden();
   expect(await outsideSafeArea(page)).toEqual([]);
 });
 

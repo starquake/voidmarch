@@ -570,7 +570,7 @@ body {
 .loading-strip {
   position: fixed;
   right: var(--safe-right);
-  bottom: 0.5rem;
+  bottom: max(0.5rem, var(--safe-bottom));
   left: var(--safe-left);
   z-index: 6;
   box-sizing: border-box;
@@ -641,8 +641,8 @@ body {
 }
 
 :root.loading .name-screen.intro-screen {
-  bottom: max(var(--strip-height) + 0.5rem, var(--safe-bottom));
-  max-height: calc(100% - max(var(--strip-height) + 0.5rem, var(--safe-bottom)) - var(--safe-top) - 1rem);
+  bottom: calc(var(--strip-height) + max(0.5rem, var(--safe-bottom)));
+  max-height: calc(100% - var(--strip-height) - max(0.5rem, var(--safe-bottom)) - var(--safe-top) - 1rem);
 }
 
 @media (max-width: 560px) {
