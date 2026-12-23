@@ -343,16 +343,39 @@ process Claude didn't start.
   ways and stages can be skipped: a bug or tweak goes straight to
   `Your sign-off`.
 
-- **Who does what** (#507): the board session runs the loop and works
-  through GitHub; its chat only reports. @starquake talks to the Assistant
-  session. The one message the Assistant sends the board session is "start
-  the board" (or `/board`) or "stop the board". The loop's monitor is
+- **Who does what** (#507, #527): the board session runs the loop and all
+  builds, and works through GitHub; its chat only reports. @starquake talks
+  to the Assistant session. It files tickets, settles their questions, makes
+  mockups and runs the test round, but starts no builds (@starquake: "This
+  assistant session has builder sessions but they should be part of the
+  board session"). Work goes from one session to the other by a card move or
+  a comment on GitHub, not by a message. The one message the Assistant sends
+  the board session is "start the board" (or `/board`) or "stop the board".
+  The loop's monitor is
   `.claude/scripts/board-monitor.sh`. Every hour a scheduled task in the app
   (`.claude/scheduled-tasks/voidmarch-board-check/`) runs
   `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks the
   board session to start it, and if that didn't help an hour later, it tells
   the Assistant session once. "Stop the board" leaves a marker, so the check
   leaves a loop that was stopped on purpose alone.
+
+- **New feedback during other work goes in the queue** (#527): the wiki
+  page [Feedback-queue](https://github.com/starquake/voidmarch/wiki/Feedback-queue),
+  as a checklist item with @starquake's words. Claude says in one line that
+  it is queued and goes on with the work at hand (@starquake: "if I have
+  more feedback put it in a queue of things to work out but keep focus on
+  what we were working on"). An idea gets a ticket when @starquake picks it
+  up or asks for one. A bug in the PR under review is not queued: it is
+  fixed in that PR.
+
+- **Rules live in the repository, not in Claude's memory** (#527;
+  @starquake: "Things kept in memory should be saved to the repo"). A rule
+  or a way of working goes into `CLAUDE.md` or the skill that uses it,
+  through a ticket and a PR, so every session follows it and anyone can read
+  it. Memory may hold it only until that PR merges; then the note is
+  removed. Memory keeps only what doesn't belong in a public repository: how
+  @starquake's computer and accounts are set up, private matters, and
+  reminders for one-time jobs.
 
 - **The test round runs `Your test` from the top** (#490). A user-facing PR
   is there only when Claude's own test left something for @starquake (#514).
@@ -517,6 +540,12 @@ tell Claude's comments from the maintainer's by the author and the date:
 2026-11-27T21:00:00Z that starts with `> 🤖` (posted through their account
 before the bot). Any other @starquake comment is the maintainer's.
 
+**Claude checks its account before it writes to GitHub** (#527):
+`gh api user --jq .login` must print `starquake-bot`. If it doesn't, Claude
+stops writing and tells @starquake. It never fixes this with
+`gh auth switch`. Once, a merge and some comments went out under
+@starquake's name.
+
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
@@ -661,6 +690,10 @@ identifiers, comments, log messages, UI strings and proto fields
 
 Release notes, README, UI strings, commit messages and PR descriptions are
 plain and factual: say what is there, with neutral verbs, and no selling.
+
+**In chat, an issue or pull request number is a link**, never a bare
+`#123`, in tables and lists too (#527). GitHub links a number by itself;
+chat doesn't (@starquake: "make sure all PR/issue numbers are linked").
 
 ### Simple English (#307)
 
