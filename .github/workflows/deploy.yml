@@ -17,16 +17,18 @@ on:
           - production
           - development
           - test
-  # Runs main's copy of this file, so a PR can't change the job that holds the SSH key.
+  # Runs main's copy of this file, so a PR can't change the jobs that hold the SSH key.
   pull_request_target:
     branches: [main]
-    types: [labeled, synchronize, reopened, unlabeled, closed]
+    types: [opened, ready_for_review, synchronize, reopened, closed]
 
 permissions: {}
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # Pull request <n>'s preview is https://pr-<n>.$PREVIEW_DOMAIN (#537).
+  PREVIEW_DOMAIN: voidmarch.bananajuice.net
 
 jobs:
   # CI green on a vX.Y.Z-rc.N tag deploys that release candidate; a manual run
@@ -158,8 +160,8 @@ jobs:
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
   # CI green on main, pushed or dispatched, deploys main's :edge to development
-  # and to test (test only while no PR holds it, #482); so does a manual run on
-  # main, which dispatch-after-merge.sh starts for both after a Dependabot merge.
+  # and to test; so does a manual run on main, which dispatch-after-merge.sh
+  # starts for both after a Dependabot merge.
   deploy-development:
     if: >-
       (github.event_name == 'workflow_run' &&
@@ -213,10 +215,8 @@ jobs:
       - name: Health check
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
-  # Whether test is free for main: no open PR has deploy:test (#482). It runs
-  # for main's CI and a manual run, and when the label comes off a PR or a
-  # labeled PR closes without merging, so test goes back to main then.
-  test-slot:
+  # As deploy-development, for test.
+  deploy-test:
     if: >-
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -224,41 +224,11 @@ jobs:
           github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test') ||
-      (github.event_name == 'pull_request_target' &&
-        ((github.event.action == 'unlabeled' && github.event.label.name == 'deploy:test') ||
-          (github.event.action == 'closed' && !github.event.pull_request.merged &&
-            contains(github.event.pull_request.labels.*.name, 'deploy:test'))))
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      pull-requests: read
-    outputs:
-      free: ${{ steps.slot.outputs.free }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Is test free?
-        id: slot
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          slot="$(.github/scripts/test-slot.sh)"
-          echo "$slot" | tee -a "$GITHUB_OUTPUT"
-          held_by="$(echo "$slot" | sed -n 's/^held_by=//p')"
-          if [ -n "$held_by" ]; then
-            echo "deploy:test is on PR #${held_by// /, #}, so main is not deployed to test." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-  # As deploy-development, for test, but only while no PR holds test (#482).
-  deploy-test:
-    needs: test-slot
-    if: needs.test-slot.outputs.free == 'true'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    # Apart from previews, never cancelled; deploy.sh's lock on the server serializes the two.
+    # Queued, never cancelled: a cancelled run can stop halfway through a deploy.
     concurrency:
       group: deploy-test
       cancel-in-progress: false
@@ -299,49 +269,69 @@ jobs:
       - name: Health check
         run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
 
-  # A same-repository PR labeled deploy:test builds its own image and deploys it to test.
-  deploy-test-preview:
+  # A pull request's own preview, https://pr-<n>.voidmarch.bananajuice.net
+  # (#537): for one that is ready for review (not a draft), from a branch of
+  # this repository and not Dependabot's, and changes what is in the image.
+  # This job builds the image from the PR's tree and holds no SSH key;
+  # preview-deploy deploys it with main's scripts.
+  preview-build:
     if: >-
       github.event_name == 'pull_request_target' &&
-      (github.event.action == 'labeled' || github.event.action == 'synchronize' ||
-        github.event.action == 'reopened') &&
-      contains(github.event.pull_request.labels.*.name, 'deploy:test') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'deploy:test') &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.action != 'closed' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
       pull-requests: read
-    # A newer preview replaces a pending one; main's deploys queue apart.
+    # A newer push makes a running build pointless; a build changes nothing on the server.
     concurrency:
-      group: deploy-test-preview
-      cancel-in-progress: false
-    environment:
-      name: test
-      url: ${{ vars.SERVER_URL }}
+      group: preview-build-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The file names are the PR's: they go only through preview-wanted.sh's pattern match.
+      - name: Does it change the image?
+        id: wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files"
+          .github/scripts/preview-wanted.sh "$PR_NUMBER" < "$RUNNER_TEMP/files" | tee -a "$GITHUB_OUTPUT"
+          if ! grep -qx 'wanted=true' "$GITHUB_OUTPUT"; then
+            echo "PR #${PR_NUMBER} changes nothing in the image, so it gets no preview." >> "$GITHUB_STEP_SUMMARY"
+          fi
       # The PR's tree is only the build context: nothing in it runs on the runner or the host.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.wanted.outputs.wanted == 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.wanted.outputs.wanted == 'true'
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.wanted.outputs.wanted == 'true'
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build date
         id: builddate
+        if: steps.wanted.outputs.wanted == 'true'
         run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-      # Unsigned: test only runs labeled same-repository PRs.
+      # Unsigned: previews only run ready same-repository PRs.
       - name: Build and push
         id: build
+        if: steps.wanted.outputs.wanted == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: pr
@@ -352,36 +342,110 @@ jobs:
             DATE=${{ steps.builddate.outputs.date }}
           # Reads main's cache and writes none: pull_request_target gets a read-only cache (#423).
           cache-from: type=gha
-      # The build takes minutes: if the label came off or the PR closed in the
-      # meantime, test has gone back to main and this preview must not replace it.
-      - name: Still labeled?
+
+  # Deploys preview-build's image as pull request <n>'s preview, with main's
+  # deploy-ssh.sh, deploy.sh and preview.container (deployments/README.md).
+  preview-deploy:
+    needs: preview-build
+    if: needs.preview-build.outputs.digest != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    # One group per PR for its deploys and its removal: a removal waits for a
+    # running deploy, and a deploy still waiting gives way to the removal.
+    # Never cancelled halfway.
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    environment:
+      name: preview
+      url: https://pr-${{ github.event.pull_request.number }}.voidmarch.bananajuice.net
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The build takes minutes: a PR closed or made a draft in the meantime gets no preview.
+      - name: Still open and ready?
         id: still
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          held="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,labels \
-            --jq '.state == "OPEN" and any(.labels[]; .name == "deploy:test")')"
-          echo "held=${held}" >> "$GITHUB_OUTPUT"
-          if [ "$held" != true ]; then
-            echo "PR #${PR_NUMBER} lost deploy:test or closed during the build; not deployed." >> "$GITHUB_STEP_SUMMARY"
+          ready="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,isDraft \
+            --jq '.state == "OPEN" and (.isDraft | not)')"
+          echo "ready=${ready}" >> "$GITHUB_OUTPUT"
+          if [ "$ready" != true ]; then
+            echo "PR #${PR_NUMBER} closed or became a draft during the build; not deployed." >> "$GITHUB_STEP_SUMMARY"
           fi
-      # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
+      # deploy-ssh.sh sends main's deploy.sh and unit to the preview user
       # and runs deploy.sh there (deployments/README.md).
       - name: Deploy
-        if: steps.still.outputs.held == 'true'
+        if: steps.still.outputs.ready == 'true'
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          DEPLOY_ENV: test-preview
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          DEPLOY_ENV: preview
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.preview-build.outputs.digest }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           upload="$RUNNER_TEMP/upload"
           mkdir -p "$upload"
-          cp deployments/podman/deploy.sh "deployments/podman/$DEPLOY_ENV.container" "$upload/"
+          cp deployments/podman/deploy.sh deployments/podman/preview.container "$upload/"
           .github/scripts/deploy-ssh.sh "$upload"
+      # The first visit also gets the name its certificate.
       - name: Health check
-        if: steps.still.outputs.held == 'true'
-        run: .github/scripts/health-check.sh "${{ vars.SERVER_URL }}/healthz"
+        if: steps.still.outputs.ready == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: .github/scripts/health-check.sh "https://pr-${PR_NUMBER}.${PREVIEW_DOMAIN}/healthz"
+
+  # A merged or closed PR's preview goes, with its database and image, and
+  # its link on the PR stops being active. A PR without a preview: nothing to do.
+  preview-remove:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: write
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    # The preview environment's SSH key, without a deployment of its own.
+    environment:
+      name: preview
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Remove
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_ENV: preview
+          DEPLOY_ACTION: remove
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          upload="$RUNNER_TEMP/upload"
+          mkdir -p "$upload"
+          cp deployments/podman/deploy.sh "$upload/"
+          .github/scripts/deploy-ssh.sh "$upload"
+      # Each preview deploy is a deployment of the PR's branch to preview.
+      - name: Mark the PR's previews inactive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh api --paginate -X GET "repos/${GITHUB_REPOSITORY}/deployments" \
+            -f environment=preview -f ref="$HEAD_REF" --jq '.[].id' |
+            while IFS= read -r id; do
+              [[ "$id" =~ ^[0-9]+$ ]] || continue
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=inactive > /dev/null
+            done
