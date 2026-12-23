@@ -52,6 +52,18 @@ interface BarStep {
   value: number | null;
 }
 
+/** The light along the bar (#521): whether it runs, where it is now, and whether it shows at all. */
+const light = (page: Page): Promise<{ running: boolean; transform: string; display: string }> =>
+  page.locator('#loading-bar').evaluate((bar) => {
+    const style = getComputedStyle(bar, '::after');
+
+    return {
+      running: bar.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'),
+      transform: style.transform,
+      display: style.display,
+    };
+  });
+
 /** The bar counted up and never back, then said Getting ready, full and with no number, once, at the end (#521). */
 function expectOneFill(steps: BarStep[]): void {
   const values = steps.flatMap((s) => (s.value === null ? [] : [s.value]));
@@ -149,6 +161,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   const percent = Number((await page.locator('#loading-percent').textContent())?.replace('%', ''));
   expect(percent).toBeGreaterThan(0);
   expect(percent).toBeLessThan(100);
+  expect((await light(page)).running, 'the light moves during the download too (#521)').toBe(true);
   await expect(play, 'Play waits for the game').toBeDisabled();
   await expect(page.locator('#intro-hint')).toHaveText('F1 opens and closes this');
   const introBox = await intro.boundingBox();
@@ -332,7 +345,7 @@ test('a return visit takes every file the first one loaded from the cache, askin
   expectOneFill(await page.evaluate(() => (window as unknown as { barSteps: BarStep[] }).barSteps));
 });
 
-test('once every byte is in, the strip says Getting ready with a full bar and no number, until the game is up (#521)', async ({
+test('once every byte is in, the strip says Getting ready with a full bar and no number, and the light keeps moving until the game is up (#521)', async ({
   page,
 }) => {
   await watchDecodes(page, true);
@@ -346,9 +359,25 @@ test('once every byte is in, the strip says Getting ready with a full bar and no
   expect(await page.locator('#loading-bar').getAttribute('aria-valuenow'), 'a screen reader hears no value').toBeNull();
   expect(await page.locator('#loading-fill').evaluate((fill) => fill.style.width), 'the bar is full').toBe('100%');
   expect(await categories(page)).toEqual(['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:done']);
+  const before = await light(page);
+  expect(before.running, 'the light runs').toBe(true);
+  await expect.poll(async () => (await light(page)).transform, 'and moves').not.toBe(before.transform);
   expect(await page.evaluate(() => window.voidmarch?.ready ?? false), 'the game waits for the music').toBe(false);
 
   await releaseDecodes(page);
   await expect(strip).toBeHidden();
+  await online(page);
+});
+
+test('with reduce motion on, no light moves along the bar, and only the text changes (#521)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watchDecodes(page, true);
+  await page.goto('/');
+  await expect(page.locator('#loading-what')).toHaveText('Getting ready');
+  const { running, display } = await light(page);
+  expect({ running, display }).toEqual({ running: false, display: 'none' });
+
+  await releaseDecodes(page);
+  await expect(page.locator('#loading-strip')).toBeHidden();
   await online(page);
 });

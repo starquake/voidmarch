@@ -604,10 +604,34 @@ body {
 }
 
 .loading-bar {
+  position: relative;
   flex: 1 1 auto;
   height: 6px;
+  overflow: hidden;
   background: #120c1f;
   border: 1px solid #3a2f55;
+}
+
+/* A light along the bar shows the page is still working (#521): transform only, so it moves while the game's code keeps the browser busy. */
+.loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 42%, rgb(255 255 255 / 90%) 50%, transparent 58%);
+  transform: translateX(-60%);
+  animation: loading-light 1.6s ease-in-out infinite;
+}
+
+@keyframes loading-light {
+  to {
+    transform: translateX(60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar::after {
+    display: none;
+  }
 }
 
 .loading-fill {
