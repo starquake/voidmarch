@@ -56,15 +56,23 @@ export function playerCard(p: PlayerVitals): PlayerCard {
 }
 
 /**
- * The cards for your squadmates, at most MAX_CARDS, in the order they came
- * in, the order they joined, so a card never jumps when someone is hurt.
- * Players in other squadrons get none (decision 1).
+ * The cards for your squadmates, at most MAX_CARDS, in the order they joined
+ * the squadron (joined, by id), so a card never jumps when someone is hurt.
+ * One not in joined yet comes after, in the order it came in. Players in
+ * other squadrons get none (decision 1).
  */
-export function playerCards(players: readonly PlayerVitals[], squadron: string): PlayerCard[] {
+export function playerCards(players: readonly PlayerVitals[], squadron: string, joined: readonly string[] = []): PlayerCard[] {
+  const place = (p: PlayerVitals): number => {
+    const i = joined.indexOf(p.id);
+
+    return i < 0 ? joined.length : i;
+  };
+
   return squadron === ''
     ? []
     : players
         .filter((p) => p.squadron === squadron)
+        .sort((a, b) => place(a) - place(b))
         .slice(0, MAX_CARDS)
         .map(playerCard);
 }

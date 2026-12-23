@@ -112,7 +112,11 @@ test('a squadmate gets a card that follows their hull, shield and revive, and a 
     await expect(card).toHaveAttribute('data-hull', '3');
     await expect(card).toHaveAttribute('data-portrait', 'fullHealth');
     await expect(card.locator('.pip.hull')).toHaveCount(3);
-    await expect(card.locator('.name')).toHaveCSS('color', /^rgb/);
+    // Their name and the portrait's frame in their own color.
+    const color = (await state(page)).net.others.find((o) => o.name === `Mate${suffix}`)?.color ?? -1;
+    const rgb = `rgb(${String(color >> 16)}, ${String((color >> 8) & 0xff)}, ${String(color & 0xff)})`;
+    await expect(card.locator('.name')).toHaveCSS('color', rgb);
+    await expect(card.locator('.portrait')).toHaveCSS('border-top-color', rgb);
     expect(await page.locator('#hud-panel').textContent(), 'the Squadron row names no players').not.toContain(`Mate${suffix}`);
 
     // The outsider is in the game, and has no card.
@@ -209,8 +213,12 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
       down.vitals.current = { damage: 3, shield: 0, revive: 0.4 };
     }
     await expect(page.locator('#hud-cards .hud-card.down')).toHaveCount(1);
-    // A world event's alert makes the panel a row taller (#102), as here.
+    // A world event's alert makes the panel a row taller (#102), as here,
+    // unless an event on this worker's server already gave it one.
     await page.locator('#hud-panel').evaluate((panel) => {
+      if (panel.querySelector('.alert') !== null) {
+        return;
+      }
       const label = document.createElement('span');
       label.className = 'k';
       label.textContent = 'Alert';
@@ -226,14 +234,25 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
     ]) {
       await page.setViewportSize(viewport);
       const size = `${String(viewport.width)}x${String(viewport.height)}`;
+      await expect(page.locator('#hud-panel .k')).toHaveCount(4);
       const [panel, first, last, gauge] = await Promise.all([
         page.locator('#hud-panel').boundingBox(),
         page.locator('#hud-cards .hud-card').first().boundingBox(),
         page.locator('#hud-cards .hud-card').last().boundingBox(),
         page.locator('#hud-gauge').boundingBox(),
       ]);
-      expect(first?.y ?? 0, `${size}: under the panel`).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0));
-      expect((last?.y ?? 0) + (last?.height ?? 0), `${size}: above the gauge`).toBeLessThanOrEqual(gauge?.y ?? 0);
+      // Where each part of the panel and the cards is, to show what grew when this fails.
+      const layout = await page.locator('.hud-top').evaluate((top) =>
+        [...top.querySelectorAll('#hud-panel > span, .hud-card, .hud-card > *, .hud-card .blocks > *')]
+          .map((el) => {
+            const box = el.getBoundingClientRect();
+
+            return `${el.className || el.tagName} "${el.textContent.slice(0, 20)}" ${String(box.top)}+${String(box.height)}`;
+          })
+          .join('\n'),
+      );
+      expect(first?.y ?? 0, `${size}: under the panel\n${layout}`).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0));
+      expect((last?.y ?? 0) + (last?.height ?? 0), `${size}: above the gauge\n${layout}`).toBeLessThanOrEqual(gauge?.y ?? 0);
       const cut = await page
         .locator('#hud-cards .hud-card .name')
         .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));

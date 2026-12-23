@@ -44,8 +44,10 @@ export interface HudFrame {
   toasts: readonly string[];
   /** The other players, in the order they joined, for their cards (#526). */
   players: readonly PlayerVitals[];
-  /** Your squadron, whose players' cards come first. */
+  /** Your squadron: its players get the cards. */
   squadron: string;
+  /** Your squadron's players by id, in the order they joined it. */
+  joined: readonly string[];
 }
 
 /**
@@ -163,7 +165,7 @@ export class HudView {
     }
     this.drawGauge(frame);
     this.drawPanel(frame.rows);
-    this.drawCards(frame.players, frame.squadron);
+    this.drawCards(frame.players, frame.squadron, frame.joined);
     this.drawToasts(frame.toasts);
   }
 
@@ -173,12 +175,12 @@ export class HudView {
   }
 
   /** Your squadmates' cards under the panel (#526); one that didn't change stays as it is. */
-  private drawCards(players: readonly PlayerVitals[], squadron: string): void {
+  private drawCards(players: readonly PlayerVitals[], squadron: string, joined: readonly string[]): void {
     const box = this.cardBox;
     if (box === null) {
       return;
     }
-    const cards = playerCards(players, squadron);
+    const cards = playerCards(players, squadron, joined);
     const key = JSON.stringify(cards);
     if (key === this.cardsKey) {
       return;

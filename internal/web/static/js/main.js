@@ -1879,8 +1879,12 @@ function playerCard(p) {
     revive: down ? Math.round(Math.min(1, Math.max(0, p.revive)) * 100) : 0
   };
 }
-function playerCards(players, squadron) {
-  return squadron === "" ? [] : players.filter((p) => p.squadron === squadron).slice(0, MAX_CARDS).map(playerCard);
+function playerCards(players, squadron, joined = []) {
+  const place = (p) => {
+    const i = joined.indexOf(p.id);
+    return i < 0 ? joined.length : i;
+  };
+  return squadron === "" ? [] : players.filter((p) => p.squadron === squadron).sort((a, b) => place(a) - place(b)).slice(0, MAX_CARDS).map(playerCard);
 }
 
 // src/hud.ts
@@ -1984,7 +1988,7 @@ var HudView = class _HudView {
     }
     this.drawGauge(frame);
     this.drawPanel(frame.rows);
-    this.drawCards(frame.players, frame.squadron);
+    this.drawCards(frame.players, frame.squadron, frame.joined);
     this.drawToasts(frame.toasts);
   }
   /** The players' cards as their ids, for the E2E tests. */
@@ -1992,12 +1996,12 @@ var HudView = class _HudView {
     return [...this.cardBox?.querySelectorAll(".hud-card") ?? []].map((el) => el.dataset.player ?? "");
   }
   /** Your squadmates' cards under the panel (#526); one that didn't change stays as it is. */
-  drawCards(players, squadron) {
+  drawCards(players, squadron, joined) {
     const box = this.cardBox;
     if (box === null) {
       return;
     }
-    const cards = playerCards(players, squadron);
+    const cards = playerCards(players, squadron, joined);
     const key = JSON.stringify(cards);
     if (key === this.cardsKey) {
       return;
@@ -9066,7 +9070,8 @@ var SandboxScene = class extends Phaser15.Scene {
       }),
       toasts,
       players: net?.vitals ?? [],
-      squadron: net?.squadron ?? ""
+      squadron: net?.squadron ?? "",
+      joined: info?.members.map((m) => m.playerId) ?? []
     });
   }
   /** The state window.voidmarch shows, brought up to date. */

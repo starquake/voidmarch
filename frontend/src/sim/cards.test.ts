@@ -29,6 +29,20 @@ test('only your squadmates get a card, in the order they joined (decisions 1 and
   assert.deepEqual(ids([player('Kim', '')], ''), [], 'before you have a squadron, players without one are not your squadmates');
 });
 
+test('the cards follow the order the squadmates joined the squadron, whatever order they came in', () => {
+  const joined = ['Jo', 'Mira'];
+  assert.deepEqual(
+    playerCards(JOINED, 'Alpha', joined).map((c) => c.id),
+    ['Jo', 'Mira'],
+  );
+  const late = [...JOINED, player('Kim', 'Alpha')];
+  assert.deepEqual(
+    playerCards(late, 'Alpha', joined).map((c) => c.id),
+    ['Jo', 'Mira', 'Kim'],
+    'one the squadron list does not name yet comes last',
+  );
+});
+
 test('a hurt squadmate keeps their place', () => {
   const hurt = JOINED.map((p) => (p.id === 'Mira' ? { ...p, damage: 2, shield: 0 } : p));
   assert.deepEqual(ids(hurt, 'Alpha'), ['Mira', 'Jo']);

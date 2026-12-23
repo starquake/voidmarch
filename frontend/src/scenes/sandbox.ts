@@ -2003,6 +2003,7 @@ export class SandboxScene extends Phaser.Scene {
       toasts,
       players: net?.vitals ?? [],
       squadron: net?.squadron ?? '',
+      joined: info?.members.map((m) => m.playerId) ?? [],
     });
   }
 
