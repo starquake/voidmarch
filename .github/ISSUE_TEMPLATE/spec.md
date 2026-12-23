@@ -35,19 +35,13 @@ about: A feature or change that is designed in this issue before it is built
 
 ### Open questions
 
-<!-- Anything still FOR the maintainer, with the options and a
-     recommendation on every line. End with a block they copy, fill in and
-     paste back as a comment:
-
-     ```
-     # keep your pick, delete the rest
-     Q1 <topic>: option a (rec) / option b / option c
-     Q2 <topic>: option a / option b (rec)
-     notes =
-     ```
-
-     No view on one? Say so on its line: `discuss (rec)`. Mirror the block in
-     the Next-steps comment. Delete this section once everything is settled. -->
+<!-- Anything still FOR the maintainer: each question named here, with a
+     link to the Next-steps comment that asks it. The comment asks them with
+     checkboxes, one box per choice, the recommended one starting with a star
+     emoji, and a last box "Something else" (#529). Each question starts with
+     the hidden question line that `design-slice` shows. @starquake answers by
+     ticking one box per question. The boxes are only in the comment, never
+     here. Delete this section once everything is settled. -->
 
 ### Design
 

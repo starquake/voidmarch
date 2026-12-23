@@ -73,7 +73,20 @@ Not a commit SHA: PRs are squash-merged, so the branch's commits aren't in
 ## Step 4: STOP for approval
 
 Move the card to `Your sign-off` and post a Next-steps comment asking for a
-yes, or for changes via an answer block. No real UI code before that.
+yes, with two boxes (#529):
+
+```markdown
+<!-- question -->
+**Does the mockup look right?** Tick one box.
+
+- [ ] **Build it like this**
+- [ ] **Change something**, see my comment.
+```
+
+They carry no ⭐: the mockup is already Claude's advice. A tick in "Build it
+like this" by @starquake is the go, like dragging the card to `Build` or a
+`go` comment, which still work too. No real UI code before that. Ask about a
+new version in a new comment with new boxes, never by editing the old one.
 
 **A new version gets a new file name** (#526, #527): add `-v2`, `-v3` and so
 on, change every embed to it, and remove the old file from the branch.

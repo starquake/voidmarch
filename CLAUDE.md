@@ -201,15 +201,15 @@ answer given in chat is written back into the issue body before acting on it,
 as @starquake's, with their words quoted where they carry the reason
 (`@starquake: "…"`).
 **Claude asks its questions about a ticket or a PR on GitHub, never in
-chat** (@starquake, #441: "Use the ticket comments."). The answer
-block goes in the ticket's Next-steps comment, and an open review finding
-goes in a review comment on its line. In chat Claude asks none of them: no
-question tool, no question box and no "which do you pick?". A chat message
-may say that a question is waiting, with its link. Two kinds of question stay
-in chat: a reply drafted for approval (`issue-comment-replies`), which can't
-go on the thread before it is approved, and one about the maintainer's own
-machine or accounts that belongs to no ticket or PR, such as stopping a
-process Claude didn't start.
+chat** (@starquake, #441: "Use the ticket comments."). A ticket's question
+goes in its Next-steps comment, and an open review finding goes in a review
+comment on its line, both as checkboxes (#529, below). In chat Claude asks
+none of them: no question tool, no question box and no "which do you
+pick?". A chat message may say that a question is waiting, with its link.
+Two kinds of question stay in chat: a reply drafted for approval
+(`issue-comment-replies`), which can't go on the thread before it is
+approved, and one about the maintainer's own machine or accounts that
+belongs to no ticket or PR, such as stopping a process Claude didn't start.
 
 - **A separate reviewer agent reads every PR before Claude hands it over or
   merges it** (@starquake, #374): the whole branch against `main`
@@ -236,9 +236,10 @@ process Claude didn't start.
   players can see or feel goes in the ticket's test plan under *Chosen while
   building*; any other in the PR's *Found in review*. A question is a
   review comment on its line, left
-  for the maintainer to answer `fix`, `skip` or `ticket` (`build-slice`). **The
-  comment ends with what each of the three does for that finding**, one
-  concrete line each, the recommended one marked: `fix` names the change it
+  for the maintainer to answer `fix`, `skip` or `ticket` (`build-slice`): they
+  tick one of three boxes, or write the word in a reply. **Each box says what
+  that answer does for this finding**, one concrete line each, the
+  recommended one marked with ⭐: `fix` names the change it
   makes (the alternative, when the recommendation is to keep it as built),
   `skip` what stays as built, `ticket` what gets filed for later while the PR
   stays as it is. A bare "Reply `fix`, `skip` or `ticket`" is unclear
@@ -410,12 +411,15 @@ process Claude didn't start.
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and
   the ticket waits in `Your sign-off` for the go (#450). A genuinely open
   choice, or one that is the maintainer's by nature (their accounts, their
-  machine, security settings, the merge rules), goes to `Your input` with an
-  answer block. A mockup of visual work waits in `Your sign-off` too, for the
+  machine, security settings, the merge rules), goes to `Your input` as a
+  checkbox question. A mockup of visual work waits in `Your sign-off` too, for the
   same go. When unsure which kind a question is, ask.
 - **Approval** at a gate is the maintainer dragging the card on, a
-  `go` / `approved` comment, or, at `Your input`, the answered block. Never
-  build past `Your input` or `Your sign-off` without it.
+  `go` / `approved` comment, a tick in a mockup's "Build it like this" box,
+  or, at `Your input`, the answered question. Never
+  build past `Your input` or `Your sign-off` without it. A tick never
+  approves a pull request: that stays an approval after a test, or an
+  approving review on GitHub, for one commit.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
   on to `Your sign-off`; a spec whose questions Claude could all decide goes
@@ -482,7 +486,7 @@ process Claude didn't start.
   dismisses a review, and never merges one that waits without its approval.
 - **A position in the flow is a Status; a property of a ticket is a label**:
   `hold` (skip entirely), `dependencies` (Dependabot's), and `question`,
-  which marks a ticket with an unanswered answer block in its body, in any
+  which marks a ticket with an unanswered question, in any
   lane, `Backlog` included (#228). No label says where a ticket goes next:
   the lane already says where it stands (#450).
 - **A ticket ported from a sibling repository goes in the lane its content puts
@@ -493,14 +497,39 @@ process Claude didn't start.
   a question is answered it moves into _Decisions_ and is deleted from _Open
   questions_. Every state change gets a NEW `> 🤖 **Next steps**` comment;
   never edit an old one.
-- **Questions go in a copy-paste answer block**: a fenced block headed
-  `# keep your pick, delete the rest`, one line per question, every line
-  carrying a `(rec)`, ending with `notes =`. It holds only the open
-  questions: a clear call is decided, not asked. Posting one moves the ticket
-  to `Your input` and adds the `question` label in the same step; a ticket filed
-  straight into `Backlog` keeps its questions there, labeled, until it's
-  picked up. The label comes off in the same step as the last answer moves
-  into _Decisions_.
+- **Questions are checkboxes in a comment** (@starquake, #529: "Use
+  checkboxes for all questions"). @starquake answers by ticking a box, with
+  nothing to copy. Each question is a hidden `<!-- question -->` line, then
+  the question in bold, then one box per choice. The recommended choice starts
+  with ⭐, and a line says that ⭐ is Claude's advice; a question with no
+  advice has no ⭐ and says so. The last box is always
+  "**Something else**, see my comment", except in a review question (three
+  boxes: `fix`, `skip`, `ticket`) and a mockup's go (two boxes, `mockup`).
+  `design-slice` has an example.
+  The comment holds only the open questions: a clear call is decided, not
+  asked. _Open questions_ in the body names each one and links to the
+  comment; the boxes are only in the comment.
+  - **The answer** counts when every question in the comment has exactly one
+    tick by @starquake (GitHub keeps who edited a comment last), and nothing
+    changed for a minute. A change after that is a new answer. Two ticks on
+    one question are no answer: Claude asks which one was meant, in a new
+    comment. "Something else" waits for @starquake's comment. A normal
+    comment, or an answer in chat, still counts too.
+  - **Claude never edits a comment with boxes**, so it can't undo a tick. A
+    changed question is a new comment that says it replaces the old one,
+    and it asks every question still open on the ticket.
+  - **Claude finds the ticks** in two ways: the board monitor prints an
+    `ANSWER` or `TWO TICKS` line, and a board pass runs
+    `.claude/scripts/questions.sh open` for ticks made while the monitor was
+    off.
+  - Posting a question moves the ticket to `Your input` and adds the
+    `question` label in the same step; a ticket filed straight into
+    `Backlog` keeps its questions there, labeled, until it's picked up. The
+    label comes off in the same step as the last answer moves into
+    _Decisions_.
+  - A question asked before #529 is a code block headed
+    `# keep your pick, delete the rest`. It is not asked again just to change
+    its form: its answer is the block pasted back with one choice per line.
 - **Visual work gets a mockup approved before the real UI is built**
   (`mockup` skill): a real screenshot of the running game (Playwright, or the
   built-in browser pane on `make server`), a sketch only for UI that doesn't

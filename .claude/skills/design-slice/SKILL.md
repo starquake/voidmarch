@@ -6,7 +6,7 @@ description: >
   sitting in `Spec` or `Plan` on the board. Runs the design-first workflow: the
   spec and plan are written IN the GitHub issue (spec template), clear design
   calls are decided and recorded there, open ones are settled with the
-  maintainer through a copy-paste answer block, and a ticket that is ready to
+  maintainer through checkbox questions in a comment, and a ticket that is ready to
   build waits in `Your sign-off` for the maintainer's go. Trigger even if the
   user doesn't say "skill".
 ---
@@ -18,8 +18,9 @@ you have one recommended answer for is decided by you and recorded in
 *Decisions* with its reason. A genuinely open choice goes to `Your input`.
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
 #450), and so does a mockup (any looks-driven change). Past
-either gate, only the maintainer's OK (the card dragged on, or a `go` /
-`approved` comment) moves it.
+either gate, only the maintainer's OK (the card dragged on, a `go` /
+`approved` comment, or a tick in the mockup's "Build it like this" box)
+moves it.
 
 Move the card at each pause with `.claude/scripts/board.sh state <n> "<state>"`.
 `Spec` and `Plan` are yours; `Your input` and `Your sign-off` are the
@@ -35,7 +36,7 @@ maintainer's.
     `Your sign-off` (#450). No spec. The plan may wait: it is written when
     the card moves to `Build`, before the first commit (zx-sidekick#27).
   - **A small decision**: a short spec. A clear call is decided there; an open
-    one gets its answer block. The plan is a few lines in the same body once
+    one gets its checkbox question. The plan is a few lines in the same body once
     nothing is open.
   - **A feature**: the full route below.
 
@@ -88,31 +89,60 @@ maintainer's.
   plan that changes when something loads says so in its *Decisions*. If the
   change would download, decode, bake or make anything during play, it is not
   your call: it goes to `Your input` as an open question, with "keep it loaded
-  at boot" as the `(rec)`. #237 went wrong here: it was specced to load ship
+  at boot" as the ⭐ choice. #237 went wrong here: it was specced to load ship
   sheets on first use, built, reviewed, and closed unmerged.
-- **Open questions end with a copy-paste answer block.** One line per
-  question, the options inline, and **every line carrying a `(rec)`**:
+- **Open questions are checkboxes in the Next-steps comment** (@starquake,
+  #529: "Use checkboxes for all questions"). @starquake answers by ticking
+  one box per question. Each question is a hidden `<!-- question -->` line
+  (`questions.sh` finds the question by it), the question in bold, and one
+  box per choice, **the recommended one starting with ⭐**. One line says
+  that ⭐ is Claude's advice. The last box is always "Something else",
+  except in a review question (`build-slice`) and a mockup's go (`mockup`):
 
-  ~~~
+  ```markdown
+  <!-- question -->
+  **What is a room code?** Tick one box. ⭐ is Claude's advice.
+
+  - [ ] ⭐ **4 letters**: easy to say out loud.
+  - [ ] **6 digits**: easy to type on a phone.
+  - [ ] **Something else**, see my comment.
+
+  <!-- question -->
+  **What does the score show?** Tick one box. ⭐ is Claude's advice.
+
+  - [ ] ⭐ **Per player**: everyone sees what they did.
+  - [ ] **The team total only**: no one is last.
+  - [ ] **Something else**, see my comment.
+
+  Do you want to add something? Write it as a normal comment.
   ```
-  # keep your pick, delete the rest
-  Q1 a room code is: 4 letters (rec) / 6 digits
-  Q2 the score shows: per player (rec) / the team total only
-  notes =
-  ```
-  ~~~
 
-  The recommendation belongs **in the block**, not in prose under it: a bare
-  menu makes the maintainer reconstruct reasoning you already did. No view?
-  Write `discuss (rec)` on that line: "no recommendation" is real information.
-  Before posting, re-read the prose against the block: **a question missing
-  from the block is effectively not asked.**
+  The advice belongs **on its box**, not in prose under it: a bare menu
+  makes the maintainer reconstruct reasoning you already did. No view? Then
+  no ⭐, and the question says so ("I have no advice here"): that is real
+  information. Before posting, re-read the prose against the boxes: **a
+  question with no boxes is effectively not asked.**
 
-  Mirror the block in the Next-steps comment, so it can be answered from the
-  thread.
-- **Ask in the ticket, never in chat** (#441). On a ticket, the answer block
-  (in the Next-steps comment and in *Open questions*) is the only place a
-  question is asked: no question tool, no question box and no question at
+  - Ask **every open question of the ticket in that one comment**. A board
+    pass reads only a ticket's latest question comment.
+  - *Open questions* in the body names each question and links to the
+    comment. The boxes are only in the comment, so they can't say two
+    things.
+  - **Never edit a comment with boxes**, so you can't undo a tick. A changed
+    or added question is a new comment that says it replaces the old one,
+    and asks every question still open.
+  - **Reading the answer**: it counts when every question in the comment has
+    exactly one tick by @starquake, and nothing changed for a minute. The
+    board monitor prints an `ANSWER` line for it, or `TWO TICKS` when one
+    question has two and every other question has a tick: then ask which one was meant, in a new comment. A
+    board pass also runs `.claude/scripts/questions.sh open` to find ticks
+    the monitor missed. "Something else" waits for their comment. A normal
+    comment still counts as an answer, and so does an answer in chat.
+  - A question asked before #529 is a code block headed
+    `# keep your pick, delete the rest`. It is not asked again just to change
+    its form: its answer is the block pasted back with one choice per line.
+- **Ask in the ticket, never in chat** (#441). On a ticket, the question
+  comment is the only place a question is asked: no question tool, no question box and no question at
   the end of a chat message. Chat may say that the ticket has a question
   waiting, with its link. CLAUDE.md lists the few questions that stay in
   chat.
@@ -121,16 +151,16 @@ maintainer's.
   (*Decisions*, as @starquake's, with their words quoted wherever the wording
   carries reasoning: `@starquake: "…"`) and post a Next-steps comment saying
   so **before acting on them**, so the record survives a session that ends
-  unexpectedly. A fix to a missing or wrong block is a NEW comment, never an
-  edit.
+  unexpectedly. A fix to a missing or wrong question is a NEW comment, never
+  an edit.
 - **Mockup**: if the change's value is how it looks, make the mockup now
   (`mockup` skill) and embed it in the *Mockup* section. Approving the
   screenshot is part of the spec OK.
-- **Hand off**: posting the block moves the ticket to `Your input` and adds
+- **Hand off**: posting the question moves the ticket to `Your input` and adds
   the `question` label in the same step. Nothing open? Skip straight to the
   plan, and ask nothing.
-- **The `question` label** follows the answer block, in any lane: it goes on
-  with the block and comes off in the same step as the last answer moves into
+- **The `question` label** follows the question, in any lane: it goes on
+  with the question comment and comes off in the same step as the last answer moves into
   *Decisions*, answered on GitHub or in chat alike (#228).
 
 ## Step 3: settle, then plan
@@ -151,9 +181,9 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
   comment `go` when you want it built*), and **end there** (#450). The build
   starts only on the maintainer's go, and then `build-slice` takes it.
 - **A mockup?** Set `Your sign-off`, post a Next-steps comment
-  (*Next: OK the mockup: drag the card to `Build` or comment `go`*), and **end
-  there**. The build starts only on the maintainer's go.
-- **An open choice turned up while planning?** Put it in an answer block and
+  (*Next: OK the mockup: tick "Build it like this", drag the card to `Build`
+  or comment `go`*), with the two boxes (`mockup`), and **end there**. The build starts only on the maintainer's go.
+- **An open choice turned up while planning?** Ask it as a checkbox question and
   move the ticket to `Your input` (Step 2).
 - **A question that came up during a build?** Once it is answered, move the
   card back to `Build`, not through `Your sign-off` again: a go stays a go

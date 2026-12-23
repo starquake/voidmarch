@@ -37,9 +37,11 @@ whatever it starts with.
 2. Pull each thread: `gh issue view <n> --json title,body,comments`; each
    comment's author is `.author.login`.
 3. **Unanswered** means a human comment (the maintainer's, or anyone else's)
-   with no comment by Claude after it. Answer blocks and go signals on gated
-   tickets belong to `work-the-board` / `design-slice`: fold those in there,
-   don't just reply.
+   with no comment by Claude after it. Answers to Claude's questions and go
+   signals on gated tickets belong to `work-the-board` / `design-slice`: fold
+   those in there, don't just reply. An answer may be a tick in Claude's own
+   comment, which no new comment shows: `bash .claude/scripts/questions.sh
+   open <now>` lists them (#529).
 4. Skip bot noise (Dependabot's included), and threads where Claude's reply
    already came last.
 
