@@ -1,100 +1,13 @@
 import type { Page } from '@playwright/test';
 
 import { CODE_BYTES, FILE_BYTES } from '../src/bootsizes.gen.ts';
-import { MUSIC } from '../src/sounds.ts';
 import { sectorRing } from '../src/sim/sectors.ts';
+import { type DecodeWatch, TRACKS, decodes, releaseDecodes, trackBytes, watchDecodes } from './decodes.ts';
 import { expect, test } from './fixtures.ts';
 import { flyOut, state } from './hunt.ts';
 
 /** A music file, in either format, by its hashed URL (#470). */
 const MUSIC_FILE = /\/audio\/music\/[\w-]+\.(ogg|mp3)\?v=[0-9a-f]{16}$/;
-
-const TRACKS = Object.values(MUSIC);
-
-/** Each track's size in a format, which is also the length of the bytes the browser decodes. */
-function trackBytes(format: string): number[] {
-  return TRACKS.map((key) => {
-    const bytes = FILE_BYTES[key];
-
-    return typeof bytes === 'object' ? (bytes[format] ?? 0) : 0;
-  });
-}
-
-/** The music's decodes so far, counted by an init script. */
-interface Decodes {
-  started: number;
-  done: number;
-}
-
-interface DecodeWatch {
-  decodes: Decodes;
-  releaseDecodes: () => void;
-  /** When the last music decode finished, and when the game first said it was ready, as performance.now(). */
-  lastDecodedAt: number;
-  readyAt: number | undefined;
-}
-
-/**
- * Counts the browser's decodes of the music, told apart from the sound
- * effects by their length, and times them against the game's start. With
- * hold, each one finishes only once releaseDecodes() is called.
- */
-async function watchDecodes(page: Page, hold: boolean): Promise<void> {
-  const lengths = [...trackBytes('ogg'), ...trackBytes('mp3')];
-  await page.addInitScript(
-    ({ lengths: music, hold: holding }) => {
-      const watch = window as unknown as DecodeWatch;
-      const decodes = { started: 0, done: 0 };
-      let release = (): void => undefined;
-      const gate = holding
-        ? new Promise<void>((resolve) => {
-            release = resolve;
-          })
-        : Promise.resolve();
-      watch.decodes = decodes;
-      watch.releaseDecodes = () => {
-        release();
-      };
-      watch.lastDecodedAt = 0;
-      const readyYet = (): void => {
-        if (window.voidmarch?.ready === true) {
-          watch.readyAt = performance.now();
-        } else {
-          requestAnimationFrame(readyYet);
-        }
-      };
-      requestAnimationFrame(readyYet);
-      const decode = BaseAudioContext.prototype.decodeAudioData; // eslint-disable-line @typescript-eslint/unbound-method -- called with the context below
-      BaseAudioContext.prototype.decodeAudioData = function (
-        this: BaseAudioContext,
-        data: ArrayBuffer,
-        success?: DecodeSuccessCallback | null,
-        failure?: DecodeErrorCallback | null,
-      ): Promise<AudioBuffer> {
-        if (!music.includes(data.byteLength)) {
-          return decode.call(this, data, success, failure);
-        }
-        decodes.started += 1;
-
-        return decode.call(
-          this,
-          data,
-          (buffer) => {
-            void gate.then(() => {
-              decodes.done += 1;
-              watch.lastDecodedAt = performance.now();
-              success?.(buffer);
-            });
-          },
-          failure,
-        );
-      };
-    },
-    { lengths, hold },
-  );
-}
-
-const decodes = (page: Page): Promise<Decodes> => page.evaluate(() => ({ ...(window as unknown as DecodeWatch).decodes }));
 
 /** Every music file the page asks for, as the format it asked in. */
 function musicRequests(page: Page): string[] {
@@ -134,14 +47,12 @@ test('the game starts only once every track is downloaded and decoded (#469)', a
   await expect.poll(() => decodes(page), { message: 'every track is in and decoding' }).toEqual({ started: TRACKS.length, done: 0 });
 
   const strip = page.locator('#loading-strip');
-  await expect(page.locator('#loading-what'), 'the bar waits for the decode').toHaveText('Loading music');
+  await expect(page.locator('#loading-what'), 'every byte is in, and the strip waits for the decode (#521)').toHaveText('Getting ready');
   await expect(strip).toBeVisible();
-  expect(Number(await page.locator('#loading-bar').getAttribute('aria-valuenow'))).toBeLessThan(100);
+  expect(await page.locator('#loading-bar').getAttribute('aria-valuenow'), 'with no number').toBeNull();
   expect(await ready(page), 'the game waits for the music').toBe(false);
 
-  await page.evaluate(() => {
-    (window as unknown as DecodeWatch).releaseDecodes();
-  });
+  await releaseDecodes(page);
   await expect(strip).toBeHidden();
   await online(page);
   expect(await decodes(page)).toEqual({ started: TRACKS.length, done: TRACKS.length });

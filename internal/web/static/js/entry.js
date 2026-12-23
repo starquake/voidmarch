@@ -195,6 +195,8 @@ var LoadingStrip = class {
   doc;
   strip;
   what;
+  /** The number with the dot before it, which go together. */
+  count;
   percent;
   bar;
   fill;
@@ -204,6 +206,7 @@ var LoadingStrip = class {
     this.doc = doc;
     this.strip = doc.querySelector("#loading-strip");
     this.what = doc.querySelector("#loading-what");
+    this.count = doc.querySelector("#loading-count");
     this.percent = doc.querySelector("#loading-percent");
     this.bar = doc.querySelector("#loading-bar");
     this.fill = doc.querySelector("#loading-fill");
@@ -218,16 +221,22 @@ var LoadingStrip = class {
       return;
     }
     this.shown = shown;
-    const percent = `${String(view.percent)}%`;
     if (this.what !== null) {
       this.what.textContent = view.label;
     }
-    if (this.percent !== null) {
-      this.percent.textContent = percent;
+    if (this.count !== null) {
+      this.count.hidden = view.percent === void 0;
     }
-    this.bar?.setAttribute("aria-valuenow", String(view.percent));
+    if (view.percent === void 0) {
+      this.bar?.removeAttribute("aria-valuenow");
+    } else {
+      if (this.percent !== null) {
+        this.percent.textContent = `${String(view.percent)}%`;
+      }
+      this.bar?.setAttribute("aria-valuenow", String(view.percent));
+    }
     if (this.fill !== null) {
-      this.fill.style.width = percent;
+      this.fill.style.width = `${String(view.percent ?? 100)}%`;
     }
     this.categories?.replaceChildren(
       ...view.categories.map((c) => {
@@ -943,6 +952,13 @@ var LoadProgress = class {
     return this.pending.size === 0;
   }
   view() {
+    const missing = this.missingBytes();
+    if (this.codeIn && missing === 0) {
+      return {
+        label: "Getting ready",
+        categories: LOAD_CATEGORIES.map((category) => ({ category, name: LOAD_CATEGORY_NAMES[category], state: "done" }))
+      };
+    }
     const left = /* @__PURE__ */ new Map();
     for (const key2 of this.pending.keys()) {
       const category = loadCategory(key2);
@@ -959,20 +975,22 @@ var LoadProgress = class {
     let label = "Loading";
     if (!this.codeIn) {
       label = "Loading game";
-    } else if (this.complete) {
-      label = "Starting";
     } else if (current !== void 0) {
       label = `Loading ${LOAD_CATEGORY_NAMES[current].toLowerCase()}`;
     }
-    return { label, percent: this.percent(), categories };
+    return { label, percent: this.percent(missing), categories };
   }
-  percent() {
-    if (this.complete) {
-      return 100;
-    }
+  /** The bytes of the files still to come that are not in yet. */
+  missingBytes() {
     let missing = 0;
     for (const [key2, fraction] of this.pending) {
       missing += (this.sizes.get(key2) ?? 0) * (1 - fraction);
+    }
+    return missing;
+  }
+  percent(missing) {
+    if (this.complete) {
+      return 100;
     }
     return this.total === 0 ? 0 : Math.min(99, Math.floor((this.total - missing) * 100 / this.total));
   }
