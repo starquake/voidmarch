@@ -1,4 +1,4 @@
-import { test as base, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import { claimFirefoxHome } from './firefox.ts';
 import { RUN_DIR, startServer } from './server.ts';
@@ -59,6 +59,21 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
     [token, controls, effects] as const,
   );
   await keepMouseFree(target);
+}
+
+/**
+ * A second registered player in their own browser context, online. The
+ * viewport is small, since two pages render WebGL in software at once in CI (#22).
+ */
+export async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
+  const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
+  const token = await registerPlayer(context.request, name);
+  await signIn(context, token);
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.waitForFunction(() => window.voidmarch?.net.status === 'online');
+
+  return other;
 }
 
 /**

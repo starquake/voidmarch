@@ -24,11 +24,19 @@ export interface GaugeSlot extends PartView {
   options: readonly PartView[];
 }
 
+/** The gauge's second column while online (#525): the respawn charges as REJOIN, and your kills this season. */
+export interface GaugeColumn {
+  rejoin: Pips;
+  kills: number;
+}
+
 /** Everything the HUD shows in one frame. */
 export interface HudFrame {
   slots: readonly GaugeSlot[];
   hull: Pips;
   shield: Pips;
+  /** Offline there is no second column. */
+  column: GaugeColumn | undefined;
   rows: readonly PanelRow[];
   toasts: readonly string[];
 }
@@ -146,7 +154,7 @@ export class HudView {
   }
 
   private drawGauge(frame: HudFrame): void {
-    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, this.open]);
+    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open]);
     if (this.gauge === null || key === this.gaugeKey) {
       return;
     }
@@ -167,27 +175,48 @@ export class HudView {
       slots.append(box);
     }
     const bars = doc.createElement('div');
-    bars.className = 'hud-bars';
-    for (const [label, pips, kind] of [
-      ['HULL', frame.hull, 'hull'],
-      ['SHIELD', frame.shield, 'shield'],
-    ] as const) {
-      const name = doc.createElement('span');
-      name.textContent = label;
-      const row = doc.createElement('span');
-      row.className = `hud-pips ${kind}`;
-      for (let i = 0; i < pips.of; i++) {
-        const pip = doc.createElement('span');
-        pip.className = i < pips.on ? 'pip on' : 'pip';
-        row.append(pip);
-      }
-      bars.append(name, row);
+    const { column } = frame;
+    bars.className = column === undefined ? 'hud-bars' : 'hud-bars wide';
+    bars.append(...HudView.pipRow(doc, 'HULL', frame.hull, 'hull'));
+    if (column !== undefined) {
+      bars.append(...HudView.pipRow(doc, 'REJOIN', column.rejoin, 'rejoin'));
+    }
+    bars.append(...HudView.pipRow(doc, 'SHIELD', frame.shield, 'shield'));
+    if (column !== undefined) {
+      const kills = doc.createElement('span');
+      kills.className = 'hud-kills';
+      kills.textContent = String(column.kills);
+      bars.append(HudView.label(doc, 'KILLS', true), kills);
     }
     this.gauge.replaceChildren(slots, bars);
     const open = frame.slots.find((s) => s.kind === this.open);
     if (open !== undefined) {
       this.drawDrop(doc, open, slots);
     }
+  }
+
+  /** A row of the gauge's bars: its label, then its pips. */
+  private static pipRow(doc: Document, label: string, pips: Pips, kind: string): HTMLElement[] {
+    const row = doc.createElement('span');
+    row.className = `hud-pips ${kind}`;
+    for (let i = 0; i < pips.of; i++) {
+      const pip = doc.createElement('span');
+      pip.className = i < pips.on ? 'pip on' : 'pip';
+      row.append(pip);
+    }
+
+    return [HudView.label(doc, label, kind === 'rejoin'), row];
+  }
+
+  /** A bar's label; the second column's keep apart from the first's pips. */
+  private static label(doc: Document, text: string, second: boolean): HTMLElement {
+    const name = doc.createElement('span');
+    name.textContent = text;
+    if (second) {
+      name.className = 'second';
+    }
+
+    return name;
   }
 
   /** The open slot's drop-up, above it, its icons in one column with the slot's (#191). */

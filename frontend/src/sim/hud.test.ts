@@ -9,13 +9,14 @@ import {
   joinNames,
   noticeAt,
   panelRows,
+  rejoinPips,
   shieldPips,
   startNotice,
   type DownPanelState,
   type PanelState,
 } from './hud.ts';
 import { NOTICE_MS } from './tuning.ts';
-import { MAX_DAMAGE } from './rules.gen.ts';
+import { MAX_DAMAGE, MAX_RESPAWN_CHARGES } from './rules.gen.ts';
 
 test('the hull has a pip per hit the ship can still take', () => {
   assert.deepEqual(hullPips(0), { on: MAX_DAMAGE, of: MAX_DAMAGE });
@@ -29,6 +30,16 @@ test('the shield has a pip per whole charge, out of its strength', () => {
   assert.deepEqual(shieldPips(3, 3), { on: 3, of: 3 });
   assert.deepEqual(shieldPips(-1, 2), { on: 0, of: 2 });
   assert.deepEqual(shieldPips(9, 2), { on: 2, of: 2 });
+});
+
+test('REJOIN has a block per respawn charge, filled for each one held, only while online (#525)', () => {
+  assert.equal(MAX_RESPAWN_CHARGES, 3);
+  assert.deepEqual(rejoinPips(0, true), { on: 0, of: 3 });
+  assert.deepEqual(rejoinPips(2, true), { on: 2, of: 3 });
+  assert.deepEqual(rejoinPips(3, true), { on: 3, of: 3 });
+  assert.deepEqual(rejoinPips(5, true), { on: 3, of: 3 }, 'never more than the most a player holds');
+  assert.deepEqual(rejoinPips(-1, true), { on: 0, of: 3 });
+  assert.equal(rejoinPips(2, false), undefined, 'offline there are no charges');
 });
 
 test('names join as a sentence', () => {

@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 328333,
+  "/static/js/main.js": 330383,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -327,6 +327,7 @@ var SECTOR_RADIUS = 990;
 var GRID_RINGS = 3;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
+var MAX_RESPAWN_CHARGES = 3;
 
 // src/sim/tuning.ts
 var UI_FONT_NAME = "Exo 2";
@@ -474,7 +475,7 @@ function extras(touch) {
     [
       blue("Going down:"),
       plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one.`
+        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them.`
       )
     ],
     [blue("Squadrons"), plain(" are up to 4 players.")],

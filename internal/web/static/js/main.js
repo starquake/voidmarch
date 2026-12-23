@@ -1876,7 +1876,7 @@ var HudView = class _HudView {
     this.drawToasts(frame.toasts);
   }
   drawGauge(frame) {
-    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, this.open]);
+    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open]);
     if (this.gauge === null || key === this.gaugeKey) {
       return;
     }
@@ -1897,27 +1897,44 @@ var HudView = class _HudView {
       slots.append(box);
     }
     const bars = doc.createElement("div");
-    bars.className = "hud-bars";
-    for (const [label, pips, kind] of [
-      ["HULL", frame.hull, "hull"],
-      ["SHIELD", frame.shield, "shield"]
-    ]) {
-      const name = doc.createElement("span");
-      name.textContent = label;
-      const row = doc.createElement("span");
-      row.className = `hud-pips ${kind}`;
-      for (let i = 0; i < pips.of; i++) {
-        const pip = doc.createElement("span");
-        pip.className = i < pips.on ? "pip on" : "pip";
-        row.append(pip);
-      }
-      bars.append(name, row);
+    const { column } = frame;
+    bars.className = column === void 0 ? "hud-bars" : "hud-bars wide";
+    bars.append(..._HudView.pipRow(doc, "HULL", frame.hull, "hull"));
+    if (column !== void 0) {
+      bars.append(..._HudView.pipRow(doc, "REJOIN", column.rejoin, "rejoin"));
+    }
+    bars.append(..._HudView.pipRow(doc, "SHIELD", frame.shield, "shield"));
+    if (column !== void 0) {
+      const kills = doc.createElement("span");
+      kills.className = "hud-kills";
+      kills.textContent = String(column.kills);
+      bars.append(_HudView.label(doc, "KILLS", true), kills);
     }
     this.gauge.replaceChildren(slots, bars);
     const open = frame.slots.find((s) => s.kind === this.open);
     if (open !== void 0) {
       this.drawDrop(doc, open, slots);
     }
+  }
+  /** A row of the gauge's bars: its label, then its pips. */
+  static pipRow(doc, label, pips, kind) {
+    const row = doc.createElement("span");
+    row.className = `hud-pips ${kind}`;
+    for (let i = 0; i < pips.of; i++) {
+      const pip = doc.createElement("span");
+      pip.className = i < pips.on ? "pip on" : "pip";
+      row.append(pip);
+    }
+    return [_HudView.label(doc, label, kind === "rejoin"), row];
+  }
+  /** A bar's label; the second column's keep apart from the first's pips. */
+  static label(doc, text, second) {
+    const name = doc.createElement("span");
+    name.textContent = text;
+    if (second) {
+      name.className = "second";
+    }
+    return name;
   }
   /** The open slot's drop-up, above it, its icons in one column with the slot's (#191). */
   drawDrop(doc, slot, slots) {
@@ -2066,6 +2083,9 @@ function hullPips(damage) {
 }
 function shieldPips(shield, strength) {
   return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
+}
+function rejoinPips(charges, online) {
+  return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
 }
 function startNotice(text, nowMs) {
   return { text, untilMs: nowMs + NOTICE_MS };
@@ -5040,6 +5060,27 @@ var StateBuffer = class {
   }
 };
 
+// src/net/kills.ts
+var SeasonKills = class {
+  base = 0;
+  since = /* @__PURE__ */ new Set();
+  /** Your kills as the gauge shows them. */
+  get count() {
+    return this.base + this.since.size;
+  }
+  /** Starts again from your row in a Standings; a player with nothing done yet has none. */
+  standings(players, playerId) {
+    this.base = players.find((p) => playerId !== void 0 && p.playerId === playerId)?.kills ?? 0;
+    this.since.clear();
+  }
+  /** Counts an enemy destroyed, when the message comes in, if you shot it down. */
+  destroyed(enemyId, byPlayerId, playerId) {
+    if (playerId !== void 0 && byPlayerId === playerId) {
+      this.since.add(enemyId);
+    }
+  }
+};
+
 // src/net/remoteshots.ts
 var TimedQueue = class {
   pending = [];
@@ -5744,6 +5785,7 @@ var NetPlay = class {
   standings = [];
   seasonStarted = 0;
   standingsVersion = 0;
+  kills = new SeasonKills();
   victoryPending = false;
   enemyVolleys = new TimedQueue(20);
   enemyWarnings = new TimedQueue(20);
@@ -5843,6 +5885,7 @@ var NetPlay = class {
           this.enemyFired(fired);
         },
         enemyDestroyed: (destroyed) => {
+          this.kills.destroyed(destroyed.enemyId, destroyed.byPlayerId, this.playerId);
           const enemy = this.enemies.get(destroyed.enemyId);
           if (enemy !== void 0) {
             enemy.destroyedAt = destroyed.tick;
@@ -6066,6 +6109,11 @@ var NetPlay = class {
     this.standings = standings.players.map(fromPlayerStats);
     this.seasonStarted = Number(standings.season);
     this.standingsVersion++;
+    this.kills.standings(this.standings, this.playerId);
+  }
+  /** Your kills this season, for the gauge (#525). */
+  get seasonKills() {
+    return this.kills.count;
   }
   /** Whether the victory screen should open now; asking clears it. */
   takeVictory() {
@@ -8867,6 +8915,7 @@ var SandboxScene = class extends Phaser15.Scene {
     const info = net?.squadronInfo;
     const here = sectorName(ship.x, ship.y);
     const toasts = [connectionToast(net?.status), net?.noticeText].filter((t) => t !== void 0);
+    const rejoin = rejoinPips(net?.respawnCharges ?? 0, online);
     this.hudView.update({
       slots: [
         slot("weapon", "1", WEAPONS, loadout.weapon, loadout.weaponTier),
@@ -8875,6 +8924,7 @@ var SandboxScene = class extends Phaser15.Scene {
       ],
       hull: hullPips(ship.damage),
       shield: shieldPips(ship.shield, SHIELD_STATS[loadout.shield].strength),
+      column: rejoin === void 0 || net === void 0 ? void 0 : { rejoin, kills: net.seasonKills },
       rows: panelRows({
         squadron: info === void 0 ? void 0 : {
           name: info.name,

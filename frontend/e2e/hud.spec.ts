@@ -44,6 +44,9 @@ test('without the server, the connection shows as a toast (#91)', async ({ page 
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
   await expect.poll(async () => (await state(page)).hud.toasts).toContain('Offline, reconnecting');
   await expect(page.locator('#hud-toasts .hud-toast', { hasText: 'Offline, reconnecting' })).toBeVisible();
+  // Offline there are no respawn charges and no season, so no REJOIN and KILLS column (#525).
+  await expect(page.locator('#hud-gauge .hud-pips.hull')).toHaveCount(1);
+  await expect(page.locator('#hud-gauge .hud-pips.rejoin, #hud-gauge .hud-kills')).toHaveCount(0);
 });
 
 test('a click on a slot opens its drop-up, and a click on a part fits it (#191)', async ({ page }) => {

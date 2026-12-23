@@ -1,48 +1,15 @@
-import type { Page } from '@playwright/test';
-
 import { expect, test } from './fixtures.ts';
-import { TRIES, aimAt, state } from './hunt.ts';
+import { TRIES, rescue, state } from './hunt.ts';
 import { noticesShown, recordNotices } from './notices.ts';
-import { atSpot, rescueStep } from './rescue.ts';
+import { atSpot } from './rescue.ts';
+
+import type { DebugState } from '../src/debug.ts';
 
 /** The most of a rescue's bar seen filled. */
 let filled = 0;
 
 /** The page's teleport count while the derelict rescued was last there: one that ran out of time teleports too. */
 let teleports = 0;
-
-/**
- * Flies beside the derelict and holds still there until this player rescued
- * it, and reports whether they did before the ship went down.
- */
-async function rescue(page: Page): Promise<boolean> {
-  await expect
-    .poll(
-      async () => {
-        const s = await state(page);
-        const step = rescueStep(s);
-        if (step.kind !== 'fly') {
-          await page.keyboard.up('w');
-
-          return step.kind !== 'wait';
-        }
-        const d = step.derelict;
-        filled = Math.max(filled, d.rescue);
-        teleports = s.teleports;
-        // Thrust toward a point 50 px short of it, and coast once there.
-        const far = Math.hypot(d.x - 50 - s.ship.x, d.y - s.ship.y) > 30;
-        await aimAt(page, s, d.x - 50, d.y);
-        await (far ? page.keyboard.down('w') : page.keyboard.up('w'));
-
-        return false;
-      },
-      { message: 'the derelict is rescued, or the ship went down', timeout: 60_000, intervals: [100] },
-    )
-    .toBe(true);
-  await page.keyboard.up('w');
-
-  return (await state(page)).rescues > 0;
-}
 
 test('hovering beside a derelict fills its rescue bar, rescues it and earns a respawn charge', async ({ page }) => {
   test.setTimeout(240_000);
@@ -52,8 +19,12 @@ test('hovering beside a derelict fills its rescue bar, rescues it and earns a re
   expect((await state(page)).respawnCharges, 'a new player has no respawn charge').toBe(0);
   await recordNotices(page);
 
+  const seen = (s: DebugState, d: DebugState['derelicts'][number]): void => {
+    filled = Math.max(filled, d.rescue);
+    teleports = s.teleports;
+  };
   for (let tries = 1; ; tries++) {
-    if (await rescue(page)) {
+    if (await rescue(page, seen)) {
       break;
     }
     expect(tries, 'went down five times before the rescue').toBeLessThan(TRIES);

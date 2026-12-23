@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect } from './fixtures.ts';
+import { rescueStep } from './rescue.ts';
 
 import type { DebugState } from '../src/debug.ts';
 
@@ -259,3 +260,60 @@ export async function flyHome(page: Page): Promise<void> {
 
 /** Well inside the server's safe zone around the home planet (300). */
 const HOME = 150;
+
+/**
+ * Takes the round shield, one charge all around, flies into D5 and parks
+ * until enemy fire takes the ship down.
+ */
+export async function goDown(page: Page): Promise<void> {
+  await page.keyboard.press('3');
+  await page.keyboard.press('3');
+  await expect.poll(async () => (await state(page)).loadout.shield).toBe('round');
+  const view = page.viewportSize() ?? { width: 640, height: 360 };
+  await page.mouse.move(view.width / 2, view.height - 10);
+  await page.keyboard.down('w');
+  await expect
+    .poll(async () => {
+      const s = await state(page);
+
+      return s.ship.y;
+    })
+    .toBeGreaterThan(IN_D5);
+  await page.keyboard.up('w');
+  await expect
+    .poll(async () => (await state(page)).downed, { message: 'enemy fire takes the ship down', timeout: 150_000 })
+    .toBe(true);
+}
+
+/**
+ * Flies beside the e2e map's derelict and holds still there until this
+ * player rescued it, and reports whether they did before the ship went down.
+ * seen gets each look at the derelict on the way.
+ */
+export async function rescue(page: Page, seen?: (s: DebugState, derelict: DebugState['derelicts'][number]) => void): Promise<boolean> {
+  await expect
+    .poll(
+      async () => {
+        const s = await state(page);
+        const step = rescueStep(s);
+        if (step.kind !== 'fly') {
+          await page.keyboard.up('w');
+
+          return step.kind !== 'wait';
+        }
+        const d = step.derelict;
+        seen?.(s, d);
+        // Thrust toward a point 50 px short of it, and coast once there.
+        const far = Math.hypot(d.x - 50 - s.ship.x, d.y - s.ship.y) > 30;
+        await aimAt(page, s, d.x - 50, d.y);
+        await (far ? page.keyboard.down('w') : page.keyboard.up('w'));
+
+        return false;
+      },
+      { message: 'the derelict is rescued, or the ship went down', timeout: 60_000, intervals: [100] },
+    )
+    .toBe(true);
+  await page.keyboard.up('w');
+
+  return (await state(page)).rescues > 0;
+}
