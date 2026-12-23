@@ -309,7 +309,8 @@ jobs:
           if ! grep -qx 'wanted=true' "$GITHUB_OUTPUT"; then
             echo "PR #${PR_NUMBER} changes nothing in the image, so it gets no preview." >> "$GITHUB_STEP_SUMMARY"
           fi
-      # The PR's tree is only the build context: nothing in it runs on the runner or the host.
+      # The PR's tree is only the build context: this job holds no SSH key and
+      # runs none of the PR's scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.wanted.outputs.wanted == 'true'
         with:
@@ -365,23 +366,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The build takes minutes: a PR closed or made a draft in the meantime gets no preview.
+      # The build takes minutes: a PR made a draft in the meantime gets no
+      # preview, and one closed in the meantime loses the one it had. This job
+      # may have pushed its removal out of the concurrency group.
       - name: Still open and ready?
         id: still
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          ready="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,isDraft \
-            --jq '.state == "OPEN" and (.isDraft | not)')"
-          echo "ready=${ready}" >> "$GITHUB_OUTPUT"
-          if [ "$ready" != true ]; then
-            echo "PR #${PR_NUMBER} closed or became a draft during the build; not deployed." >> "$GITHUB_STEP_SUMMARY"
+          state="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,isDraft \
+            --jq 'if .state != "OPEN" then "closed" elif .isDraft then "draft" else "ready" end')"
+          echo "state=${state}" >> "$GITHUB_OUTPUT"
+          if [ "$state" != ready ]; then
+            echo "PR #${PR_NUMBER} is ${state} after the build; not deployed." >> "$GITHUB_STEP_SUMMARY"
           fi
       # deploy-ssh.sh sends main's deploy.sh and unit to the preview user
       # and runs deploy.sh there (deployments/README.md).
       - name: Deploy
-        if: steps.still.outputs.ready == 'true'
+        if: steps.still.outputs.state == 'ready'
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
@@ -394,19 +397,35 @@ jobs:
           mkdir -p "$upload"
           cp deployments/podman/deploy.sh deployments/podman/preview.container "$upload/"
           .github/scripts/deploy-ssh.sh "$upload"
+      - name: Remove
+        if: steps.still.outputs.state == 'closed'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_ENV: preview
+          DEPLOY_ACTION: remove
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          upload="$RUNNER_TEMP/upload"
+          mkdir -p "$upload"
+          cp deployments/podman/deploy.sh "$upload/"
+          .github/scripts/deploy-ssh.sh "$upload"
       # The first visit also gets the name its certificate.
       - name: Health check
-        if: steps.still.outputs.ready == 'true'
+        if: steps.still.outputs.state == 'ready'
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: .github/scripts/health-check.sh "https://pr-${PR_NUMBER}.${PREVIEW_DOMAIN}/healthz"
 
   # A merged or closed PR's preview goes, with its database and image, and
-  # its link on the PR stops being active. A PR without a preview: nothing to do.
+  # its link on the PR stops being active. A PR without a preview: nothing to
+  # do. Only 100 to 9999 can have one.
   preview-remove:
     if: >-
       github.event_name == 'pull_request_target' &&
       github.event.action == 'closed' &&
+      github.event.pull_request.number >= 100 && github.event.pull_request.number <= 9999 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
