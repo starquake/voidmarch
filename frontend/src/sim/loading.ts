@@ -139,10 +139,6 @@ export class LoadProgress {
     this.codeIn = true;
   }
 
-  get complete(): boolean {
-    return this.pending.size === 0;
-  }
-
   view(): LoadView {
     const missing = this.missingBytes();
     // The music still decodes and the game gets its graphics ready, so nothing is counted from here on (#521).

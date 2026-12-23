@@ -136,11 +136,10 @@ test('a stream counts its bytes against the file it is', () => {
   assert.equal(empty.view().percent, 0);
 });
 
-test('a fraction over 1 counts the file once, and leaves it waited for', () => {
+test('a fraction over 1 counts the file once', () => {
   const p = progress();
   p.advance('/static/js/main.js', 7);
   assert.equal(p.view().percent, 10);
-  assert.equal(p.complete, false);
 });
 
 test('the music is a category of its own, after the sounds, which no longer count it (#469)', () => {
@@ -162,7 +161,6 @@ test('with only uncategorized files left it says Loading, below 100%', () => {
   assert.equal(view.label, 'Loading');
   assert.equal(view.percent, 50);
   assert.deepEqual(states(view), ['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:done']);
-  assert.equal(p.complete, false);
 });
 
 test('the number stops at 99 until every byte is in', () => {
@@ -175,7 +173,6 @@ test('the number stops at 99 until every byte is in', () => {
   p.advance('sfx-0', 0.999);
   assert.equal(p.view().percent, 99);
   p.finish('sfx-0');
-  assert.equal(p.complete, true);
   assert.deepEqual(p.view(), GETTING_READY);
 });
 
@@ -196,7 +193,6 @@ test('once every byte is in, while files are still made ready, it says Getting r
   assert.equal(view.percent, 99);
 
   p.advance('music-ending', 1);
-  assert.equal(p.complete, false, 'the music still decodes');
   assert.deepEqual(p.view(), GETTING_READY);
 
   p.finish('music-ending');
@@ -229,9 +225,8 @@ test('a file of no size left waiting counts as in: nothing more is downloaded (#
   assert.deepEqual(p.view(), GETTING_READY);
 });
 
-test('nothing to load is complete, and Getting ready once the code runs', () => {
+test('nothing to load says Getting ready once the code runs', () => {
   const p = new LoadProgress(bytes({}), bytes({}));
-  assert.equal(p.complete, true);
   p.finishCode();
   assert.deepEqual(p.view(), GETTING_READY);
 });

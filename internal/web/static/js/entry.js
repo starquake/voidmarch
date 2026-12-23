@@ -948,9 +948,6 @@ var LoadProgress = class {
     }
     this.codeIn = true;
   }
-  get complete() {
-    return this.pending.size === 0;
-  }
   view() {
     const missing = this.missingBytes();
     if (this.codeIn && missing === 0) {
