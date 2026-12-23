@@ -164,7 +164,7 @@ while it is red inherits the breakage. Fix it, say what it was, and carry on.
 `Plan`, then `Spec`) and work from there. A spec waiting to be written is
 standing work exactly as a build is. Work does not earn priority by being new;
 the only pre-emptions are a red `main`, a PR whose `merge-pr` gate is met
-(not one approved in chat, which is the Assistant's: step 2.2),
+(except one that step 2.2 leaves to the Assistant),
 and a direct maintainer request, and they are named as exceptions.
 
 0. **Reconcile before anything else.** Never trust what you remember, or what
@@ -223,22 +223,20 @@ and a direct maintainer request, and they are named as exceptions.
       (`merge-pr`), then re-pull. Only a PR opened by @starquake-bot or
       Dependabot from a branch in this repository can merge without that
       approval; anyone else's, @starquake's own included, waits for them.
-      **Leave a PR whose latest record is for its current head and its
-      first line ends ` (in chat)`** to the Assistant session: it records an
-      approval said in chat and merges the PR itself (#533; `merge-pr`). The
-      pass merges it when that record is more than a day old and the PR is
-      still open, and then says so on the PR and in its report. Once
-      @starquake has approved its current head in a review on GitHub, that
-      PR is the pass's: it merges it at once, with no record needed and no
-      wait. The latest record, whether it is for the current head, whether
-      it was said in chat, and whether it is a day old:
+      **The first session to act owns the PR** (#533; `merge-pr`). A PR
+      whose latest record ends its first line with ` (in chat)` is the
+      Assistant's: it records an approval said in chat and merges the PR
+      itself. Leave it alone, whatever its head and whatever reviews come
+      later. After a day, a pass merges it if it is still open, and says so
+      on the PR and in its report. Any other PR whose gate is met is the
+      pass's: one approved in a review on GitHub, or by a comment on GitHub.
+      The latest record, whether it ends its first line with ` (in chat)`,
+      and whether it is a day old:
 
       ```bash
-      gh pr view <n> -R "$R" --json comments,headRefOid --jq '.headRefOid as $h | [.comments[] | select(.author.login == "starquake-bot")
-        | (.body | capture("^Tested and (approved by @starquake|judged by Claude) at `?(?<sha>[0-9a-f]{40})")) as $r
-        | {createdAt, body, sha: $r.sha}] | last // empty
-        | {createdAt, head: (.sha == $h),
-           chat: (.body | split("\n")[0] | test(" \\(in chat\\)\\s*$")), day_old: (now - (.createdAt | fromdate) > 86400)}'
+      gh pr view <n> -R "$R" --json comments --jq '[.comments[] | select(.author.login == "starquake-bot")
+        | select(.body | test("^Tested and (approved by @starquake|judged by Claude) at `?[0-9a-f]{40}"))] | last // empty
+        | {createdAt, chat: (.body | split("\n")[0] | test(" \\(in chat\\)\\s*$")), day_old: (now - (.createdAt | fromdate) > 86400)}'
       ```
    3. then the pass's builds, up to three (see the cap), each branched off the
       freshly merged `main`
@@ -255,11 +253,11 @@ and a direct maintainer request, and they are named as exceptions.
 | `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
 | `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`) → `Build` | `build-slice` |
 | `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else, if players can see it or it has a test plan (a *Chosen while building* line makes one) and nothing else holds it, Claude runs the test plan itself and posts the outcome on the ticket (#506; `build-slice`, *Run the test plan yourself*): a user-facing one with an empty "For @starquake" list is merged on Claude's recorded judgement (#514), else `Your test`; else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
-| `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): 1. record their approval on it (`merge-pr`); 2. rebase it if it is behind, and merge it. One they approved in chat is the Assistant's to record and merge: leave a PR whose latest record is for its current head and its first line ends ` (in chat)`, unless that record is more than a day old. Once @starquake has approved its current head in a review on GitHub, the PR is the pass's: it merges it at once, with no record needed (step 2.2, #533). A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
+| `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): 1. record their approval on it (`merge-pr`); 2. rebase it if it is behind, and merge it. One they approved in chat is the Assistant's to record and merge: a PR whose latest record ends its first line with ` (in chat)` is the Assistant's, whatever its head and whatever reviews come later. After a day, a pass merges it (step 2.2, #533). Any other PR here whose gate is met is the pass's. A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. A PR that players can see or feel, or whose ticket has a test plan, is tested once its last question is answered and it isn't approved yet: Claude runs the test plan itself (`build-slice`, *Run the test plan yourself*), again if a `fix` reply added commits, and merges a user-facing one on its judgement when the "For @starquake" list is empty, else it goes to `Your test`. One that touches `.github/` or `deployments/` still waits for @starquake's review on GitHub. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
 | reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
-| PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one whose latest record is for its current head and its first line ends ` (in chat)`: the Assistant merges it, unless the record is more than a day old. Once @starquake has approved its current head in a review on GitHub, the pass merges it at once (step 2.2) | `merge-pr` |
+| PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one whose latest record ends its first line with ` (in chat)`: that PR is the Assistant's, whatever reviews come later. After a day, a pass merges it (step 2.2) | `merge-pr` |
 | Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. One whose rebuilt bundle changes (a runtime dependency such as `phaser`) is user-facing, so it waits for @starquake's approval too. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; it then merges through `merge-pr` once it is reviewed and green. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. A push of yours that changes the diff (a new commit) dismisses an approval @starquake gave, so a sensitive one waits for them again; a clean rebase usually keeps it (#431). No auto-merge on one that should have it: say so in the report | rework |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).

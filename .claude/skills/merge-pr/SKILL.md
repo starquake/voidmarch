@@ -42,24 +42,25 @@ check that it is the PR's head, and write the comment so, with the full sha:
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
 ```
 
-**The session that saw the approval acts on it** (#533), so two sessions
-never act on the same one. Said on GitHub (a comment, or an approving
-review): a board pass records it as above and merges. Said in chat: the
-Assistant session records it with ` (in chat)` at the end of its first
-line, and merges the PR itself right after:
+**The first session to act owns the PR** (#533), so no two sessions merge
+the same one. A PR whose latest record ends its first line with
+` (in chat)` is the Assistant's. Any other PR whose gate is met is the
+board pass's: one approved in a review on GitHub, or by a comment on
+GitHub, which the pass records as above.
+
+Said in chat: the Assistant session re-reads the PR before it records. If
+the PR is merged, already has a record for its head, or @starquake has
+approved its current head in a review on GitHub, it records nothing and
+leaves the merge to the pass. Otherwise it records the approval so that the
+record ends its first line with ` (in chat)`, and merges the PR right after:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>" (in chat)'
 ```
 
-Re-read the PR before recording: if it is merged, already has a record for
-its head, or @starquake has approved its current head in a review on
-GitHub, record nothing, and leave the merge to the session whose record or
-review it is (a review is the board pass's). A pass leaves a PR whose
-latest record is for its current head and its first line ends ` (in chat)`
-to the Assistant, unless that record is more than a day old, or @starquake
-has approved its current head in a review on GitHub, which a pass merges at
-once (`work-the-board`).
+A pass leaves a PR whose latest record ends its first line with
+` (in chat)` to the Assistant, whatever its head and whatever reviews come
+later. After a day, a pass merges it (`work-the-board`).
 
 A PR that changes nothing in the game's image has no preview, so nothing in
 the game to try: its test is only what the test plan checks elsewhere, on
