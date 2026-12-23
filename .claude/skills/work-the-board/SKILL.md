@@ -225,12 +225,13 @@ and a direct maintainer request, and they are named as exceptions.
       approval; anyone else's, @starquake's own included, waits for them.
       **Leave a PR whose latest record's first line ends ` (in chat)`** to
       the Assistant session: it records an approval said in chat and merges
-      the PR itself (#533; `merge-pr`). Only when that record is more than a day old and
-      the PR is still open does the pass merge it, and say so on the PR and
-      in its report. An approving review of the PR's current head on GitHub
-      is an approval written on GitHub, so it is the pass's even after a
-      chat record: merge it without the one-day wait. The latest record,
-      whether it was said in chat, and whether it is a day old:
+      the PR itself (#533; `merge-pr`). The pass merges it only when that
+      record is more than a day old and the PR is still open, and then says
+      so on the PR and in its report. An approving review of the PR's
+      current head on GitHub is an approval written on GitHub, so it is the
+      pass's even after a chat record: merge it without the one-day wait.
+      The latest record, whether it was said in chat, and whether it is a
+      day old:
 
       ```bash
       gh pr view <n> -R "$R" --json comments --jq '[.comments[] | select(.author.login == "starquake-bot")

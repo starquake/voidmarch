@@ -351,11 +351,11 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   mockups and runs the test round, but starts no builds (@starquake: "This
   assistant session has builder sessions but they should be part of the
   board session"). An approval @starquake gives in chat is the Assistant's
-  to record and merge; one on GitHub is a board pass's (#533).
-  Work goes from one session to the other by a card move or
-  a comment on GitHub, not by a chat message. The only exception is the one
-  message the Assistant sends the board session: "start the board" (or
-  `/board`) or "stop the board".
+  to record and merge; one on GitHub is a board pass's (#533). Work goes
+  from one session to the other by a card move or a comment on GitHub, not
+  by a chat message. The only exception is the one message the Assistant
+  sends the board session: "start the board" (or `/board`) or "stop the
+  board".
   The loop's monitor is `.claude/scripts/board-monitor.sh`. Every hour a
   scheduled task in the app (`.claude/scheduled-tasks/voidmarch-board-check/`)
   runs `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks
