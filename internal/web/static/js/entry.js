@@ -989,9 +989,6 @@ var LoadProgress = class {
     return missing;
   }
   percent(missing) {
-    if (this.complete) {
-      return 100;
-    }
     return this.total === 0 ? 0 : Math.min(99, Math.floor((this.total - missing) * 100 / this.total));
   }
 };

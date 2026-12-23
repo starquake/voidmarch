@@ -229,17 +229,11 @@ test('a file of no size left waiting counts as in: nothing more is downloaded (#
   assert.deepEqual(p.view(), GETTING_READY);
 });
 
-test('nothing to load is complete', () => {
+test('nothing to load is complete, and Getting ready once the code runs', () => {
   const p = new LoadProgress(bytes({}), bytes({}));
   assert.equal(p.complete, true);
-  assert.equal(p.view().percent, 100);
-});
-
-test('files of no size count as nothing until they are in', () => {
-  const p = new LoadProgress(bytes({}), bytes({ 'sfx-charge': 0 }));
-  assert.equal(p.view().percent, 0);
-  p.finish('sfx-charge');
-  assert.equal(p.view().percent, 100);
+  p.finishCode();
+  assert.deepEqual(p.view(), GETTING_READY);
 });
 
 test("a sound weighs its first format the browser plays, as Phaser's loader picks it", () => {
