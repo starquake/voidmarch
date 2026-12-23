@@ -92,8 +92,8 @@ unit.
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
    to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
    unit or `daemon-reload` fails, the game stays stopped until the next deploy
-   or a start by hand. A preview's redeploy then removes the image it ran
-   before.
+   or a start by hand. Once the server is healthy, a preview's redeploy
+   removes the image it ran before.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
