@@ -284,20 +284,25 @@ recommendation, they mostly wanted it done now.
   Any other goes in the PR's *Found in review*.
 
 Ask by posting a review comment on the line it is about. It says what is
-wrong and what you recommend, and **ends with
-what each of the three replies does for this finding**, one concrete line
-each, the recommended one marked (#267). A bare "Reply `fix`, `skip` or
-`ticket`" is unclear, above all when the recommendation is to keep it as
-built:
+wrong and what you recommend, and **ends with three boxes** (#529), one per
+answer, each saying in one concrete line what that answer does for this
+finding, the recommended one starting with ⭐ (#267). @starquake ticks one,
+or replies with the word. A bare "Reply `fix`, `skip` or `ticket`" is
+unclear, above all when the recommendation is to keep it as built:
 
 ```markdown
-What each reply does here:
-- **`fix`:** screens behind the intro are only made inert again, so the join
-  screen shows faintly through the intro.
-- **`skip` (recommended):** they stay hidden until the intro closes.
-- **`ticket`:** this PR stays as it is, and the choice is filed as a new
+<!-- question -->
+**What should happen here?** Tick one box, or reply `fix`, `skip` or
+`ticket`. ⭐ is Claude's advice.
+
+- [ ] **`fix`:** screens behind the intro are only made inert again, so the
+  join screen shows faintly through the intro.
+- [ ] ⭐ **`skip`:** they stay hidden until the intro closes.
+- [ ] **`ticket`:** this PR stays as it is, and the choice is filed as a new
   ticket.
 ```
+
+Never edit the comment afterwards, so you can't undo a tick (#529).
 
 Post it with:
 
@@ -307,7 +312,7 @@ gh api repos/starquake/voidmarch/pulls/<n>/comments \
   -f body="$(cat finding.md)"
 ```
 
-| reply starts with | Claude |
+| reply starts with, or the box ticked | Claude |
 |---|---|
 | `fix` | makes the change the comment's `fix` line names (or as the reply amends), pushes, replies with the commit, and resolves the thread |
 | `skip` | leaves it, replies to acknowledge, and resolves the thread |
@@ -326,7 +331,9 @@ gh api graphql -f query='{ repository(owner:"starquake", name:"voidmarch") {
 gh api graphql -f query='mutation { resolveReviewThread(input:{threadId:"<id>"}) { thread { isResolved } } }'
 ```
 
-Replies arrive through the board monitor, which watches PR review comments. A
+Replies arrive through the board monitor, which watches PR review comments,
+and a tick arrives as a `REVIEW ANSWER` line once it has not changed for a
+minute (`TWO TICKS`: ask which one was meant, in a reply). A
 finding with no line to anchor to (something missing) goes on the file's first
 changed line, saying so.
 

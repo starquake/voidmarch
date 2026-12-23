@@ -51,7 +51,9 @@ the last one wins. It covers that commit, and a rebase of it whose only other
 changes are in generated files (`merge-gate.sh`'s `generated`), conflicts
 there included. Any other change after the test sends the PR back to its test.
 If @starquake takes the approval back before the merge, label the PR `hold`
-and say so on it.
+and say so on it. **A tick never approves a pull request** (#529): a box
+ticked in any comment is an answer to a question, never this approval or an
+approving review, since those belong to one commit.
 
 **Recording Claude's judgement after its own test** (#514; @starquake:
 "Yes, judge it yourself, starting with #492"): a user-facing PR does not
@@ -217,7 +219,8 @@ ruleset, a failed check) needs the review on GitHub.
   since? Have it reviewed first.
 - **CI is green** for `head` (Step 2).
 - **Every review thread is resolved** (Step 2b). A review question still
-  waiting for @starquake's `fix`, `skip` or `ticket` holds the PR.
+  waiting for @starquake's `fix`, `skip` or `ticket`, as a reply or a ticked
+  box, holds the PR.
 
 Then Claude merges it as @starquake-bot (Steps 3 to 5).
 
