@@ -86,8 +86,9 @@ remove_preview() {
       podman image rm "$preview_image" > /dev/null 2>&1 || true
     fi
   fi
-  # :U made the files the container user's, which is this user.
-  rm -rf "$DATA/pr-$1"
+  # :U gave the files to the image's user, which a PR's image may change to
+  # one of this user's subordinate ids: only its user namespace removes them.
+  podman unshare rm -rf "$DATA/pr-$1"
   echo "Removed the preview of pull request #$1."
 }
 
@@ -243,8 +244,12 @@ case "$DEPLOY_ENV" in
     mkdir -p "$DATA/pr-$PR_NUMBER"
     ;;
   test)
-    # What test's old pull request slot left (#482, gone with #537).
-    rm -rf "$DATA/preview" .pr
+    # What test's old pull request slot left (#482, gone with #537); a PR's
+    # image wrote it, so it may be a subordinate id's, as in remove_preview.
+    if [ -e "$DATA/preview" ]; then
+      podman unshare rm -rf "$DATA/preview"
+    fi
+    rm -f .pr
     mkdir -p "$DATA/voidmarch"
     ;;
   *)

@@ -55,10 +55,15 @@ if [ -n "\${CP_FAIL:-}" ]; then
 fi
 exec "$real_cp" "\$@"
 STUB
-  # The image is never here yet, so deploy.sh pulls it.
+  # The image is never here yet, so deploy.sh pulls it. unshare runs its
+  # command as it is.
   cat > "$home/bin/podman" <<'STUB'
 #!/bin/sh
 echo "podman $*" >> "$HOME/calls"
+if [ "$1" = unshare ]; then
+  shift
+  exec "$@"
+fi
 [ "$1" != image ]
 STUB
   # shellcheck disable=SC2016 # the stub expands its own arguments
@@ -275,6 +280,8 @@ if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user stop voidmarch-pr
   fail "removing #534: systemctl calls = '$(grep ^systemctl "$home/calls")', want stop then daemon-reload"
 fi
 grep -qx "podman image rm $image" "$home/calls" || fail "removing #534 left its image"
+# The image may run as another user, whose files only the user namespace can remove.
+grep -qx "podman unshare rm -rf $home/data/pr-534" "$home/calls" || fail "removing #534 did not remove its database inside the user namespace"
 [[ ! -e "$home/voidmarch-deploy/gone" ]] || fail "the removal's upload was left behind"
 rm "$home/calls"
 upload_script again
