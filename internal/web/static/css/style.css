@@ -19,6 +19,13 @@
   --ui-font: "Exo 2", sans-serif;
   --heading-font: Orbitron, sans-serif;
   --strip-height: 1.75rem;
+  /* A phone's safe area, clear of its notch or camera island and home bar; 0 elsewhere (#516). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-x: calc(var(--safe-left) + var(--safe-right));
+  --safe-y: calc(var(--safe-top) + var(--safe-bottom));
 }
 
 /* Titles in Orbitron, and the small notes beside them back in the UI font. */
@@ -52,13 +59,13 @@ body {
   cursor: crosshair;
 }
 
-/* Above the HUD's toasts and the season's float, which come later in the page (#221). */
+/* Above the HUD's toasts and the season's float, which come later in the page (#221), and centered in the safe area (#516). */
 .name-screen {
   position: fixed;
   z-index: 1;
-  inset: 0;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   margin: auto;
-  width: min(20rem, calc(100% - 2rem));
+  width: min(20rem, calc(100% - 2rem - var(--safe-x)));
   height: fit-content;
   padding: 1.5rem;
   display: flex;
@@ -118,9 +125,9 @@ body {
 
 /* The squadron join screen (#42), in the name screen's style, scrolling where it doesn't fit (#45). */
 .squadron-screen {
-  width: min(34rem, calc(100% - 2rem));
+  width: min(34rem, calc(100% - 2rem - var(--safe-x)));
   /* Its padding is outside the height: 1rem clear above and below. */
-  max-height: calc(100% - 5rem);
+  max-height: calc(100% - 5rem - var(--safe-y));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -194,7 +201,7 @@ body {
 
 /* A screen's panel in the squadron screen's style, first drawn for the loadout screen (#78, gone with #191); the settings screen uses it. */
 .loadout-screen {
-  width: min(46rem, calc(100% - 2rem));
+  width: min(46rem, calc(100% - 2rem - var(--safe-x)));
   padding: 1.25rem 1.5rem;
   gap: 0.8rem;
 }
@@ -227,8 +234,8 @@ body {
 /* The settings screen (#145), in the loadout screen's style, scrolling where it doesn't fit (#221). */
 .loadout-screen.settings-screen {
   /* Its padding is outside the width and height: 1rem clear all around. */
-  width: min(26rem, calc(100% - 5rem));
-  max-height: calc(100% - 4.5rem);
+  width: min(26rem, calc(100% - 5rem - var(--safe-x)));
+  max-height: calc(100% - 4.5rem - var(--safe-y));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -266,8 +273,8 @@ body {
 /* A row per player of the season, so it scrolls where it doesn't fit, like the join screen (#221). */
 .name-screen.victory-screen {
   /* Its padding is outside the width and height: 1rem clear all around. */
-  width: min(44rem, calc(100% - 5rem));
-  max-height: calc(100% - 4.5rem);
+  width: min(44rem, calc(100% - 5rem - var(--safe-x)));
+  max-height: calc(100% - 4.5rem - var(--safe-y));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 1.25rem 1.5rem;
@@ -335,8 +342,8 @@ body {
 /* The intro screen (#193): over everything, the HUD and the join screen too, scrolling where it doesn't fit. */
 .name-screen.intro-screen {
   z-index: 5;
-  width: min(62rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
+  width: min(62rem, calc(100% - 2rem - var(--safe-x)));
+  max-height: calc(100% - 2rem - var(--safe-y));
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -562,12 +569,12 @@ body {
 /* The loading strip (#227): one row the intro's width, docked at the bottom, with the intro above it. */
 .loading-strip {
   position: fixed;
-  right: 0;
+  right: var(--safe-right);
   bottom: 0.5rem;
-  left: 0;
+  left: var(--safe-left);
   z-index: 6;
   box-sizing: border-box;
-  width: min(62rem, calc(100% - 2rem));
+  width: min(62rem, calc(100% - 2rem - var(--safe-x)));
   height: var(--strip-height);
   margin: 0 auto;
   padding: 0 1.5rem;
@@ -634,8 +641,8 @@ body {
 }
 
 :root.loading .name-screen.intro-screen {
-  bottom: calc(var(--strip-height) + 0.5rem);
-  max-height: calc(100% - var(--strip-height) - 1.5rem);
+  bottom: max(var(--strip-height) + 0.5rem, var(--safe-bottom));
+  max-height: calc(100% - max(var(--strip-height) + 0.5rem, var(--safe-bottom)) - var(--safe-top) - 1rem);
 }
 
 @media (max-width: 560px) {
@@ -705,7 +712,7 @@ body.touch {
   inset: 0;
   visibility: hidden;
   pointer-events: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 .rotate-notice {
