@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { TRACKS, decodes, releaseDecodes, watchDecodes } from './decodes.ts';
 import { expect, fresh, test } from './fixtures.ts';
 
 /** Where the files are served. */
@@ -45,10 +46,31 @@ const categories = (page: Page): Promise<string[]> =>
 /** The bar's value, as a screen reader reads it. */
 const barValue = async (page: Page): Promise<number> => Number(await page.locator('#loading-bar').getAttribute('aria-valuenow'));
 
-/** A value the bar took, with the strip's label at the time. */
+/** A value the bar took, or null for none, with the strip's label at the time. */
 interface BarStep {
   label: string;
-  value: number;
+  value: number | null;
+}
+
+/** The light along the bar (#521): whether it runs, where it is now, and whether it shows at all. */
+const light = (page: Page): Promise<{ running: boolean; transform: string; display: string }> =>
+  page.locator('#loading-bar').evaluate((bar) => {
+    const style = getComputedStyle(bar, '::after');
+
+    return {
+      running: bar.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'),
+      transform: style.transform,
+      display: style.display,
+    };
+  });
+
+/** The bar counted up and never back, then said Getting ready, full and with no number, once, at the end (#521). */
+function expectOneFill(steps: BarStep[]): void {
+  const values = steps.flatMap((s) => (s.value === null ? [] : [s.value]));
+  expect(values, 'the bar never goes back').toEqual(values.toSorted((a, b) => a - b));
+  expect(Math.max(...values), 'the number stops below 100').toBeLessThan(100);
+  expect(steps.at(-1), 'it ends Getting ready, with no number').toEqual({ label: 'Getting ready', value: null });
+  expect(steps.filter((s) => s.label === 'Getting ready'), 'and gets there once').toHaveLength(1);
 }
 
 /** Records every value the bar takes once the strip first shows, on window.barSteps. */
@@ -61,7 +83,8 @@ async function recordBar(page: Page): Promise<void> {
       if (bar === null || (steps.length === 0 && document.querySelector<HTMLElement>('#loading-strip')?.hidden !== false)) {
         return;
       }
-      const step = { label: document.querySelector('#loading-what')?.textContent ?? '', value: Number(bar.getAttribute('aria-valuenow')) };
+      const value = bar.getAttribute('aria-valuenow');
+      const step = { label: document.querySelector('#loading-what')?.textContent ?? '', value: value === null ? null : Number(value) };
       const last = steps.at(-1);
       if (last?.label !== step.label || last.value !== step.value) {
         steps.push(step);
@@ -138,6 +161,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   const percent = Number((await page.locator('#loading-percent').textContent())?.replace('%', ''));
   expect(percent).toBeGreaterThan(0);
   expect(percent).toBeLessThan(100);
+  expect((await light(page)).running, 'the light moves during the download too (#521)').toBe(true);
   await expect(play, 'Play waits for the game').toBeDisabled();
   await expect(page.locator('#intro-hint')).toHaveText('F1 opens and closes this');
   const introBox = await intro.boundingBox();
@@ -192,7 +216,7 @@ test("a returning player sees the strip alone, reading Loading game until the ga
   await online(page);
 });
 
-test("one bar by bytes: it counts the game's gzipped code as it streams, never goes back, and reaches 100 once", async ({ page }) => {
+test("one bar by bytes: it counts the game's gzipped code as it streams, never goes back, and ends on Getting ready once", async ({ page }) => {
   await recordBar(page);
   const gzipped = Promise.all(GZIPPED.map((url) => page.waitForResponse(url)));
   const release = await hold(page, PHASER);
@@ -212,12 +236,9 @@ test("one bar by bytes: it counts the game's gzipped code as it streams, never g
   await expect(page.locator('#loading-strip')).toBeHidden();
   await online(page);
   const steps = await page.evaluate(() => (window as unknown as { barSteps: BarStep[] }).barSteps);
-  const values = steps.map((s) => s.value);
-  expect(values, 'the bar never goes back').toEqual(values.toSorted((a, b) => a - b));
-  expect(values.at(-1), 'it ends at 100').toBe(100);
-  expect(values.filter((v) => v === 100).length, 'and gets there once').toBe(1);
-  expect(steps.some((s) => s.label === 'Loading game' && s.value > 0), 'the code counts before it runs').toBe(true);
-  expect(steps.some((s) => s.label !== 'Loading game' && s.value < 100), 'then the files count').toBe(true);
+  expectOneFill(steps);
+  expect(steps.some((s) => s.label === 'Loading game' && (s.value ?? 0) > 0), 'the code counts before it runs').toBe(true);
+  expect(steps.some((s) => !['Loading game', 'Getting ready'].includes(s.label) && s.value !== null), 'then the files count').toBe(true);
   for (const response of await gzipped) {
     const headers = await response.allHeaders();
     expect(headers['content-encoding'], `${response.url()} arrives gzipped`).toBe('gzip');
@@ -321,8 +342,42 @@ test('a return visit takes every file the first one loaded from the cache, askin
     'none asks the server again',
   ).toEqual([]);
 
-  const values = (await page.evaluate(() => (window as unknown as { barSteps: BarStep[] }).barSteps)).map((s) => s.value);
-  expect(values, 'the bar never goes back').toEqual(values.toSorted((a, b) => a - b));
-  expect(values.at(-1), 'it ends at 100').toBe(100);
-  expect(values.filter((v) => v === 100).length, 'and gets there once').toBe(1);
+  expectOneFill(await page.evaluate(() => (window as unknown as { barSteps: BarStep[] }).barSteps));
+});
+
+test('once every byte is in, the strip says Getting ready with a full bar and no number, and the light keeps moving until the game is up (#521)', async ({
+  page,
+}) => {
+  await watchDecodes(page, true);
+  await page.goto('/');
+  await expect.poll(() => decodes(page), { message: 'the last files are in, and decoding' }).toEqual({ started: TRACKS.length, done: 0 });
+
+  const strip = page.locator('#loading-strip');
+  await expect(page.locator('#loading-what')).toHaveText('Getting ready');
+  await expect(strip).toBeVisible();
+  await expect(page.locator('#loading-count'), 'no number, and no dot before it').toBeHidden();
+  expect(await page.locator('#loading-bar').getAttribute('aria-valuenow'), 'a screen reader hears no value').toBeNull();
+  expect(await page.locator('#loading-fill').evaluate((fill) => fill.style.width), 'the bar is full').toBe('100%');
+  expect(await categories(page)).toEqual(['Ships:done', 'Enemies:done', 'Space:done', 'Sounds:done', 'Music:done']);
+  const before = await light(page);
+  expect(before.running, 'the light runs').toBe(true);
+  await expect.poll(async () => (await light(page)).transform, 'and moves').not.toBe(before.transform);
+  expect(await page.evaluate(() => window.voidmarch?.ready ?? false), 'the game waits for the music').toBe(false);
+
+  await releaseDecodes(page);
+  await expect(strip).toBeHidden();
+  await online(page);
+});
+
+test('with reduce motion on, no light moves along the bar, and only the text changes (#521)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watchDecodes(page, true);
+  await page.goto('/');
+  await expect(page.locator('#loading-what')).toHaveText('Getting ready');
+  const { running, display } = await light(page);
+  expect({ running, display }).toEqual({ running: false, display: 'none' });
+
+  await releaseDecodes(page);
+  await expect(page.locator('#loading-strip')).toBeHidden();
+  await online(page);
 });

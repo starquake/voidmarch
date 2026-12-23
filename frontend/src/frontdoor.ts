@@ -6,6 +6,8 @@ class LoadingStrip {
   private readonly doc: Document;
   private readonly strip: HTMLElement | null;
   private readonly what: HTMLElement | null;
+  /** The number with the dot before it, which go together. */
+  private readonly count: HTMLElement | null;
   private readonly percent: HTMLElement | null;
   private readonly bar: HTMLElement | null;
   private readonly fill: HTMLElement | null;
@@ -16,6 +18,7 @@ class LoadingStrip {
     this.doc = doc;
     this.strip = doc.querySelector('#loading-strip');
     this.what = doc.querySelector('#loading-what');
+    this.count = doc.querySelector('#loading-count');
     this.percent = doc.querySelector('#loading-percent');
     this.bar = doc.querySelector('#loading-bar');
     this.fill = doc.querySelector('#loading-fill');
@@ -32,16 +35,23 @@ class LoadingStrip {
       return;
     }
     this.shown = shown;
-    const percent = `${String(view.percent)}%`;
     if (this.what !== null) {
       this.what.textContent = view.label;
     }
-    if (this.percent !== null) {
-      this.percent.textContent = percent;
+    if (this.count !== null) {
+      this.count.hidden = view.percent === undefined;
     }
-    this.bar?.setAttribute('aria-valuenow', String(view.percent));
+    if (view.percent === undefined) {
+      // Nothing is counted any more, so the bar is full and has no value.
+      this.bar?.removeAttribute('aria-valuenow');
+    } else {
+      if (this.percent !== null) {
+        this.percent.textContent = `${String(view.percent)}%`;
+      }
+      this.bar?.setAttribute('aria-valuenow', String(view.percent));
+    }
     if (this.fill !== null) {
-      this.fill.style.width = percent;
+      this.fill.style.width = `${String(view.percent ?? 100)}%`;
     }
     this.categories?.replaceChildren(
       ...view.categories.map((c) => {

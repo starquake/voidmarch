@@ -55,10 +55,10 @@ export type CategoryState = 'done' | 'loading' | 'waiting';
 
 /** What the strip shows. */
 export interface LoadView {
-  /** "Loading game" for the game's code, "Loading enemies", "Loading" while only uncategorized files are left, or "Starting" once all are in. */
+  /** "Loading game" for the game's code, "Loading enemies", "Loading" while only uncategorized files are left, or "Getting ready" once every byte is in. */
   label: string;
-  /** Of every byte loaded before play; 100 only once all of it is in. */
-  percent: number;
+  /** Of every byte loaded before play, while some are still to come; none once all are in, when the bar is full (#521). */
+  percent?: number;
   categories: readonly { category: LoadCategory; name: string; state: CategoryState }[];
 }
 
@@ -139,11 +139,15 @@ export class LoadProgress {
     this.codeIn = true;
   }
 
-  get complete(): boolean {
-    return this.pending.size === 0;
-  }
-
   view(): LoadView {
+    const missing = this.missingBytes();
+    // The music still decodes and the game gets its graphics ready, so nothing is counted from here on (#521).
+    if (this.codeIn && missing === 0) {
+      return {
+        label: 'Getting ready',
+        categories: LOAD_CATEGORIES.map((category) => ({ category, name: LOAD_CATEGORY_NAMES[category], state: 'done' })),
+      };
+    }
     const left = new Map<LoadCategory, number>();
     for (const key of this.pending.keys()) {
       const category = loadCategory(key);
@@ -160,24 +164,24 @@ export class LoadProgress {
     let label = 'Loading';
     if (!this.codeIn) {
       label = 'Loading game';
-    } else if (this.complete) {
-      label = 'Starting';
     } else if (current !== undefined) {
       label = `Loading ${LOAD_CATEGORY_NAMES[current].toLowerCase()}`;
     }
 
-    return { label, percent: this.percent(), categories };
+    return { label, percent: this.percent(missing), categories };
   }
 
-  private percent(): number {
-    if (this.complete) {
-      return 100;
-    }
+  /** The bytes of the files still to come that are not in yet. */
+  private missingBytes(): number {
     let missing = 0;
     for (const [key, fraction] of this.pending) {
       missing += (this.sizes.get(key) ?? 0) * (1 - fraction);
     }
 
+    return missing;
+  }
+
+  private percent(missing: number): number {
     return this.total === 0 ? 0 : Math.min(99, Math.floor(((this.total - missing) * 100) / this.total));
   }
 }
