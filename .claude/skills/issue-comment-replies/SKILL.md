@@ -76,8 +76,9 @@ the ticket's *Art constraint* names the file.
 
 ## Guardrails
 
-- Post only as @starquake-bot (`gh auth status` shows the active account),
-  never as @starquake.
+- Post only as @starquake-bot, never as @starquake. Before posting, check
+  that `gh api user --jq .login` prints `starquake-bot`; if it doesn't, stop
+  and tell @starquake (CLAUDE.md, #527).
 - Never run `gh auth switch`, and never approve a PR as any account.
 - Never post a design decision in a reply, only grounded observations: it
   goes in the ticket body (`design-slice`).

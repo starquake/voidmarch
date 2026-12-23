@@ -33,10 +33,11 @@ A PR that touches `.github/` or `deployments/` needs their approving review
 on GitHub, whatever any test says.
 
 **Recording an approval after a test** (#490): when @starquake says a PR on
-test works and approves it in chat, write it on the PR first, before the
-`deploy:test` label moves: moving it redeploys test. Read the sha that is on
-test from https://voidmarch-test.bananajuice.net/version (its short form),
-check that it is the PR's head, and write the comment so, with the full sha:
+test works and approves it in chat or in a comment on GitHub, write it on the
+PR first, before the `deploy:test` label moves: moving it redeploys test.
+Read the sha that is on test from
+https://voidmarch-test.bananajuice.net/version (its short form), check that
+it is the PR's head, and write the comment so, with the full sha:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
