@@ -147,7 +147,10 @@ sensitive PR, or an open question).
 4. **A PR that adds or grows assets** gives the boot download size before
    and after (#465). Waiting for the download is fine, so there is no
    budget, but the size is on record.
-5. `---`, then *Mechanically verified — skip unless curious.* and ONE short
+5. **A breaking change gets a `Breaking:` line**, saying in a few words what
+   breaks: saved data, the protocol, or both (#506). The release notes list
+   the PRs that have one. A PR that breaks nothing leaves it out.
+6. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
@@ -240,8 +243,9 @@ recommendation, they mostly wanted it done now.
     public. **A breaking change to the game is fine except in the middle of
     a game**, saved data and the protocol included (@starquake: "There
     should be no breaking changes when we are in the middle of a game.
-    Which is unlikely to be the case."). Decide those yourself and say in
-    the PR body that it breaks, so the release notes can name it: real
+    Which is unlikely to be the case."). Decide those yourself and give
+    the PR body a `Breaking:` line (*The PR*), so the release notes can
+    name it: real
     games run on production, which changes only with a release @starquake
     makes, between games. The server must still start on an existing
     database;

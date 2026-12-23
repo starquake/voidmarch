@@ -226,8 +226,8 @@ process Claude didn't start.
   A breaking change to the game, saved data and the protocol included, is
   fine except in the middle of a game (@starquake: "There should be no
   breaking changes when we are in the middle of a game. Which is unlikely to
-  be the case."). Claude decides and merges it, and the PR body says it
-  breaks. Real games run on production, which changes only with a release
+  be the case."). Claude decides it and merges it like any other PR, with a
+  `Breaking:` line in the PR body. Real games run on production, which changes only with a release
   @starquake makes, so the release notes name each breaking change and say
   to release it between games.
   Claude decides the rest: a small fix inside the ticket that a player would
@@ -413,8 +413,9 @@ process Claude didn't start.
   health check). The notes name each breaking change since the last release,
   so it goes out between games (#506). The README's Versions section says
   which number goes up; when the release is cut, Claude proposes the level
-  and the milestone is renamed if it changed. The issues titled "Milestone 1" to "Milestone 10" are the
-  design's stages, not releases (#279).
+  and the milestone is renamed if it changed. The issues titled
+  "Milestone 1" to "Milestone 10" are the design's stages, not releases
+  (#279).
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
   thread is resolved (#373, decision 8). **A user-facing PR, and a PR whose
