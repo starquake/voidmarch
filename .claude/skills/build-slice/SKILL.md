@@ -9,10 +9,12 @@ description: >
   `<issue>-<slug>`, failing tests first, `make check` (and `make test-e2e`
   for the client) green per signed one-line commit, CI watched after every
   push, a separate agent's review, then
-  `merge-pr` merges it, unless players can see it or its ticket has a test
-  plan (then it moves to `Your test`, to be tried on test), or it touches
-  `.github/` or `deployments/` or carries an open question (then it moves to
-  `Your review`). Trigger even if the user
+  `merge-pr` merges it. When players can see it or its ticket has a test
+  plan, Claude first tests it itself, and it moves to `Your test`, to be
+  tried on test, only when that test left something for @starquake (or it
+  has a test plan but isn't user-facing). It moves
+  to `Your review` when it touches `.github/` or `deployments/` or carries an
+  open question. Trigger even if the user
   doesn't say "skill".
 ---
 
@@ -137,9 +139,9 @@ sensitive PR, or an open question).
 1. **A `User-facing: yes` or `User-facing: no` line**, on its own at the
    start of the body, with the reason in a few words (#406). `yes` when
    players can see or feel the change; it makes `merge-gate.sh` hold the PR
-   for @starquake's approval even when none of its user-facing paths
-   changed. Never write `no` to get past those paths:
-   the script counts them whatever the line says.
+   for @starquake's approval, or Claude's judgement after its own test, even
+   when none of its user-facing paths changed. Never write `no` to get past
+   those paths: the script counts them whatever the line says.
 2. **A `Test plan:` line** linking to the ticket's `## Test plan`
    (*The test plan*), or saying in a few words why there is none (#435).
 3. **`## Where to look`**: the two or three choices the maintainer
@@ -179,10 +181,12 @@ after `## Plan` in the ticket body:
 - **A call you decided in review that players can see or feel** gets one
   line at its end, under `### Chosen while building` (#506): what you
   chose, the other option, and where to see it. These lines are not boxes:
-  the approval after the test confirms them all. @starquake can change any
-  of them before that; build the other option, and the PR goes on test
-  again. Such a line makes a test plan, even with no box, so the PR always
-  waits in `Your test`. If the ticket has no test plan yet, add a
+  the merge confirms them all. @starquake can change any of them before
+  that; build the other option, and test the PR again. Such a line makes a
+  test plan, even with no box, so you run the test plan yourself. The line
+  goes in the "For @starquake" list, and so makes the PR wait in
+  `Your test`, only when it is one of the kinds that list holds (*Run the
+  test plan yourself*). If the ticket has no test plan yet, add a
   `## Test plan` section after `## Plan` for it (`merge-pr` looks for that
   heading). Then change the PR body: its `Test plan:` line links to it, and
   its `User-facing:` line says `yes`, since players see or feel the line:
@@ -329,9 +333,12 @@ are part of the review.
 
 ## Run the test plan yourself
 
-A ticket with a test plan gets your own run of it after the review and
-before its card moves to `Your test` (#506; @starquake: "I always prefer
-automated tests but if it needs manual tests: you do it.").
+A ticket with a test plan gets your own run of it after the review, before
+the PR is merged or its card moves to `Your test` (#506; @starquake: "I
+always prefer automated tests but if it needs manual tests: you do it.").
+A user-facing PR whose ticket has no test plan gets the same run: check in
+the running game that what the ticket asks for is there. This test decides
+who merges (#514): with nothing left for @starquake, you do.
 
 - **A check that a spec can do becomes a spec**, in this PR. Do the rest by
   hand on a server of your own, never on test: `PORT=<free port>
@@ -342,7 +349,8 @@ automated tests but if it needs manual tests: you do it.").
   Any commit made in this step, a spec or a fix, makes a new head: have it
   reviewed (a new `Reviewed at` line).
 - **What the hand check looks for**, from what @starquake found in earlier
-  tests:
+  tests. When they find a mistake after a PR you merged on your own test,
+  write it on its ticket and add a check for it here (#514).
   - Chromium and Firefox both, a normal computer window (1280x720 or
     larger) and a phone in landscape. The specs' 640x360 page hides a lot.
   - What comes after a change of state: go down, respawn and do it again;
@@ -360,9 +368,11 @@ automated tests but if it needs manual tests: you do it.").
   `Your input` until it is settled.
 - **Post the outcome on the ticket in three lists**, with screenshots:
   - **Works:** each box, and whether a spec or a hand check covers it.
-  - **For @starquake:** only what is hard for you to check (a real phone,
-    sound, feel), what is a matter of taste, and what is hard to undo after
-    the merge (not a breaking change to the game, *Review the whole diff*).
+  - **For @starquake:** only how something looks, sounds or feels, a
+    check that needs a real phone, two good options that players would
+    notice, and what is hard to undo after the merge (not a breaking change
+    to the game, *Review the whole diff*). A *Chosen while building* line
+    goes here only when it is one of these.
     If the list is empty, say so.
   - **Fixed:** what you found and fixed.
 
@@ -371,6 +381,19 @@ automated tests but if it needs manual tests: you do it.").
   under `<issue>/` (it is never merged or deleted), embedded as
   `https://github.com/starquake/voidmarch/raw/test-screenshots/<issue>/<file>.png`.
   Never on the PR's branch, which would carry them to `main`.
+- **Then the list decides** (#514; @starquake: "Yes, judge it yourself,
+  starting with #492", and "We can dial it back if it doesn't work"):
+  - **"For @starquake" is empty, and the PR is user-facing:** record your
+    judgement on the PR (`merge-pr`, *Recording Claude's judgement*),
+    linking the outcome, and merge it with `merge-pr`. The outcome is on
+    the ticket first, so @starquake can look at it after the merge.
+  - **It is not empty, or the PR has a test plan but isn't user-facing:**
+    the card moves to `Your test` (*Finish*).
+
+  If @starquake says "ask me again", the old rule is back: every PR that
+  players can see waits in `Your test`. Write their words on #514 (or a new
+  ticket), stop writing judgement comments at once, and open a PR that takes
+  the rule out of `CLAUDE.md`, the skills and `merge-gate.sh` (`merge-pr`).
 
 ## Finish
 
@@ -397,8 +420,10 @@ automated tests but if it needs manual tests: you do it.").
   - **Players can see it, or its ticket has a test plan (a *Chosen while
     building* line makes one), and it touches no `.github/` or
     `deployments/` file and has no question waiting:** run the test plan
-    yourself first (*Run the test plan yourself*), then
-    move the card to **`Your test`** (#490), at the
+    yourself first (*Run the test plan yourself*). Its "For @starquake"
+    list is empty and it is user-facing? Record your judgement and merge it
+    (`merge-pr`, #514).
+    Otherwise move the card to **`Your test`** (#490), at the
     bottom, since the lane's order is the test order. *Next: @starquake tries
     it on test when it is its turn (the ticket's test plan, linked, if it has
     one).* It goes on the test server when it reaches the top, one PR at a
@@ -412,6 +437,10 @@ automated tests but if it needs manual tests: you do it.").
     pre-build gate). *Next: approve the PR on GitHub (it touches `.github/`
     or `deployments/`), or answer its open review comments.*
     A PR that players can see or feel, or whose ticket has a test plan,
-    goes to `Your test` once its last question is answered and it isn't
-    approved yet. Run the test plan yourself first (*Run the test plan
-    yourself*), again if a `fix` reply added commits.
+    is tested once its last question is answered and it isn't approved
+    yet. Run the test plan yourself (*Run the test plan yourself*), again
+    if a `fix` reply added commits: a user-facing one merges on your
+    judgement when the "For @starquake" list is empty, else it goes to
+    `Your test`. One that
+    touches `.github/` or `deployments/` still waits for @starquake's
+    approving review on GitHub.

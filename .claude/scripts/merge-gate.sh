@@ -4,7 +4,8 @@
 # in CODEOWNERS, or a change players notice), what holds it, and a verdict. A
 # read that fails, or a CODEOWNERS line it can't parse, counts against the
 # merge. A PR that only players notice may instead carry @starquake's approval
-# after a test, which Claude records on it (#490).
+# after a test, which Claude records on it (#490), or Claude's judgment after
+# its own test, which left nothing for @starquake (#514).
 #
 # It reads from its environment:
 #   GH_REPO  the repository; starquake/voidmarch unless set
@@ -67,8 +68,9 @@ if ! gh api graphql -f query="$query" -f owner="${repo%%/*}" -f name="${repo#*/}
   hold "could not read #$pr"
   verdict
 fi
+# field [JQ_OPTION...] FILTER: FILTER applied to the pull request.
 field() {
-  jq -r ".data.repository.pullRequest | $1" "$tmp/pr.json"
+  jq -r "${@:1:$#-1}" ".data.repository.pullRequest | ${*: -1}" "$tmp/pr.json"
 }
 head="$(field .headRefOid)"
 echo "head: $head"
@@ -272,28 +274,44 @@ covers_head() {
 
 # A PR that needs @starquake: their review on GitHub, of the head. One that
 # only players notice may carry their approval after a test instead, which
-# Claude records as a comment; it covers a rebase that rebuilt only generated
-# files (#490).
-# A PR that isn't sensitive gets these lines too, for merge-pr: a ticket's test
-# plan, which this script can't read, makes it wait for one of them.
+# Claude records as a comment, or Claude's judgment after its own test (#514);
+# either covers a rebase that rebuilt only generated files (#490).
+# A PR that isn't sensitive gets the approval's line too, for merge-pr: a
+# ticket's test plan, which this script can't read, makes it wait for one.
 approved=0
 if [[ "$(field '.reviews.nodes[0].state // ""')" == APPROVED &&
   "$(field '.reviews.nodes[0].commit.oid // ""')" == "$head" ]]; then
   echo "approved: @starquake approved $head"
   approved=1
 fi
-# Only the bot's own comment counts, unedited or edited by the bot alone.
-tested="$(field '[(.comments.nodes // [])[]
+# Only the bot's own comment counts, unedited or edited by the bot alone, and
+# the last one wins. A judgment counts only where it alone could clear the
+# PR: one that only players notice.
+judgeable=0
+[[ "$is_sensitive" -eq 1 && "$needs_owner" -eq 0 ]] && judgeable=1
+record="$(field --argjson judged "$judgeable" '[(.comments.nodes // [])[]
   | select(.author.__typename == "User" and .author.login == "starquake-bot"
     and (.editor == null or .editor.login == "starquake-bot")) | .body
-  | capture("^Tested and approved by @starquake at `?(?<sha>[0-9a-f]{40})") | .sha] | last // ""')"
+  | capture("^Tested and (?<kind>approved by @starquake|judged by Claude) at `?(?<sha>[0-9a-f]{40})")
+  | select(.kind != "judged by Claude" or $judged == 1)
+  | (if .kind == "judged by Claude" then "judged" else "approved" end) + " " + .sha] | last // ""')"
+tested="${record#* }"
+if [[ "${record%% *}" == judged ]]; then
+  test_line="judged: Claude judged $tested"
+  test_who="Claude judged"
+  test_again="run its test again"
+else
+  test_line="tested: @starquake tested $tested"
+  test_who="@starquake tested"
+  test_again="put it on test again"
+fi
 loose=0
 test_why=""
 # Dependabot's PRs have no card and never go on test (merge-pr).
 [[ "$author" == Bot/dependabot ]] && tested=""
 if [[ -n "$tested" ]]; then
   if covers_head "$tested" 1; then
-    echo "tested: @starquake tested $tested, which covers $head"
+    echo "$test_line, which covers $head"
     loose=1
   else
     test_why="$why"
@@ -303,10 +321,12 @@ if [[ "$is_sensitive" -eq 1 ]]; then
   [[ "$approved" -eq 1 ]] && verdict
   if [[ "$needs_owner" -eq 1 ]]; then
     hold "needs @starquake's approval of $head"
+  elif [[ "$author" == Bot/dependabot ]]; then
+    hold "needs @starquake's approval of $head on GitHub"
   elif [[ -z "$tested" ]]; then
-    hold "needs @starquake's approval of $head, on GitHub or after a test"
+    hold "needs @starquake's approval of $head, on GitHub or after a test, or Claude's judgment after its own test"
   elif [[ "$loose" -eq 0 ]]; then
-    hold "$head is not $tested, which @starquake tested, or a rebase of it ($test_why): put it on test again"
+    hold "$head is not $tested, which $test_who, or a rebase of it ($test_why): $test_again"
   fi
   [[ "$is_held" -eq 1 ]] && verdict
 fi

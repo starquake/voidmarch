@@ -849,16 +849,42 @@ want "a rebase with a conflict resolved by hand" 1 "^hold: $head_sha is not $rev
 # A PR that only players notice may carry @starquake's approval after a test,
 # which Claude records as a comment (#490).
 
-# tested_by AUTHOR SHA [AUTHOR SHA...]: the PR's comments, recording a test of
-# SHA by AUTHOR each, plus an unrelated one.
-tested_by() {
-  local nodes='[{"author": {"login": "starquake"}, "body": "Looks good."}]'
-  while [[ $# -ge 2 ]]; do
-    nodes="$(jq -c --arg a "$1" --arg s "$2" \
-      '. + [{author: {__typename: "User", login: $a}, editor: null, body: "Tested and approved by @starquake at \($s): \"works!\""}]' <<< "$nodes")"
-    shift 2
+# records KIND AUTHOR SHA [KIND AUTHOR SHA...]: the PR's comments, recording
+# a test of SHA by AUTHOR each, plus an unrelated one. KIND "approved" is
+# @starquake's approval after a test, "judged" Claude's judgment after its own
+# test (#514).
+records() {
+  local nodes='[{"author": {"login": "starquake"}, "body": "Looks good."}]' body
+  while [[ $# -ge 3 ]]; do
+    case "$1" in
+      approved) body="Tested and approved by @starquake at $3: \"works!\"" ;;
+      judged) body="Tested and judged by Claude at $3: the outcome is in #514, nothing for @starquake." ;;
+    esac
+    nodes="$(jq -c --arg a "$2" --arg b "$body" \
+      '. + [{author: {__typename: "User", login: $a}, editor: null, body: $b}]' <<< "$nodes")"
+    shift 3
   done
   jq -c '{comments: {nodes: .}}' <<< "$nodes"
+}
+
+# tested_by AUTHOR SHA [AUTHOR SHA...]: records of @starquake's approval.
+tested_by() {
+  local args=()
+  while [[ $# -ge 2 ]]; do
+    args+=(approved "$1" "$2")
+    shift 2
+  done
+  records "${args[@]}"
+}
+
+# judged_by AUTHOR SHA [AUTHOR SHA...]: records of Claude's judgment.
+judged_by() {
+  local args=()
+  while [[ $# -ge 2 ]]; do
+    args+=(judged "$1" "$2")
+    shift 2
+  done
+  records "${args[@]}"
 }
 
 setup
@@ -892,42 +918,52 @@ pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User
 run
 want "a test record not at the start of the comment" 1 "on GitHub or after a test"
 
-# A test record never clears what needs @starquake's review on GitHub.
+# A test record of either kind never clears what needs @starquake's review on
+# GitHub. by names the kind: tested_by or judged_by.
 tested_owner() {
   local name="$1" over="$2"
   setup
   files frontend/src/a.ts
-  pr "$(jq -n --argjson t "$(tested_by starquake-bot "$head_sha")" --argjson o "$over" '$t + $o')"
+  pr "$(jq -n --argjson t "$("$by" starquake-bot "$head_sha")" --argjson o "$over" '$t + $o')"
   [[ -z "${3:-}" ]] || "$3"
   run
-  want "tested, but $name" 1 "^hold: needs @starquake's approval of $head_sha\$"
-  want_not "tested, but $name" '^verdict: merge'
+  want "$by, but $name" 1 "^hold: needs @starquake's approval of $head_sha\$"
+  want_not "$by, but $name" '^verdict: merge'
+  want_not "$by, but $name" '^judged:'
 }
 codeowners_file() { files frontend/src/a.ts .github/workflows/ci.yml; }
-tested_owner "in CODEOWNERS" '{"changedFiles": 2}' codeowners_file
-tested_owner "from a fork" '{"headRepository": {"nameWithOwner": "mallory/voidmarch"}}'
-tested_owner "opened by someone else" '{"author": {"__typename": "User", "login": "mallory"}}'
-tested_owner "a review required" '{"reviewDecision": "REVIEW_REQUIRED"}'
 ruleset_off() { ruleset disabled true; }
-tested_owner "the ruleset off" '{}' ruleset_off
 no_code_owner() { ruleset active false; }
-tested_owner "no code owner required" '{}' no_code_owner
 not_main() { ruleset active true '{"conditions": {"ref_name": {"exclude": [], "include": ["refs/heads/other"]}}}'; }
-tested_owner "the ruleset not on main" '{}' not_main
 bypass() { ruleset active true '{"current_user_can_bypass": "always"}'; }
-tested_owner "a ruleset this account can bypass" '{}' bypass
 files_unread() { echo ERROR > "$stub/files.json"; }
-tested_owner "its files can't be read" '{}' files_unread
 odd_pattern() { printf '%s\n' '*.go @starquake' > "$stub/codeowners"; }
-tested_owner "a CODEOWNERS pattern the check doesn't know" '{}' odd_pattern
-tested_owner "fewer files read than it changes" '{"changedFiles": 5}'
+deployments_file() {
+  printf '%s\n' '/.github/ @starquake' '/deployments/ @starquake' > "$stub/codeowners"
+  files frontend/src/a.ts deployments/podman/deploy.sh
+}
+for by in tested_by judged_by; do
+  tested_owner "in CODEOWNERS" '{"changedFiles": 2}' codeowners_file
+  tested_owner "in deployments/" '{"changedFiles": 2}' deployments_file
+  tested_owner "from a fork" '{"headRepository": {"nameWithOwner": "mallory/voidmarch"}}'
+  tested_owner "opened by someone else" '{"author": {"__typename": "User", "login": "mallory"}}'
+  tested_owner "a review required" '{"reviewDecision": "REVIEW_REQUIRED"}'
+  tested_owner "the ruleset off" '{}' ruleset_off
+  tested_owner "no code owner required" '{}' no_code_owner
+  tested_owner "the ruleset not on main" '{}' not_main
+  tested_owner "a ruleset this account can bypass" '{}' bypass
+  tested_owner "its files can't be read" '{}' files_unread
+  tested_owner "a CODEOWNERS pattern the check doesn't know" '{}' odd_pattern
+  tested_owner "fewer files read than it changes" '{"changedFiles": 5}'
+done
+unset by
 
 setup
 files frontend/src/a.ts
 pr "$(jq -n --argjson t "$(tested_by starquake-bot "$head_sha")" \
   '$t + {author: {__typename: "Bot", login: "dependabot"}}')"
 run
-want "a Dependabot PR with a test record" 1 "on GitHub or after a test"
+want "a Dependabot PR with a test record" 1 "^hold: needs @starquake's approval of $head_sha on GitHub\$"
 want_not "a Dependabot PR with a test record" '^tested:'
 
 setup
@@ -962,6 +998,128 @@ echo ERROR > "$stub/rulesets.json"
 run
 want "tested, but the ruleset can't be read" 1 "^hold: needs @starquake's approval of $head_sha\$"
 
+# A user-facing PR may instead carry Claude's judgment after its own test,
+# which never says that @starquake tested it (#514).
+
+setup
+files frontend/src/a.ts
+pr "$(judged_by starquake-bot "$head_sha")"
+run
+want "user-facing, judged at its head" 0 "^judged: Claude judged $head_sha, which covers $head_sha" '^verdict: merge$'
+want_not "user-facing, judged at its head" '@starquake tested'
+
+setup
+pr "$(jq -n --arg s "$head_sha" '{body: "User-facing: yes\n\n## Found in review\n\nReviewed at \($s).\n"}
+  + {comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"}, body: "Tested and judged by Claude at `\($s)`: nothing for @starquake."}]}}')"
+run
+want "says user-facing, judged" 0 "^judged: Claude judged $head_sha" '^verdict: merge$'
+
+setup
+files frontend/src/a.ts
+pr "$(records approved starquake-bot "$old_sha" judged starquake-bot "$head_sha")"
+run
+want "a judgment after an approval" 0 "^judged: Claude judged $head_sha"
+want_not "a judgment after an approval" '^tested:'
+
+setup
+files frontend/src/a.ts
+pr "$(records judged starquake-bot "$old_sha" approved starquake-bot "$head_sha")"
+run
+want "an approval after a judgment" 0 "^tested: @starquake tested $head_sha"
+want_not "an approval after a judgment" '^judged:'
+
+setup
+files frontend/src/a.ts
+pr "$(records approved starquake-bot "$head_sha" judged starquake-bot "$old_sha")"
+run
+want "a judgment of an older commit, after an approval" 1 "^hold: $head_sha is not $old_sha, which Claude judged, .*run its test again"
+want_not "a judgment of an older commit, after an approval" '^verdict: merge'
+
+for who in mallory starquake; do
+  setup
+  files frontend/src/a.ts
+  pr "$(judged_by "$who" "$head_sha")"
+  run
+  want "a judgment written by $who" 1 "on GitHub or after a test"
+  want_not "a judgment written by $who" '^judged:'
+done
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"},
+  body: "Not this one.\nTested and judged by Claude at \($s)"}]}}')"
+run
+want "a judgment not at the start of the comment" 1 "on GitHub or after a test"
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"},
+  editor: {login: "mallory"}, body: "Tested and judged by Claude at \($s)"}]}}')"
+run
+want "a judgment edited by someone else" 1 "on GitHub or after a test"
+want_not "a judgment edited by someone else" '^judged:'
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "User", login: "starquake-bot"},
+  editor: {login: "starquake-bot"}, body: "Tested and judged by Claude at \($s)"}]}}')"
+run
+want "a judgment edited by the bot" 0 "^judged: Claude judged $head_sha"
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --arg s "$head_sha" '{comments: {nodes: [{author: {__typename: "Bot", login: "starquake-bot"},
+  body: "Tested and judged by Claude at \($s)"}]}}')"
+run
+want "a judgment by an app named starquake-bot" 1 "on GitHub or after a test"
+
+setup
+files frontend/src/a.ts
+pr "$(jq -n --argjson t "$(judged_by starquake-bot "$head_sha")" \
+  '$t + {author: {__typename: "Bot", login: "dependabot"}}')"
+run
+want "a Dependabot PR with a judgment" 1 "^hold: needs @starquake's approval of $head_sha on GitHub\$"
+want_not "a Dependabot PR with a judgment" '^judged:'
+
+setup
+files frontend/src/a.ts
+pr "$(judged_by starquake-bot "$head_sha")"
+echo ERROR > "$stub/rulesets.json"
+run
+want "judged, but the ruleset can't be read" 1 "^hold: needs @starquake's approval of $head_sha\$"
+
+# A record names the full sha: a short one could name another commit.
+for kind in approved judged; do
+  setup
+  files frontend/src/a.ts
+  pr "$(records "$kind" starquake-bot "${head_sha:0:7}")"
+  run
+  want "a $kind record with a short sha" 1 "on GitHub or after a test"
+  want_not "a $kind record with a short sha" '^(tested|judged):'
+done
+
+# A judgment replaces only @starquake's test, never the separate review (#514).
+setup
+files frontend/src/a.ts
+pr "$(jq -n --argjson t "$(judged_by starquake-bot "$head_sha")" '$t + {body: "## Where to look\n\nNothing.\n"}')"
+run
+want "judged, but no review recorded" 1 "^hold: no 'Reviewed at <sha>'"
+want_not "judged, but no review recorded" '^verdict: merge'
+
+# A judgment counts only on a user-facing PR: on any other it says nothing,
+# and an earlier approval still shows.
+setup
+pr "$(judged_by starquake-bot "$head_sha")"
+run
+want "not user-facing, with a judgment" 0 '^verdict: merge$'
+want_not "not user-facing, with a judgment" '^judged:'
+
+setup
+pr "$(records approved starquake-bot "$head_sha" judged starquake-bot "$head_sha")"
+run
+want "not user-facing, an approval then a judgment" 0 "^tested: @starquake tested $head_sha"
+want_not "not user-facing, an approval then a judgment" '^judged:'
+
 # rebased_over_bundle FILE: main and the branch, tested and reviewed, both
 # change the bundle; the branch is then rebased over main, with the bundle
 # rebuilt, and with FILE changed by hand on the way when given.
@@ -995,7 +1153,7 @@ rebased_over_bundle() {
   GIT_EDITOR=true sg rebase --continue > /dev/null 2>&1
   push_pr
   files frontend/src/a.ts internal/web/static/js/main.js
-  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$(tested_by starquake-bot "$tested")" '$b + $c + {changedFiles: 2}')"
+  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$("${by:-tested_by}" starquake-bot "$tested")" '$b + $c + {changedFiles: 2}')"
 }
 
 setup
@@ -1008,6 +1166,18 @@ setup
 rebased_over_bundle frontend/src/a.ts
 run
 want "tested, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which @starquake tested, .*put it on test again"
+
+setup
+by=judged_by rebased_over_bundle
+run
+want "judged, then rebased with the bundle rebuilt" 0 \
+  "^judged: Claude judged $tested, which covers $head_sha" "^reviewed: $tested covers $head_sha"
+
+setup
+by=judged_by rebased_over_bundle frontend/src/a.ts
+run
+want "judged, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which Claude judged, .*run its test again"
+want_not "judged, then rebased with a source file changed" '@starquake tested'
 
 # after_test STEP: a branch tested at $tested, then STEP run on it in $seed
 # and pushed as the head; main has internal/game/s.go and internal/db/q.go.
@@ -1028,7 +1198,7 @@ after_test() {
   "$1"
   push_pr
   files frontend/src/a.ts
-  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$(tested_by starquake-bot "$tested")" '$b + $c')"
+  pr "$(jq -n --argjson b "$(reviewed_body "$tested")" --argjson c "$("${by:-tested_by}" starquake-bot "$tested")" '$b + $c')"
 }
 db_changed() { echo "query 2" > "$seed/internal/db/q.go"; sg commit -q -a -m "Regenerate"; }
 db_added() { echo "func init() {}" > "$seed/internal/db/extra.go"; sg add internal; sg commit -q -m "Add"; }
