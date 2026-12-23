@@ -303,11 +303,11 @@ if [[ "${record%% *}" == judged ]]; then
 else
   test_line="tested: @starquake tested $tested"
   test_who="@starquake tested"
-  test_again="put it on test again"
+  test_again="test it again on its preview"
 fi
 loose=0
 test_why=""
-# Dependabot's PRs have no card and never go on test (merge-pr).
+# Dependabot's PRs have no card and no preview (merge-pr).
 [[ "$author" == Bot/dependabot ]] && tested=""
 if [[ -n "$tested" ]]; then
   if covers_head "$tested" 1; then

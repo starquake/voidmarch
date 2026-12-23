@@ -1165,7 +1165,7 @@ want "tested, then rebased with the bundle rebuilt" 0 \
 setup
 rebased_over_bundle frontend/src/a.ts
 run
-want "tested, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which @starquake tested, .*put it on test again"
+want "tested, then rebased with a source file changed" 1 "^hold: $head_sha is not $tested, which @starquake tested, .*test it again on its preview"
 
 setup
 by=judged_by rebased_over_bundle

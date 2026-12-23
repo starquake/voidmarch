@@ -11,7 +11,7 @@ description: >
   push, a separate agent's review, then
   `merge-pr` merges it. When players can see it or its ticket has a test
   plan, Claude first tests it itself, and it moves to `Your test`, to be
-  tried on test, only when that test left something for @starquake (or it
+  tried on its preview, only when that test left something for @starquake (or it
   has a test plan but isn't user-facing). It moves
   to `Your review` when it touches `.github/` or `deployments/` or carries an
   open question. Trigger even if the user
@@ -176,8 +176,9 @@ Write the ticket's test plan, where a hand check makes sense (#435), before
 the review, so the reviewer reads it too. It is a `## Test plan` section
 after `## Plan` in the ticket body:
 
-- It starts with where to test: https://voidmarch-test.bananajuice.net,
-  while the PR carries `deploy:test` (*Finish*).
+- It starts with where to test: the PR's preview,
+  `https://pr-<n>.voidmarch.bananajuice.net`, once the PR is ready for
+  review (*Finish*).
 - Then one box per check: what to do, then what should happen.
 - It holds only checks a person can do and the specs can't: real browsers
   and devices (a mouse lock, fullscreen, touch, a scaled display), input,
@@ -365,8 +366,8 @@ who merges (#514): with nothing left for @starquake, you do.
   - What comes after a change of state: go down, respawn and do it again;
     leave fullscreen with Esc; reload; switch squadron. (Rescues stopped
     working after a death; the menu still said fullscreen after Esc.)
-  - Whether @starquake can do each box on the test server. Development keys
-    do nothing there.
+  - Whether @starquake can do each box on the PR's preview. Development
+    keys do nothing there.
   - Whether there is a difference to see, and whether the ticket's reason
     is true in the running game (#480).
   - Which setting changes which sound (#437), and loading over a slow
@@ -418,7 +419,9 @@ who merges (#514): with nothing left for @starquake, you do.
 - **A mockup in the ticket?** Its image must reach `main` in this PR. Once
   merged, repoint the embed from `/raw/<branch>/` to `/raw/main/`, because
   merging deletes the branch and a branch embed 404s.
-- `gh pr ready <n>` and watch CI green. **Never approve.**
+- `gh pr ready <n>` and watch CI green. **Never approve.** A PR that
+  changes what is in the game's image gets its preview then, and again on
+  each push: `https://pr-<n>.voidmarch.bananajuice.net` (#537).
 - **Re-read the ticket's plan before handing over.** Every box this PR covers
   is ticked. If any box is still open, including one that's the maintainer's,
   the PR body must say `Part of #NN`, not `Closes #NN`; fix it now.
@@ -439,14 +442,10 @@ who merges (#514): with nothing left for @starquake, you do.
     yourself first (*Run the test plan yourself*). Its "For @starquake"
     list is empty and it is user-facing? Record your judgement and merge it
     (`merge-pr`, #514).
-    Otherwise move the card to **`Your test`** (#490), at the
-    bottom, since the lane's order is the test order. *Next: @starquake tries
-    it on test when it is its turn (the ticket's test plan, linked, if it has
-    one).* It goes on the test server when it reaches the top, one PR at a
-    time: label it `deploy:test` (`gh pr edit <n> --add-label deploy:test`).
-    The label holds the test server, and keeps `main` off it, until it comes
-    off (#482). After the test, label the next PR first, then take the label
-    off this one, so test doesn't go back to `main` in between. Their
+    Otherwise move the card to **`Your test`** (#490). *Next: @starquake
+    tries it on its preview, https://pr-<n>.voidmarch.bananajuice.net (the
+    ticket's test plan, linked, if it has one).* Every PR there has its own
+    preview (#537), so there is no order to keep and no label to move. Their
     "works, approved" is the approval: `merge-pr` records it and merges.
   - **It touches `.github/` or `deployments/`, or a question waits:**
     move the card to **`Your review`** (NOT `Your sign-off`, which is the
