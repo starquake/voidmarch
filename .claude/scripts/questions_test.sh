@@ -35,6 +35,16 @@ q_review() {
     "- [$2] ⭐ **\`skip\`:** keep them hidden until the intro closes." \
     "- [$3] **\`ticket\`:** file it as a new ticket."
 }
+# The same, with the first box wrapped and no indent on its second line.
+q_review_flat() {
+  q_review "$@" | sed 's/^  join screen/join screen/'
+}
+# Boxes with no bold text, and a star with its emoji variation selector.
+q_plain() {
+  printf '%s\n' '<!-- question -->' '**Which map?**' '' \
+    "- [$1] $(printf '\342\255\220\357\270\217') The small one" \
+    "- [$2] The big one"
+}
 # Claude's test results tick boxes too, with no question mark.
 results() {
   printf '%s\n' '**Works:**' '' '- [x] The card shows.' '- [x] The bar fills.'
@@ -266,6 +276,29 @@ fi
 if [[ "$(cat "$state/since")" != 2026-12-23T10:00:00Z ]]; then
   fail "the first poll: since is '$(cat "$state/since")'"
 fi
+teardown
+
+setup
+rest review_comments.json starquake-bot "$(q_review_flat ' ' ' ' x)" PRRC_1
+node PRRC_1 starquake 2026-12-23T10:00:10Z "$(q_review_flat ' ' ' ' x)" frontend/src/intro.ts
+poll 2026-12-23T10:01:10Z
+want "a box wrapped with no indent" \
+  "REVIEW ANSWER on #530 frontend/src/intro.ts: What should happen? = ticket https://example.test/PRRC_1"
+teardown
+
+setup
+body="$(q_card x x ' ')"$'\n\n'"$(q_score ' ' ' ' ' ')"
+rest issue_comments.json starquake-bot "$body"
+node IC_1 starquake 2026-12-23T10:00:10Z "$body"
+poll 2026-12-23T10:01:10Z
+want "two ticks while another question has none" ""
+teardown
+
+setup
+rest issue_comments.json starquake-bot "$(q_plain x ' ')"
+node IC_1 starquake 2026-12-23T10:00:10Z "$(q_plain x ' ')"
+poll 2026-12-23T10:01:10Z
+want "a star with a variation selector" "ANSWER on #526: Which map? = The small one https://example.test/IC_1"
 teardown
 
 # --- open: what a board pass reads ---

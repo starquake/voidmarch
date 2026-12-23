@@ -21,7 +21,7 @@
 # The lines, one per comment:
 #
 #   ANSWER on #N: <question> = <choice>; ... <url>
-#   TWO TICKS on #N: <question> <url>            no answer: ask which one was meant
+#   TWO TICKS on #N: <question> <url>            every question ticked, one twice: ask which was meant
 #   WAITING on #N: <question>; ... <url>         (open only) not every question has a tick
 #   SETTLING on #N: changed less than a minute ago <url>   (open only)
 #
@@ -40,7 +40,7 @@ def boxre: "^\\s*[-*+]\\s+\\[(?<mark>[ xX])\\]\\s+(?<text>.*)$";
 def clean: gsub("\t"; " ") | sub("^\\s+"; "") | sub("\\s+$"; "");
 def short: (. // "the question")
   | if test("\\*\\*[^*]+\\*\\*") then capture("\\*\\*(?<t>[^*]+)\\*\\*").t else .[0:60] end
-  | gsub("`|\u2b50"; "") | clean | sub(":$"; "");
+  | gsub("`|\u2b50\ufe0f?"; "") | clean | sub(":$"; "");
 def lastidx($a): ($a | length) - 1;
 def questions:
   gsub("\r"; "") | split("\n")
@@ -51,11 +51,11 @@ def questions:
       elif ($l | test(boxre)) then
         ($l | capture(boxre)) as $b
         | .qs[lastidx(.qs)].boxes += [{ticked: ($b.mark != " "), text: $b.text}] | .mode = "boxes"
+      # After the boxes, a blank line ends the question; any other line wraps a box.
+      elif .mode == "boxes" then (if ($l | test("^\\s*$")) then .mode = "none" else . end)
       elif ($l | test("^\\s*$")) then .
-      elif .mode == "boxes" and ($l | test("^\\s")) then .
-      elif .mode == "head" then
-        if .qs[lastidx(.qs)].title == null then .qs[lastidx(.qs)].title = $l else . end
-      else .mode = "none" end)
+      elif .qs[lastidx(.qs)].title == null then .qs[lastidx(.qs)].title = $l
+      else . end)
   | .qs | map(select(.boxes | length > 0));
 def ticks: [.boxes[] | select(.ticked)] | length;
 def verdict:
@@ -67,8 +67,8 @@ def verdict:
        else $all | map(.boxes |= map(.ticked = false)) end) as $qs
       | ($qs | map(select(ticks > 1))) as $two
       | ($qs | map(select(ticks == 0))) as $none
-      | if ($two | length) > 0 then {kind: "TWO TICKS", text: ($two | map(.title | short) | join("; "))}
-        elif ($none | length) > 0 then {kind: "WAITING", text: ($none | map(.title | short) | join("; "))}
+      | if ($none | length) > 0 then {kind: "WAITING", text: ($none | map(.title | short) | join("; "))}
+        elif ($two | length) > 0 then {kind: "TWO TICKS", text: ($two | map(.title | short) | join("; "))}
         else {kind: "ANSWER", text: ($qs | map((.title | short) + " = "
           + (.boxes[] | select(.ticked) | .text | short)) | join("; "))}
         end
