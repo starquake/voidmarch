@@ -4,7 +4,7 @@ import { expect, fresh, registerPlayer, signIn, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 import { coveredOnScreen } from './screens.ts';
 
-/** An iPhone 17 held sideways, added to the home screen: its safe area as its Safari reports it (#516). */
+/** An iPhone 17 held sideways: the page size when the game is added to the home screen, and the safe area Safari reports in a tab (#516). */
 const IPHONE = { width: 874, height: 402 };
 const INSETS = { top: 0, right: 62, bottom: 20, left: 62 };
 
