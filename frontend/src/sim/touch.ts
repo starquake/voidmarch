@@ -7,6 +7,7 @@ import {
   TOUCH_FULL_HEIGHT_PX,
   TOUCH_MIN_SCALE,
   TOUCH_RESPAWN_Y,
+  TOUCH_SETTINGS_WIDTH_PX,
   TOUCH_SMALL_SHARE,
   TOUCH_STICK_RADIUS_PX,
   TOUCH_WIDE_BUTTON_PX,
@@ -71,10 +72,16 @@ export function touchButtons(screen: TouchScreen): ButtonRect[] {
     button: 'settings',
     label: 'Settings',
     x: TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0),
-    width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE,
+    width: TOUCH_SETTINGS_WIDTH_PX * dpr * TOUCH_SMALL_SHARE,
   };
   // The intro screen (#193), beside Settings.
-  const help: ButtonRect = { ...settings, button: 'help', label: 'Help', x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr };
+  const help: ButtonRect = {
+    ...settings,
+    button: 'help',
+    label: 'Help',
+    x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr,
+    width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE,
+  };
   const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
 
   return [...downButtons(screen, dpr), settings, help, ...switcher];

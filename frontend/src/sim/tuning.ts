@@ -198,11 +198,13 @@ export const TOUCH_BUTTON_WIDTH_PX = 96;
 export const TOUCH_WIDE_BUTTON_PX = 240;
 export const TOUCH_BUTTON_GAP_PX = 14;
 export const TOUCH_EDGE_PX = 24;
+/** Settings' width, before the small share: its label gets as much space on each side as Help's has (#510). */
+export const TOUCH_SETTINGS_WIDTH_PX = 136;
 /** Where the respawn buttons sit, as a share of the screen's height. */
 export const TOUCH_RESPAWN_Y = 0.66;
 /** The screen height the touch UI is drawn full size for, and the smallest it shrinks to on a phone (#180). */
 export const TOUCH_FULL_HEIGHT_PX = 700;
-/** The fullscreen switch's size, as a share of a wide button's, in the top left corner. */
+/** The top left buttons' size (Settings, Help and the fullscreen switch), as a share of their full size. */
 export const TOUCH_SMALL_SHARE = 0.55;
 export const TOUCH_MIN_SCALE = 0.6;
 

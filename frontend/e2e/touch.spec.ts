@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { touchButtons } from '../src/sim/touch.ts';
 import { expect, test } from './fixtures.ts';
 import { state, ticksPass } from './hunt.ts';
 
@@ -72,7 +73,7 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
 });
 
 // A phone in landscape: the minimap covers much of the right half, so a thumb that lands on it and moves aims.
-test('on a phone the controls shrink, and aiming can start on the minimap', async ({ page }) => {
+test("on a phone the controls shrink, aiming can start on the minimap, and a tap near Settings' end opens it", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -88,4 +89,17 @@ test('on a phone the controls shrink, and aiming can start on the minimap', asyn
   await expect.poll(async () => (await state(page)).shotsFired, { message: 'it fires' }).toBeGreaterThan(shotsBefore);
   await touch(page, 'touchend', 1, mini.x - 60, mini.y);
   expect((await state(page)).mapOpen, 'a drag is not a tap').toBe(false);
+
+  // A tap near Settings' right end, where Help began before it got wider (#510), opens the settings.
+  const settings = touchButtons({ width: 844, height: 390, dpr: 1, down: false, canRespawn: false, beside: undefined, charges: 0, squadron: true, fullscreen: false }).find(
+    (b) => b.button === 'settings',
+  );
+  if (settings === undefined) {
+    throw new Error('no Settings button');
+  }
+  const end = { x: settings.x + settings.width - 4, y: settings.y + settings.height / 2 };
+  await touch(page, 'touchstart', 2, end.x, end.y);
+  await touch(page, 'touchend', 2, end.x, end.y);
+  await expect.poll(async () => (await state(page)).settingsScreen, { message: 'Settings opens' }).toBe(true);
+  expect((await state(page)).introScreen, 'not Help').toBe(false);
 });
