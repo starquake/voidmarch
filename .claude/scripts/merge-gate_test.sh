@@ -963,7 +963,7 @@ files frontend/src/a.ts
 pr "$(jq -n --argjson t "$(tested_by starquake-bot "$head_sha")" \
   '$t + {author: {__typename: "Bot", login: "dependabot"}}')"
 run
-want "a Dependabot PR with a test record" 1 "on GitHub or after a test"
+want "a Dependabot PR with a test record" 1 "^hold: needs @starquake's approval of $head_sha on GitHub\$"
 want_not "a Dependabot PR with a test record" '^tested:'
 
 setup
@@ -1078,7 +1078,7 @@ files frontend/src/a.ts
 pr "$(jq -n --argjson t "$(judged_by starquake-bot "$head_sha")" \
   '$t + {author: {__typename: "Bot", login: "dependabot"}}')"
 run
-want "a Dependabot PR with a judgment" 1 "on GitHub or after a test"
+want "a Dependabot PR with a judgment" 1 "^hold: needs @starquake's approval of $head_sha on GitHub\$"
 want_not "a Dependabot PR with a judgment" '^judged:'
 
 setup

@@ -321,6 +321,8 @@ if [[ "$is_sensitive" -eq 1 ]]; then
   [[ "$approved" -eq 1 ]] && verdict
   if [[ "$needs_owner" -eq 1 ]]; then
     hold "needs @starquake's approval of $head"
+  elif [[ "$author" == Bot/dependabot ]]; then
+    hold "needs @starquake's approval of $head on GitHub"
   elif [[ -z "$tested" ]]; then
     hold "needs @starquake's approval of $head, on GitHub or after a test, or Claude's judgment after its own test"
   elif [[ "$loose" -eq 0 ]]; then
