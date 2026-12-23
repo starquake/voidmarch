@@ -75,7 +75,9 @@ still needed. The test plan's boxes stay unticked: they are @starquake's.
 ticket, and add a check for it to the hand check's list (`build-slice`,
 *Run the test plan yourself*), so the next test looks for it. If they say
 "ask me again", the old rule is back: every user-facing PR waits for their
-test in `Your test`.
+test in `Your test`. Write their words on #514 (or a new ticket) at once,
+write no more judgment comments from then on, and open a PR that takes the
+rule out of `CLAUDE.md` and the skills.
 
 Dependabot's PRs have no card, so they never go on test: one whose rebuilt
 bundle changes still needs @starquake's approving review on GitHub. Claude's

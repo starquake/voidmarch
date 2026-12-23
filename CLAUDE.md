@@ -436,8 +436,10 @@ process Claude didn't start.
   changes are in generated files (`merge-gate.sh` lists them); any other
   change sends the PR back to its test. @starquake's approving review on
   GitHub of the head counts too. A mistake they find after Claude merged on
-  its judgement goes on the ticket and becomes a new check for Claude's test;
-  "ask me again" puts the old rule back. **A PR that touches `.github/` or
+  its judgement goes on the ticket and becomes a new check for Claude's test.
+  "Ask me again" puts the old rule back: Claude writes their words on #514
+  (or a new ticket), stops writing judgment comments at once, and opens a PR
+  that takes the rule out of `CLAUDE.md` and the skills. **A PR that touches `.github/` or
   `deployments/` needs that approving
   review on GitHub** of its current head commit, re-read from the API at the
   moment of merging (#406). `merge-gate.sh` can't see a ticket's test plan,

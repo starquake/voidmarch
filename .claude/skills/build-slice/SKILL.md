@@ -391,7 +391,9 @@ who merges (#514): with nothing left for @starquake, you do.
     the card moves to `Your test` (*Finish*).
 
   If @starquake says "ask me again", the old rule is back: every PR that
-  players can see waits in `Your test`.
+  players can see waits in `Your test`. Write their words on #514 (or a new
+  ticket), stop writing judgment comments at once, and open a PR that takes
+  the rule out of `CLAUDE.md` and the skills (`merge-pr`).
 
 ## Finish
 
