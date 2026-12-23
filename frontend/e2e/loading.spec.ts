@@ -216,7 +216,7 @@ test("a returning player sees the strip alone, reading Loading game until the ga
   await online(page);
 });
 
-test("one bar by bytes: it counts the game's gzipped code as it streams, never goes back, and reaches 100 once", async ({ page }) => {
+test("one bar by bytes: it counts the game's gzipped code as it streams, never goes back, and ends on Getting ready once", async ({ page }) => {
   await recordBar(page);
   const gzipped = Promise.all(GZIPPED.map((url) => page.waitForResponse(url)));
   const release = await hold(page, PHASER);
