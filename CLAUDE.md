@@ -438,9 +438,9 @@ process Claude didn't start.
   GitHub of the head counts too. A mistake they find after Claude merged on
   its judgement goes on the ticket and becomes a new check for Claude's test.
   "Ask me again" puts the old rule back: Claude writes their words on #514
-  (or a new ticket), stops writing judgment comments at once, and opens a PR
-  that takes the rule out of `CLAUDE.md` and the skills. **A PR that touches `.github/` or
-  `deployments/` needs that approving
+  (or a new ticket), stops writing judgement comments at once, and opens a
+  PR that takes the rule out of `CLAUDE.md`, the skills and `merge-gate.sh`.
+  **A PR that touches `.github/` or `deployments/` needs that approving
   review on GitHub** of its current head commit, re-read from the API at the
   moment of merging (#406). `merge-gate.sh` can't see a ticket's test plan,
   so `merge-pr` reads the ticket.
@@ -500,8 +500,9 @@ process Claude didn't start.
   @starquake, Fixed), with screenshots. "For @starquake" holds only how
   something looks, sounds or feels, a check that needs a real phone, two
   good options that players would notice, and what is hard to undo after
-  the merge; when it is empty, Claude merges a user-facing PR itself (#514). The boxes stay @starquake's to tick
-  (`build-slice`, *Run the test plan yourself*).
+  the merge; when it is empty, Claude merges a user-facing PR itself
+  (#514). The boxes stay @starquake's to tick (`build-slice`, *Run the
+  test plan yourself*).
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
 ### Claude's account: @starquake-bot
