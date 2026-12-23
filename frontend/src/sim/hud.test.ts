@@ -6,7 +6,6 @@ import {
   downPanelHint,
   downPanelText,
   hullPips,
-  joinNames,
   noticeAt,
   panelRows,
   rejoinPips,
@@ -42,25 +41,18 @@ test('REJOIN has a block per respawn charge, filled for each one held, only whil
   assert.equal(rejoinPips(2, false), undefined, 'offline there are no charges');
 });
 
-test('names join as a sentence', () => {
-  assert.equal(joinNames([]), '');
-  assert.equal(joinNames(['Mira']), 'Mira');
-  assert.equal(joinNames(['Mira', 'Jo']), 'Mira and Jo');
-  assert.equal(joinNames(['Mira', 'Jo', 'Sam']), 'Mira, Jo and Sam');
-});
-
 const FULL: PanelState = {
-  squadron: { name: 'Alpha', others: ['Mira', 'Jo'] },
+  squadron: 'Alpha',
   sector: { name: 'D4', state: 'home' },
   mission: 'C3',
   event: 'E4 under attack · 6:34',
 };
 
-test('the panel labels every row, as mocked', () => {
+test('the panel labels every row, and the Squadron row only names the squadron, since the cards name its players (#526)', () => {
   assert.deepEqual(
     panelRows(FULL).map((r) => `${r.label}: ${r.value}${r.alert ? ' (alert)' : ''}`),
     [
-      'Squadron: Alpha, with Mira and Jo',
+      'Squadron: Alpha',
       "You're in: D4, the home sector",
       'Mission: Clear sector C3',
       'Alert: E4 under attack · 6:34 (alert)',
@@ -70,7 +62,7 @@ test('the panel labels every row, as mocked', () => {
 
 test('the panel leaves out what is not there, and words the rest to fit', () => {
   const alone = panelRows({
-    squadron: { name: 'Beta', others: [] },
+    squadron: 'Beta',
     sector: { name: 'E3', state: 'hostile' },
     mission: '',
     event: '',

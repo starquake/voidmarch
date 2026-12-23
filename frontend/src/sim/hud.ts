@@ -48,27 +48,13 @@ export interface PanelRow {
 
 /** What the panel shows, as the scene knows it; undefined or empty leaves a row out. */
 export interface PanelState {
-  squadron:
-    | {
-        name: string;
-        /** The other players in it. */
-        others: readonly string[];
-      }
-    | undefined;
+  /** The squadron's name; the cards under the panel name its players (#526). */
+  squadron: string | undefined;
   /** The sector the ship is in, and what it is: "D4", "home". */
   sector: { name: string; state: string } | undefined;
   mission: string | undefined;
   /** A world event's line, "E4 under attack · 6:34", or empty. */
   event: string;
-}
-
-/** Names joined as a sentence: "Mira", "Mira and Jo", "Mira, Jo and Sam". */
-export function joinNames(names: readonly string[]): string {
-  if (names.length <= 1) {
-    return names[0] ?? '';
-  }
-
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 }
 
 /** The panel's rows, each labelled, in the mockup's order. */
@@ -77,10 +63,8 @@ export function panelRows(state: PanelState): PanelRow[] {
   const row = (label: string, value: string, alert = false): void => {
     rows.push({ label, value, alert });
   };
-  const { squadron } = state;
-  if (squadron !== undefined) {
-    const { others } = squadron;
-    row('Squadron', others.length === 0 ? squadron.name : `${squadron.name}, with ${joinNames(others)}`);
+  if (state.squadron !== undefined) {
+    row('Squadron', state.squadron);
   }
   if (state.sector !== undefined) {
     const { name, state: what } = state.sector;

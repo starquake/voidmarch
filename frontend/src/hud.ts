@@ -1,4 +1,7 @@
 import { STATIC, versioned } from './net/static.ts';
+import { portraitUrl } from './portraits.ts';
+import { playerCards, type PlayerCard, type PlayerVitals } from './sim/cards.ts';
+import { MAX_DAMAGE } from './sim/rules.gen.ts';
 import type { PanelRow, Pips } from './sim/hud.ts';
 
 const ASSETS = `${STATIC}assets`;
@@ -39,6 +42,10 @@ export interface HudFrame {
   column: GaugeColumn | undefined;
   rows: readonly PanelRow[];
   toasts: readonly string[];
+  /** The other players, in the order they joined, for their cards (#526). */
+  players: readonly PlayerVitals[];
+  /** Your squadron, whose players' cards come first. */
+  squadron: string;
 }
 
 /**
@@ -51,8 +58,12 @@ export class HudView {
   private readonly gauge: HTMLElement | null;
   private readonly panel: HTMLElement | null;
   private readonly toastBox: HTMLElement | null;
+  private readonly cardBox: HTMLElement | null;
   private gaugeKey = '';
   private panelKey = '';
+  private cardsKey = '';
+  /** Each card drawn, by player, with what it showed. */
+  private readonly cardEls = new Map<string, { key: string; el: HTMLElement }>();
   private readonly toasts = new Map<string, HTMLElement>();
   private readonly fit: (kind: SlotKind, part: string) => void;
   /** The slot whose drop-up is open (#191). */
@@ -64,6 +75,8 @@ export class HudView {
     this.gauge = doc.querySelector<HTMLElement>('#hud-gauge');
     this.panel = doc.querySelector<HTMLElement>('#hud-panel');
     this.toastBox = doc.querySelector<HTMLElement>('#hud-toasts');
+    this.cardBox = doc.querySelector<HTMLElement>('#hud-cards');
+    this.cardBox?.style.setProperty('--columns', String(MAX_DAMAGE));
     // A tap or click on a slot opens its drop-up, and one on a part fits it.
     this.gauge?.addEventListener('pointerdown', (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -150,7 +163,90 @@ export class HudView {
     }
     this.drawGauge(frame);
     this.drawPanel(frame.rows);
+    this.drawCards(frame.players, frame.squadron);
     this.drawToasts(frame.toasts);
+  }
+
+  /** The players' cards as their ids, for the E2E tests. */
+  get cardIds(): string[] {
+    return [...(this.cardBox?.querySelectorAll<HTMLElement>('.hud-card') ?? [])].map((el) => el.dataset.player ?? '');
+  }
+
+  /** Your squadmates' cards under the panel (#526); one that didn't change stays as it is. */
+  private drawCards(players: readonly PlayerVitals[], squadron: string): void {
+    const box = this.cardBox;
+    if (box === null) {
+      return;
+    }
+    const cards = playerCards(players, squadron);
+    const key = JSON.stringify(cards);
+    if (key === this.cardsKey) {
+      return;
+    }
+    this.cardsKey = key;
+    const doc = box.ownerDocument;
+    const drawn = new Map(this.cardEls);
+    this.cardEls.clear();
+    box.replaceChildren(
+      ...cards.map((card) => {
+        const cardKey = JSON.stringify(card);
+        const old = drawn.get(card.id);
+        const el = old?.key === cardKey ? old.el : HudView.card(doc, card);
+        this.cardEls.set(card.id, { key: cardKey, el });
+
+        return el;
+      }),
+    );
+  }
+
+  /** One player's card: their ship as a portrait in their color, their name, and the hull and shield blocks, or DOWN and the revive. */
+  private static card(doc: Document, card: PlayerCard): HTMLElement {
+    const el = doc.createElement('div');
+    el.className = card.down ? 'hud-card down' : 'hud-card';
+    el.dataset.player = card.id;
+    el.dataset.hull = String(card.hull.on);
+    el.dataset.shield = String(card.shield.on);
+    el.dataset.portrait = card.portrait;
+    const frame = doc.createElement('span');
+    frame.className = 'portrait';
+    if (!card.down) {
+      frame.style.borderColor = card.color;
+    }
+    const ship = doc.createElement('img');
+    ship.alt = '';
+    ship.src = portraitUrl(card.portrait);
+    frame.append(ship);
+    const name = doc.createElement('span');
+    name.className = 'name';
+    name.style.color = card.color;
+    name.textContent = card.name;
+    const blocks = doc.createElement('span');
+    blocks.className = 'blocks';
+    if (card.down) {
+      const down = doc.createElement('span');
+      down.className = 'down-label';
+      down.textContent = 'DOWN';
+      const bar = doc.createElement('span');
+      bar.className = 'revive';
+      const fill = doc.createElement('i');
+      fill.style.width = `${String(card.revive)}%`;
+      bar.append(fill);
+      blocks.append(down, bar);
+    } else {
+      for (const [kind, pips] of [
+        ['hull', card.hull],
+        ['shield', card.shield],
+      ] as const) {
+        for (let i = 0; i < pips.of; i++) {
+          const pip = doc.createElement('span');
+          pip.className = i < pips.on ? `pip ${kind} on` : `pip ${kind}`;
+          blocks.append(pip);
+        }
+      }
+    }
+    el.append(frame, name, blocks);
+
+    return el;
   }
 
   private drawGauge(frame: HudFrame): void {

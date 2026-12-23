@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { bakeGlow, double, type Pixels } from '../glow.ts';
 import { pieceFrames, type LayerLayout } from '../layers.ts';
 import { versioned } from '../net/static.ts';
+import { decodePortraits } from '../portraits.ts';
 import { bootFiles, bootKeys } from '../preload.ts';
 import { animationFrames, glowSheets, keys, layerSheets, sheets, type GlowSheet } from '../sprites.ts';
 import { addDynamicTexture } from './dynamictexture.ts';
@@ -163,7 +164,9 @@ export class BootScene extends Phaser.Scene {
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
-    void this.options.go.then((token) => {
+    // After the loader, so the page images come from the browser's cache.
+    const portraits = decodePortraits();
+    void Promise.all([this.options.go, portraits]).then(([token]) => {
       // The registry carries the token even where the browser refuses storage.
       this.registry.set('token', token);
       this.scene.add('sandbox', this.options.game(), true);

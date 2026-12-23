@@ -331,6 +331,7 @@ var MISSION_CSS = "#ffd27a";
 var MISSION_ARROW_SIZE_PX = 24;
 var MISSION_ARROW_MARGIN_PX = 44;
 var MISSION_LABEL_OFFSET = 1.4;
+var MAX_CARDS = 3;
 var NOTICE_MS = 4e3;
 var MISSION_BANNER_MS = 6e3;
 var MISSION_BANNER_Y = 0.22;
@@ -797,6 +798,7 @@ var HULL_FILES = {
   damaged: "hull-damaged",
   veryDamaged: "hull-very-damaged"
 };
+var hullUrl = (state) => `${ASSETS}/mainship/${HULL_FILES[state]}.png`;
 var keys = {
   hull: (state) => `hull-${state}`,
   engine: (id) => `engine-${id}`,
@@ -836,7 +838,7 @@ function sheets() {
   const ship = `${ASSETS}/mainship`;
   const env = `${ASSETS}/environment`;
   return [
-    ...DAMAGE_STATES.map((s) => still(keys.hull(s), `${ship}/${HULL_FILES[s]}.png`, 48)),
+    ...DAMAGE_STATES.map((s) => still(keys.hull(s), hullUrl(s), 48)),
     ...ENGINES.flatMap((id) => {
       const f = ENGINE_FILES[id];
       return [
@@ -1011,6 +1013,23 @@ function stamps(layout, frame) {
   return layout.pieces.map((p, i) => ({ name: frameName(i, frame % p.frames), x: p.x, y: p.y }));
 }
 
+// src/portraits.ts
+var held = [];
+var portraitUrl = (state) => versioned(hullUrl(state));
+async function decodePortraits(doc = document) {
+  await Promise.all(
+    DAMAGE_STATES.map(async (state) => {
+      const image = doc.createElement("img");
+      image.src = portraitUrl(state);
+      try {
+        await image.decode();
+        held.push(image);
+      } catch {
+      }
+    })
+  );
+}
+
 // src/scenes/dynamictexture.ts
 import Phaser from "./vendor/phaser.js";
 function addDynamicTexture(textures, key, width, height) {
@@ -1159,7 +1178,8 @@ var BootScene = class extends Phaser2.Scene {
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
-    void this.options.go.then((token) => {
+    const portraits = decodePortraits();
+    void Promise.all([this.options.go, portraits]).then(([token]) => {
       this.registry.set("token", token);
       this.scene.add("sandbox", this.options.game(), true);
       this.scene.stop();
@@ -1778,6 +1798,91 @@ var ElsewhereScreen = class {
   }
 };
 
+// src/sim/hud.ts
+function hullPips(damage) {
+  return { on: Math.min(MAX_DAMAGE, Math.max(0, MAX_DAMAGE - Math.floor(damage))), of: MAX_DAMAGE };
+}
+function shieldPips(shield, strength) {
+  return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
+}
+function rejoinPips(charges, online) {
+  return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
+}
+function startNotice(text, nowMs) {
+  return { text, untilMs: nowMs + NOTICE_MS };
+}
+function noticeAt(notice, nowMs) {
+  return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
+}
+function panelRows(state) {
+  const rows = [];
+  const row = (label, value, alert = false) => {
+    rows.push({ label, value, alert });
+  };
+  if (state.squadron !== void 0) {
+    row("Squadron", state.squadron);
+  }
+  if (state.sector !== void 0) {
+    const { name, state: what } = state.sector;
+    row("You're in", what === "home" ? `${name}, the home sector` : what === "unknown" ? name : `${name}, ${what}`);
+  }
+  if (state.mission !== void 0 && state.mission !== "") {
+    row("Mission", `Clear sector ${state.mission}`);
+  }
+  if (state.event !== "") {
+    row("Alert", state.event, true);
+  }
+  return rows;
+}
+var DOWN_PANEL_GAP = "      ";
+function downPanelText(state) {
+  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
+  const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
+  const gap = downPanelHint(state) === void 0 ? [""] : [];
+  return ["You're down", ...gap, choices, "or stay: a friend close by revives you"].join("\n");
+}
+function downPanelHint(state) {
+  if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
+    return void 0;
+  }
+  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
+}
+function connectionToast(status) {
+  switch (status) {
+    case void 0:
+      return "Playing alone";
+    case "online":
+      return void 0;
+    case "full":
+      return "The frontier is full, try again soon";
+    case "offline":
+      return "Offline, reconnecting";
+    case "elsewhere":
+      return "Playing in another tab";
+    default:
+      return "Connecting";
+  }
+}
+
+// src/sim/cards.ts
+var cssColor = (color) => `#${color.toString(16).padStart(6, "0")}`;
+function playerCard(p) {
+  const down = p.damage >= MAX_DAMAGE;
+  return {
+    id: p.id,
+    name: p.name,
+    color: cssColor(p.color),
+    portrait: damageState(p.damage),
+    hull: hullPips(p.damage),
+    shield: shieldPips(p.shield, Math.min(p.strength, MAX_DAMAGE)),
+    down,
+    revive: down ? Math.round(Math.min(1, Math.max(0, p.revive)) * 100) : 0
+  };
+}
+function playerCards(players, squadron) {
+  return squadron === "" ? [] : players.filter((p) => p.squadron === squadron).slice(0, MAX_CARDS).map(playerCard);
+}
+
 // src/hud.ts
 var ASSETS2 = `${STATIC}assets`;
 var TOAST_FADE_MS = 600;
@@ -1786,8 +1891,12 @@ var HudView = class _HudView {
   gauge;
   panel;
   toastBox;
+  cardBox;
   gaugeKey = "";
   panelKey = "";
+  cardsKey = "";
+  /** Each card drawn, by player, with what it showed. */
+  cardEls = /* @__PURE__ */ new Map();
   toasts = /* @__PURE__ */ new Map();
   fit;
   /** The slot whose drop-up is open (#191). */
@@ -1798,6 +1907,8 @@ var HudView = class _HudView {
     this.gauge = doc.querySelector("#hud-gauge");
     this.panel = doc.querySelector("#hud-panel");
     this.toastBox = doc.querySelector("#hud-toasts");
+    this.cardBox = doc.querySelector("#hud-cards");
+    this.cardBox?.style.setProperty("--columns", String(MAX_DAMAGE));
     this.gauge?.addEventListener("pointerdown", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const option = target?.closest("[data-part]");
@@ -1873,7 +1984,85 @@ var HudView = class _HudView {
     }
     this.drawGauge(frame);
     this.drawPanel(frame.rows);
+    this.drawCards(frame.players, frame.squadron);
     this.drawToasts(frame.toasts);
+  }
+  /** The players' cards as their ids, for the E2E tests. */
+  get cardIds() {
+    return [...this.cardBox?.querySelectorAll(".hud-card") ?? []].map((el) => el.dataset.player ?? "");
+  }
+  /** Your squadmates' cards under the panel (#526); one that didn't change stays as it is. */
+  drawCards(players, squadron) {
+    const box = this.cardBox;
+    if (box === null) {
+      return;
+    }
+    const cards = playerCards(players, squadron);
+    const key = JSON.stringify(cards);
+    if (key === this.cardsKey) {
+      return;
+    }
+    this.cardsKey = key;
+    const doc = box.ownerDocument;
+    const drawn = new Map(this.cardEls);
+    this.cardEls.clear();
+    box.replaceChildren(
+      ...cards.map((card) => {
+        const cardKey = JSON.stringify(card);
+        const old = drawn.get(card.id);
+        const el = old?.key === cardKey ? old.el : _HudView.card(doc, card);
+        this.cardEls.set(card.id, { key: cardKey, el });
+        return el;
+      })
+    );
+  }
+  /** One player's card: their ship as a portrait in their color, their name, and the hull and shield blocks, or DOWN and the revive. */
+  static card(doc, card) {
+    const el = doc.createElement("div");
+    el.className = card.down ? "hud-card down" : "hud-card";
+    el.dataset.player = card.id;
+    el.dataset.hull = String(card.hull.on);
+    el.dataset.shield = String(card.shield.on);
+    el.dataset.portrait = card.portrait;
+    const frame = doc.createElement("span");
+    frame.className = "portrait";
+    if (!card.down) {
+      frame.style.borderColor = card.color;
+    }
+    const ship = doc.createElement("img");
+    ship.alt = "";
+    ship.src = portraitUrl(card.portrait);
+    frame.append(ship);
+    const name = doc.createElement("span");
+    name.className = "name";
+    name.style.color = card.color;
+    name.textContent = card.name;
+    const blocks = doc.createElement("span");
+    blocks.className = "blocks";
+    if (card.down) {
+      const down = doc.createElement("span");
+      down.className = "down-label";
+      down.textContent = "DOWN";
+      const bar = doc.createElement("span");
+      bar.className = "revive";
+      const fill = doc.createElement("i");
+      fill.style.width = `${String(card.revive)}%`;
+      bar.append(fill);
+      blocks.append(down, bar);
+    } else {
+      for (const [kind, pips] of [
+        ["hull", card.hull],
+        ["shield", card.shield]
+      ]) {
+        for (let i = 0; i < pips.of; i++) {
+          const pip = doc.createElement("span");
+          pip.className = i < pips.on ? `pip ${kind} on` : `pip ${kind}`;
+          blocks.append(pip);
+        }
+      }
+    }
+    el.append(frame, name, blocks);
+    return el;
   }
   drawGauge(frame) {
     const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open]);
@@ -2076,80 +2265,6 @@ var AnnouncementView = class {
     return this.el === null ? "" : getComputedStyle(this.el).fontFamily;
   }
 };
-
-// src/sim/hud.ts
-function hullPips(damage) {
-  return { on: Math.min(MAX_DAMAGE, Math.max(0, MAX_DAMAGE - Math.floor(damage))), of: MAX_DAMAGE };
-}
-function shieldPips(shield, strength) {
-  return { on: Math.min(strength, Math.max(0, Math.floor(shield))), of: strength };
-}
-function rejoinPips(charges, online) {
-  return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
-}
-function startNotice(text, nowMs) {
-  return { text, untilMs: nowMs + NOTICE_MS };
-}
-function noticeAt(notice, nowMs) {
-  return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
-}
-function joinNames(names) {
-  if (names.length <= 1) {
-    return names[0] ?? "";
-  }
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
-}
-function panelRows(state) {
-  const rows = [];
-  const row = (label, value, alert = false) => {
-    rows.push({ label, value, alert });
-  };
-  const { squadron } = state;
-  if (squadron !== void 0) {
-    const { others } = squadron;
-    row("Squadron", others.length === 0 ? squadron.name : `${squadron.name}, with ${joinNames(others)}`);
-  }
-  if (state.sector !== void 0) {
-    const { name, state: what } = state.sector;
-    row("You're in", what === "home" ? `${name}, the home sector` : what === "unknown" ? name : `${name}, ${what}`);
-  }
-  if (state.mission !== void 0 && state.mission !== "") {
-    row("Mission", `Clear sector ${state.mission}`);
-  }
-  if (state.event !== "") {
-    row("Alert", state.event, true);
-  }
-  return rows;
-}
-var DOWN_PANEL_GAP = "      ";
-function downPanelText(state) {
-  const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
-  const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
-  const gap = downPanelHint(state) === void 0 ? [""] : [];
-  return ["You're down", ...gap, choices, "or stay: a friend close by revives you"].join("\n");
-}
-function downPanelHint(state) {
-  if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
-    return void 0;
-  }
-  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
-}
-function connectionToast(status) {
-  switch (status) {
-    case void 0:
-      return "Playing alone";
-    case "online":
-      return void 0;
-    case "full":
-      return "The frontier is full, try again soon";
-    case "offline":
-      return "Offline, reconnecting";
-    case "elsewhere":
-      return "Playing in another tab";
-    default:
-      return "Connecting";
-  }
-}
 
 // src/sim/partkeys.ts
 var PartListTimer = class {
@@ -5549,8 +5664,8 @@ var DerelictView = class {
     this.bar.setPosition(x - REVIVE_BAR_WIDTH / 2, y + DOWN_OFFSET + REVIVE_BAR_BELOW);
   }
   /** Shows the label, whether it's held, and the rescue's progress (0 to 1); the bar shows once there is some. */
-  update(label, held, rescue) {
-    this.hull.setTint(held ? DERELICT_HELD_TINT : DERELICT_TINT);
+  update(label, held2, rescue) {
+    this.hull.setTint(held2 ? DERELICT_HELD_TINT : DERELICT_TINT);
     if (this.label.text !== label) {
       this.label.setText(label);
     }
@@ -6004,6 +6119,24 @@ var NetPlay = class {
       y: r.view.root.y,
       shotsSeen: r.shotsSeen
     }));
+  }
+  /** The other players' hull and shield as last drawn, in the order this client met them, for their cards (#526). */
+  get vitals() {
+    return [...this.remotes.entries()].flatMap(([id, r]) => {
+      const ship = r.drawn;
+      return ship === void 0 ? [] : [
+        {
+          id,
+          name: r.name,
+          color: r.color,
+          squadron: r.squadron,
+          damage: ship.damage,
+          shield: ship.shield,
+          strength: SHIELD_STATS[ship.loadout.shield].strength,
+          revive: ship.revive
+        }
+      ];
+    });
   }
   /** How far in the past the others were last drawn, in ticks (#232). */
   get delayTicks() {
@@ -7519,7 +7652,7 @@ var SandboxScene = class extends Phaser15.Scene {
       respawnCharges: 0,
       notice: void 0,
       notices: { said: 0, recent: [] },
-      hud: { panel: [], toasts: [] },
+      hud: { panel: [], toasts: [], cards: [] },
       squadron: "",
       squadronScreen: false,
       victoryScreen: false,
@@ -8926,15 +9059,14 @@ var SandboxScene = class extends Phaser15.Scene {
       shield: shieldPips(ship.shield, SHIELD_STATS[loadout.shield].strength),
       column: rejoin === void 0 || net === void 0 ? void 0 : { rejoin, kills: net.seasonKills },
       rows: panelRows({
-        squadron: info === void 0 ? void 0 : {
-          name: info.name,
-          others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name)
-        },
+        squadron: info?.name,
         sector: here === void 0 ? void 0 : { name: here, state: sectorState(here, online ? net.clearedSectors : void 0, net?.frontier) },
         mission: net?.mission,
         event: net?.eventLine(performance.now()) ?? ""
       }),
-      toasts
+      toasts,
+      players: net?.vitals ?? [],
+      squadron: net?.squadron ?? ""
     });
   }
   /** The state window.voidmarch shows, brought up to date. */
@@ -8954,7 +9086,7 @@ var SandboxScene = class extends Phaser15.Scene {
     this.debug.cssPixels = this.displaySettings.cssPixels;
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
-    this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
+    this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
     const distance = nearestSide(this.closedSides, this.sim.ship);
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
     this.debug.projectiles = projectiles.activeCount;

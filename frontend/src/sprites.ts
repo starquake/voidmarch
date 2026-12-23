@@ -293,6 +293,9 @@ const HULL_FILES: Record<DamageState, string> = {
   veryDamaged: 'hull-very-damaged',
 };
 
+/** A hull picture's file, which the ship and the player cards' portraits (#526) both show. */
+export const hullUrl = (state: DamageState): string => `${ASSETS}/mainship/${HULL_FILES[state]}.png`;
+
 export const keys = {
   hull: (state: DamageState): string => `hull-${state}`,
   engine: (id: EngineId): string => `engine-${id}`,
@@ -356,7 +359,7 @@ export function sheets(): Sheet[] {
   const env = `${ASSETS}/environment`;
 
   return [
-    ...DAMAGE_STATES.map((s) => still(keys.hull(s), `${ship}/${HULL_FILES[s]}.png`, 48)),
+    ...DAMAGE_STATES.map((s) => still(keys.hull(s), hullUrl(s), 48)),
     ...ENGINES.flatMap((id) => {
       const f = ENGINE_FILES[id];
 

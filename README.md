@@ -82,7 +82,9 @@ The HUD shows your ship bottom left: the three fitted parts as their icons,
 in their tier's color, and the hull and shield as pips. Online, a second
 column beside them shows REJOIN, a gold block for each respawn charge you
 have, and KILLS, your kills this season. Top left, a panel
-names your squadron, the sector you're in, your mission and any alert. Notices, and the connection while it isn't
+names your squadron, the sector you're in, your mission and any alert. Under
+it, each squadmate has a card: their ship, their name, and their hull and
+shield, or DOWN and how far a revive has come. Notices, and the connection while it isn't
 online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen and F2 for the settings. On a
 development server or offline, **F3** shows frames per second, with the
 worst frame of the last second.
