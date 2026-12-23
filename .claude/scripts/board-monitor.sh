@@ -16,6 +16,10 @@ SELF="${BOARD_SELF_SET_FILE:-${TMPDIR:-/tmp}/voidmarch-board-selfset}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # questions.sh keeps the question comments still waiting for a minute's quiet here.
 QDIR=$(mktemp -d "${TMPDIR:-/tmp}/voidmarch-questions.XXXXXX")
+# A stopped monitor gets TERM or INT; exiting runs the EXIT trap, which removes QDIR.
+trap 'rm -rf "$QDIR"' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 # Paged: the board outgrew one page of 100 items, and cards past it went unseen (#197).
 GQ='query($endCursor: String) { user(login:"starquake"){ projectV2(number:6){
   items(first:100, after:$endCursor){ pageInfo{ hasNextPage endCursor } nodes{

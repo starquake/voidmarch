@@ -94,6 +94,9 @@ ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/I
 if [[ "$out" != "$want" ]]; then
   fail "two minutes: got '$out', want '$want'"
 fi
+if ls -d "$stub"/voidmarch-questions.* > /dev/null 2>&1; then
+  fail "the monitor left its question state behind: $(ls -d "$stub"/voidmarch-questions.*)"
+fi
 if [[ "$(cat "$stub/sleep.count" 2>/dev/null)" != 3 ]]; then
   fail "the monitor stopped before its third minute: $(cat "$stub/calls")"
 fi
