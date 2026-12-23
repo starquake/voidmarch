@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser16 from "./vendor/phaser.js";
 
 // src/display.ts
 function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
@@ -1168,7 +1168,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser14 from "./vendor/phaser.js";
+import Phaser15 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -2660,12 +2660,10 @@ var MapView = class {
   full;
   title;
   legend;
-  names = [];
+  names;
   miniLayout = layoutForWidth(0, 0, MINIMAP_WIDTH_PX);
   fullLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   dpr = 1;
-  scene;
-  hideFromWorld;
   constructor(scene, hideFromWorld) {
     const text = (size) => scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: "#d8f8ff", align: "center" }).setShadow(1, 1, "#000000", 0);
     const grid = scene.textures.addDynamicTexture(MINIMAP_GRID_TEXTURE, this.miniBox.width, this.miniBox.height);
@@ -2680,14 +2678,15 @@ var MapView = class {
     this.full = scene.add.graphics();
     this.title = text(FONT_PX).setOrigin(0.5, 0);
     this.legend = text(FONT_PX).setOrigin(0.5, 0);
-    const objects = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend];
+    this.names = SECTOR_NAMES.map(
+      (name) => text(SMALL_FONT_PX).setText(name).setOrigin(0.5).setDepth(MAP_DEPTH + 1)
+    );
+    const objects = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend, ...this.names];
     for (const o of [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend]) {
       o.setDepth(MAP_DEPTH);
     }
     this.setFullVisible(false);
     hideFromWorld(objects);
-    this.scene = scene;
-    this.hideFromWorld = hideFromWorld;
   }
   /** Places both maps for a screen of width by height device pixels. */
   resize(width, height, dpr) {
@@ -2830,11 +2829,6 @@ var MapView = class {
     g.fillStyle(MAP_YOU_COLOR, 1).fillCircle(drawn.you.x, drawn.you.y, dot);
   }
   drawNames(drawn) {
-    while (this.names.length < drawn.sectors.length) {
-      const text = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(SMALL_FONT_PX * this.dpr)}px`, color: "#d8f8ff" }).setOrigin(0.5).setDepth(MAP_DEPTH + 1).setShadow(1, 1, "#000000", 0);
-      this.hideFromWorld([text]);
-      this.names.push(text);
-    }
     const lift = SECTOR_RADIUS * this.fullLayout.scale * NAME_LIFT_SHARE;
     drawn.sectors.forEach((s, i) => {
       this.names[i]?.setText(s.name).setPosition(s.center.x, s.center.y - lift).setVisible(true);
@@ -6827,10 +6821,13 @@ var PickupsView = class {
     if (color === void 0) {
       return;
     }
-    sprite.enableFilters();
-    sprite.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+    wearPickupGlow(sprite, color);
   }
 };
+function wearPickupGlow(image, color) {
+  image.enableFilters();
+  image.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+}
 
 // src/scenes/resample.ts
 import Phaser12 from "./vendor/phaser.js";
@@ -7145,6 +7142,72 @@ function isSoftwareRenderer(name) {
   return SOFTWARE_RENDERERS.test(name);
 }
 
+// src/scenes/warmup.ts
+import Phaser14 from "./vendor/phaser.js";
+
+// src/warmup.ts
+function warmUpDraws(texturesPerBatch) {
+  const most = Math.max(1, Math.floor(texturesPerBatch));
+  const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
+  return [...batches, { kind: "glow" }];
+}
+
+// src/scenes/warmup.ts
+var TARGET_KEY = "warm-up";
+var TARGET_PX = 8;
+var pixelKey = (i) => `${TARGET_KEY}-${String(i)}`;
+function addPixel(textures, key) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (context !== null) {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, 1, 1);
+  }
+  textures.addCanvas(key, canvas);
+}
+function spritesFor(scene, draw, pixels) {
+  if (draw.kind === "batch") {
+    return pixels.slice(0, draw.textures).map((key, i) => scene.make.image({ x: i % TARGET_PX, y: Math.floor(i / TARGET_PX) % TARGET_PX, key }, false));
+  }
+  const glowing = scene.make.image({ x: TARGET_PX / 2, y: TARGET_PX / 2, key: pixelKey(0) }, false);
+  wearPickupGlow(glowing, 16777215);
+  return [glowing];
+}
+function warmUp(scene) {
+  const renderer = scene.renderer;
+  if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    return;
+  }
+  const draws = warmUpDraws(renderer.renderNodes.maxParallelTextureUnits);
+  const most = Math.max(...draws.map((d) => d.kind === "batch" ? d.textures : 1));
+  const pixels = Array.from({ length: most }, (_, i) => pixelKey(i));
+  for (const key of pixels) {
+    addPixel(scene.textures, key);
+  }
+  const target = scene.textures.addDynamicTexture(TARGET_KEY, TARGET_PX, TARGET_PX);
+  if (target !== null) {
+    for (const draw of draws) {
+      const sprites = spritesFor(scene, draw, pixels);
+      target.clear().draw(sprites).render();
+      for (const sprite of sprites) {
+        sprite.destroy();
+      }
+    }
+  }
+  for (const key of [TARGET_KEY, ...pixels]) {
+    scene.textures.remove(key);
+  }
+}
+function finishDrawing(renderer) {
+  if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    return;
+  }
+  const gl = renderer.gl;
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+}
+
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
@@ -7176,7 +7239,7 @@ var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser14.Scene {
+var SandboxScene = class extends Phaser15.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -7331,17 +7394,17 @@ var SandboxScene = class extends Phaser14.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.softwareRenderer = renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
     this.effectsPicked = view.effects;
     if (!(view.effects ?? !this.softwareRenderer) || asked.get("effects") === "0") {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser14.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser15.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -7440,7 +7503,24 @@ var SandboxScene = class extends Phaser14.Scene {
       departing: 0
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
-    this.ready();
+    warmUp(this);
+    this.readyAfterFirstFrame();
+  }
+  /**
+   * Ends the loading strip once the GPU has drawn the first frame (#471): it
+   * builds the shaders of all that is on screen from the start, so play
+   * doesn't. The bloom draws in it even with Effects off, so turning them on
+   * builds nothing.
+   */
+  readyAfterFirstFrame() {
+    if (this.bloom !== void 0) {
+      this.bloom.active = !this.bloomBroken;
+    }
+    this.game.events.once(Phaser15.Core.Events.POST_RENDER, () => {
+      finishDrawing(this.renderer);
+      this.setEffects(this.effects);
+      this.ready();
+    });
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
@@ -7539,7 +7619,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser14.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser15.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -7550,7 +7630,7 @@ var SandboxScene = class extends Phaser14.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser14.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser15.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -7585,7 +7665,7 @@ var SandboxScene = class extends Phaser14.Scene {
       pickups: this.pickups
     });
     this.net.start();
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -7595,7 +7675,7 @@ var SandboxScene = class extends Phaser14.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -7628,7 +7708,7 @@ var SandboxScene = class extends Phaser14.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser14.BlendModes.ADD,
+      blendMode: Phaser15.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -7637,7 +7717,7 @@ var SandboxScene = class extends Phaser14.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser14.BlendModes.ADD,
+      blendMode: Phaser15.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -7649,7 +7729,7 @@ var SandboxScene = class extends Phaser14.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
@@ -7657,7 +7737,7 @@ var SandboxScene = class extends Phaser14.Scene {
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser14.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser15.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
   }
@@ -7671,7 +7751,7 @@ var SandboxScene = class extends Phaser14.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser14.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser15.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -7717,7 +7797,7 @@ var SandboxScene = class extends Phaser14.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser14.Input.Keyboard.KeyCodes;
+    const codes = Phaser15.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -7777,7 +7857,7 @@ var SandboxScene = class extends Phaser14.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser14.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser15.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -7793,7 +7873,7 @@ var SandboxScene = class extends Phaser14.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser14.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser15.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -7807,7 +7887,7 @@ var SandboxScene = class extends Phaser14.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -8349,7 +8429,7 @@ var SandboxScene = class extends Phaser14.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser14.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -8685,7 +8765,7 @@ var SandboxScene = class extends Phaser14.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -8693,10 +8773,10 @@ var SandboxScene = class extends Phaser14.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser14.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser15.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser14.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser15.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
@@ -8717,7 +8797,7 @@ var SandboxScene = class extends Phaser14.Scene {
    */
   checkBloom() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
       return;
     }
     if (loadBloomBroken()) {
@@ -8731,7 +8811,7 @@ var SandboxScene = class extends Phaser14.Scene {
       if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
         return;
       }
-      renderer.off(Phaser14.Renderer.Events.POST_RENDER, check);
+      renderer.off(Phaser15.Renderer.Events.POST_RENDER, check);
       const gl = renderer.gl;
       const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -8747,7 +8827,7 @@ var SandboxScene = class extends Phaser14.Scene {
         saveBloomBroken();
       }
     };
-    renderer.on(Phaser14.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser15.Renderer.Events.POST_RENDER, check);
   }
   /** The HUD's frame rate: frames a second, the worst frame of the last second, and the GPU's time where known. */
   fpsLine() {
@@ -8939,8 +9019,8 @@ function start({ door, intro, token, rules }) {
       }
     })
   });
-  const game = new Phaser15.Game({
-    type: Phaser15.AUTO,
+  const game = new Phaser16.Game({
+    type: Phaser16.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -8949,7 +9029,7 @@ function start({ door, intro, token, rules }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser15.Scale.NONE,
+      mode: Phaser16.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom

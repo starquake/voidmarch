@@ -112,6 +112,7 @@ import { loadBloomBroken, saveBloomBroken } from '../settings.ts';
 import { fullscreenState, switchFullscreen } from '../fullscreen.ts';
 import { Diagnostics } from '../diag.ts';
 import { isSoftwareRenderer, rendererName } from '../renderer.ts';
+import { finishDrawing, warmUp } from './warmup.ts';
 
 /** How far each background layer moves relative to the camera. */
 const PARALLAX = [0.05, 0.15, 0.3] as const;
@@ -449,7 +450,25 @@ export class SandboxScene extends Phaser.Scene {
       departing: 0,
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
-    this.ready();
+    warmUp(this);
+    this.readyAfterFirstFrame();
+  }
+
+  /**
+   * Ends the loading strip once the GPU has drawn the first frame (#471): it
+   * builds the shaders of all that is on screen from the start, so play
+   * doesn't. The bloom draws in it even with Effects off, so turning them on
+   * builds nothing.
+   */
+  private readyAfterFirstFrame(): void {
+    if (this.bloom !== undefined) {
+      this.bloom.active = !this.bloomBroken;
+    }
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+      finishDrawing(this.renderer);
+      this.setEffects(this.effects);
+      this.ready();
+    });
   }
 
   override update(time: number, deltaMs: number): void {

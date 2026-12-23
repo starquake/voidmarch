@@ -102,7 +102,12 @@ export class PickupsView {
     if (color === undefined) {
       return;
     }
-    sprite.enableFilters();
-    sprite.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+    wearPickupGlow(sprite, color);
   }
+}
+
+/** Puts a pickup's tier glow on image, in color (0xRRGGBB); the boot's warm-up wears the same (#471). */
+export function wearPickupGlow(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, color: number): void {
+  image.enableFilters();
+  image.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
 }
