@@ -86,7 +86,8 @@ jq -n --arg q "$question" '{data: {nodes: [{__typename: "IssueComment", id: "IC_
   url: "https://example.test/IC_1", editor: {login: "starquake"},
   lastEditedAt: "2026-12-23T10:00:30Z", issue: {number: 526}}]}}' > "$stub/nodes.json"
 
-out=$(STUB="$stub" PATH="$stub:$PATH" TMPDIR="$stub" BOARD_SELF_SET_FILE="$stub/selfset" \
+# From the stub folder: board-loop-check.sh counts a monitor run in the repository.
+out=$(cd "$stub" && STUB="$stub" PATH="$stub:$PATH" TMPDIR="$stub" BOARD_SELF_SET_FILE="$stub/selfset" \
   bash "$script" 2>&1)
 want="COMMENT on #526: I like it.
 ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"

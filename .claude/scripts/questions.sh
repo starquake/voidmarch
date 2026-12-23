@@ -10,7 +10,8 @@
 #   questions.sh open NOW       a board pass: the state of every open question
 #                               (the latest on each ticket with the `question`
 #                               label, a ticket's last comment when it asks
-#                               one, and each open review thread)
+#                               one, and each open review thread). It reads
+#                               the 100 open tickets updated last, and 50 PRs.
 #
 # NOW is the time as GitHub writes it (2026-12-23T10:00:00Z). `poll` keeps its
 # state in DIR: `since`, `pending` (comment ids) and `done` (id|edit time). The
@@ -154,7 +155,7 @@ open_questions() {
   api graphql -f query="{ repository(owner:\"$owner\", name:\"$name\") {
     asked: issues(states:OPEN, labels:[\"question\"], first:100) { nodes { number
       comments(last:100) { nodes { $c } } } }
-    open: issues(states:OPEN, first:100) { nodes { number comments(last:1) { nodes { $c } } } }
+    open: issues(states:OPEN, first:100, orderBy:{field:UPDATED_AT, direction:DESC}) { nodes { number comments(last:1) { nodes { $c } } } }
     pullRequests(states:OPEN, first:50) { nodes { number
       reviewThreads(first:100) { nodes { isResolved comments(first:1) { nodes { path $c } } } } } } } }" || exit 1
 
