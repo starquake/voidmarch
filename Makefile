@@ -113,6 +113,7 @@ test-coverage: ## All Go tests with a coverage profile in build/coverage
 test-scripts: ## Test the workflows' and the skills' shell scripts
 	bash .github/scripts/image-tag_test.sh
 	bash .github/scripts/dispatch-after-merge_test.sh
+	bash .github/scripts/deploy-ssh_test.sh
 	bash .github/scripts/test-slot_test.sh
 	bash deployments/podman/deploy_test.sh
 	bash .claude/scripts/merge-gate_test.sh

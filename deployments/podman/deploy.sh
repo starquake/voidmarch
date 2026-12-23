@@ -3,10 +3,11 @@
 # rootless Podman, lingering on), started by .github/scripts/deploy-ssh.sh,
 # which has copied this script and the environment's unit into ~/$DEPLOY_DIR,
 # a folder of the run's own. It reads:
-#   DEPLOY_ENV   production, staging, test, development or test-preview
-#   DEPLOY_DIR   that folder, under the home: voidmarch-deploy/<id>
-#   IMAGE        the image pinned to its digest: ghcr.io/...@sha256:...
-#   PR_NUMBER    the pull request, for test-preview
+#   DEPLOY_ENV     production, staging, test, development or preview
+#   DEPLOY_DIR     that folder, under the home: voidmarch-deploy/<id>
+#   IMAGE          the image pinned to its digest: ghcr.io/...@sha256:...
+#   PR_NUMBER      the pull request, 100 to 9999, for preview
+#   DEPLOY_ACTION  deploy, or remove (a preview only; needs no IMAGE or unit)
 #
 # It checks the unit with the server's own Quadlet, pulls the image, stops the
 # game and copies ~/data/voidmarch to ~/data/backups/<UTC time>-<old digest>
@@ -15,6 +16,11 @@
 # and waits until the server answers on its port. Anything failing before the
 # copy, or the copy itself, leaves the server on its old version; a failure
 # after the copy leaves it stopped. The run's folder is removed in any case.
+#
+# A preview (#537) is voidmarch-pr-<n>.container and .service, on port
+# 20000 + <n>, where the server's Caddy site for pr-<n> looks, with its own
+# database, ~/data/pr-<n>. At most MAX_PREVIEWS run: a new one first removes
+# the one deployed longest ago.
 # POSIX sh: the login shell is the server's.
 set -eu
 set -f
@@ -28,6 +34,7 @@ KEEP_COPIES=5
 # <UTC time>-<digest>: sorted by name, the newest copy comes last.
 COPY_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-*'
 QUADLET="${QUADLET:-/usr/libexec/podman/quadlet}"
+MAX_PREVIEWS=10
 
 die() {
   echo "error: $*" >&2
@@ -35,7 +42,8 @@ die() {
 }
 
 # old_digest prints the digest of the image that last ran on ~/data/voidmarch,
-# or unknown: on test the installed unit can be a preview's, on its own data.
+# or unknown: on test the installed unit can still be a pull request's from
+# test's old slot (#482), on its own data.
 old_digest() {
   installed="$UNITS/voidmarch.container"
   d=""
@@ -57,6 +65,49 @@ prune_copies() {
   done < "$tmp/drop"
 }
 
+# remove_preview N stops pull request N's preview and removes its unit,
+# database and image.
+remove_preview() {
+  name="voidmarch-pr-$1"
+  if [ ! -e "$UNITS/$name.container" ] && [ ! -e "$DATA/pr-$1" ]; then
+    echo "Pull request #$1 has no preview: nothing to remove."
+    return 0
+  fi
+  if [ -e "$UNITS/$name.container" ]; then
+    preview_image="$(sed -n 's/^Image=//p' "$UNITS/$name.container")"
+    systemctl --user stop "$name.service"
+    rm -f "$UNITS/$name.container"
+    systemctl --user daemon-reload
+    # Another preview may run the same image: then it stays.
+    if [ -n "$preview_image" ]; then
+      podman image rm "$preview_image" > /dev/null 2>&1 || true
+    fi
+  fi
+  # :U made the files the container user's, which is this user.
+  rm -rf "$DATA/pr-$1"
+  echo "Removed the preview of pull request #$1."
+}
+
+# make_room removes the previews deployed longest ago until fewer than
+# MAX_PREVIEWS are left. Each unit says when it was deployed; one that
+# doesn't (installed by hand) goes first.
+make_room() {
+  [ -d "$UNITS" ] || return 0
+  while :; do
+    find "$UNITS" -mindepth 1 -maxdepth 1 -type f -name 'voidmarch-pr-*.container' > "$tmp/previews"
+    [ "$(($(wc -l < "$tmp/previews")))" -ge "$MAX_PREVIEWS" ] || return 0
+    while IFS= read -r f; do
+      n="${f##*/voidmarch-pr-}"
+      printf '%s %s\n' "$(sed -n 's/^# Deployed at //p' "$f")" "${n%.container}"
+    done < "$tmp/previews" | sort | head -n 1 | awk '{ print $NF }' > "$tmp/oldest"
+    oldest="$(cat "$tmp/oldest")"
+    case "$oldest" in
+      "" | *[!0-9]*) die "can't tell which preview to remove: '$oldest'" ;;
+    esac
+    remove_preview "$oldest"
+  done
+}
+
 # Only a run's own folder, so the trap below never removes anything else.
 case "${DEPLOY_DIR:-}" in
   voidmarch-deploy/*) ;;
@@ -68,32 +119,47 @@ esac
 SRC="$HOME/$DEPLOY_DIR"
 trap 'rm -rf "$SRC"' EXIT
 
+action="${DEPLOY_ACTION:-deploy}"
+case "$action" in
+  deploy | remove) ;;
+  *) die "DEPLOY_ACTION is not deploy or remove: '$action'" ;;
+esac
 case "${DEPLOY_ENV:-}" in
-  production | staging | test | development) ;;
-  test-preview)
-    case "${PR_NUMBER:-}" in
-      "" | *[!0-9]*) die "PR_NUMBER is not a number: '${PR_NUMBER:-}'" ;;
-    esac
+  production | staging | test | development)
+    [ "$action" = deploy ] || die "only a preview is removed, not $DEPLOY_ENV"
+    unit="$DEPLOY_ENV.container"
+    installed=voidmarch.container
+    service=voidmarch.service
     ;;
-  *) die "DEPLOY_ENV is not production, staging, test, development or test-preview: '${DEPLOY_ENV:-}'" ;;
+  preview)
+    # The names the server's Caddy site takes: pr-100 to pr-9999.
+    case "${PR_NUMBER:-}" in
+      [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9]) ;;
+      *) die "PR_NUMBER is not a number from 100 to 9999: '${PR_NUMBER:-}'" ;;
+    esac
+    unit=preview.container
+    installed="voidmarch-pr-$PR_NUMBER.container"
+    service="voidmarch-pr-$PR_NUMBER.service"
+    ;;
+  *) die "DEPLOY_ENV is not production, staging, test, development or preview: '${DEPLOY_ENV:-}'" ;;
 esac
-case "${IMAGE:-}" in
-  ghcr.io/*@sha256:*) ;;
-  *) die "IMAGE is not ghcr.io/...@sha256:...: '${IMAGE:-}'" ;;
-esac
-digest="${IMAGE#*@sha256:}"
-[ "${#digest}" -eq 64 ] || die "IMAGE has no sha256 digest: '$IMAGE'"
-case "$digest${IMAGE%%@*}" in
-  *[!a-z0-9./_-]*) die "IMAGE holds an unexpected character: '$IMAGE'" ;;
-esac
-
-unit="$DEPLOY_ENV.container"
-[ -f "$SRC/$unit" ] || die "$SRC/$unit is missing"
+if [ "$action" = deploy ]; then
+  case "${IMAGE:-}" in
+    ghcr.io/*@sha256:*) ;;
+    *) die "IMAGE is not ghcr.io/...@sha256:...: '${IMAGE:-}'" ;;
+  esac
+  digest="${IMAGE#*@sha256:}"
+  [ "${#digest}" -eq 64 ] || die "IMAGE has no sha256 digest: '$IMAGE'"
+  case "$digest${IMAGE%%@*}" in
+    *[!a-z0-9./_-]*) die "IMAGE holds an unexpected character: '$IMAGE'" ;;
+  esac
+  [ -f "$SRC/$unit" ] || die "$SRC/$unit is missing"
+fi
 
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
 export XDG_RUNTIME_DIR
 cd "$HOME"
-# A deploy waits for the one running (on test: main's and a preview's).
+# A deploy waits for the one running (all previews share one user).
 exec 9> .deploy.lock
 flock -w 900 9
 # A run whose deploy never started leaves its upload; none is a day old.
@@ -104,12 +170,23 @@ tmp="$(mktemp -d "$HOME/.deploy.XXXXXX")"
 trap 'rm -rf "$tmp" "$SRC"' EXIT
 mkdir "$tmp/units"
 
+if [ "$action" = remove ]; then
+  remove_preview "$PR_NUMBER"
+  exit 0
+fi
+
 grep -qx 'Image=@IMAGE@' "$SRC/$unit" || die "no Image=@IMAGE@ in $unit"
-sed "s|^Image=@IMAGE@\$|Image=$IMAGE|" "$SRC/$unit" > "$tmp/units/voidmarch.container"
-if grep -q '@[A-Z_]*@' "$tmp/units/voidmarch.container"; then
+if [ "$DEPLOY_ENV" = preview ]; then
+  sed -e "s|^Image=@IMAGE@\$|Image=$IMAGE|" -e "s|@PR@|$PR_NUMBER|g" -e "s|@PORT@|$((20000 + PR_NUMBER))|g" \
+    "$SRC/$unit" > "$tmp/units/$installed"
+  echo "# Deployed at $(date -u +%Y%m%dT%H%M%SZ)" >> "$tmp/units/$installed"
+else
+  sed "s|^Image=@IMAGE@\$|Image=$IMAGE|" "$SRC/$unit" > "$tmp/units/$installed"
+fi
+if grep -q '@[A-Z_]*@' "$tmp/units/$installed"; then
   die "$unit has a value deploy.sh does not fill in"
 fi
-port="$(sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8080$/\1/p' "$tmp/units/voidmarch.container")"
+port="$(sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8080$/\1/p' "$tmp/units/$installed")"
 [ -n "$port" ] || die "no PublishPort=127.0.0.1:<port>:8080 in $unit"
 # The server's Podman must accept the unit before anything else happens.
 if ! QUADLET_UNIT_DIRS="$tmp/units" "$QUADLET" -dryrun -user > "$tmp/quadlet.out" 2>&1; then
@@ -124,7 +201,7 @@ fi
 
 # A copy of the database from before this deploy, with the game stopped so the
 # SQLite file and its WAL agree (#420). A preview's is thrown away anyway.
-if [ "$DEPLOY_ENV" != test-preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/null)" ]; then
+if [ "$DEPLOY_ENV" != preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/null)" ]; then
   name="$(date -u +%Y%m%dT%H%M%SZ)-$(old_digest)"
   mkdir -p "$BACKUPS"
   [ ! -e "$BACKUPS/$name" ] || die "$BACKUPS/$name already exists; nothing was changed"
@@ -154,21 +231,17 @@ if [ "$DEPLOY_ENV" != test-preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/
   fi
 fi
 
-# The database. A preview gets its own folder, emptied when the slot switches
-# to another pull request; main's folder is never touched by a preview.
+# The database. A preview's is its own and stays through its redeploys.
 case "$DEPLOY_ENV" in
-  test-preview)
-    if [ "$(cat .pr 2> /dev/null || true)" != "$PR_NUMBER" ]; then
-      echo "The test slot switches to pull request #$PR_NUMBER: its preview starts from an empty database."
-      systemctl --user stop voidmarch.service 2> /dev/null || true
-      # :U made the files the container user's, which is this user: no podman unshare needed.
-      rm -rf "$DATA/preview"
+  preview)
+    if [ ! -e "$UNITS/$installed" ]; then
+      make_room
     fi
-    mkdir -p "$DATA/preview"
+    mkdir -p "$DATA/pr-$PR_NUMBER"
     ;;
   test)
-    # Takes the slot back; that pull request's next preview starts empty.
-    rm -f .pr
+    # What test's old pull request slot left (#482, gone with #537).
+    rm -rf "$DATA/preview" .pr
     mkdir -p "$DATA/voidmarch"
     ;;
   *)
@@ -177,20 +250,17 @@ case "$DEPLOY_ENV" in
 esac
 
 mkdir -p "$UNITS"
-chmod 644 "$tmp/units/voidmarch.container"
-mv -f "$tmp/units/voidmarch.container" "$UNITS/voidmarch.container"
-if [ "$DEPLOY_ENV" = test-preview ]; then
-  echo "$PR_NUMBER" > .pr
-fi
+chmod 644 "$tmp/units/$installed"
+mv -f "$tmp/units/$installed" "$UNITS/$installed"
 systemctl --user daemon-reload
-systemctl --user restart voidmarch.service
+systemctl --user restart "$service"
 
 i=0
 until curl -fsS --max-time 5 "http://127.0.0.1:$port/healthz" > /dev/null 2>&1; do
   i=$((i + 1))
   if [ "$i" -ge "$HEALTH_TRIES" ]; then
-    systemctl --user status voidmarch.service --no-pager --lines=0 >&2 || true
-    die "the server is not healthy on 127.0.0.1:$port after $((HEALTH_TRIES * HEALTH_SLEEP))s: journalctl --user -u voidmarch on the server"
+    systemctl --user status "$service" --no-pager --lines=0 >&2 || true
+    die "the server is not healthy on 127.0.0.1:$port after $((HEALTH_TRIES * HEALTH_SLEEP))s: journalctl --user -u ${service%.service} on the server"
   fi
   sleep "$HEALTH_SLEEP"
 done

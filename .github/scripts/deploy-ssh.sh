@@ -9,7 +9,9 @@
 #                                 deploy key (in authorized_keys with restrict:
 #                                 commands work, no terminal, no forwarding)
 #   SSH_PORT                      22 unless set
-#   DEPLOY_ENV, IMAGE, PR_NUMBER  passed on to deploy.sh (see there)
+#   DEPLOY_ENV, IMAGE, PR_NUMBER, DEPLOY_ACTION
+#                                 passed on to deploy.sh (see there); a
+#                                 preview's removal needs no IMAGE
 #   DEPLOY_ID                     the folder's name; GitHub's run id, attempt
 #                                 and DEPLOY_ENV unless set
 # The server's host key is taken as it comes on first contact, as appleboy's
@@ -25,7 +27,8 @@ die() {
 
 [[ $# -eq 1 && -f "$1/deploy.sh" ]] || die "usage: deploy-ssh.sh DIR (a folder with deploy.sh)"
 dir="$1"
-for name in SSH_HOST SSH_USER SSH_KEY DEPLOY_ENV IMAGE; do
+action="${DEPLOY_ACTION:-deploy}"
+for name in SSH_HOST SSH_USER SSH_KEY DEPLOY_ENV; do
   [[ -n "${!name:-}" ]] || die "$name is not set"
 done
 port="${SSH_PORT:-22}"
@@ -36,8 +39,13 @@ id="${DEPLOY_ID:-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-0}-$DEPLOY_ENV}"
 [[ "$port" =~ ^[0-9]+$ ]] || die "SSH_PORT is not a number"
 [[ "$id" =~ ^[A-Za-z0-9-]+$ ]] || die "DEPLOY_ID holds an unexpected character"
 [[ "$DEPLOY_ENV" =~ ^[a-z-]+$ ]] || die "DEPLOY_ENV holds an unexpected character"
-[[ "$IMAGE" =~ ^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]] || die "IMAGE is not pinned to a digest"
-[[ "${PR_NUMBER:-}" =~ ^[0-9]*$ ]] || die "PR_NUMBER is not a number"
+[[ "$action" == deploy || "$action" == remove ]] || die "DEPLOY_ACTION is not deploy or remove"
+if [[ "$action" == deploy ]]; then
+  [[ "${IMAGE:-}" =~ ^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]] || die "IMAGE is not pinned to a digest"
+else
+  [[ -z "${IMAGE:-}" ]] || die "IMAGE is set for a removal"
+fi
+[[ "${PR_NUMBER:-}" =~ ^([1-9][0-9]{2,3})?$ ]] || die "PR_NUMBER is not a number from 100 to 9999"
 
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/deploy-ssh.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -61,5 +69,5 @@ COPYFILE_DISABLE=1 tar -cf - --no-xattrs -C "$dir" . |
 # The server's login shell runs it, and its exit status is this one's.
 # shellcheck disable=SC2029 # the values are checked above and meant to be filled in here
 ssh "${ssh_opts[@]}" "$target" \
-  "DEPLOY_ENV='$DEPLOY_ENV' DEPLOY_DIR='$deploy_dir' IMAGE='$IMAGE' PR_NUMBER='${PR_NUMBER:-}' sh \"\$HOME/$deploy_dir/deploy.sh\"" \
+  "DEPLOY_ENV='$DEPLOY_ENV' DEPLOY_DIR='$deploy_dir' IMAGE='${IMAGE:-}' PR_NUMBER='${PR_NUMBER:-}' DEPLOY_ACTION='$action' sh \"\$HOME/$deploy_dir/deploy.sh\"" \
   < /dev/null
