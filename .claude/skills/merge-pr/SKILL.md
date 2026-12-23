@@ -45,17 +45,17 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 **The session that saw the approval acts on it** (#533), so two sessions
 never act on the same one. Said on GitHub (a comment, or an approving
 review): a board pass records it as above and merges. Said in chat: the
-Assistant session records it with ` (in chat)` at the end, and merges the
-PR itself right after:
+Assistant session records it with ` (in chat)` at the end of its first
+line, and merges the PR itself right after:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>" (in chat)'
 ```
 
 Re-read the PR before recording: if it is merged, or already has a record
-for its head, record nothing. A pass leaves a PR whose latest record ends
-` (in chat)` to the Assistant, unless that record is more than a day old
-(`work-the-board`).
+for its head, record nothing. A pass leaves a PR whose latest record's
+first line ends ` (in chat)` to the Assistant, unless that record is more
+than a day old (`work-the-board`).
 
 A PR that changes nothing in the game's image has no preview, so nothing in
 the game to try: its test is only what the test plan checks elsewhere, on

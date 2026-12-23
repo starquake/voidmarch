@@ -390,8 +390,8 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   again on each push, and loses it when it merges or closes; at most 10 run
   at once. When @starquake says one works, Claude records their approval on
   the PR and merges it: the Assistant session when they say it in chat
-  (its record then ends ` (in chat)`), a board pass when they say it on
-  GitHub (#533). When they find a problem, the card goes back to
+  (its record's first line then ends ` (in chat)`), a board pass when they
+  say it on GitHub (#533). When they find a problem, the card goes back to
   `Build`. A PR waiting for its test isn't rebased, since a push restarts its
   preview: it is rebased right before its merge, after its test.
 
