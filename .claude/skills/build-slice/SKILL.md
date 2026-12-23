@@ -337,7 +337,7 @@ A ticket with a test plan gets your own run of it after the review, before
 the PR is merged or its card moves to `Your test` (#506; @starquake: "I
 always prefer automated tests but if it needs manual tests: you do it.").
 A user-facing PR whose ticket has no test plan gets the same run: check in
-the running game that what the ticket asks for is there. Your test decides
+the running game that what the ticket asks for is there. This test decides
 who merges (#514): with nothing left for @starquake, you do.
 
 - **A check that a spec can do becomes a spec**, in this PR. Do the rest by
@@ -349,7 +349,8 @@ who merges (#514): with nothing left for @starquake, you do.
   Any commit made in this step, a spec or a fix, makes a new head: have it
   reviewed (a new `Reviewed at` line).
 - **What the hand check looks for**, from what @starquake found in earlier
-  tests:
+  tests. When they find a mistake after a PR you merged on your own test,
+  write it on its ticket and add a check for it here (#514).
   - Chromium and Firefox both, a normal computer window (1280x720 or
     larger) and a phone in landscape. The specs' 640x360 page hides a lot.
   - What comes after a change of state: go down, respawn and do it again;
@@ -362,9 +363,6 @@ who merges (#514): with nothing left for @starquake, you do.
   - Which setting changes which sound (#437), and loading over a slow
     connection, on a first visit and a return (#469).
   - Looks: sizes, capitals, margins, alignment and the mouse cursor.
-  - When @starquake finds a mistake after a PR you merged on your own
-    test, write it on its ticket and add a check for it to this list
-    (#514).
 - **A mistake you are certain of is fixed first**: fix it, and run that
   check again. A big change is discussed on the ticket: move the card to
   `Your input` until it is settled.
