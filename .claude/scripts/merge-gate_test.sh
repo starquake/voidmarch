@@ -851,13 +851,14 @@ want "a rebase with a conflict resolved by hand" 1 "^hold: $head_sha is not $rev
 
 # records KIND AUTHOR SHA [KIND AUTHOR SHA...]: the PR's comments, recording
 # a test of SHA by AUTHOR each, plus an unrelated one. KIND "approved" is
-# @starquake's approval after a test, "judged" Claude's judgment after its own
-# test (#514).
+# @starquake's approval after a test, "chat" the same said in chat (#533),
+# "judged" Claude's judgment after its own test (#514).
 records() {
   local nodes='[{"author": {"login": "starquake"}, "body": "Looks good."}]' body
   while [[ $# -ge 3 ]]; do
     case "$1" in
       approved) body="Tested and approved by @starquake at $3: \"works!\"" ;;
+      chat) body="Tested and approved by @starquake at $3: \"works!\" (in chat)" ;;
       judged) body="Tested and judged by Claude at $3: the outcome is in #514, nothing for @starquake." ;;
     esac
     nodes="$(jq -c --arg a "$2" --arg b "$body" \
@@ -897,6 +898,12 @@ files frontend/src/a.ts
 pr "$(tested_by starquake-bot "$head_sha")"
 run
 want "user-facing, tested at its head" 0 "^tested: @starquake tested $head_sha, which covers $head_sha" '^verdict: merge$'
+
+setup
+files frontend/src/a.ts
+pr "$(records chat starquake-bot "$head_sha")"
+run
+want "user-facing, approved in chat" 0 "^tested: @starquake tested $head_sha, which covers $head_sha" '^verdict: merge$'
 
 setup
 files frontend/src/a.ts

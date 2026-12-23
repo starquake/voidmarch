@@ -350,10 +350,13 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   to the Assistant session. It files tickets, settles their questions, makes
   mockups and runs the test round, but starts no builds (@starquake: "This
   assistant session has builder sessions but they should be part of the
-  board session"). Work goes from one session to the other by a card move or
-  a comment on GitHub, not by a chat message. The only exception is the one
-  message the Assistant sends the board session: "start the board" (or
-  `/board`) or "stop the board".
+  board session"). The first session to act owns a tested PR (#533): a PR
+  whose latest record ends its first line with ` (in chat)` is the
+  Assistant's, and any other PR whose gate is met is the board pass's. Work
+  goes from one session to the other by a card move or a comment on GitHub,
+  not by a chat message. The only exception is the one message the
+  Assistant sends the board session: "start the board" (or `/board`) or
+  "stop the board".
   The loop's monitor is `.claude/scripts/board-monitor.sh`. Every hour a
   scheduled task in the app (`.claude/scheduled-tasks/voidmarch-board-check/`)
   runs `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks
@@ -387,7 +390,10 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   ready for review (not a draft) and changes what is in the game's image,
   again on each push, and loses it when it merges or closes; at most 10 run
   at once. When @starquake says one works, Claude records their approval on
-  the PR and merges it. When they find a problem, the card goes back to
+  the PR and merges it. The first session to act owns the PR (#533): a PR
+  whose latest record ends its first line with ` (in chat)` is the
+  Assistant's, which records what they say in chat; any other PR whose gate
+  is met is the board pass's. When they find a problem, the card goes back to
   `Build`. A PR waiting for its test isn't rebased, since a push restarts its
   preview: it is rebased right before its merge, after its test.
 

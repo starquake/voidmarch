@@ -42,6 +42,32 @@ check that it is the PR's head, and write the comment so, with the full sha:
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
 ```
 
+**The first session to act owns the PR** (#533), so no two sessions merge
+the same one. A PR whose latest record ends its first line with
+` (in chat)` is the Assistant's. Any other PR whose gate is met is the
+board pass's: one approved in a review on GitHub, or by a comment on
+GitHub, which the pass records as above.
+
+Said in chat: the Assistant session re-reads the PR before it records. A
+record *covers its head* when `merge-gate.sh` prints a `tested:` or
+`judged:` line for it, which allows a clean rebase of the tested commit. If
+the PR is merged, it does nothing. If its latest record ends its first line
+with ` (in chat)`, the PR is already the Assistant's: it records again only
+if that record does not cover its head, and merges it. Otherwise, if it has
+a record that covers its head, or @starquake has approved its current head
+in a review on GitHub, it records nothing and leaves the merge to the pass.
+In every other case it records the approval so that the record ends its
+first line with ` (in chat)`, and merges the PR right after. Their words
+are quoted on one line, so ` (in chat)` stays on the first line:
+
+```bash
+gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>" (in chat)'
+```
+
+A pass leaves a PR whose latest record ends its first line with
+` (in chat)` to the Assistant, whatever its head and whatever reviews come
+later. After a day, a pass merges it (`work-the-board`).
+
 A PR that changes nothing in the game's image has no preview, so nothing in
 the game to try: its test is only what the test plan checks elsewhere, on
 the PR's head.
