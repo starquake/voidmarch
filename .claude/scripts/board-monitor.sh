@@ -13,6 +13,9 @@ set -o pipefail
 R=starquake/voidmarch
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SELF="${BOARD_SELF_SET_FILE:-${TMPDIR:-/tmp}/voidmarch-board-selfset}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# questions.sh keeps the question comments still waiting for a minute's quiet here.
+QDIR=$(mktemp -d "${TMPDIR:-/tmp}/voidmarch-questions.XXXXXX")
 # Paged: the board outgrew one page of 100 items, and cards past it went unseen (#197).
 GQ='query($endCursor: String) { user(login:"starquake"){ projectV2(number:6){
   items(first:100, after:$endCursor){ pageInfo{ hasNextPage endCursor } nodes{
@@ -47,6 +50,7 @@ most=$(cards "$prev_s")
 until prev_a=$(snap_approved); do sleep 30; done
 prev_h=$(snap_hold); prev_main=$(snap_main)
 prev_head=$(snap_head); ticks=0
+bash "$HERE/questions.sh" poll "$QDIR" "$since"
 while true; do
   sleep 60
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -60,6 +64,9 @@ while true; do
   gh api "repos/$R/pulls/comments?since=$since&per_page=30" \
     --jq "$MINE"'.[] | select(mine | not)
           | "REVIEW COMMENT on #\(.pull_request_url | split("/") | last) \(.path): \(.body | gsub("\n"; " ") | .[0:100])"' 2>/dev/null || true
+  # A tick in Claude's question edits Claude's own comment, which the lines
+  # above skip: ANSWER and TWO TICKS lines (#529).
+  bash "$HERE/questions.sh" poll "$QDIR" "$now" 2>/dev/null || true
 
   # A set that was non-empty and is now empty is an outage until proven otherwise.
   if cur=$(snap_approved) && { [ -n "$cur" ] || [ -z "$prev_a" ]; }; then
