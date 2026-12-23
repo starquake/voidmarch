@@ -41,7 +41,9 @@ Pick whichever shows the design fastest and most faithfully:
   sketch as the game. Use the pack's sprites in it where it shows any.
 
 **Look at the PNG yourself before posting it**, to catch a blank or clipped
-render (a canvas screenshotted before Phaser drew its first frame is black).
+render (a canvas screenshotted before Phaser drew its first frame is black),
+and anything private: this repository is public. Crop the browser's own bars
+off (#527): tabs and addresses can show private things.
 
 ## Step 2: commit the image
 
@@ -71,6 +73,10 @@ Not a commit SHA: PRs are squash-merged, so the branch's commits aren't in
 ## Step 4: STOP for approval
 
 Move the card to `Your sign-off` and post a Next-steps comment asking for a
-yes, or for changes via an answer block. No real UI code before that. To
-iterate, re-render to the same filename on the same branch: the embed then
-shows the new version.
+yes, or for changes via an answer block. No real UI code before that.
+
+**A new version gets a new file name** (#526, #527): add `-v2`, `-v3` and so
+on, change every embed to it, and remove the old file from the branch.
+GitHub keeps a cached copy for each address, so a picture replaced under the
+same name still shows the old one (@starquake: "it seems I was looking at a
+cached image. Make sure you change the name if you replace an image.").
