@@ -134,7 +134,7 @@ maintainer's.
   - **Reading the answer**: it counts when every question in the comment has
     exactly one tick by @starquake, and nothing changed for a minute. The
     board monitor prints an `ANSWER` line for it, or `TWO TICKS` when one
-    question has two: then ask which one was meant, in a new comment. A
+    question has two and every other question has a tick: then ask which one was meant, in a new comment. A
     board pass also runs `.claude/scripts/questions.sh open` to find ticks
     the monitor missed. "Something else" waits for their comment. A normal
     comment still counts as an answer, and so does an answer in chat.
