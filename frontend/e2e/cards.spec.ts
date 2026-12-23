@@ -117,6 +117,8 @@ test('a squadmate gets a card that follows their hull, shield and revive, and a 
     const rgb = `rgb(${String(color >> 16)}, ${String((color >> 8) & 0xff)}, ${String(color & 0xff)})`;
     await expect(card.locator('.name')).toHaveCSS('color', rgb);
     await expect(card.locator('.portrait')).toHaveCSS('border-top-color', rgb);
+    // The cards take no clicks or taps (decision 10).
+    await expect(card).toHaveCSS('pointer-events', 'none');
     expect(await page.locator('#hud-panel').textContent(), 'the Squadron row names no players').not.toContain(`Mate${suffix}`);
 
     // The outsider is in the game, and has no card.
