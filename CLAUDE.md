@@ -227,9 +227,9 @@ process Claude didn't start.
   fine except in the middle of a game (@starquake: "There should be no
   breaking changes when we are in the middle of a game. Which is unlikely to
   be the case."). Claude decides it and merges it like any other PR, with a
-  `Breaking:` line in the PR body. Real games run on production, which changes only with a release
-  @starquake makes, so the release notes name each breaking change and say
-  to release it between games.
+  `Breaking:` line in the PR body. Real games run on production, which
+  changes only with a release @starquake makes, so the release notes name
+  each breaking change and say to release it between games.
   Claude decides the rest: a small fix inside the ticket that a player would
   miss or run into is made now, not left or filed, and a call about what
   players see is checked in the running game first. A decided call that
