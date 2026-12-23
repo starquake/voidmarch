@@ -72,6 +72,16 @@ STUB
 echo "curl $*" >> "$HOME/calls"
 [ -z "${CURL_FAIL:-}" ]
 STUB
+  # The server's user is the environment's, voidmarch-<env>, unless FAKE_USER
+  # says otherwise.
+  cat > "$home/bin/id" <<STUB
+#!/bin/sh
+if [ "\$1" = -un ]; then
+  echo "\${FAKE_USER-voidmarch-\$DEPLOY_ENV}"
+  exit 0
+fi
+exec "$(command -v id)" "\$@"
+STUB
   cat > "$home/bin/quadlet" <<'STUB'
 #!/bin/sh
 echo "quadlet $*" >> "$HOME/calls"
@@ -249,6 +259,28 @@ fi
 if grep -q '^podman image rm' "$home/calls"; then
   fail "a preview that never got healthy removed the image before it"
 fi
+rm -rf "$home"
+
+# Each environment deploys only as its own user: a key or a secret mixed up
+# between environments changes nothing.
+for user in voidmarch-test voidmarch-preview root ""; do
+  setup
+  upload production run1
+  if deploy production run1 FAKE_USER="$user"; then
+    fail "production deployed as '$user'"
+  fi
+  [[ ! -e "$(unit)" && ! -e "$home/calls" ]] || fail "production as '$user': deploy.sh went on: $(cat "$home/calls" 2> /dev/null)"
+  grep -q "runs as '$user', not voidmarch-production" "$home/out" || fail "production as '$user' does not say why: $(cat "$home/out")"
+  rm -rf "$home"
+done
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+upload_script gone
+if deploy preview gone PR_NUMBER=534 DEPLOY_ACTION=remove FAKE_USER=voidmarch-test; then
+  fail "a preview was removed as voidmarch-test"
+fi
+[[ "$(previews)" == 534 ]] || fail "a removal as voidmarch-test took preview #534"
 rm -rf "$home"
 
 # Only pull requests 100 to 9999 have a name in the server's Caddy site.

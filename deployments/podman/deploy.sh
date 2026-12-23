@@ -149,6 +149,10 @@ case "${DEPLOY_ENV:-}" in
     ;;
   *) die "DEPLOY_ENV is not production, staging, test, development or preview: '${DEPLOY_ENV:-}'" ;;
 esac
+# Each environment is its own user: a key or secret mixed up between
+# environments must not change another one.
+user="$(id -un)"
+[ "$user" = "voidmarch-$DEPLOY_ENV" ] || die "deploy.sh runs as '$user', not voidmarch-$DEPLOY_ENV; nothing was changed"
 if [ "$action" = deploy ]; then
   case "${IMAGE:-}" in
     ghcr.io/*@sha256:*) ;;

@@ -72,7 +72,9 @@ unit.
    unit, from `main`'s checkout, into `~/voidmarch-deploy/<id>`. The deploy
    keys are in `authorized_keys` with `restrict`: commands only, no terminal
    or forwarding. The user has no sudo.
-3. `deploy.sh` runs there. It takes `~/.deploy.lock`, fills the digest into
+3. `deploy.sh` runs there. It refuses to run as any user but
+   `voidmarch-<env>`, so a key or secret mixed up between environments
+   changes nothing. It takes `~/.deploy.lock`, fills the digest into
    the unit and has the server's own Quadlet check it (`quadlet -dryrun`).
    Then it pulls the image (public on GHCR, no login). Anything failing so
    far leaves the running game as it was.
@@ -90,7 +92,8 @@ unit.
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
    to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
    unit or `daemon-reload` fails, the game stays stopped until the next deploy
-   or a start by hand.
+   or a start by hand. A preview's redeploy then removes the image it ran
+   before.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
