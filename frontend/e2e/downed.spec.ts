@@ -1,7 +1,7 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { expect, registerPlayer, signIn, test } from './fixtures.ts';
-import { aimAt } from './hunt.ts';
+import { expect, otherPlayer, test } from './fixtures.ts';
+import { aimAt, goDown } from './hunt.ts';
 import { noticesShown, recordNotices } from './notices.ts';
 import { announcementCovered, coveredOnScreen, hideAnnouncement, showAnnouncement } from './screens.ts';
 
@@ -16,23 +16,8 @@ const state = (page: Page): Promise<DebugState> =>
     return structuredClone(window.voidmarch);
   });
 
-/** Inside D5, south of home, where the e2e map keeps a garrison (#99). */
-const IN_D5 = 950;
-
 /** How close a reviving ship keeps, center to center: well inside the revive radius of 100. */
 const BESIDE = 40;
-
-/** A second registered player in their own small browser context, online. */
-async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
-  const token = await registerPlayer(context.request, name);
-  await signIn(context, token);
-  const other = await context.newPage();
-  await other.goto('/');
-  await other.waitForFunction(() => window.voidmarch?.net.status === 'online');
-
-  return other;
-}
 
 /** One step of flying toward (x, y): thrust while farther than BESIDE, coast once there. */
 async function steerTo(page: Page, s: DebugState, x: number, y: number): Promise<void> {
@@ -42,30 +27,6 @@ async function steerTo(page: Page, s: DebugState, x: number, y: number): Promise
   } else {
     await page.keyboard.up('w');
   }
-}
-
-/**
- * Takes the round shield, one charge all around, flies into D5 and parks
- * until enemy fire takes the ship down.
- */
-async function goDown(page: Page): Promise<void> {
-  await page.keyboard.press('3');
-  await page.keyboard.press('3');
-  await expect.poll(async () => (await state(page)).loadout.shield).toBe('round');
-  const view = page.viewportSize() ?? { width: 640, height: 360 };
-  await page.mouse.move(view.width / 2, view.height - 10);
-  await page.keyboard.down('w');
-  await expect
-    .poll(async () => {
-      const s = await state(page);
-
-      return s.ship.y;
-    })
-    .toBeGreaterThan(IN_D5);
-  await page.keyboard.up('w');
-  await expect
-    .poll(async () => (await state(page)).downed, { message: 'enemy fire takes the ship down', timeout: 150_000 })
-    .toBe(true);
 }
 
 test('a downed player switches squadron with C, stays down, then respawns at home, whole (#45)', async ({ page }) => {
