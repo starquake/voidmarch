@@ -164,8 +164,8 @@ while it is red inherits the breakage. Fix it, say what it was, and carry on.
 `Plan`, then `Spec`) and work from there. A spec waiting to be written is
 standing work exactly as a build is. Work does not earn priority by being new;
 the only pre-emptions are a red `main`, a PR whose `merge-pr` gate is met
-(except one that step 2.2 leaves to the Assistant),
-and a direct maintainer request, and they are named as exceptions.
+(except one that step 2.2 leaves to the Assistant), and a direct maintainer
+request, and they are named as exceptions.
 
 0. **Reconcile before anything else.** Never trust what you remember, or what
    a summary says, about whether a pull request is still open. Another session

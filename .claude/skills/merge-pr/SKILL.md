@@ -48,11 +48,17 @@ the same one. A PR whose latest record ends its first line with
 board pass's: one approved in a review on GitHub, or by a comment on
 GitHub, which the pass records as above.
 
-Said in chat: the Assistant session re-reads the PR before it records. If
-the PR is merged, already has a record for its head, or @starquake has
-approved its current head in a review on GitHub, it records nothing and
-leaves the merge to the pass. Otherwise it records the approval so that the
-record ends its first line with ` (in chat)`, and merges the PR right after:
+Said in chat: the Assistant session re-reads the PR before it records. A
+record *covers its head* when `merge-gate.sh` prints a `tested:` or
+`judged:` line for it, which allows a clean rebase of the tested commit. If
+the PR is merged, it does nothing. If its latest record ends its first line
+with ` (in chat)`, the PR is already the Assistant's: it records again only
+if that record does not cover its head, and merges it. Otherwise, if it has
+a record that covers its head, or @starquake has approved its current head
+in a review on GitHub, it records nothing and leaves the merge to the pass.
+In every other case it records the approval so that the record ends its
+first line with ` (in chat)`, and merges the PR right after. Their words
+are quoted on one line, so ` (in chat)` stays on the first line:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>" (in chat)'
