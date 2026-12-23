@@ -1,4 +1,4 @@
-import { GRID_RINGS, MAX_DAMAGE, RESPAWN_DELAY } from './rules.gen.ts';
+import { GRID_RINGS, MAX_DAMAGE, MAX_RESPAWN_CHARGES, RESPAWN_DELAY } from './rules.gen.ts';
 import { HOME_SECTOR, SECTOR_NAMES } from './sectors.ts';
 
 /** How a run of text stands out: a gold, blue or red word, or a key's name. */
@@ -148,7 +148,7 @@ function extras(touch: boolean): Line[] {
     [
       blue('Going down:'),
       plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one.`,
+        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them.`,
       ),
     ],
     [blue('Squadrons'), plain(' are up to 4 players.')],
