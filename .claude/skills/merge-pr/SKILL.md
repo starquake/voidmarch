@@ -53,9 +53,10 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 ```
 
 Re-read the PR before recording: if it is merged, or already has a record
-for its head, record nothing. A pass leaves a PR whose latest record's
-first line ends ` (in chat)` to the Assistant, unless that record is more
-than a day old (`work-the-board`).
+for its head, record nothing, and leave the merge to the session whose
+record it is. A pass leaves a PR whose latest record's first line ends
+` (in chat)` to the Assistant, unless that record is more than a day old
+(`work-the-board`).
 
 A PR that changes nothing in the game's image has no preview, so nothing in
 the game to try: its test is only what the test plan checks elsewhere, on
