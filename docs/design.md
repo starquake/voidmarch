@@ -39,7 +39,7 @@ Sound comes from CC0 packs too: Kenney's Sci-Fi Sounds for effects, and Juhani J
 ## 3. Controls & feel
 
 - **The HUD** (#91): see-through panels in the page, never taking the pointer, so ships behind them stay visible.
-  - **The gauge, bottom left:** the three fitted parts as their Pickups pack icons, each bordered in its tier's color; hull pips (one per hit the ship can still take); shield charges.
+  - **The gauge, bottom left:** the three fitted parts as their Pickups pack icons, each bordered in its tier's color; hull pips (one per hit the ship can still take); shield charges. Online, a second column (#525): **REJOIN**, one gold block per respawn charge, 3 in all, empty ones included; and **KILLS**, the player's kills this season. KILLS is their row in the last `Standings` plus each `EnemyDestroyed` of theirs that came in since, counted when the message arrives, not when the explosion plays, so a kill isn't counted twice. Offline the column isn't there.
   - **The panel, top left,** as far in from the edges as the minimap: labelled rows for the squadron and who's in it, the sector you're in, the mission and a world event's alert.
   - **Toasts at the top:** each notice, fading when it ends; the connection, while it isn't online.
   - **Announcements** (a new mission, a clear, an attack, a raid): a banner in the middle near the top, gold in a see-through box, one at a time for 6 s each. It's a page element on top of everything, the screens, the HUD and the full map included, and it takes no pointer or keyboard input, so it never blocks what's under it (#272).
