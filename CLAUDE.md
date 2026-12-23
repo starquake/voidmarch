@@ -349,8 +349,9 @@ process Claude didn't start.
   mockups and runs the test round, but starts no builds (@starquake: "This
   assistant session has builder sessions but they should be part of the
   board session"). Work goes from one session to the other by a card move or
-  a comment on GitHub, not by a message. The one message the Assistant sends
-  the board session is "start the board" (or `/board`) or "stop the board".
+  a comment on GitHub, not by a chat message. The only exception is the one
+  message the Assistant sends the board session: "start the board" (or
+  `/board`) or "stop the board".
   The loop's monitor is `.claude/scripts/board-monitor.sh`. Every hour a
   scheduled task in the app (`.claude/scheduled-tasks/voidmarch-board-check/`)
   runs `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks

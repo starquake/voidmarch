@@ -27,6 +27,8 @@ design calls were all clear, a bug or tweak that needs no plan, a chore
 `Your sign-off` with no go yet, is not authorised: stop, and leave it there
 or route it to `design-slice`. A card that went to `Your input` during its
 build goes back to `Build` once the question is answered: a go stays a go.
+Builds run in the board session (#527). In the Assistant session, a go moves
+the card to `Build`, with a Next-steps comment, and the board starts it.
 Up to three builds run at once, each in its own worktree with its own review
 (`work-the-board`, the build cap); cards beyond that wait in `Build`, top
 first. A build never waits for another PR because they share files: whoever
@@ -50,8 +52,8 @@ with no go: it waits in `Your sign-off`.
   working there.
 - **`frontend/node_modules` is never a symlink to another worktree's**
   (#527). `make check` runs `npm ci`, and `npm ci` empties the folder
-  first: through a link, it empties the other worktree's.
-  Run `npm ci` in your own worktree. Linking or copying `build/` is fine.
+  first: through a link, it empties the other worktree's. Run `npm ci` in
+  your own worktree. Linking or copying `build/` is fine.
 - **Worktrees and helper files in the temporary folder can vanish**, after a
   restart or a nightly cleanup (#527). Push work early. Before you make a
   lost worktree again, run `git worktree prune`.
