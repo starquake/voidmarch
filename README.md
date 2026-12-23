@@ -278,9 +278,11 @@ version.
 Each environment is one step more stable than the one before:
 
 - **development** runs `main`: every merge deploys it.
-- **test** runs `main` too, and is where a pull request is tried out. A pull
-  request labeled `deploy:test` takes its place and keeps it until the label
-  comes off. While it holds one, test runs code nobody has reviewed yet.
+- **test** runs `main` too.
+- **previews**: each pull request that is ready for review and changes the
+  game runs at its own address, `https://pr-<n>.voidmarch.bananajuice.net`,
+  until it merges or closes. That is where a pull request is tried out. A
+  preview runs code nobody has reviewed yet.
 - **staging** runs a release candidate, tagged before the release:
   `v1.0.0-rc.1`, then `v1.0.0-rc.2` if something needs fixing. It stays there
   until the next one. A release candidate gets only its own image tag

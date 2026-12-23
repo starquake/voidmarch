@@ -310,7 +310,8 @@ process Claude didn't start.
   `gh pr update-branch`, since a server-side update makes unsigned commits,
   which the ruleset blocks. **Claude rebases without asking** (@starquake,
   #404). After every merge to `main`, Claude rebases each open PR that is now
-  behind it, one at a time, except one labeled `hold`.
+  behind it, one at a time, except one labeled `hold` and one waiting in
+  `Your test`, whose preview a push would restart (#537).
   Dependabot's PRs follow the steps above. A clean rebase has no conflict, and
   Claude changes no code in it: it runs `make check` locally and leaves E2E
   to CI. A rebase with a source conflict also runs `make test-e2e`. A clean
@@ -333,7 +334,7 @@ process Claude didn't start.
   BEFORE a build: every ticket that is ready to build waits there for the go,
   a mockup included. `Your test` comes AFTER the build and its review: a
   reviewed, green PR that players can see or feel, or whose ticket has a test
-  plan, waits there for @starquake to try it on test (#490). A user-facing
+  plan, waits there for @starquake to try it on its preview (#490, #537). A user-facing
   one waits only when Claude's own test left something for them (#514).
   `Your review` is
   only for a PR that waits for @starquake's approving review on GitHub (one
@@ -377,17 +378,17 @@ process Claude didn't start.
   @starquake's computer and accounts are set up, private matters, and
   reminders for one-time jobs.
 
-- **The test round runs `Your test` from the top** (#490). A user-facing PR
+- **The test round runs `Your test`** (#490). A user-facing PR
   is there only when Claude's own test left something for @starquake (#514).
-  The lane's order is
-  the test order, and @starquake can drag cards to change it. Its top card is
-  the one on test, and its PR is the only one with the `deploy:test` label,
-  which keeps test until it comes off (#482). When @starquake says it works,
-  Claude first records their approval on the tested PR (moving the label
-  redeploys test). Then it adds the label to the next card's PR before taking
-  it off the tested one, and merges the tested PR. When they find
-  a problem, the card goes back to `Build`. A PR on test isn't rebased: it is
-  rebased right before its merge, after its test.
+  Each PR there has its own preview,
+  `https://pr-<n>.voidmarch.bananajuice.net` (#537), so @starquake can try
+  them in any order and no label moves. A PR gets its preview when it is
+  ready for review (not a draft) and changes what is in the game's image,
+  again on each push, and loses it when it merges or closes; at most 10 run
+  at once. When @starquake says one works, Claude records their approval on
+  the PR and merges it. When they find a problem, the card goes back to
+  `Build`. A PR waiting for its test isn't rebased, since a push restarts its
+  preview: it is rebased right before its merge, after its test.
 
 - **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
   #450: "If the Next step for a ticket is build, move it to Your sign-off.").
@@ -452,7 +453,7 @@ process Claude didn't start.
   yourself, starting with #492"). It writes a comment on the PR that starts
   `Tested and judged by Claude at <full sha>:` and links the outcome on the
   ticket. **Otherwise the PR needs @starquake's approval after a test** (#490):
-  they try it on test, and their "works, approved" in chat counts. Claude
+  they try it on its preview, and their "works, approved" in chat counts. Claude
   writes it on the PR as a comment that starts
   `Tested and approved by @starquake at <full sha>:`, with their words quoted.
   Either comment covers that commit, and a rebase of it whose only other
@@ -507,7 +508,7 @@ process Claude didn't start.
 - **A ticket gets a test plan where a hand check makes sense** (@starquake,
   #435). That is a `## Test plan` section after `## Plan` in the
   ticket body, with one box per check: what to do, then what should happen.
-  @starquake ticks the boxes while the PR is on test. It covers only what a person
+  @starquake ticks the boxes on the PR's preview. It covers only what a person
   can check and the specs can't: real browsers and devices, input, and how
   something looks or sounds. Balance and feel are play-test questions, so
   they get none. Every PR body links to it, or says in one line why there
@@ -657,7 +658,8 @@ A required context that no job produces blocks every PR.
 `.github/workflows/deploy.yml` deploys to one VPS, rootless Podman behind
 Caddy (`deployments/README.md` has the layout), each environment one step more
 stable (#316, #419): development from `main`'s `:edge` on every merge; test
-from the same, but not while an open PR has the `deploy:test` label (#482); staging
+from the same; each pull request's preview at `pr-<n>.voidmarch.bananajuice.net`
+from its own build (#537); staging
 from a `vX.Y.Z-rc.N` release candidate tag; production from a `vX.Y.Z` tag. A
 tag doesn't rebuild: `ci.yml`'s `promote` retags main's signed image. Staging,
 production and `:edge` on development and test only run images `ci.yml` signed

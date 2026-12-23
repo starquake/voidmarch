@@ -30,6 +30,10 @@ setup() {
   cat > "$home/bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$HOME/calls"
+# STOP_FAIL makes stop fail, as for a unit systemd has not loaded.
+if [ "$2" = stop ] && [ -n "${STOP_FAIL:-}" ]; then
+  exit 5
+fi
 if [ "$2" = is-active ]; then
   echo "${SYSTEMCTL_STATE-active}"
   [ "${SYSTEMCTL_STATE-active}" = active ]
@@ -51,13 +55,33 @@ if [ -n "\${CP_FAIL:-}" ]; then
 fi
 exec "$real_cp" "\$@"
 STUB
-  # The image is never here yet, so deploy.sh pulls it.
+  # The image is never here yet, so deploy.sh pulls it. unshare runs its
+  # command as it is.
   cat > "$home/bin/podman" <<'STUB'
 #!/bin/sh
 echo "podman $*" >> "$HOME/calls"
+if [ "$1" = unshare ]; then
+  shift
+  exec "$@"
+fi
 [ "$1" != image ]
 STUB
-  printf '#!/bin/sh\nexit 0\n' > "$home/bin/curl"
+  # CURL_FAIL makes the server never healthy.
+  cat > "$home/bin/curl" <<'STUB'
+#!/bin/sh
+echo "curl $*" >> "$HOME/calls"
+[ -z "${CURL_FAIL:-}" ]
+STUB
+  # The server's user is the environment's, voidmarch-<env>, unless FAKE_USER
+  # says otherwise.
+  cat > "$home/bin/id" <<STUB
+#!/bin/sh
+if [ "\$1" = -un ]; then
+  echo "\${FAKE_USER-voidmarch-\$DEPLOY_ENV}"
+  exit 0
+fi
+exec "$(command -v id)" "\$@"
+STUB
   cat > "$home/bin/quadlet" <<'STUB'
 #!/bin/sh
 echo "quadlet $*" >> "$HOME/calls"
@@ -72,6 +96,12 @@ upload() {
   cp "$here/deploy.sh" "$here/$1.container" "$home/voidmarch-deploy/$2/"
 }
 
+# upload_script ID: deploy.sh alone, as a preview's removal sends it.
+upload_script() {
+  mkdir -p "$home/voidmarch-deploy/$1"
+  cp "$here/deploy.sh" "$home/voidmarch-deploy/$1/"
+}
+
 # deploy ENV ID [VAR=value...]: runs the uploaded deploy.sh.
 deploy() {
   local env="$1" id="$2"
@@ -83,6 +113,17 @@ deploy() {
 
 unit() {
   echo "$home/.config/containers/systemd/voidmarch.container"
+}
+
+# preview_unit N: pull request N's installed unit.
+preview_unit() {
+  echo "$home/.config/containers/systemd/voidmarch-pr-$1.container"
+}
+
+# previews: the pull requests with an installed preview, in order.
+previews() {
+  find "$home/.config/containers/systemd" -name 'voidmarch-pr-*.container' 2> /dev/null |
+    sed 's/.*voidmarch-pr-\([0-9]*\)\.container$/\1/' | sort -n | paste -sd ' ' -
 }
 
 # copies: the names of the database copies in ~/data/backups, oldest first.
@@ -160,45 +201,215 @@ if [[ ! -d "$home/elsewhere" ]]; then
 fi
 rm -rf "$home"
 
-# The preview handover: a pull request's database is its own, kept while the
-# slot stays with it, emptied for another one; main's is never touched.
+# A pull request's preview (#537): its own unit, port 20000 + its number,
+# container and database, beside the others.
 setup
-upload test main1
-deploy test main1 || fail "test: $(cat "$home/out")"
-if ! grep -qx 'PublishPort=127.0.0.1:8123:8080' "$(unit)"; then
-  fail "test's unit is not on port 8123"
+upload preview run1
+deploy preview run1 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+u="$(preview_unit 534)"
+for line in "Image=$image" 'ContainerName=voidmarch-pr-534' 'PublishPort=127.0.0.1:20534:8080' \
+  'Volume=%h/data/pr-534:/data:Z,U' 'Description=Voidmarch (pull request #534)'; do
+  grep -qxF "$line" "$u" || fail "preview #534's unit has no $line"
+done
+if grep -q '@[A-Z_]*@' "$u"; then
+  fail "preview #534's unit has a value left to fill in: $(grep '@[A-Z_]*@' "$u")"
 fi
-touch "$home/data/voidmarch/main-marker"
-upload test-preview pr1
-deploy test-preview pr1 PR_NUMBER=7 || fail "preview #7: $(cat "$home/out")"
-if ! grep -qx 'Volume=%h/data/preview:/data:Z,U' "$(unit)"; then
-  fail "the preview's unit does not mount ~/data/preview"
+[[ ! -e "$(unit)" ]] || fail "a preview installed voidmarch.container"
+[[ -d "$home/data/pr-534" ]] || fail "the preview's data folder pr-534 was not made"
+[[ ! -e "$home/data/voidmarch" ]] || fail "a preview made the data folder voidmarch"
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user daemon-reload\nsystemctl --user restart voidmarch-pr-534.service' ]]; then
+  fail "preview #534: systemctl calls = '$(grep ^systemctl "$home/calls")', want daemon-reload then restart of voidmarch-pr-534"
 fi
-if ! grep -qx 'PublishPort=127.0.0.1:8123:8080' "$(unit)"; then
-  fail "the preview's unit is not on test's port 8123"
+grep -q '^curl .*127\.0\.0\.1:20534/healthz' "$home/calls" || fail "preview #534's health was not checked on 20534"
+touch "$home/data/pr-534/marker"
+upload preview run2
+deploy preview run2 PR_NUMBER=1234 || fail "preview #1234: $(cat "$home/out")"
+grep -qxF 'PublishPort=127.0.0.1:21234:8080' "$(preview_unit 1234)" || fail "preview #1234 is not on 21234"
+upload preview run3
+deploy preview run3 PR_NUMBER=534 || fail "preview #534 again: $(cat "$home/out")"
+[[ -e "$home/data/pr-534/marker" ]] || fail "redeploying preview #534 emptied its database"
+[[ "$(previews)" == "534 1234" ]] || fail "previews = '$(previews)', want 534 1234"
+[[ -z "$(copies)" ]] || fail "a preview made a copy of its database: $(copies)"
+rm -rf "$home"
+
+# A preview's redeploy with a new image removes the one it ran before, once
+# the new one is healthy. Podman refuses one still in use (the stub's
+# "image" calls all fail), which the deploy doesn't mind.
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 IMAGE="$old_image" || fail "preview #534 on the old image: $(cat "$home/out")"
+rm "$home/calls"
+upload preview run2
+deploy preview run2 PR_NUMBER=534 || fail "preview #534 on a new image: $(cat "$home/out")"
+grep -qx "podman image rm $old_image" "$home/calls" || fail "a redeploy kept the image it replaced: $(grep '^podman' "$home/calls")"
+if grep -q "^podman image rm $image" "$home/calls"; then
+  fail "a redeploy removed its own new image"
 fi
-[[ "$(cat "$home/.pr")" == 7 ]] || fail ".pr is not 7 after preview #7"
-touch "$home/data/preview/pr-marker"
-upload test-preview pr2
-deploy test-preview pr2 PR_NUMBER=7 || fail "preview #7 again: $(cat "$home/out")"
-[[ -e "$home/data/preview/pr-marker" ]] || fail "redeploying preview #7 emptied its database"
-upload test-preview pr3
-deploy test-preview pr3 PR_NUMBER=8 || fail "preview #8: $(cat "$home/out")"
-[[ ! -e "$home/data/preview/pr-marker" ]] || fail "switching to preview #8 kept #7's database"
-upload test main2
-deploy test main2 || fail "test again: $(cat "$home/out")"
-[[ ! -e "$home/.pr" ]] || fail "main's deploy left .pr"
-[[ -e "$home/data/voidmarch/main-marker" ]] || fail "the previews touched main's database"
-if ! grep -qx 'Volume=%h/data/voidmarch:/data:Z,U' "$(unit)"; then
-  fail "main's deploy did not put back main's unit"
+rm "$home/calls"
+upload preview run3
+deploy preview run3 PR_NUMBER=534 || fail "preview #534 on the same image: $(cat "$home/out")"
+if grep -q '^podman image rm' "$home/calls"; then
+  fail "a redeploy on the same image removed an image"
 fi
-upload test-preview pr4
-if deploy test-preview pr4 PR_NUMBER=; then
-  fail "a preview without PR_NUMBER deployed"
+rm "$home/calls"
+upload preview run4
+if deploy preview run4 PR_NUMBER=534 IMAGE="$old_image" CURL_FAIL=1 HEALTH_TRIES=2; then
+  fail "a preview that never got healthy deployed"
+fi
+if grep -q '^podman image rm' "$home/calls"; then
+  fail "a preview that never got healthy removed the image before it"
 fi
 rm -rf "$home"
 
-# Development runs main only: a preview there is refused.
+# Each environment deploys only as its own user: a key or a secret mixed up
+# between environments changes nothing.
+for user in voidmarch-test voidmarch-preview root ""; do
+  setup
+  upload production run1
+  if deploy production run1 FAKE_USER="$user"; then
+    fail "production deployed as '$user'"
+  fi
+  [[ ! -e "$(unit)" && ! -e "$home/calls" ]] || fail "production as '$user': deploy.sh went on: $(cat "$home/calls" 2> /dev/null)"
+  grep -q "runs as '$user', not voidmarch-production" "$home/out" || fail "production as '$user' does not say why: $(cat "$home/out")"
+  rm -rf "$home"
+done
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+upload_script gone
+if deploy preview gone PR_NUMBER=534 DEPLOY_ACTION=remove FAKE_USER=voidmarch-test; then
+  fail "a preview was removed as voidmarch-test"
+fi
+[[ "$(previews)" == 534 ]] || fail "a removal as voidmarch-test took preview #534"
+rm -rf "$home"
+
+# Only pull requests 100 to 9999 have a name in the server's Caddy site.
+for n in "" 99 10000 0534 12a 534x '534 1' '534;true' -534; do
+  setup
+  upload preview run1
+  if deploy preview run1 PR_NUMBER="$n"; then
+    fail "a preview for PR_NUMBER '$n' deployed"
+  fi
+  [[ -z "$(previews)" && ! -e "$home/calls" ]] || fail "PR_NUMBER '$n': deploy.sh went on: $(cat "$home/calls" 2> /dev/null)"
+  rm -rf "$home"
+done
+
+# At most 10 previews: a new one takes the place of the one deployed longest
+# ago. A redeploy counts as a deploy, and makes no room.
+setup
+for n in 100 101 102 103 104 105 106 107 108 109; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+  touch "$home/data/pr-$n/voidmarch.db"
+done
+[[ "$(previews)" == "100 101 102 103 104 105 106 107 108 109" ]] || fail "10 previews: '$(previews)'"
+upload preview again
+deploy preview again PR_NUMBER=100 FAKE_NOW=20261202T000000Z || fail "preview #100 again: $(cat "$home/out")"
+[[ "$(previews)" == "100 101 102 103 104 105 106 107 108 109" ]] || fail "a redeploy made room: '$(previews)'"
+rm "$home/calls"
+upload preview run110
+deploy preview run110 PR_NUMBER=110 FAKE_NOW=20261202T000100Z || fail "preview #110: $(cat "$home/out")"
+[[ "$(previews)" == "100 102 103 104 105 106 107 108 109 110" ]] || fail "after #110: previews = '$(previews)', want #101 gone"
+[[ ! -e "$home/data/pr-101" ]] || fail "#101's database stayed when it made room"
+[[ -e "$home/data/pr-102/voidmarch.db" ]] || fail "making room touched #102's database"
+grep -qx 'systemctl --user stop voidmarch-pr-101.service' "$home/calls" || fail "#101 was not stopped when it made room"
+grep -q 'Removed the preview of pull request #101' "$home/out" || fail "the deploy does not say it removed #101: $(cat "$home/out")"
+rm -rf "$home"
+
+# A unit without a time (installed by hand) is the first to make room.
+setup
+for n in 100 101 102 103 104 105 106 107 108 109; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+sed -i.bak '/^# Deployed at /d' "$(preview_unit 105)" && rm "$(preview_unit 105).bak"
+upload preview run110
+deploy preview run110 PR_NUMBER=110 FAKE_NOW=20261202T000000Z || fail "preview #110: $(cat "$home/out")"
+[[ "$(previews)" == "100 101 102 103 104 106 107 108 109 110" ]] || fail "without a time: previews = '$(previews)', want #105 gone"
+rm -rf "$home"
+
+# The same in any locale: glibc's en_US skips the blank before the number, which
+# would sort #534 without a time after the timed ones.
+setup
+for n in 100 101 102 103 104 105 106 107 108; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+upload preview run534
+deploy preview run534 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+sed -i.bak '/^# Deployed at /d' "$(preview_unit 534)" && rm "$(preview_unit 534).bak"
+upload preview run110
+deploy preview run110 PR_NUMBER=110 LC_ALL=en_US.UTF-8 FAKE_NOW=20261202T000000Z || fail "preview #110 in en_US: $(cat "$home/out")"
+[[ "$(previews)" == "100 101 102 103 104 105 106 107 108 110" ]] || fail "in en_US: previews = '$(previews)', want #534 gone"
+rm -rf "$home"
+
+# Removing a preview: its unit, database and image go; the others stay. It
+# needs no image or unit, as on a closed pull request.
+setup
+for n in 534 535; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" || fail "preview #$n: $(cat "$home/out")"
+done
+rm "$home/calls"
+upload_script gone
+deploy preview gone PR_NUMBER=534 DEPLOY_ACTION=remove IMAGE= || fail "removing #534: $(cat "$home/out")"
+[[ "$(previews)" == 535 ]] || fail "after removing #534: previews = '$(previews)'"
+[[ ! -e "$home/data/pr-534" ]] || fail "removing #534 kept its database"
+[[ -d "$home/data/pr-535" ]] || fail "removing #534 touched #535's database"
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user stop voidmarch-pr-534.service\nsystemctl --user daemon-reload' ]]; then
+  fail "removing #534: systemctl calls = '$(grep ^systemctl "$home/calls")', want stop then daemon-reload"
+fi
+grep -qx "podman image rm $image" "$home/calls" || fail "removing #534 left its image"
+# The image may run as another user, whose files only the user namespace can remove.
+grep -qx "podman unshare rm -rf $home/data/pr-534" "$home/calls" || fail "removing #534 did not remove its database inside the user namespace"
+[[ ! -e "$home/voidmarch-deploy/gone" ]] || fail "the removal's upload was left behind"
+rm "$home/calls"
+upload_script again
+deploy preview again PR_NUMBER=534 DEPLOY_ACTION=remove || fail "removing #534 twice: $(cat "$home/out")"
+! grep -q '^systemctl\|^podman' "$home/calls" || fail "removing a preview that is gone ran: $(cat "$home/calls")"
+upload_script bad
+if deploy preview bad PR_NUMBER=535 DEPLOY_ACTION=delete; then
+  fail "deploy.sh accepted DEPLOY_ACTION=delete"
+fi
+[[ "$(previews)" == 535 ]] || fail "a bad DEPLOY_ACTION removed a preview"
+rm -rf "$home"
+
+# A unit systemd has not loaded (one put there by hand, or refused by a newer
+# Quadlet) can't be stopped, but doesn't run: it is removed all the same,
+# also to make room.
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+upload_script gone
+deploy preview gone PR_NUMBER=534 DEPLOY_ACTION=remove STOP_FAIL=1 SYSTEMCTL_STATE=inactive || fail "removing #534 that won't stop: $(cat "$home/out")"
+[[ -z "$(previews)" && ! -e "$home/data/pr-534" ]] || fail "a preview that won't stop was not removed: '$(previews)'"
+for n in 100 101 102 103 104 105 106 107 108 109; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+upload preview run110
+deploy preview run110 PR_NUMBER=110 STOP_FAIL=1 SYSTEMCTL_STATE=inactive FAKE_NOW=20261202T000000Z || fail "making room past a unit that won't stop: $(cat "$home/out")"
+[[ "$(previews)" == "101 102 103 104 105 106 107 108 109 110" ]] || fail "past a unit that won't stop: previews = '$(previews)', want #100 gone"
+# One that won't stop and still runs stays, and the removal says so.
+upload_script stuck
+if deploy preview stuck PR_NUMBER=110 DEPLOY_ACTION=remove STOP_FAIL=1; then
+  fail "a preview that won't stop and still runs was removed"
+fi
+[[ -e "$(preview_unit 110)" && -d "$home/data/pr-110" ]] || fail "a preview that still runs lost its unit or database"
+rm -rf "$home"
+
+# Only a preview is removed this way.
+setup
+upload test run1
+deploy test run1 || fail "test: $(cat "$home/out")"
+upload_script gone
+if deploy test gone DEPLOY_ACTION=remove; then
+  fail "deploy.sh removed test"
+fi
+[[ -e "$(unit)" ]] || fail "a removal on test took its unit"
+rm -rf "$home"
+
+# Development runs main only: a preview there is refused, as is test's old slot.
 setup
 upload development main1
 deploy development main1 || fail "development: $(cat "$home/out")"
@@ -208,8 +419,14 @@ fi
 mkdir -p "$home/voidmarch-deploy/pr1"
 cp "$here/deploy.sh" "$here/development.container" "$home/voidmarch-deploy/pr1/"
 cp "$here/development.container" "$home/voidmarch-deploy/pr1/development-preview.container"
-if deploy development-preview pr1 PR_NUMBER=7; then
+if deploy development-preview pr1 PR_NUMBER=700; then
   fail "deploy.sh accepted the old development-preview"
+fi
+mkdir -p "$home/voidmarch-deploy/pr1"
+cp "$here/deploy.sh" "$home/voidmarch-deploy/pr1/"
+cp "$here/development.container" "$home/voidmarch-deploy/pr1/test-preview.container"
+if deploy test-preview pr1 PR_NUMBER=700; then
+  fail "deploy.sh accepted the old test-preview"
 fi
 rm -rf "$home"
 
@@ -379,40 +596,24 @@ for state in active activating reloading deactivating inactive failed "" unknown
   rm -rf "$home"
 done
 
-# A failed copy on test keeps the preview's slot; a game stopped by hand is
-# not started again.
-setup
-upload test run1
-deploy test run1 || fail "test: $(cat "$home/out")"
-upload test-preview pr1
-deploy test-preview pr1 PR_NUMBER=7 || fail "preview #7: $(cat "$home/out")"
-database
-rm "$home/calls"
-upload test run2
-if deploy test run2 CP_FAIL=1 SYSTEMCTL_STATE=inactive; then
-  fail "test went on after the copy failed"
-fi
-[[ "$(cat "$home/.pr" 2> /dev/null)" == 7 ]] || fail "a failed copy on test emptied the preview's slot"
-if grep -q "^systemctl --user st" "$home/calls"; then
-  fail "a failed copy stopped or started a game that was not running"
-fi
-rm -rf "$home"
-
-# On test, the unit can be a preview's, whose image never ran on main's
-# database: that copy is named unknown. A preview's database is not copied.
+# Test's old slot (#482, gone with #537): a pull request's unit can still be
+# installed on test, on ~/data/preview. Its image never ran on main's
+# database, so that copy is named unknown, and main's deploy removes what the
+# slot left.
 setup
 upload test run1
 deploy test run1 IMAGE="$old_image" || fail "test: $(cat "$home/out")"
 database
-upload test-preview pr1
-deploy test-preview pr1 PR_NUMBER=7 FAKE_NOW=20261217T110000Z || fail "preview #7: $(cat "$home/out")"
-touch "$home/data/preview/voidmarch.db"
-upload test-preview pr2
-deploy test-preview pr2 PR_NUMBER=7 FAKE_NOW=20261217T113000Z || fail "preview #7 again: $(cat "$home/out")"
-[[ -z "$(copies)" ]] || fail "a preview deploy made a copy: $(copies)"
+sed -i.bak -e "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$(printf '%064d' 7)|" \
+  -e 's|^Volume=%h/data/voidmarch:|Volume=%h/data/preview:|' "$(unit)" && rm "$(unit).bak"
+mkdir -p "$home/data/preview" && touch "$home/data/preview/voidmarch.db"
+echo 7 > "$home/.pr"
 upload test run2
-deploy test run2 FAKE_NOW=20261217T120000Z || fail "test after a preview: $(cat "$home/out")"
-[[ "$(copies)" == 20261217T120000Z-unknown ]] || fail "test after a preview: copies = '$(copies)', want 20261217T120000Z-unknown"
+deploy test run2 FAKE_NOW=20261217T120000Z || fail "test after the slot: $(cat "$home/out")"
+[[ "$(copies)" == 20261217T120000Z-unknown ]] || fail "test after the slot: copies = '$(copies)', want 20261217T120000Z-unknown"
+[[ ! -e "$home/data/preview" && ! -e "$home/.pr" ]] || fail "main's deploy on test left the slot's ~/data/preview or ~/.pr"
+grep -qx 'Volume=%h/data/voidmarch:/data:Z,U' "$(unit)" || fail "main's deploy did not put back test's unit"
+[[ -e "$home/data/voidmarch/voidmarch.db" ]] || fail "main's deploy on test touched its database"
 rm -rf "$home"
 
 if [[ "$failed" -ne 0 ]]; then

@@ -1,0 +1,37 @@
+# Pull request #@PR@'s preview (https://pr-@PR@.voidmarch.bananajuice.net), as
+# the user voidmarch-preview. deploy.sh installs it as
+# voidmarch-pr-@PR@.container, one unit per pull request, on port 20000 + the
+# number, where the server's Caddy site looks for it. Its database is its own,
+# ~/data/pr-@PR@. As production.container otherwise, which explains each
+# setting. The user's slice is capped on the server: it runs pull requests'
+# code.
+[Unit]
+Description=Voidmarch (pull request #@PR@)
+
+[Container]
+ContainerName=voidmarch-pr-@PR@
+Image=@IMAGE@
+PublishPort=127.0.0.1:@PORT@:8080
+Network=pasta:--host-lo-to-ns-lo
+Environment=TRUSTED_PROXY_IPS=127.0.0.1/32
+UserNS=keep-id:uid=65532,gid=65532
+Volume=%h/data/pr-@PR@:/data:Z,U
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+# Up to 10 previews share the slice's 1.5 GB: one can't take all of it.
+Memory=512m
+HealthCmd=["/voidmarch","-healthcheck"]
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=10s
+HealthRetries=3
+HealthOnFailure=kill
+StopTimeout=20
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,9 +1,11 @@
 # Deployments
 
 Voidmarch runs in four environments on one VPS, `zoot.linuxeverywhere.link`
-(Fedora, rootless Podman, Caddy). Each environment is a Linux user of its own,
-`voidmarch-<env>`, whose systemd runs the game as a Quadlet unit on
-`127.0.0.1:<port>`; Caddy serves the name over HTTPS and proxies it there.
+(Fedora, rootless Podman, Caddy), and each pull request gets a preview there.
+Each environment is a Linux user of its own, `voidmarch-<env>`, whose systemd
+runs the game as a Quadlet unit on `127.0.0.1:<port>`; Caddy serves the name
+over HTTPS and proxies it there. The previews share one user,
+`voidmarch-preview`, with a unit each.
 `.github/workflows/deploy.yml` deploys. The server side (the users, their
 deploy keys, the ports and Caddy's sites) is set up by Ansible in
 [linuxeverywhere-infra](https://github.com/starquake/linuxeverywhere-infra)
@@ -13,17 +15,18 @@ deploy keys, the ports and Caddy's sites) is set up by Ansible in
 | ----------- | ----------------------------------------------- | ----------------------- | ---- | ----------------------------------------------- | ----------------------------------------- |
 | production  | `https://voidmarch.bananajuice.net`             | `voidmarch-production`  | 8120 | CI passes on a `vX.Y.Z` tag                     | the release, e.g. `:1.0.0`                |
 | staging     | `https://voidmarch-staging.bananajuice.net`     | `voidmarch-staging`     | 8121 | CI passes on a `vX.Y.Z-rc.N` tag                | the release candidate, e.g. `:1.0.0-rc.1` |
-| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`, unless a PR holds test; a PR labeled `deploy:test` | `:edge`; `:pr-<n>`, built from the PR     |
+| test        | `https://voidmarch-test.bananajuice.net`        | `voidmarch-test`        | 8123 | CI passes on `main`                             | `:edge`                                   |
 | development | `https://voidmarch-development.bananajuice.net` | `voidmarch-development` | 8122 | CI passes on `main`                             | `:edge`                                   |
+| preview     | `https://pr-<n>.voidmarch.bananajuice.net`      | `voidmarch-preview`     | 20000 + `<n>` | a PR is ready for review, and each push after | `:pr-<n>`, built from the PR              |
 
 Each environment is one step more stable than the one before (the README's
 Versions section). Production, staging and the `:edge` of development and test deploy only
 an image that `ci.yml` signed on `main` (cosign, checked in
 `.github/scripts/verify-image.sh`). A tag doesn't rebuild: CI's `promote` job
-gives the image main built for that commit the version's tags. A labeled PR
-builds its own image for test, unsigned. Test's user runs code nobody reviewed
-yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks). Development's
-has the same caps.
+gives the image main built for that commit the version's tags. A PR builds its
+own image for its preview, unsigned. The previews' user runs code nobody
+reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
+all previews together. Development's and test's have the same caps.
 
 ## Layout on the server
 
@@ -34,8 +37,8 @@ In each user's home (0700):
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
 | `~/data/backups/`                                  | the database as it was before each of the last 5 deploys, named `<UTC time>-<digest>`    |
-| `~/data/preview/`                                  | test only: a `deploy:test` PR's database                                                 |
-| `~/.pr`                                            | test only: the PR in the slot, while one is                                              |
+| `~/.config/containers/systemd/voidmarch-pr-<n>.container` | preview only: PR `<n>`'s unit, from `deployments/podman/preview.container`      |
+| `~/data/pr-<n>/`                                   | preview only: PR `<n>`'s database                                                        |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
 | `~/voidmarch-deploy/<id>/`                         | a deploy's upload, removed when it ends                                                  |
 
@@ -62,21 +65,24 @@ unit.
 
 ## A deploy, step by step
 
-1. The job resolves the image tag to its digest and, except for a PR's build,
-   checks CI's signature on it.
+1. The job resolves the image tag to its digest and, except for a preview's
+   build, checks CI's signature on it.
 2. `.github/scripts/deploy-ssh.sh` logs in as the environment's user with its
    `SSH_KEY` and sends `deployments/podman/deploy.sh` and the environment's
    unit, from `main`'s checkout, into `~/voidmarch-deploy/<id>`. The deploy
    keys are in `authorized_keys` with `restrict`: commands only, no terminal
    or forwarding. The user has no sudo.
-3. `deploy.sh` runs there. It takes `~/.deploy.lock`, fills the digest into
+3. `deploy.sh` runs there. It refuses to run as any user but
+   `voidmarch-<env>`, so a key or secret mixed up between environments
+   changes nothing. It takes `~/.deploy.lock`, fills the digest into
    the unit and has the server's own Quadlet check it (`quadlet -dryrun`).
    Then it pulls the image (public on GHCR, no login). Anything failing so
    far leaves the running game as it was.
 4. It stops the game and copies `~/data/voidmarch` to
    `~/data/backups/<UTC time>-<digest>/`. The digest is the one of the image
    that ran on the database until now, or `unknown` when the installed unit
-   doesn't say (on test, a PR's preview runs on its own database). It keeps
+   doesn't say (on test, a PR's unit from test's old slot ran on its own
+   database, #482). It keeps
    the 5 newest copies and deletes older ones. It doesn't copy a preview's
    database, or an empty or missing folder. If the copy fails, the old version
    starts again (if it was running) and the deploy stops there. If
@@ -86,45 +92,70 @@ unit.
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
    to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
    unit or `daemon-reload` fails, the game stays stopped until the next deploy
-   or a start by hand.
+   or a start by hand. Once the server is healthy, a preview's redeploy
+   removes the image it ran before.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
 
-### Test and its previews
+### Previews
 
-Development runs `main` and nothing else. Test is one slot, port 8123 and the
-user `voidmarch-test`. A PR labeled `deploy:test` holds it until the label
-comes off. While no open PR has the label, test runs `main` (#482). Of two
-labeled PRs, the last one deployed runs.
+Every pull request that is ready for review (not a draft) runs at its own
+address, `https://pr-<n>.voidmarch.bananajuice.net` (#537), as long as:
 
-- A merge to `main` installs `test.container`, on `~/data/voidmarch`, and
-  removes `~/.pr`, but only while no open PR has `deploy:test`. Otherwise the
-  `test-slot` job says which PR holds test, and `deploy-test` is skipped. A
-  manual run of Deploy for test is skipped the same way.
-- Adding the `deploy:test` label to a PR, and every push to it while it has the
-  label, builds `:pr-<n>` and installs `test-preview.container` in the
-  same unit's place. It runs on its own database, `~/data/preview`, so a PR's
-  migrations never touch `main`'s. Redeploying the same PR keeps that
-  database; when the slot goes to another PR, it is emptied first.
-- Removing the label, or closing a labeled PR without merging it, gives test
-  back to `main` (its current `:edge`, with `main`'s database as it was) once
-  no other open PR has the label. A labeled PR that merges needs no step of its
-  own: the CI run on `main` that follows deploys test.
-- To move test from one PR to the next, add the label to the next PR first,
-  then remove it from the old one, so test doesn't go back to `main` in
-  between.
-- A preview checks the label again once its image is built. If the label came
-  off or the PR closed during the build, it doesn't deploy. A labeled PR that
-  is reopened deploys again.
+- its branch is in this repository (never a fork's), and it is not
+  Dependabot's;
+- it changes what is in the game's image: the Dockerfile, `go.mod`,
+  `go.sum`, `VERSION`, `THIRD-PARTY.md`, `cmd/` or `internal/` (the client's
+  committed bundle included). `.github/scripts/preview-wanted.sh` decides. A
+  change to docs, skills or workflows has nothing to try;
+- its number is from 100 to 9999, the names the server's Caddy site takes.
 
-The job runs on `pull_request_target`, so `main`'s copy of `deploy.yml`,
-`deploy-ssh.sh`, `deploy.sh` and the units runs, never the PR's: the PR's tree
-is only the context of the Docker build. Its build reads `main`'s build cache
-and writes none: GitHub gives `pull_request_target` a read-only cache. The
-event needs an Actions policy (below). `main`'s deploys and the previews queue
-separately and are never cancelled halfway; the lock makes them change the
-server one at a time.
+The jobs:
+
+- `preview-build` runs when a PR is opened ready, made ready, pushed to or
+  reopened. It builds `:pr-<n>` from the PR's tree and holds no SSH key. A
+  newer push cancels a build that is still running.
+- `preview-deploy` then deploys it with `main`'s scripts, in the GitHub
+  environment `preview`, whose deployment gives the PR its "View deployment"
+  link. It checks again that the PR is open and not a draft once the image is
+  built. `deploy.sh` installs `preview.container` as
+  `voidmarch-pr-<n>.container`, on port 20000 + `<n>` (534 on 20534, 1234 on
+  21234), with its own database, `~/data/pr-<n>`, which stays through new
+  pushes. The first visit, by the health check, gets the name its
+  certificate.
+- `preview-remove` runs when a PR merges or closes. It stops the preview and
+  deletes its unit, database and image, and marks the PR's "View deployment"
+  links inactive. A PR without a preview: nothing to do.
+- At most 10 previews run. A new one first removes the one deployed longest
+  ago (each unit carries a `# Deployed at` line). A redeploy makes no room.
+  Its PR keeps its link; its next push deploys it again.
+- To deploy a preview again without a push (one removed to make room, or
+  one waiting for its test, which isn't pushed to): make the PR a draft and
+  ready again, `gh pr ready <n> --undo && gh pr ready <n>`. Its head stays
+  the same.
+- A PR made a draft again keeps the preview it has; its pushes don't
+  deploy until it is ready again.
+- One PR's deploys and its removal share a concurrency group, so a removal
+  waits for a deploy that is running. A newer job replaces one that is still
+  waiting, either way round, so a deploy that finds its PR closed after the
+  build removes the preview instead: a close is never undone by a deploy
+  that pushed the removal out of the queue. `deploy.sh`'s lock makes all of
+  them change the server one at a time.
+
+On the server, linuxeverywhere-infra gives `*.voidmarch.bananajuice.net` one
+Caddy site. It takes only `pr-<n>`, works out the port from the name, and
+gets each name a certificate on its first visit, but only once the preview
+answers on its port. So a new preview needs no change there.
+
+The jobs run on `pull_request_target`, so `main`'s copy of `deploy.yml`,
+`deploy-ssh.sh`, `deploy.sh` and `preview.container` runs, never the PR's:
+the PR's tree is only the context of the Docker build, in a job without the
+SSH key. No text from the PR reaches a shell except through an environment
+variable: the number, and in `preview-remove` the branch's name as a query
+value. The build reads `main`'s build cache and writes none: GitHub gives
+`pull_request_target` a read-only cache. The event needs an Actions policy
+(below).
 
 ## One-time setup
 
@@ -134,15 +165,16 @@ half of its deploy key and Caddy's site.
 
 ### GitHub environments
 
-`production`, `staging`, `development` and `test`, under Settings, Environments, each
-limited to deploying from `main`. On each:
+`production`, `staging`, `development`, `test` and `preview`, under
+Settings, Environments, each limited to deploying from `main` (a
+`pull_request_target` run is on `main`). On each:
 
 - Secrets:
-  - `SSH_HOST`: `zoot.linuxeverywhere.link`, the same on all four.
+  - `SSH_HOST`: `zoot.linuxeverywhere.link`, the same on all five.
   - `SSH_USER`: `voidmarch-<env>`, the environment's own user.
   - `SSH_KEY`: the private half of the key whose public half linuxeverywhere-infra
     puts in that user's `authorized_keys`.
-- Variables:
+- Variables, except on `preview`:
   - `SERVER_URL`: the environment's address from the table above. The deploy
     checks `SERVER_URL/healthz`.
 
@@ -152,7 +184,7 @@ secret, the public half into linuxeverywhere-infra's
 server.
 
 ```bash
-env=production   # or staging, development, test
+env=production   # or staging, development, test, preview
 ssh-keygen -t ed25519 -N '' -C "voidmarch-$env deploy" -f "voidmarch-$env"
 gh secret set SSH_KEY --repo starquake/voidmarch --env "$env" < "voidmarch-$env"
 ```
@@ -161,7 +193,7 @@ gh secret set SSH_KEY --repo starquake/voidmarch --env "$env" < "voidmarch-$env"
 
 CI publishes `ghcr.io/starquake/voidmarch` from `main`. The package is public,
 like the repository, so the server and the deploy's checks pull it without
-logging in; only a PR's job logs in, to push its `:pr-<n>` image. If the
+logging in; only `preview-build` logs in, to push its `:pr-<n>` image. If the
 package is ever made private, every deploy fails until the server logs in.
 
 ### The Actions policy
@@ -175,16 +207,8 @@ policy allows it (#423). Under Settings, Actions, Policies, one Active policy:
   listed, so the policy never stands between `deploy.yml` and its deploys.
 - No actor limit and no lockfile.
 
-A fork's PR still can't deploy: the preview job checks that the PR's branch is
-in this repository, and the event runs `main`'s copy of `deploy.yml`.
-
-### The `deploy:test` label
-
-```bash
-gh label create deploy:test --repo starquake/voidmarch --color 0e8a16 --description "Deploy this PR to test"
-```
-
-Other labels don't deploy.
+A fork's PR still can't deploy: the preview jobs check that the PR's branch
+is in this repository, and the event runs `main`'s copy of `deploy.yml`.
 
 ## By hand
 
@@ -193,8 +217,9 @@ Other labels don't deploy.
 Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
 production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). Test is skipped while a PR holds it.
-Taking the PR's label off deploys `main` to test by itself. A Dependabot merge deploys both this way:
+`main`'s `:edge` (any other branch fails). A preview has no manual run: a
+push to its PR deploys it again, and so does making it a draft and ready
+again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.
@@ -309,10 +334,10 @@ version needs its old database: deploy it only after the copy is back.
 4. By hand, in any environment and at any time: put the old digest, from the
    copy's name, into the installed unit and start it. This doesn't work for a
    copy named `unknown`. The port is the environment's, from the table at the
-   top. The next deploy installs its own unit again. On test, while a preview
-   holds the slot, the unit's `Volume=` line reads `%h/data/preview`; the
-   second `sed` points it back at `%h/data/voidmarch`, so the old version
-   starts on the copy. Elsewhere it changes nothing.
+   top. The next deploy installs its own unit again. On test, a unit left by
+   test's old pull request slot (#482) has a `Volume=` line that reads
+   `%h/data/preview`; the second `sed` points it back at `%h/data/voidmarch`,
+   so the old version starts on the copy. Elsewhere it changes nothing.
 
    ```bash
    digest=<the 64 characters after the time in the copy's name>
@@ -335,7 +360,26 @@ runs well.
 
 ```bash
 systemctl --user stop voidmarch
-rm -rf ~/data/voidmarch ~/data/preview ~/.pr
+rm -rf ~/data/voidmarch
 ```
 
 The next deploy starts it with a fresh database.
+
+### A preview by hand
+
+As `voidmarch-preview` (`sudo machinectl shell voidmarch-preview@`), each
+preview is its own unit, `voidmarch-pr-<n>`:
+
+```bash
+systemctl --user list-units 'voidmarch-pr-*'
+journalctl --user -u voidmarch-pr-<n> -f
+```
+
+To remove one, close its PR, or send `deploy.sh` the removal by hand from a
+checkout of `main`, with the `preview` environment's key:
+
+```bash
+mkdir -p /tmp/upload && cp deployments/podman/deploy.sh /tmp/upload/
+SSH_HOST=zoot.linuxeverywhere.link SSH_USER=voidmarch-preview SSH_KEY="$(cat voidmarch-preview)" \
+  DEPLOY_ENV=preview DEPLOY_ACTION=remove PR_NUMBER=<n> .github/scripts/deploy-ssh.sh /tmp/upload
+```

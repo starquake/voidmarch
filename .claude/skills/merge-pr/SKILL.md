@@ -32,21 +32,24 @@ and a *Chosen while building* line under it makes one, even with no box
 A PR that touches `.github/` or `deployments/` needs their approving review
 on GitHub, whatever any test says.
 
-**Recording an approval after a test** (#490): when @starquake says a PR on
-test works and approves it in chat or in a comment on GitHub, write it on the
-PR first, before the `deploy:test` label moves: moving it redeploys test.
-Read the sha that is on test from
-https://voidmarch-test.bananajuice.net/version (its short form), check that
-it is the PR's head, and write the comment so, with the full sha:
+**Recording an approval after a test** (#490): when @starquake says a PR
+works on its preview and approves it in chat or in a comment on GitHub,
+write it on the PR. Read the sha its preview runs from
+`https://pr-<n>.voidmarch.bananajuice.net/version` (its short form; #537),
+check that it is the PR's head, and write the comment so, with the full sha:
 
 ```bash
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
 ```
 
+A PR that changes nothing in the game's image has no preview, so nothing in
+the game to try: its test is only what the test plan checks elsewhere, on
+the PR's head.
+
 Only @starquake-bot's own comments count, unedited or edited by the bot, and
 the last one wins. It covers that commit, and a rebase of it whose only other
 changes are in generated files (`merge-gate.sh`'s `generated`), conflicts
-there included. Any other change after the test sends the PR back on test.
+there included. Any other change after the test sends the PR back to its test.
 If @starquake takes the approval back before the merge, label the PR `hold`
 and say so on it.
 
@@ -80,7 +83,7 @@ test in `Your test`. Write their words on #514 (or a new ticket) at once,
 write no more judgement comments from then on, and open a PR that takes the
 rule out of `CLAUDE.md`, the skills and `merge-gate.sh`.
 
-Dependabot's PRs have no card, so they never go on test: one whose rebuilt
+Dependabot's PRs have no card and no preview: one whose rebuilt
 bundle changes still needs @starquake's approving review on GitHub. Claude's
 judgement never counts on one.
 
