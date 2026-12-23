@@ -350,7 +350,9 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   to the Assistant session. It files tickets, settles their questions, makes
   mockups and runs the test round, but starts no builds (@starquake: "This
   assistant session has builder sessions but they should be part of the
-  board session"). Work goes from one session to the other by a card move or
+  board session"). An approval @starquake gives in chat is the Assistant's
+  to record and merge; one on GitHub is a board pass's (#533).
+  Work goes from one session to the other by a card move or
   a comment on GitHub, not by a chat message. The only exception is the one
   message the Assistant sends the board session: "start the board" (or
   `/board`) or "stop the board".
@@ -387,7 +389,9 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   ready for review (not a draft) and changes what is in the game's image,
   again on each push, and loses it when it merges or closes; at most 10 run
   at once. When @starquake says one works, Claude records their approval on
-  the PR and merges it. When they find a problem, the card goes back to
+  the PR and merges it: the Assistant session when they say it in chat
+  (its record then ends ` (in chat)`), a board pass when they say it on
+  GitHub (#533). When they find a problem, the card goes back to
   `Build`. A PR waiting for its test isn't rebased, since a push restarts its
   preview: it is rebased right before its merge, after its test.
 
