@@ -520,10 +520,9 @@ Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
 request waits for their test when Claude's own test left something for
-them, one with a test plan that isn't user-facing always does, and one that
-touches
-`.github/` or `deployments/` for their approval on GitHub, which the board
-monitor watches for.
+them. A pull request with a test plan that isn't user-facing always waits
+for their test. One that touches `.github/` or `deployments/` waits for
+their approval on GitHub, which the board monitor watches for.
 
 The procedure behind each step lives in the skills: `work-the-board` (and its
 `/board` alias), `design-slice`, `mockup`, `build-slice`, `merge-pr`,
