@@ -49,8 +49,8 @@ with no go: it waits in `Your sign-off`.
   never `git checkout` in the shared checkout while another agent may be
   working there.
 - **`frontend/node_modules` is never a symlink to another worktree's**
-  (#527). `make check` runs `npm ci` when the lockfile changed, and `npm ci`
-  empties the folder first: through a link, it empties the other worktree's.
+  (#527). `make check` runs `npm ci`, and `npm ci` empties the folder
+  first: through a link, it empties the other worktree's.
   Run `npm ci` in your own worktree. Linking or copying `build/` is fine.
 - **Worktrees and helper files in the temporary folder can vanish**, after a
   restart or a nightly cleanup (#527). Push work early. Before you make a

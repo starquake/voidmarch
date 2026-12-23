@@ -351,18 +351,17 @@ process Claude didn't start.
   board session"). Work goes from one session to the other by a card move or
   a comment on GitHub, not by a message. The one message the Assistant sends
   the board session is "start the board" (or `/board`) or "stop the board".
-  The loop's monitor is
-  `.claude/scripts/board-monitor.sh`. Every hour a scheduled task in the app
-  (`.claude/scheduled-tasks/voidmarch-board-check/`) runs
-  `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks the
-  board session to start it, and if that didn't help an hour later, it tells
-  the Assistant session once. "Stop the board" leaves a marker, so the check
-  leaves a loop that was stopped on purpose alone.
+  The loop's monitor is `.claude/scripts/board-monitor.sh`. Every hour a
+  scheduled task in the app (`.claude/scheduled-tasks/voidmarch-board-check/`)
+  runs `.claude/scripts/board-loop-check.sh`. When the loop is down, it asks
+  the board session to start it, and if that didn't help an hour later, it
+  tells the Assistant session once. "Stop the board" leaves a marker, so the
+  check leaves a loop that was stopped on purpose alone.
 
 - **New feedback during other work goes in the queue** (#527): the wiki
   page [Feedback-queue](https://github.com/starquake/voidmarch/wiki/Feedback-queue),
   as a checklist item with @starquake's words. Claude says in one line that
-  it is queued and goes on with the work at hand (@starquake: "if I have
+  it is queued and goes on with its current work (@starquake: "if I have
   more feedback put it in a queue of things to work out but keep focus on
   what we were working on"). An idea gets a ticket when @starquake picks it
   up or asks for one. A bug in the PR under review is not queued: it is
