@@ -237,11 +237,14 @@ recommendation, they mostly wanted it done now.
 - **Ask @starquake only about these**, at most three questions per PR in
   total. Only the first two kinds may go past three:
   - what a later commit can't undo outside the game, such as anything
-    public. **A breaking change to the game is fine until it has a public
-    release**, saved data and the protocol included (@starquake: "It's a
-    game with friends and there isn't a public release (yet) so breaking
-    changes are fine"). Decide those yourself, but the server must still
-    start on an existing database;
+    public. **A breaking change to the game is fine except in the middle of
+    a game**, saved data and the protocol included (@starquake: "There
+    should be no breaking changes when we are in the middle of a game.
+    Which is unlikely to be the case."). Decide those yourself and say in
+    the PR body that it breaks, so the release notes can name it: real
+    games run on production, which changes only with a release @starquake
+    makes, between games. The server must still start on an existing
+    database;
   - accounts, money, security and the merge rules;
   - a change to something @starquake said in their own words, or to an
     approved mockup. A change to a plan you wrote yourself doesn't count;

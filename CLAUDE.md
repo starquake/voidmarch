@@ -114,9 +114,8 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `@bufbuild/*` that fails only on proto drift gets `make proto` committed onto
   its branch, like bundle drift. A field number is never reused: mark it
   `reserved`, since an old client still cached would misread it without an
-  error. Until the game has a public release, a change to `proto/` may
-  remove a field or change its meaning (#506); after it, change `proto/` in
-  backward-compatible steps (new field numbers only).
+  error. Otherwise a change to `proto/` may remove a field or change its
+  meaning: a breaking change is fine except in the middle of a game (#506).
 - **Clients are trusted for their own ships** (design §9). `internal/game`'s
   hub relays: it keeps each player's latest state and stamps shots with its
   tick. The client draws others 2 to 5 ticks (100 to 250 ms) in the past,
@@ -163,9 +162,9 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   `modernc.org/sqlite`, pure Go so the build stays cgo-free. Migrations are
   embedded `internal/store/migrations/NNN_*.sql`, applied in order and
   tracked by `PRAGMA user_version`; add a new file, never edit an applied
-  one, since a database that ran it won't run it again. Until a public
-  release, a new migration may drop or reset saved data (#506), but the
-  server must still start on an existing database. Queries are SQL in
+  one, since a database that ran it won't run it again. A new migration may
+  drop or reset saved data, like any breaking change (#506), but the server
+  must still start on an existing database. Queries are SQL in
   `internal/store/queries/*.sql`; sqlc generates the typed Go in
   `internal/db` (committed, never edited; `make sqlc-check` fails when it is
   stale). It keeps players (`players.Store`, tokens as SHA-256
@@ -225,8 +224,12 @@ process Claude didn't start.
   most three questions per PR in total; only the first two kinds may go
   past three (#506).
   A breaking change to the game, saved data and the protocol included, is
-  fine until it has a public release (@starquake: "It's a game with friends
-  and there isn't a public release (yet) so breaking changes are fine").
+  fine except in the middle of a game (@starquake: "There should be no
+  breaking changes when we are in the middle of a game. Which is unlikely to
+  be the case."). Claude decides and merges it, and the PR body says it
+  breaks. Real games run on production, which changes only with a release
+  @starquake makes, so the release notes name each breaking change and say
+  to release it between games.
   Claude decides the rest: a small fix inside the ticket that a player would
   miss or run into is made now, not left or filed, and a call about what
   players see is checked in the running game first. A decided call that
@@ -407,9 +410,10 @@ process Claude didn't start.
 - **A release is planned as a GitHub milestone named after its version**
   (`v1.0.0`): its tickets are the milestone's, and a ticket in none is
   unplanned. One ticket in it holds the release steps (notes, the tag, the
-  health check). The README's Versions section says which number goes up; when
-  the release is cut, Claude proposes the level and the milestone is renamed
-  if it changed. The issues titled "Milestone 1" to "Milestone 10" are the
+  health check). The notes name each breaking change since the last release,
+  so it goes out between games (#506). The README's Versions section says
+  which number goes up; when the release is cut, Claude proposes the level
+  and the milestone is renamed if it changed. The issues titled "Milestone 1" to "Milestone 10" are the
   design's stages, not releases (#279).
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
