@@ -1209,8 +1209,9 @@ body.touch {
     font-size: 11px;
   }
 
+  /* One line a row, so the Alert row can't wrap and push the cards onto the gauge. */
   .hud-panel {
-    max-width: 240px;
+    white-space: nowrap;
   }
 
   /* Three cards fit between a four-row panel and the gauge on a 375 px tall phone (iPhone SE). */

@@ -224,7 +224,8 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
       label.textContent = 'Alert';
       const value = document.createElement('span');
       value.className = 'alert';
-      value.textContent = 'E4 under attack · 6:34 to save it';
+      // The longest alert line: an attack that began with nobody on lasts an hour.
+      value.textContent = 'E4 under attack · 59:59 to save it';
       panel.append(label, value);
     });
     // An iPhone SE and a common Android phone, held sideways.
