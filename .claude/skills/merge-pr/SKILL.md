@@ -6,9 +6,9 @@ description: >
   that is reviewed and green, or one that @starquake approved. Runs this
   repo's merge checks: for a PR touching `.github/` or `deployments/`,
   @starquake's approving review of the current head commit (NEVER merge one
-  without it); for a user-facing one, that review or their approval after a
-  test, recorded on the PR; for every PR, the separate reviewer agent's
-  review; then
+  without it); for a user-facing one, that review, their approval after a
+  test, or Claude's own test that left nothing for them, recorded on the PR;
+  for every PR, the separate reviewer agent's review; then
   green required checks, every review thread resolved, a title that still
   describes the diff, and a local rebase if behind, then squash-merges as
   @starquake-bot. Most Dependabot PRs merge themselves through a workflow.
@@ -22,13 +22,15 @@ touches `.github/` or `deployments/`, the two paths `.github/CODEOWNERS` gives t
 `merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
 rules, the server's game behavior, the protocol, player names, game defaults
 and saved progress), or a `User-facing: yes`
-line in the PR body. That one is mergeable only with @starquake's approval:
-after a test, as below, or their approving review of its current head
-commit. **So is a PR whose ticket has a `## Test plan`** (#435), and a
-*Chosen while building* line under it makes one, even with no box (#506).
+line in the PR body. That one is mergeable only with @starquake's approval
+(after a test, as below, or their approving review of its current head
+commit), or with Claude's judgement after its own test (#514, below). **A
+PR whose ticket has a `## Test plan` waits for one of these too** (#435),
+and a *Chosen while building* line under it makes one, even with no box
+(#506). Claude's judgement counts there only when the PR is user-facing.
 `merge-gate.sh` doesn't read tickets, so check the ticket yourself in Step 1.
 A PR that touches `.github/` or `deployments/` needs their approving review
-on GitHub.
+on GitHub, whatever any test says.
 
 **Recording an approval after a test** (#490): when @starquake says a PR on
 test works and approves it in chat, write it on the PR first, before the
@@ -47,8 +49,37 @@ there included. Any other change after the test sends the PR back on test.
 If @starquake takes the approval back before the merge, label the PR `hold`
 and say so on it.
 
+**Recording Claude's judgement after its own test** (#514; @starquake:
+"Yes, judge it yourself, starting with #492"): a user-facing PR does not
+wait for @starquake's test when Claude's own test (`build-slice`, *Run the
+test plan yourself*) passed and its "For @starquake" list is empty. Write
+the comment only when all of these hold:
+
+- the outcome, with its three lists and screenshots, is on the ticket;
+- its "For @starquake" list says it is empty;
+- the sha is the head that you tested, and that the separate agent reviewed.
+
+```bash
+gh pr comment <n> --body 'Tested and judged by Claude at <full sha>: nothing for @starquake. Outcome: <link to the outcome comment>'
+```
+
+It counts like the approval after a test: only @starquake-bot's own comment,
+the last record of either kind wins, and it covers that commit and a rebase
+that changed only generated files. It never says that @starquake tested the
+PR. It counts only on a PR that is sensitive just because players notice it:
+never for `.github/` or `deployments/`, and not on a PR that isn't
+user-facing. The separate agent's review, green CI and resolved threads are
+still needed. The test plan's boxes stay unticked: they are @starquake's.
+
+**When @starquake finds a mistake after such a merge**, write it on the
+ticket, and add a check for it to the hand check's list (`build-slice`,
+*Run the test plan yourself*), so the next test looks for it. If they say
+"ask me again", the old rule is back: every user-facing PR waits for their
+test in `Your test`.
+
 Dependabot's PRs have no card, so they never go on test: one whose rebuilt
-bundle changes still needs @starquake's approving review on GitHub.
+bundle changes still needs @starquake's approving review on GitHub. Claude's
+judgement never counts on one.
 
 Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
@@ -118,7 +149,9 @@ that commit. On `verdict: hold`, **STOP** and tell the maintainer what the
 A PR whose ticket has a `## Test plan` counts as sensitive too (#435),
 also when it holds only *Chosen while building* lines (#506). The
 script can't see that, so read the ticket's body before you trust a
-`verdict: merge`: such a PR needs a `tested:` or `approved:` line.
+`verdict: merge`: such a PR needs a `tested:`, `judged:` or `approved:`
+line. The script prints `judged:` only on a user-facing PR, so one with a
+test plan that is not user-facing waits for @starquake's test.
 
 A PR is **sensitive** when its diff touches a path `.github/CODEOWNERS` on
 the base branch gives to an owner (a rename counts by both names), when it
@@ -147,7 +180,7 @@ once anyone else has dismissed a review of theirs by hand (a push dismissing a
 stale approval doesn't count) until they review again.
 
 **A sensitive PR needs @starquake's approval of `head`** (or after a test,
-below): their latest review
+or Claude's judgement, below): their latest review
 that is not a plain comment is `APPROVED`, and for that commit. Replying to a
 review thread makes a `COMMENTED` review, which neither gives nor takes away
 an approval, so the check skips those. "Merge it" in chat without the
@@ -156,8 +189,10 @@ explicitly override.
 
 **A PR that is sensitive only because players notice it** (its `sensitive:`
 lines name only user-facing paths or the body's `User-facing: yes`) may
-instead carry a recorded approval after a test. The script then prints
-`tested: @starquake tested <sha>, which covers <head>`, and still needs the
+instead carry a recorded approval after a test, or Claude's recorded
+judgement after its own test. The script then prints
+`tested: @starquake tested <sha>, which covers <head>` or
+`judged: Claude judged <sha>, which covers <head>`, and still needs the
 reviewer agent's review to cover `head`. There too, a rebase may change
 generated files. Any other `sensitive:` line (CODEOWNERS, the author, the
 ruleset, a failed check) needs the review on GitHub.
@@ -243,7 +278,7 @@ rebase usually keeps the approval: GitHub dismisses one only when a push
 changes the PR's diff, and otherwise moves it to the new head, which counts
 (#431). Step 1 shows whether it did. When GitHub dismissed it, a sensitive
 PR waits for @starquake to approve it again, unless a recorded approval after
-a test still covers the new head.
+a test, or Claude's recorded judgement, still covers the new head.
 
 ## Step 5: merge
 

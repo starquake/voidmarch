@@ -333,7 +333,9 @@ process Claude didn't start.
   BEFORE a build: every ticket that is ready to build waits there for the go,
   a mockup included. `Your test` comes AFTER the build and its review: a
   reviewed, green PR that players can see or feel, or whose ticket has a test
-  plan, waits there for @starquake to try it on test (#490). `Your review` is
+  plan, waits there for @starquake to try it on test (#490). A user-facing
+  one waits only when Claude's own test left something for them (#514).
+  `Your review` is
   only for a PR that waits for @starquake's approving review on GitHub (one
   that touches `.github/` or `deployments/`), or carries an open question (a
   review question waiting for their reply). Any other PR doesn't wait for
@@ -352,7 +354,9 @@ process Claude didn't start.
   the Assistant session once. "Stop the board" leaves a marker, so the check
   leaves a loop that was stopped on purpose alone.
 
-- **The test round runs `Your test` from the top** (#490). The lane's order is
+- **The test round runs `Your test` from the top** (#490). A user-facing PR
+  is there only when Claude's own test left something for @starquake (#514).
+  The lane's order is
   the test order, and @starquake can drag cards to change it. Its top card is
   the one on test, and its PR is the only one with the `deploy:test` label,
   which keeps test until it comes off (#482). When @starquake says it works,
@@ -419,14 +423,22 @@ process Claude didn't start.
 - **Claude merges its own PRs**, as @starquake-bot after the `merge-pr`
   checks, once the separate agent's review is done, CI is green and every
   thread is resolved (#373, decision 8). **A user-facing PR, and a PR whose
-  ticket has a `## Test plan` (#435), also needs @starquake's approval after a
-  test** (#490): they try it on test, and their "works, approved" in chat
-  counts. Claude writes it on the PR as a comment that starts
+  ticket has a `## Test plan` (#435), is tested first**: Claude runs the test
+  itself (below). **When its "For @starquake" list is empty, Claude merges a
+  user-facing PR on its own judgement** (#514; @starquake: "Yes, judge it
+  yourself, starting with #492"). It writes a comment on the PR that starts
+  `Tested and judged by Claude at <full sha>:` and links the outcome on the
+  ticket. **Otherwise the PR needs @starquake's approval after a test** (#490):
+  they try it on test, and their "works, approved" in chat counts. Claude
+  writes it on the PR as a comment that starts
   `Tested and approved by @starquake at <full sha>:`, with their words quoted.
-  It covers that commit, and a rebase of it whose only other changes are in
-  generated files (`merge-gate.sh` lists them); any other change sends the PR
-  back on test. @starquake's approving review on GitHub of the head counts
-  too. **A PR that touches `.github/` or `deployments/` needs that approving
+  Either comment covers that commit, and a rebase of it whose only other
+  changes are in generated files (`merge-gate.sh` lists them); any other
+  change sends the PR back to its test. @starquake's approving review on
+  GitHub of the head counts too. A mistake they find after Claude merged on
+  its judgement goes on the ticket and becomes a new check for Claude's test;
+  "ask me again" puts the old rule back. **A PR that touches `.github/` or
+  `deployments/` needs that approving
   review on GitHub** of its current head commit, re-read from the API at the
   moment of merging (#406). `merge-gate.sh` can't see a ticket's test plan,
   so `merge-pr` reads the ticket.
@@ -477,13 +489,17 @@ process Claude didn't start.
   is none. Its boxes are not plan tasks, so they don't decide between
   `Closes` and `Part of`. A review call Claude decided that players can see
   or feel is one line in it, under *Chosen while building*: what Claude
-  chose, the other option, and where to see it (#506). The approval after
-  the test confirms these lines. Before the card moves to `Your test`,
+  chose, the other option, and where to see it (#506). The merge confirms
+  these lines. Before the PR merges or its card moves to `Your test`,
   Claude runs the test plan itself (@starquake: "I always prefer automated
   tests but if it needs manual tests: you do it."): a check a spec can do
   becomes a spec, and Claude does the rest by hand on a server of its own,
   never on test. The outcome goes on the ticket in three lists (Works, For
-  @starquake, Fixed), with screenshots. The boxes stay @starquake's to tick
+  @starquake, Fixed), with screenshots. "For @starquake" holds only what is
+  hard for Claude to check or judge (a real phone, sound, feel, a matter of
+  taste), two good options that players would notice, and what is hard to
+  undo after the merge; when it is empty, Claude merges a user-facing PR
+  itself (#514). The boxes stay @starquake's to tick
   (`build-slice`, *Run the test plan yourself*).
 - **Nothing becomes public without asking**: the board, a release or a tag.
 
@@ -502,7 +518,9 @@ before the bot). Any other @starquake comment is the maintainer's.
 Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
 bot's, signed by GitHub. @starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them. A user-facing pull
-request and one with a test plan wait for their test, and one that touches
+request waits for their test when Claude's own test left something for
+them, one with a test plan that isn't user-facing always does, and one that
+touches
 `.github/` or `deployments/` for their approval on GitHub, which the board
 monitor watches for.
 
