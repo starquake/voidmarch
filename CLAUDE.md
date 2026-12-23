@@ -310,7 +310,8 @@ process Claude didn't start.
   `gh pr update-branch`, since a server-side update makes unsigned commits,
   which the ruleset blocks. **Claude rebases without asking** (@starquake,
   #404). After every merge to `main`, Claude rebases each open PR that is now
-  behind it, one at a time, except one labeled `hold`.
+  behind it, one at a time, except one labeled `hold` and one waiting in
+  `Your test`, whose preview a push would restart (#537).
   Dependabot's PRs follow the steps above. A clean rebase has no conflict, and
   Claude changes no code in it: it runs `make check` locally and leaves E2E
   to CI. A rebase with a source conflict also runs `make test-e2e`. A clean

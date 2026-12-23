@@ -127,10 +127,18 @@ The jobs:
 - At most 10 previews run. A new one first removes the one deployed longest
   ago (each unit carries a `# Deployed at` line). A redeploy makes no room.
   Its PR keeps its link; its next push deploys it again.
+- To deploy a preview again without a push (one removed to make room, or
+  one waiting for its test, which isn't pushed to): make the PR a draft and
+  ready again, `gh pr ready <n> --undo && gh pr ready <n>`. Its head stays
+  the same.
+- A PR made a draft again keeps the preview it has; its pushes don't
+  deploy until it is ready again.
 - One PR's deploys and its removal share a concurrency group, so a removal
-  waits for a deploy that is running, and replaces one that is still
-  waiting. `deploy.sh`'s lock makes all of them change the server one at a
-  time.
+  waits for a deploy that is running. A newer job replaces one that is still
+  waiting, either way round, so a deploy that finds its PR closed after the
+  build removes the preview instead: a close is never undone by a deploy
+  that pushed the removal out of the queue. `deploy.sh`'s lock makes all of
+  them change the server one at a time.
 
 On the server, linuxeverywhere-infra gives `*.voidmarch.bananajuice.net` one
 Caddy site. It takes only `pr-<n>`, works out the port from the name, and
@@ -207,7 +215,8 @@ Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
 release candidate tag picked under "Use workflow from" (a branch fails);
 production deploys the newest release, `:latest`; development and test deploy
 `main`'s `:edge` (any other branch fails). A preview has no manual run: a
-push to its PR deploys it again. A Dependabot merge deploys both this way:
+push to its PR deploys it again, and so does making it a draft and ready
+again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.
@@ -348,7 +357,7 @@ runs well.
 
 ```bash
 systemctl --user stop voidmarch
-rm -rf ~/data/voidmarch ~/data/preview ~/.pr
+rm -rf ~/data/voidmarch
 ```
 
 The next deploy starts it with a fresh database.

@@ -42,6 +42,10 @@ check that it is the PR's head, and write the comment so, with the full sha:
 gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<their words>"'
 ```
 
+A PR that changes nothing in the game's image has no preview, so nothing in
+the game to try: its test is only what the test plan checks elsewhere, on
+the PR's head.
+
 Only @starquake-bot's own comments count, unedited or edited by the bot, and
 the last one wins. It covers that commit, and a rebase of it whose only other
 changes are in generated files (`merge-gate.sh`'s `generated`), conflicts
