@@ -1,8 +1,6 @@
 # Voidmarch test (voidmarch-test.bananajuice.net), as the user voidmarch-test:
-# main's latest build. A deploy:test pull request takes the slot over with
-# test-preview.container (same unit name, port and user; its own data). As
-# production.container otherwise, which explains each setting. The user's
-# slice is capped on the server: it runs pull requests' code.
+# main's latest build. As production.container otherwise, which explains each
+# setting. The user's slice is capped on the server, as development's is.
 [Unit]
 Description=Voidmarch (test)
 
