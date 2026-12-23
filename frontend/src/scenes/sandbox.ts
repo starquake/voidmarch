@@ -30,7 +30,7 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { AnnouncementView } from '../announcement.ts';
-import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, shieldPips } from '../sim/hud.ts';
+import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
 import { ENGINES, SHIELD_STATS, SHIELDS, WEAPONS, damageState, type Loadout } from '../sim/loadout.ts';
 import { PART_HINTS, defaultUnlocks, nextPart, ownedParts, partLabel, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import { PartListTimer } from '../sim/partkeys.ts';
@@ -1984,6 +1984,7 @@ export class SandboxScene extends Phaser.Scene {
     const info = net?.squadronInfo;
     const here = sectorName(ship.x, ship.y);
     const toasts = [connectionToast(net?.status), net?.noticeText].filter((t): t is string => t !== undefined);
+    const rejoin = rejoinPips(net?.respawnCharges ?? 0, online);
     this.hudView.update({
       slots: [
         slot('weapon', '1', WEAPONS, loadout.weapon, loadout.weaponTier),
@@ -1992,6 +1993,7 @@ export class SandboxScene extends Phaser.Scene {
       ],
       hull: hullPips(ship.damage),
       shield: shieldPips(ship.shield, SHIELD_STATS[loadout.shield].strength),
+      column: rejoin === undefined || net === undefined ? undefined : { rejoin, kills: net.seasonKills },
       rows: panelRows({
         squadron:
           info === undefined

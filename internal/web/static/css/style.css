@@ -995,6 +995,19 @@ body.touch {
   color: #8fd8ff;
 }
 
+.hud-bars.wide {
+  grid-template-columns: auto auto auto auto;
+}
+
+/* REJOIN and KILLS (#525), apart from the hull and shield pips. */
+.hud-bars .second {
+  margin-left: 8px;
+}
+
+.hud-kills {
+  color: #e8f6ff;
+}
+
 .hud-pips {
   display: flex;
   gap: 3px;
@@ -1012,6 +1025,10 @@ body.touch {
 
 .hud-pips.shield .pip.on {
   background: #59c8ff;
+}
+
+.hud-pips.rejoin .pip.on {
+  background: #ffd75e;
 }
 
 .hud-toasts {

@@ -37,6 +37,7 @@ import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } fr
 import type { SeasonResult } from '../victory.ts';
 import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
+import { SeasonKills } from '../net/kills.ts';
 import { moveNotice, squadronChoices, type Move, type SquadronScreen } from '../squadrons.ts';
 import { TimedQueue } from '../net/remoteshots.ts';
 import type { ReadSnapshot } from '../net/snapshots.ts';
@@ -268,6 +269,7 @@ export class NetPlay {
   standings: PlayerStatsRow[] = [];
   seasonStarted = 0;
   standingsVersion = 0;
+  private readonly kills = new SeasonKills();
   private victoryPending = false;
   private enemyVolleys = new TimedQueue<EnemyVolley>(20);
   private enemyWarnings = new TimedQueue<{ enemyId: number; warnTicks: number }>(20);
@@ -369,6 +371,8 @@ export class NetPlay {
           this.enemyFired(fired);
         },
         enemyDestroyed: (destroyed) => {
+          // On arrival: a Standings that counts it can come before the explosion plays.
+          this.kills.destroyed(destroyed.enemyId, destroyed.byPlayerId, this.playerId);
           const enemy = this.enemies.get(destroyed.enemyId);
           if (enemy !== undefined) {
             enemy.destroyedAt = destroyed.tick;
@@ -616,6 +620,12 @@ export class NetPlay {
     this.standings = standings.players.map(fromPlayerStats);
     this.seasonStarted = Number(standings.season);
     this.standingsVersion++;
+    this.kills.standings(this.standings, this.playerId);
+  }
+
+  /** Your kills this season, for the gauge (#525). */
+  get seasonKills(): number {
+    return this.kills.count;
   }
 
   /** Whether the victory screen should open now; asking clears it. */
