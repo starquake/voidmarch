@@ -11,12 +11,14 @@
 #                               (the latest on each ticket with the `question`
 #                               label, a ticket's last comment when it asks
 #                               one, and each open review thread). It reads
-#                               the 100 open tickets updated last, and 50 PRs.
+#                               the 100 open tickets and 50 PRs updated last.
 #
 # NOW is the time as GitHub writes it (2026-12-23T10:00:00Z). `poll` keeps its
-# state in DIR: `since`, `pending` (comment ids) and `done` (id|edit time). The
-# first `poll` only writes `since`. A failed call prints nothing, exits 1 and
-# keeps the state, so the next poll reads the same minutes again.
+# state in DIR: `start`, `since`, `pending` (comment ids) and `done` (id|edit
+# time). The first `poll`, or one whose DIR is gone, only writes `start` and
+# `since`; an edit from before `start` is never reported, so a restarted
+# monitor doesn't repeat old answers. A failed call prints nothing, exits 1
+# and keeps the state, so the next poll reads the same minutes again.
 #
 # The lines, one per comment:
 #
@@ -93,11 +95,14 @@ usage() {
 
 poll() {
   local dir="$1" now="$2" since f ids query
-  if [[ ! -f "$dir/since" ]]; then
+  mkdir -p "$dir" || exit 1
+  if [[ ! -f "$dir/since" || ! -f "$dir/start" ]]; then
+    echo "$now" > "$dir/start"
     echo "$now" > "$dir/since"
     exit 0
   fi
-  since="$(cat "$dir/since")"
+  # A minute early, for a clock that runs behind GitHub's: a repeat is dropped below.
+  since="$(jq -rn --arg s "$(cat "$dir/since")" '$s | fromdateiso8601 - 60 | todateiso8601')" || exit 1
   touch "$dir/pending" "$dir/done"
 
   # The REST lists go by updated_at, which a tick moves: they find the
@@ -124,10 +129,11 @@ poll() {
   fi
 
   # One record per comment: keep (not a minute old yet), drop, or report.
-  jq -r --arg now "$now" --rawfile seen "$dir/done" "$LIB"'
+  jq -r --arg now "$now" --arg start "$(cat "$dir/start")" --rawfile seen "$dir/done" "$LIB"'
     ($seen | split("\n")) as $seen
     | .data.nodes[] | select(. != null)
     | if (.editor.login // "") != "starquake" or .lastEditedAt == null then "drop"
+      elif .lastEditedAt < $start then "drop"
       elif age($now) < 60 then "keep\t\(.id)"
       elif (.id + "|" + .lastEditedAt) as $k | any($seen[]; . == $k) then "drop"
       else (verdict) as $v
@@ -156,7 +162,7 @@ open_questions() {
     asked: issues(states:OPEN, labels:[\"question\"], first:100) { nodes { number
       comments(last:100) { nodes { $c } } } }
     open: issues(states:OPEN, first:100, orderBy:{field:UPDATED_AT, direction:DESC}) { nodes { number comments(last:1) { nodes { $c } } } }
-    pullRequests(states:OPEN, first:50) { nodes { number
+    pullRequests(states:OPEN, first:50, orderBy:{field:UPDATED_AT, direction:DESC}) { nodes { number
       reviewThreads(first:100) { nodes { isResolved comments(first:1) { nodes { path $c } } } } } } } }" || exit 1
 
   # A new question comment replaces the ones before it, so a ticket with the
@@ -181,7 +187,7 @@ open_questions() {
 
 case "${1:-}" in
   poll)
-    [[ $# -eq 3 && -d "$2" ]] || usage
+    [[ $# -eq 3 ]] || usage
     poll "$2" "$3"
     ;;
   open)

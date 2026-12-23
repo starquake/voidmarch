@@ -233,7 +233,8 @@ poll 2026-12-23T10:02:00Z
 if [[ "$code" -eq 0 || -n "$out" ]]; then
   fail "a failed GraphQL call: got '$out' (exit $code), want nothing and an error"
 fi
-if ! grep -q "since=$T0" "$stub/calls"; then
+# A minute early, for a clock that runs behind GitHub's.
+if ! grep -q "since=2026-12-23T09:59:00Z" "$stub/calls"; then
   fail "a failed REST call: the next poll didn't start from the same time: $(cat "$stub/calls")"
 fi
 echo '[]' > "$stub/issue_comments.json"
@@ -265,6 +266,24 @@ fi
 teardown
 
 setup
+rest issue_comments.json starquake-bot "$(q_card x ' ' ' ')"
+node IC_1 starquake 2026-12-23T09:59:00Z "$(q_card x ' ' ' ')"
+poll 2026-12-23T10:01:00Z
+want "a tick from before the first poll" ""
+teardown
+
+setup
+rm -rf "$state"
+poll 2026-12-23T10:05:00Z
+want "the state folder is gone" ""
+rest issue_comments.json starquake-bot "$(q_card x ' ' ' ')"
+node IC_1 starquake 2026-12-23T10:05:30Z "$(q_card x ' ' ' ')"
+poll 2026-12-23T10:06:40Z
+want "a tick after the state folder came back" \
+  "ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"
+teardown
+
+setup
 rm -rf "$state"
 mkdir -p "$state"
 rest issue_comments.json starquake-bot "$(q_card x ' ' ' ')"
@@ -273,8 +292,8 @@ want "the first poll only starts the clock" ""
 if [[ -f "$stub/calls" ]]; then
   fail "the first poll: called gh: $(cat "$stub/calls")"
 fi
-if [[ "$(cat "$state/since")" != 2026-12-23T10:00:00Z ]]; then
-  fail "the first poll: since is '$(cat "$state/since")'"
+if [[ "$(cat "$state/since")" != 2026-12-23T10:00:00Z || "$(cat "$state/start")" != 2026-12-23T10:00:00Z ]]; then
+  fail "the first poll: since is '$(cat "$state/since")', start '$(cat "$state/start")'"
 fi
 teardown
 
@@ -356,6 +375,9 @@ SETTLING on #528: changed less than a minute ago https://example.test/IC_5
 WAITING on #529: What does the score show? https://example.test/IC_6
 ANSWER on #532: Does the mockup look right? = Build it like this https://example.test/IC_7
 REVIEW ANSWER on #530 a.ts: What should happen? = skip https://example.test/PRRC_1"
+if ! grep -q 'pullRequests(states:OPEN, first:50, orderBy:{field:UPDATED_AT, direction:DESC})' "$stub/calls"; then
+  fail "open: the pull requests updated last don't come first: $(cat "$stub/calls")"
+fi
 teardown
 
 setup
