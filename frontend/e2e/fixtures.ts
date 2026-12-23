@@ -61,7 +61,10 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
   await keepMouseFree(target);
 }
 
-/** A second registered player in their own small browser context, online. */
+/**
+ * A second registered player in their own browser context, online. The
+ * viewport is small, since two pages render WebGL in software at once in CI (#22).
+ */
 export async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
   const token = await registerPlayer(context.request, name);

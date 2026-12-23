@@ -1,6 +1,6 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { expect, registerPlayer, signIn, test } from './fixtures.ts';
+import { expect, otherPlayer, test } from './fixtures.ts';
 import { ticksPass } from './hunt.ts';
 
 import type { DebugState } from '../src/debug.ts';
@@ -13,21 +13,6 @@ const state = (page: Page): Promise<DebugState> =>
 
     return structuredClone(window.voidmarch);
   });
-
-/** A small viewport, since two pages render WebGL in software at once in CI (#22). */
-const VIEWPORT = { width: 480, height: 270 };
-
-/** A second registered player in their own browser context, online. */
-async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL, viewport: VIEWPORT });
-  const token = await registerPlayer(context.request, name);
-  await signIn(context, token);
-  const page = await context.newPage();
-  await page.goto('/');
-  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-
-  return page;
-}
 
 test('a second player joins the first one\'s squadron from the screen', async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
