@@ -1,4 +1,4 @@
-// Package health provides the health check and version endpoints.
+// Package health provides the health check and version endpoints (preview check, #537).
 package health
 
 import (
