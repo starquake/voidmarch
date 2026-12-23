@@ -91,6 +91,9 @@ export const MISSION_ARROW_SIZE_PX = 24;
 export const MISSION_ARROW_MARGIN_PX = 44;
 /** How far in from an edge arrow its sector label sits, in arrow lengths. */
 export const MISSION_LABEL_OFFSET = 1.4;
+/** The most player cards under the panel (#526): your squadmates, as a squadron holds four players. */
+export const MAX_CARDS = 3;
+
 /** How long a notice (a rescue, a squadron move) stays in the HUD's toasts (#91). */
 export const NOTICE_MS = 4000;
 /** A new mission's banner (#101): how long it shows, and how far down the screen it sits. */

@@ -46,7 +46,8 @@ import { weaponTiming } from '../sprites.ts';
 import { ENEMY_RADIUS, type EnemyFaction, type EnemyKind } from '../sim/enemies.ts';
 import type { WeaponId } from '../sim/loadout.ts';
 import { defaultUnlocks, partLabel, tierCss, withTiers, type PartId } from '../sim/parts.ts';
-import { PICKUP_REACH } from '../sim/rules.gen.ts';
+import type { PlayerVitals } from '../sim/cards.ts';
+import { PICKUP_REACH, SHIELD_STATS } from '../sim/rules.gen.ts';
 import { isWeapon, type BumpBody, type FrameEvents, type Sandbox, type ShipTarget, type ShotSpawn, type Target } from '../simwasm.ts';
 import {
   ENEMY_SOUND_RANGE,
@@ -496,6 +497,28 @@ export class NetPlay {
       y: r.view.root.y,
       shotsSeen: r.shotsSeen,
     }));
+  }
+
+  /** The other players' hull and shield as last drawn, in the order this client met them, for their cards (#526). */
+  get vitals(): PlayerVitals[] {
+    return [...this.remotes.entries()].flatMap(([id, r]) => {
+      const ship = r.drawn;
+
+      return ship === undefined
+        ? []
+        : [
+            {
+              id,
+              name: r.name,
+              color: r.color,
+              squadron: r.squadron,
+              damage: ship.damage,
+              shield: ship.shield,
+              strength: SHIELD_STATS[ship.loadout.shield].strength,
+              revive: ship.revive,
+            },
+          ];
+    });
   }
 
   /** How far in the past the others were last drawn, in ticks (#232). */

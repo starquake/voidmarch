@@ -418,7 +418,7 @@ export class SandboxScene extends Phaser.Scene {
       respawnCharges: 0,
       notice: undefined,
       notices: { said: 0, recent: [] },
-      hud: { panel: [], toasts: [] },
+      hud: { panel: [], toasts: [], cards: [] },
       squadron: '',
       squadronScreen: false,
       victoryScreen: false,
@@ -1966,7 +1966,7 @@ export class SandboxScene extends Phaser.Scene {
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
   }
 
-  /** Draws the gauge, the panel and the toasts (#91). */
+  /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
   private updateHudView(): void {
     const { ship } = this.sim;
     const { loadout } = ship;
@@ -1995,18 +1995,15 @@ export class SandboxScene extends Phaser.Scene {
       shield: shieldPips(ship.shield, SHIELD_STATS[loadout.shield].strength),
       column: rejoin === undefined || net === undefined ? undefined : { rejoin, kills: net.seasonKills },
       rows: panelRows({
-        squadron:
-          info === undefined
-            ? undefined
-            : {
-                name: info.name,
-                others: info.members.filter((m) => m.playerId !== net?.playerId).map((m) => m.name),
-              },
+        squadron: info?.name,
         sector: here === undefined ? undefined : { name: here, state: sectorState(here, online ? net.clearedSectors : undefined, net?.frontier) },
         mission: net?.mission,
         event: net?.eventLine(performance.now()) ?? '',
       }),
       toasts,
+      players: net?.vitals ?? [],
+      squadron: net?.squadron ?? '',
+      joined: info?.members.map((m) => m.playerId) ?? [],
     });
   }
 
@@ -2027,7 +2024,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.cssPixels = this.displaySettings.cssPixels;
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
-    this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts };
+    this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
     const distance = nearestSide(this.closedSides, this.sim.ship);
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
     this.debug.projectiles = projectiles.activeCount;

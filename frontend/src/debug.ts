@@ -85,8 +85,8 @@ export interface DebugState {
   notice: string | undefined;
   /** Every notice said, even one replaced within a frame. */
   notices: NoticeLog;
-  /** The HUD (#91): the panel's rows as "Label: value", and the toasts showing. */
-  hud: { panel: string[]; toasts: string[] };
+  /** The HUD (#91): the panel's rows as "Label: value", the toasts showing, and the players with a card, by id (#526). */
+  hud: { panel: string[]; toasts: string[]; cards: string[] };
   /** The player's squadron, "" before choosing, and whether the join screen is up. */
   squadron: string;
   squadronScreen: boolean;

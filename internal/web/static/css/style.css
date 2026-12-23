@@ -845,6 +845,7 @@ body.touch {
 
 /* A screen or the down panel holds the middle (#221): only the toasts show, under the screens. */
 .hud.toasts-only .hud-panel,
+.hud.toasts-only .hud-cards,
 .hud.toasts-only .hud-gauge {
   display: none;
 }
@@ -857,9 +858,19 @@ body.touch {
   padding: 8px 10px;
 }
 
-.hud-panel {
+/* The panel and the player cards under it (#526), inset like the minimap. */
+.hud-top {
+  position: absolute;
   left: 96px;
   top: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.hud-panel {
+  position: static;
   max-width: 300px;
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1031,6 +1042,119 @@ body.touch {
   background: #ffd75e;
 }
 
+/* A card per squadmate (#526). --columns, which HudView sets to the hull's
+   blocks, puts each shield block under a hull block (decision 2). */
+.hud-cards {
+  --card-height: 42px;
+  --card-pad: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 160px;
+}
+
+.hud-card {
+  box-sizing: border-box;
+  height: var(--card-height);
+  display: grid;
+  grid-template-columns: calc(var(--card-height) - 2px - 2 * var(--card-pad)) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 6px;
+  padding: var(--card-pad);
+  background: rgb(5 3 10 / 45%);
+  border: 1px solid #3a2f55;
+}
+
+.hud-card .portrait {
+  position: relative;
+  grid-row: 1 / 3;
+  border: 1px solid #3a2f55;
+  overflow: hidden;
+}
+
+/* The ship fills the middle two thirds of its 48 px picture: zoomed in so it
+   fills the frame, at the picture's own pixels on a 42 px card. */
+.hud-card .portrait img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  height: 150%;
+  transform: translate(-50%, -50%);
+  image-rendering: pixelated;
+}
+
+.hud-card .name {
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-card .blocks {
+  align-self: center;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 3px 4px;
+}
+
+.hud-card .pip,
+.hud-card .revive {
+  box-sizing: border-box;
+  height: 6px;
+  border: 1px solid #3a2f55;
+}
+
+.hud-card .pip.hull {
+  grid-row: 1;
+}
+
+.hud-card .pip.shield {
+  grid-row: 2;
+}
+
+.hud-card .pip.hull.on,
+.hud-card .revive i {
+  background: #7be08a;
+}
+
+.hud-card .pip.shield.on {
+  background: #59c8ff;
+}
+
+.hud-card.down {
+  background: rgb(46 44 54 / 60%);
+  border-color: #55525e;
+}
+
+.hud-card.down .portrait {
+  border-color: #6a6872;
+}
+
+.hud-card.down .portrait img {
+  filter: grayscale(1) brightness(0.8);
+}
+
+.hud-card .down-label {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  color: #ff6a5a;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+}
+
+.hud-card .revive {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.hud-card .revive i {
+  display: block;
+  height: 100%;
+}
+
 .hud-toasts {
   position: absolute;
   top: 64px;
@@ -1085,7 +1209,66 @@ body.touch {
     font-size: 11px;
   }
 
+  /* One line a row, so the Alert row can't wrap and push the cards onto the gauge. */
   .hud-panel {
-    max-width: 240px;
+    white-space: nowrap;
+  }
+
+  /* Three cards fit between a four-row panel and the gauge on a 375 px tall phone (iPhone SE). */
+  .hud-top {
+    gap: 6px;
+  }
+
+  .hud-cards {
+    --card-height: 30px;
+    --card-pad: 2px;
+    gap: 3px;
+    width: 140px;
+  }
+
+  .hud-card .name {
+    font-size: 11px;
+    line-height: 12px;
+  }
+
+  .hud-card .blocks {
+    gap: 2px 3px;
+  }
+
+  .hud-card .pip,
+  .hud-card .revive {
+    height: 4px;
+  }
+
+  /* DOWN and the revive bar share a line. */
+  .hud-card .down-label {
+    grid-column: 1;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+
+  .hud-card .revive {
+    grid-row: 1;
+    grid-column: 2 / -1;
+    align-self: center;
+  }
+}
+
+/* A 360 px tall phone, with an Alert row in the panel, has room for three cards of 26 px. */
+@media (max-height: 370px) {
+  .hud-cards {
+    --card-height: 26px;
+    --card-pad: 1px;
+    gap: 2px;
+  }
+
+  .hud-card .name {
+    font-size: 10px;
+    line-height: 11px;
+  }
+
+  .hud-card .pip,
+  .hud-card .revive {
+    height: 3px;
   }
 }
