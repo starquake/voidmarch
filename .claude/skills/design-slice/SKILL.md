@@ -18,8 +18,9 @@ you have one recommended answer for is decided by you and recorded in
 *Decisions* with its reason. A genuinely open choice goes to `Your input`.
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
 #450), and so does a mockup (any looks-driven change). Past
-either gate, only the maintainer's OK (the card dragged on, or a `go` /
-`approved` comment) moves it.
+either gate, only the maintainer's OK (the card dragged on, a `go` /
+`approved` comment, or a tick in the mockup's "Build it like this" box)
+moves it.
 
 Move the card at each pause with `.claude/scripts/board.sh state <n> "<state>"`.
 `Spec` and `Plan` are yours; `Your input` and `Your sign-off` are the
@@ -95,7 +96,8 @@ maintainer's.
   one box per question. Each question is a hidden `<!-- question -->` line
   (`questions.sh` finds the question by it), the question in bold, and one
   box per choice, **the recommended one starting with ⭐**. One line says
-  that ⭐ is Claude's advice. The last box is always "Something else":
+  that ⭐ is Claude's advice. The last box is always "Something else",
+  except in a review question (`build-slice`) and a mockup's go (`mockup`):
 
   ```markdown
   <!-- question -->
@@ -137,8 +139,8 @@ maintainer's.
     the monitor missed. "Something else" waits for their comment. A normal
     comment still counts as an answer, and so does an answer in chat.
   - A question asked before #529 is a code block headed
-    `# keep your pick, delete the rest`. It isn't asked again only for its
-    form: its answer is the block pasted back with one choice per line.
+    `# keep your pick, delete the rest`. It is not asked again just to change
+    its form: its answer is the block pasted back with one choice per line.
 - **Ask in the ticket, never in chat** (#441). On a ticket, the question
   comment is the only place a question is asked: no question tool, no question box and no question at
   the end of a chat message. Chat may say that the ticket has a question
@@ -179,8 +181,8 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
   comment `go` when you want it built*), and **end there** (#450). The build
   starts only on the maintainer's go, and then `build-slice` takes it.
 - **A mockup?** Set `Your sign-off`, post a Next-steps comment
-  (*Next: OK the mockup: drag the card to `Build` or comment `go`*), and **end
-  there**. The build starts only on the maintainer's go.
+  (*Next: OK the mockup: tick "Build it like this", drag the card to `Build`
+  or comment `go`*), with the two boxes (`mockup`), and **end there**. The build starts only on the maintainer's go.
 - **An open choice turned up while planning?** Ask it as a checkbox question and
   move the ticket to `Your input` (Step 2).
 - **A question that came up during a build?** Once it is answered, move the

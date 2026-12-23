@@ -203,13 +203,13 @@ as @starquake's, with their words quoted where they carry the reason
 **Claude asks its questions about a ticket or a PR on GitHub, never in
 chat** (@starquake, #441: "Use the ticket comments."). A ticket's question
 goes in its Next-steps comment, and an open review finding goes in a review
-comment on its line, both as checkboxes (#529, below). In chat Claude asks none of them: no
-question tool, no question box and no "which do you pick?". A chat message
-may say that a question is waiting, with its link. Two kinds of question stay
-in chat: a reply drafted for approval (`issue-comment-replies`), which can't
-go on the thread before it is approved, and one about the maintainer's own
-machine or accounts that belongs to no ticket or PR, such as stopping a
-process Claude didn't start.
+comment on its line, both as checkboxes (#529, below). In chat Claude asks
+none of them: no question tool, no question box and no "which do you
+pick?". A chat message may say that a question is waiting, with its link.
+Two kinds of question stay in chat: a reply drafted for approval
+(`issue-comment-replies`), which can't go on the thread before it is
+approved, and one about the maintainer's own machine or accounts that
+belongs to no ticket or PR, such as stopping a process Claude didn't start.
 
 - **A separate reviewer agent reads every PR before Claude hands it over or
   merges it** (@starquake, #374): the whole branch against `main`
@@ -503,7 +503,9 @@ process Claude didn't start.
   the question in bold, then one box per choice. The recommended choice starts
   with ⭐, and a line says that ⭐ is Claude's advice; a question with no
   advice has no ⭐ and says so. The last box is always
-  "**Something else**, see my comment". `design-slice` has an example.
+  "**Something else**, see my comment", except in a review question (three
+  boxes: `fix`, `skip`, `ticket`) and a mockup's go (two boxes, `mockup`).
+  `design-slice` has an example.
   The comment holds only the open questions: a clear call is decided, not
   asked. _Open questions_ in the body names each one and links to the
   comment; the boxes are only in the comment.
@@ -526,8 +528,8 @@ process Claude didn't start.
     label comes off in the same step as the last answer moves into
     _Decisions_.
   - A question asked before #529 is a code block headed
-    `# keep your pick, delete the rest`. It isn't asked again only for its
-    form: its answer is the block pasted back with one choice per line.
+    `# keep your pick, delete the rest`. It is not asked again just to change
+    its form: its answer is the block pasted back with one choice per line.
 - **Visual work gets a mockup approved before the real UI is built**
   (`mockup` skill): a real screenshot of the running game (Playwright, or the
   built-in browser pane on `make server`), a sketch only for UI that doesn't

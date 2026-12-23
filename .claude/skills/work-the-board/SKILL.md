@@ -107,7 +107,8 @@ found and let the maintainer confirm the shape first.
   @starquake's approval too. Your part is
   keeping them mergeable (see the table).
 - **Build only what's authorised**: a card the maintainer moved to `Build`,
-  or a `go` / `approved` comment on a `Your sign-off` ticket. A card that went
+  a `go` / `approved` comment on a `Your sign-off` ticket, or a tick in the
+  mockup's "Build it like this" box. A card that went
   to `Your input` during its build goes back to `Build` once answered: a go
   stays a go. Never build a `Your input` ticket, never a `Your sign-off` one
   without the go, and never pull one from `Backlog` (below). Some work needs
@@ -234,7 +235,7 @@ and a direct maintainer request, and they are named as exceptions.
 | `Spec` | **choose the route first** (see Routing): no design question left (a bug, a tweak, a chore) → comment the route → `Your sign-off`; otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
 | `Your input` | **stop**, UNLESS the maintainer answered: every box question ticked once (an `ANSWER` line), or a new comment → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
 | `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
-| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, OR moved it to `Build`) → `Build` | `build-slice` |
+| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`) → `Build` | `build-slice` |
 | `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else, if players can see it or it has a test plan (a *Chosen while building* line makes one) and nothing else holds it, Claude runs the test plan itself and posts the outcome on the ticket (#506; `build-slice`, *Run the test plan yourself*): a user-facing one with an empty "For @starquake" list is merged on Claude's recorded judgement (#514), else `Your test`; else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
 | `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): 1. record their approval on it (`merge-pr`); 2. rebase it if it is behind, and merge it. A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. A PR that players can see or feel, or whose ticket has a test plan, is tested once its last question is answered and it isn't approved yet: Claude runs the test plan itself (`build-slice`, *Run the test plan yourself*), again if a `fix` reply added commits, and merges a user-facing one on its judgement when the "For @starquake" list is empty, else it goes to `Your test`. One that touches `.github/` or `deployments/` still waits for @starquake's review on GitHub. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
@@ -379,8 +380,8 @@ it):
   bold, one box per choice, ⭐ on the recommended one, and "Something else"
   last (`design-slice` has an example). Never edit it afterwards.
 - `Your sign-off`: *Next: drag the card to `Build` or comment `go` when you
-  want it built (for a mockup, once it looks right); a pass builds it into a
-  PR.*
+  want it built (for a mockup, once it looks right, or tick its "Build it
+  like this" box); a pass builds it into a PR.*
 - `Spec` / `Plan`: *Next: Claude drafts it, decides the clear calls, and
   moves it to `Your sign-off`; nothing needed from you until then unless an
   open question comes up.*

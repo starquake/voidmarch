@@ -3,8 +3,8 @@ name: build-slice
 description: >
   Use whenever an authorised Voidmarch ticket gets built: "build #NN", "go ahead
   and implement it", "execute the plan", "resume #NN", a ticket moved to
-  `Build` on the board, or a `go` / `approved` comment on a `Your sign-off`
-  ticket. Also for bugs and tweaks small enough to need no plan, once they
+  `Build` on the board, a `go` / `approved` comment on a `Your sign-off`
+  ticket, or a tick in the mockup's "Build it like this" box. Also for bugs and tweaks small enough to need no plan, once they
   have the go. Executes the plan task by task on ONE PR: branch
   `<issue>-<slug>`, failing tests first, `make check` (and `make test-e2e`
   for the client) green per signed one-line commit, CI watched after every
@@ -20,7 +20,8 @@ description: >
 
 You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
-`Build`, or gave a `go` / `approved` comment at `Your sign-off`. Every ticket
+`Build`, or gave a `go` / `approved` comment at `Your sign-off`, or ticked
+the mockup's "Build it like this" box (#529). Every ticket
 that is ready to build waits in `Your sign-off` for that go: a plan whose
 design calls were all clear, a bug or tweak that needs no plan, a chore
 (@starquake, #450). A ticket with an open question (`Your input`), or one in
@@ -35,7 +36,8 @@ first. A build never waits for another PR because they share files: whoever
 merges second rebases and fixes the conflicts (#464). A new test goes in a
 new file when that is easy, so the rebase stays clean.
 
-**The go (the card moved to `Build`, or a `go` / `approved` comment) holds
+**The go (the card moved to `Build`, a `go` / `approved` comment, or a tick
+in the mockup's "Build it like this" box) holds
 even when the plan does not fit**: missing (a ticket in `Your sign-off` may
 have no plan yet, #450), or naming code this repository doesn't have (a ticket
 ported from a sibling project). Write the plan into the body before the first
