@@ -30,6 +30,10 @@ setup() {
   cat > "$home/bin/systemctl" <<'STUB'
 #!/bin/sh
 echo "systemctl $*" >> "$HOME/calls"
+# STOP_FAIL makes stop fail, as for a unit systemd has not loaded.
+if [ "$2" = stop ] && [ -n "${STOP_FAIL:-}" ]; then
+  exit 5
+fi
 if [ "$2" = is-active ]; then
   echo "${SYSTEMCTL_STATE-active}"
   [ "${SYSTEMCTL_STATE-active}" = active ]
@@ -281,6 +285,30 @@ if deploy preview bad PR_NUMBER=535 DEPLOY_ACTION=delete; then
   fail "deploy.sh accepted DEPLOY_ACTION=delete"
 fi
 [[ "$(previews)" == 535 ]] || fail "a bad DEPLOY_ACTION removed a preview"
+rm -rf "$home"
+
+# A unit systemd has not loaded (one put there by hand, or refused by a newer
+# Quadlet) can't be stopped, but doesn't run: it is removed all the same,
+# also to make room.
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+upload_script gone
+deploy preview gone PR_NUMBER=534 DEPLOY_ACTION=remove STOP_FAIL=1 SYSTEMCTL_STATE=inactive || fail "removing #534 that won't stop: $(cat "$home/out")"
+[[ -z "$(previews)" && ! -e "$home/data/pr-534" ]] || fail "a preview that won't stop was not removed: '$(previews)'"
+for n in 100 101 102 103 104 105 106 107 108 109; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+upload preview run110
+deploy preview run110 PR_NUMBER=110 STOP_FAIL=1 SYSTEMCTL_STATE=inactive FAKE_NOW=20261202T000000Z || fail "making room past a unit that won't stop: $(cat "$home/out")"
+[[ "$(previews)" == "101 102 103 104 105 106 107 108 109 110" ]] || fail "past a unit that won't stop: previews = '$(previews)', want #100 gone"
+# One that won't stop and still runs stays, and the removal says so.
+upload_script stuck
+if deploy preview stuck PR_NUMBER=110 DEPLOY_ACTION=remove STOP_FAIL=1; then
+  fail "a preview that won't stop and still runs was removed"
+fi
+[[ -e "$(preview_unit 110)" && -d "$home/data/pr-110" ]] || fail "a preview that still runs lost its unit or database"
 rm -rf "$home"
 
 # Only a preview is removed this way.

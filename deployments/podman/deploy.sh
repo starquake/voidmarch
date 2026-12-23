@@ -75,7 +75,10 @@ remove_preview() {
   fi
   if [ -e "$UNITS/$name.container" ]; then
     preview_image="$(sed -n 's/^Image=//p' "$UNITS/$name.container")"
-    systemctl --user stop "$name.service"
+    # A unit systemd never loaded can't be stopped, but isn't running either.
+    if ! systemctl --user stop "$name.service" && systemctl --user is-active --quiet "$name.service"; then
+      die "could not stop $name.service; nothing was removed"
+    fi
     rm -f "$UNITS/$name.container"
     systemctl --user daemon-reload
     # Another preview may run the same image: then it stays.
