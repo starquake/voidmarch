@@ -296,6 +296,21 @@ deploy preview run110 PR_NUMBER=110 FAKE_NOW=20261202T000000Z || fail "preview #
 [[ "$(previews)" == "100 101 102 103 104 106 107 108 109 110" ]] || fail "without a time: previews = '$(previews)', want #105 gone"
 rm -rf "$home"
 
+# The same in any locale: glibc's en_US skips the blank before the number, which
+# would sort #534 without a time after the timed ones.
+setup
+for n in 100 101 102 103 104 105 106 107 108; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+upload preview run534
+deploy preview run534 PR_NUMBER=534 || fail "preview #534: $(cat "$home/out")"
+sed -i.bak '/^# Deployed at /d' "$(preview_unit 534)" && rm "$(preview_unit 534).bak"
+upload preview run110
+deploy preview run110 PR_NUMBER=110 LC_ALL=en_US.UTF-8 FAKE_NOW=20261202T000000Z || fail "preview #110 in en_US: $(cat "$home/out")"
+[[ "$(previews)" == "100 101 102 103 104 105 106 107 108 110" ]] || fail "in en_US: previews = '$(previews)', want #534 gone"
+rm -rf "$home"
+
 # Removing a preview: its unit, database and image go; the others stay. It
 # needs no image or unit, as on a closed pull request.
 setup

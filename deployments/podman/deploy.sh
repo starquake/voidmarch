@@ -96,7 +96,7 @@ remove_preview() {
 
 # make_room removes the previews deployed longest ago until fewer than
 # MAX_PREVIEWS are left. Each unit says when it was deployed; one that
-# doesn't (installed by hand) goes first.
+# doesn't (installed by hand) goes first, in any locale.
 make_room() {
   [ -d "$UNITS" ] || return 0
   while :; do
@@ -105,7 +105,7 @@ make_room() {
     while IFS= read -r f; do
       n="${f##*/voidmarch-pr-}"
       printf '%s %s\n' "$(sed -n 's/^# Deployed at //p' "$f")" "${n%.container}"
-    done < "$tmp/previews" | sort | head -n 1 | awk '{ print $NF }' > "$tmp/oldest"
+    done < "$tmp/previews" | LC_ALL=C sort | head -n 1 | awk '{ print $NF }' > "$tmp/oldest"
     oldest="$(cat "$tmp/oldest")"
     case "$oldest" in
       "" | *[!0-9]*) die "can't tell which preview to remove: '$oldest'" ;;
