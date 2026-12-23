@@ -1088,6 +1088,24 @@ echo ERROR > "$stub/rulesets.json"
 run
 want "judged, but the ruleset can't be read" 1 "^hold: needs @starquake's approval of $head_sha\$"
 
+# A record names the full sha: a short one could name another commit.
+for kind in approved judged; do
+  setup
+  files frontend/src/a.ts
+  pr "$(records "$kind" starquake-bot "${head_sha:0:7}")"
+  run
+  want "a $kind record with a short sha" 1 "on GitHub or after a test"
+  want_not "a $kind record with a short sha" '^(tested|judged):'
+done
+
+# A judgment replaces only @starquake's test, never the separate review (#514).
+setup
+files frontend/src/a.ts
+pr "$(jq -n --argjson t "$(judged_by starquake-bot "$head_sha")" '$t + {body: "## Where to look\n\nNothing.\n"}')"
+run
+want "judged, but no review recorded" 1 "^hold: no 'Reviewed at <sha>'"
+want_not "judged, but no review recorded" '^verdict: merge'
+
 # A judgment counts only on a user-facing PR: on any other it says nothing,
 # and an earlier approval still shows.
 setup
