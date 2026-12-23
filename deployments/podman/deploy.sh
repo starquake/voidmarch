@@ -20,7 +20,9 @@
 # A preview (#537) is voidmarch-pr-<n>.container and .service, on port
 # 20000 + <n>, where the server's Caddy site for pr-<n> looks, with its own
 # database, ~/data/pr-<n>. At most MAX_PREVIEWS run: a new one first removes
-# the one deployed longest ago.
+# the one deployed longest ago. A preview that fails its health check is not
+# stopped: its unit stays installed, restarting, and counts toward that
+# limit until its next deploy or its removal.
 # POSIX sh: the login shell is the server's.
 set -eu
 set -f
