@@ -22,6 +22,8 @@ import (
 const (
 	// TickRate is how many snapshots a second the hub sends.
 	TickRate = 20
+	// tickInterval is the time between ticks; a tick's work should fit in it.
+	tickInterval = time.Second / TickRate
 	// MaxPlayers is how many players fit in the world at once.
 	MaxPlayers = 16
 	// silenceTicks is how long a player may send nothing before their ship
@@ -403,12 +405,14 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 		case in := <-h.incoming:
 			h.handleMessage(in)
 		case <-ticks:
+			started := h.now()
 			h.step()
 			h.expirePickups()
 			if h.tick%statsSaveEvery == 0 {
 				h.saveChangedStats()
 				h.sendStandingsIfChanged()
 			}
+			h.warnIfLate(h.now().Sub(started))
 		}
 	}
 }
@@ -554,6 +558,22 @@ func (h *Hub) handleDevMessage(player string, msg *pb.ClientMessage) {
 		h.devStartRaid(player)
 	default:
 	}
+}
+
+// warnIfLate logs a tick whose work took longer than the time between
+// ticks, so a late snapshot shows whether it started on the server or on
+// the network (#481).
+func (h *Hub) warnIfLate(took time.Duration) {
+	if took <= tickInterval {
+		return
+	}
+	h.logger.Warn(
+		"late tick",
+		slog.Uint64("tick", uint64(h.tick)),
+		slog.Duration("took", took),
+		slog.Int("players", len(h.members)),
+		slog.Int("enemies", len(h.enemies)),
+	)
 }
 
 // step advances one tick: silent players leave, and everyone gets a snapshot
