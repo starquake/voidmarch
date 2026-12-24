@@ -79,7 +79,7 @@ test('F9 copies a report with the long frame and the late snapshot the page just
   expect(long?.kind === 'longFrame' ? long.frames.length : 0, 'with the frames up to it').toBe(3);
   const late = report?.events.find((e) => e.kind === 'lateSnapshot' && e.gapMs >= BLOCK_MS - 100);
   expect(late, 'the snapshots waited for the page too').toBeDefined();
-  expect(late?.kind === 'lateSnapshot' ? late.duringLongFrame : undefined, 'and the report says the page held them up').toBe(true);
+  expect(late?.kind === 'lateSnapshot' ? late.longFrameMs : 0, 'and the report says the page held them up').toBeGreaterThanOrEqual(BLOCK_MS - 50);
   expect((await state(page)).debugReport).toBe((await page.evaluate(() => window.copied ?? []))[0]);
 });
 

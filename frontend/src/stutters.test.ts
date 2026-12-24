@@ -162,7 +162,7 @@ test('the browser\'s account of a slow frame joins the long frame it overlaps, t
       { invoker: 'TimerHandler:setTimeout', sourceURL: '', sourceFunctionName: '', duration: 5 },
       { invoker: 'Window.onmessage', sourceURL: 'https://example.test/static/js/main-abc.js', sourceFunctionName: '', duration: 20 },
       { invoker: 'Response.json.then', sourceURL: 'https://example.test/a.js', sourceFunctionName: 'f', duration: 1 },
-      { invoker: 'https://example.test/static/js/entry-123.js?v=2', sourceURL: '', sourceFunctionName: '', duration: 10 },
+      { invoker: 'https://example.test/?touch=1', sourceURL: 'https://example.test/?touch=1', sourceFunctionName: '', duration: 15 },
     ],
   };
   recorder.slowFrame(entry);
@@ -175,12 +175,17 @@ test('the browser\'s account of a slow frame joins the long frame it overlaps, t
     scripts: [
       { what: 'FrameRequestCallback (main-abc.js step)', ms: 70 },
       { what: 'Window.onmessage (main-abc.js)', ms: 20 },
-      { what: 'entry-123.js', ms: 10 },
+      { what: 'page (page)', ms: 15 },
     ],
   });
 
-  recorder.slowFrame({ ...entry, startTime: 3000, renderStart: 0, styleAndLayoutStart: 0, scripts: [] });
-  assert.deepEqual(recorder.events.at(-1), { kind: 'slowScript', at: 3115, ms: 115, blockingMs: 65, layoutMs: 0, renderMs: 0, scripts: [] }, 'no long frame then');
+  const script = { invoker: 'https://example.test/static/js/entry-123.js?v=2', sourceURL: '', sourceFunctionName: '', duration: 10 };
+  recorder.slowFrame({ ...entry, startTime: 3000, renderStart: 0, styleAndLayoutStart: 0, scripts: [script] });
+  assert.deepEqual(
+    recorder.events.at(-1),
+    { kind: 'slowScript', at: 3115, ms: 115, blockingMs: 65, layoutMs: 0, renderMs: 0, scripts: [{ what: 'entry-123.js', ms: 10 }] },
+    'no long frame then; a script run on its own is named by its file',
+  );
 });
 
 test('the recorder keeps the last 200 events', () => {
@@ -253,13 +258,14 @@ test('a late snapshot says when a long frame held it up, as the page then was la
   recorder.snapshot(1500, TICK);
   const late = recorder.events.filter((e) => e.kind === 'lateSnapshot');
   assert.deepEqual(
-    late.map((e) => e.duringLongFrame),
-    [true, undefined],
+    late.map((e) => e.longFrameMs),
+    [300, undefined],
   );
 
   const before = started();
   before.snapshot(1000, TICK);
   before.snapshot(1290, TICK);
   before.frame(300, 1300);
-  assert.equal(before.events.find((e) => e.kind === 'lateSnapshot')?.duringLongFrame, true, 'a snapshot read before the long frame ends, as the browser does it');
+  const first = before.events.find((e) => e.kind === 'lateSnapshot');
+  assert.equal(first?.kind === 'lateSnapshot' ? first.longFrameMs : 0, 300, 'a snapshot read before the long frame ends, as the browser does it');
 });

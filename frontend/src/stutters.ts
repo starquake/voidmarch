@@ -58,8 +58,8 @@ export interface LateSnapshot {
   /** How long others were flown on along their velocity meanwhile, and held still after that. */
   flownOnMs: number;
   heldMs: number;
-  /** Set when a long frame fell in the gap: the page held the snapshot up, maybe not the network. */
-  duringLongFrame?: true;
+  /** The longest long frame in the gap, if any: that much of it the page held the snapshot up, not the network. */
+  longFrameMs?: number;
 }
 
 /** A slow frame the browser reported that no long frame matched, such as one while the game was between scenes. */
@@ -111,8 +111,13 @@ export interface StutterReport {
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
-/** An address's file name, without its host, path or query. */
-const fileName = (url: string): string => url.split('?')[0]?.split('/').at(-1) ?? '';
+/** An address's file name, without its host, path or query; "page" for the page's own address. */
+function fileName(url: string): string {
+  const path = url.split(/[?#]/)[0] ?? '';
+  const file = path.split('/').at(-1) ?? '';
+
+  return file === '' && path.includes('://') ? 'page' : file;
+}
 
 /** A script's name in the report: its file without the path, and its function. */
 function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
@@ -122,7 +127,6 @@ function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
 
   return where === '' ? invoker : `${invoker} (${where})`;
 }
-
 
 /**
  * Records the game's stutters (#481): long frames, with what happened in
@@ -209,7 +213,7 @@ export class StutterRecorder {
       // The messages held up by the frame are read before the next frame starts.
       for (const e of this.recorded) {
         if (e.kind === 'lateSnapshot' && e.at - e.gapMs < now && e.at > now - ms) {
-          e.duringLongFrame = true;
+          e.longFrameMs = Math.max(e.longFrameMs ?? 0, tenth(ms));
         }
       }
     }
@@ -245,14 +249,17 @@ export class StutterRecorder {
       return;
     }
     // A long frame holds up the messages too: then the page was late, not necessarily the network.
-    const duringLongFrame = this.recorded.some((e) => e.kind === 'longFrame' && e.at - e.ms < now && e.at > last);
+    const longFrameMs = this.recorded.reduce(
+      (most, e) => (e.kind === 'longFrame' && e.at - e.ms < now && e.at > last ? Math.max(most, e.ms) : most),
+      0,
+    );
     this.add({
       kind: 'lateSnapshot',
       at: tenth(now),
       gapMs: tenth(now - last),
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
       heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
-      ...(duringLongFrame ? { duringLongFrame } : {}),
+      ...(longFrameMs > 0 ? { longFrameMs } : {}),
     });
   }
 

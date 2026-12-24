@@ -7465,7 +7465,11 @@ var LONG_FRAME_MIN_MS = 25;
 var LATE_SNAPSHOT_TICKS = 2;
 var KEEP_SCRIPTS = 3;
 var tenth = (ms) => Math.round(ms * 10) / 10;
-var fileName = (url) => url.split("?")[0]?.split("/").at(-1) ?? "";
+function fileName(url) {
+  const path = url.split(/[?#]/)[0] ?? "";
+  const file = path.split("/").at(-1) ?? "";
+  return file === "" && path.includes("://") ? "page" : file;
+}
 function scriptName(script) {
   const where = [fileName(script.sourceURL), script.sourceFunctionName].filter((s) => s !== "").join(" ");
   const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
@@ -7542,7 +7546,7 @@ var StutterRecorder = class {
       this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames });
       for (const e of this.recorded) {
         if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
-          e.duringLongFrame = true;
+          e.longFrameMs = Math.max(e.longFrameMs ?? 0, tenth(ms));
         }
       }
     }
@@ -7572,14 +7576,17 @@ var StutterRecorder = class {
     if (!this.started || this.hiddenNow || last === void 0 || now2 - last <= LATE_SNAPSHOT_TICKS * tickMs) {
       return;
     }
-    const duringLongFrame = this.recorded.some((e) => e.kind === "longFrame" && e.at - e.ms < now2 && e.at > last);
+    const longFrameMs = this.recorded.reduce(
+      (most, e) => e.kind === "longFrame" && e.at - e.ms < now2 && e.at > last ? Math.max(most, e.ms) : most,
+      0
+    );
     this.add({
       kind: "lateSnapshot",
       at: tenth(now2),
       gapMs: tenth(now2 - last),
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
       heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
-      ...duringLongFrame ? { duringLongFrame } : {}
+      ...longFrameMs > 0 ? { longFrameMs } : {}
     });
   }
   /** Forgets the last snapshot, after a reconnect, so the wait for the first one isn't a late one. */
