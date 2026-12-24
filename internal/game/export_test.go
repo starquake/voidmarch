@@ -1,7 +1,9 @@
 package game
 
 import (
+	"context"
 	"math"
+	"time"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
@@ -266,4 +268,9 @@ func NextFrame(out <-chan *pb.ServerMessage) ([]*pb.ServerMessage, bool) {
 // Frame exposes frame for tests.
 func Frame(msgs []*pb.ServerMessage) *pb.ServerMessage {
 	return frame(msgs)
+}
+
+// DelayLine exposes delayLine for tests.
+func DelayLine[T any](ctx context.Context, hold func() time.Duration, in <-chan T) <-chan T {
+	return delayLine(ctx, hold, in)
 }

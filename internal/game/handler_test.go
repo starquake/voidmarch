@@ -51,14 +51,14 @@ type wsServer struct {
 	logs  *syncBuffer
 }
 
-func newWSServer(t *testing.T) *wsServer {
+func newWSServer(t *testing.T, opts ...WSOption) *wsServer {
 	t.Helper()
 
 	hub, tick := testHub(t)
 	store := players.NewStore(testutil.OpenDB(t))
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	srv := httptest.NewServer(HandleWS(logger, hub, store, true))
+	srv := httptest.NewServer(HandleWS(logger, hub, store, true, opts...))
 	t.Cleanup(srv.Close)
 
 	return &wsServer{

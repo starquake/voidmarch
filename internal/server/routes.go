@@ -38,5 +38,14 @@ func addRoutes(
 			),
 		),
 	)
-	mux.Handle("GET /ws", game.HandleWS(logger, svc.Hub, svc.Players, cfg.WireLog))
+	mux.Handle(
+		"GET /ws",
+		game.HandleWS(
+			logger,
+			svc.Hub,
+			svc.Players,
+			cfg.WireLog,
+			game.WithLag(cfg.Lag, cfg.LagJitter),
+		),
+	)
 }

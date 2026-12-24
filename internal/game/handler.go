@@ -38,7 +38,18 @@ var errNoHello = errors.New("the first message must be hello")
 // ship states and shots in, snapshots and other players' shots out, a tick's
 // worth per message. Each connection talks in the format its client uses;
 // wireLog logs every message.
-func HandleWS(logger *slog.Logger, hub *Hub, store *players.Store, wireLog bool) http.Handler {
+func HandleWS(
+	logger *slog.Logger,
+	hub *Hub,
+	store *players.Store,
+	wireLog bool,
+	opts ...WSOption,
+) http.Handler {
+	var o wsOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The default origin check rejects other origins. Deflate keeps its
 		// window across messages, since one snapshot is much like the last.
@@ -53,7 +64,7 @@ func HandleWS(logger *slog.Logger, hub *Hub, store *players.Store, wireLog bool)
 		defer func() { _ = conn.CloseNow() }()
 		conn.SetReadLimit(maxMessageSize)
 
-		c := &connection{logger: logger, conn: conn, wireLog: wireLog}
+		c := &connection{logger: logger, conn: conn, wireLog: wireLog, lag: o.lag}
 		c.serve(r.Context(), hub, store)
 	})
 }
@@ -63,6 +74,7 @@ type connection struct {
 	conn    *websocket.Conn
 	format  wire.Format
 	wireLog bool
+	lag     lag
 	player  string
 }
 
@@ -74,6 +86,7 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 		return
 	}
+	c.lag.wait(ctx)
 
 	player, ok, err := store.ByToken(ctx, hello.GetToken())
 	if err != nil {
@@ -94,6 +107,7 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 	session, welcome, err := hub.Join(ctx, player)
 	if errors.Is(err, ErrFull) {
+		c.lag.wait(ctx)
 		_ = c.write(ctx, &pb.ServerMessage{Kind: &pb.ServerMessage_Full{Full: &pb.Full{}}})
 		_ = c.conn.Close(websocket.StatusTryAgainLater, ErrFull.Error())
 
@@ -105,16 +119,10 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 		return
 	}
 	welcomeMsg := &pb.ServerMessage{Kind: &pb.ServerMessage_Welcome{Welcome: welcome}}
-	if err = c.write(ctx, welcomeMsg); err != nil {
-		session.Leave()
-
-		return
-	}
-
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
-		c.writeAll(ctx, session)
+		c.writeAll(ctx, welcomeMsg, session)
 	}()
 
 	c.readAll(ctx, session)
@@ -143,6 +151,11 @@ func (c *connection) readHello(ctx context.Context) (*pb.Hello, error) {
 
 // readAll passes messages to the hub until the connection ends.
 func (c *connection) readAll(ctx context.Context, session *Session) {
+	if !c.lag.off() {
+		c.readHeld(ctx, session)
+
+		return
+	}
 	for {
 		msg, _, err := c.read(ctx)
 		if err != nil {
@@ -152,22 +165,43 @@ func (c *connection) readAll(ctx context.Context, session *Session) {
 	}
 }
 
-// writeAll sends the session's messages, a frame per tick, until the hub
-// closes it, then closes the connection, saying why when another tab took
-// over.
-func (c *connection) writeAll(ctx context.Context, session *Session) {
-	for {
-		msgs, open := nextFrame(session.Out)
-		if len(msgs) > 0 {
-			if err := c.write(ctx, frame(msgs)); err != nil {
-				_ = c.conn.CloseNow()
-
+// readHeld is readAll through a delay line. What it holds when the
+// connection ends is dropped.
+func (c *connection) readHeld(ctx context.Context, session *Session) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	msgs := make(chan *pb.ClientMessage)
+	go func() {
+		defer cancel()
+		for {
+			msg, _, err := c.read(ctx)
+			if err != nil {
+				return
+			}
+			select {
+			case msgs <- msg:
+			case <-ctx.Done():
 				return
 			}
 		}
-		if !open {
-			break
-		}
+	}()
+	for msg := range delayLine(ctx, c.lag.next, msgs) {
+		session.Send(msg)
+	}
+}
+
+// writeAll sends the welcome, then the session's messages, a frame per tick,
+// until the hub closes it, then closes the connection, saying why when
+// another tab took over.
+func (c *connection) writeAll(ctx context.Context, welcome *pb.ServerMessage, session *Session) {
+	write := c.writeFrames
+	if !c.lag.off() {
+		write = c.writeHeld
+	}
+	if err := write(ctx, welcome, session); err != nil {
+		_ = c.conn.CloseNow()
+
+		return
 	}
 	if session.Replaced() {
 		_ = c.conn.Close(StatusReplaced, "playing in another tab")
@@ -175,6 +209,75 @@ func (c *connection) writeAll(ctx context.Context, session *Session) {
 		return
 	}
 	_ = c.conn.Close(websocket.StatusNormalClosure, "")
+}
+
+// writeFrames writes the welcome, then the session's frames until the hub
+// closes it.
+func (c *connection) writeFrames(
+	ctx context.Context,
+	welcome *pb.ServerMessage,
+	session *Session,
+) error {
+	if err := c.write(ctx, welcome); err != nil {
+		return err
+	}
+	for {
+		msgs, open := nextFrame(session.Out)
+		if len(msgs) > 0 {
+			if err := c.write(ctx, frame(msgs)); err != nil {
+				return err
+			}
+		}
+		if !open {
+			return nil
+		}
+	}
+}
+
+// writeHeld is writeFrames through a delay line, which takes each frame as
+// the hub sends it, so the lag never fills the session's queue.
+func (c *connection) writeHeld(
+	ctx context.Context,
+	welcome *pb.ServerMessage,
+	session *Session,
+) error {
+	frames := make(chan *pb.ServerMessage)
+	go func() {
+		defer close(frames)
+		pass := func(msg *pb.ServerMessage) bool {
+			select {
+			case frames <- msg:
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}
+		if !pass(welcome) {
+			return
+		}
+		for {
+			msgs, open := nextFrame(session.Out)
+			if len(msgs) > 0 && !pass(frame(msgs)) {
+				return
+			}
+			if !open {
+				return
+			}
+		}
+	}()
+	var err error
+	for msg := range delayLine(ctx, c.lag.next, frames) {
+		// Read on after a failure, so the session's queue empties until the hub
+		// closes it.
+		if err != nil {
+			continue
+		}
+		if err = c.write(ctx, msg); err != nil {
+			_ = c.conn.CloseNow()
+		}
+	}
+
+	return err
 }
 
 // read decodes one frame in the format its frame type says.
