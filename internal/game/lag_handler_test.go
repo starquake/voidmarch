@@ -1,11 +1,15 @@
 package game_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+
 	. "github.com/starquake/voidmarch/internal/game"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
+	"github.com/starquake/voidmarch/internal/players"
 	"github.com/starquake/voidmarch/internal/wire"
 )
 
@@ -33,11 +37,11 @@ func TestHandleWS_LagKeepsEveryFrameInOrder(t *testing.T) {
 	s := newWSServer(t, WithLag(testLag, testLag))
 	sanne, _ := joinWS(t, s, "Sanne", wire.Binary)
 
-	// Far more frames than a session's queue holds, in much less time than
-	// the lag: the lag must not leave them in the queue, or the hub drops the
+	// More frames than a session's queue holds, in much less time than the
+	// lag: the lag must not leave them in the queue, or the hub drops the
 	// player as too slow. A millisecond apart is still far faster than the
-	// hub's real ticks.
-	const frames = 200
+	// hub's real ticks, and Sanne, who sends nothing, stays short of silent.
+	const frames = 2 * SendQueue
 	for range frames {
 		s.tick(1)
 		time.Sleep(time.Millisecond)
@@ -67,9 +71,10 @@ func TestHandleWS_LagHoldsWhatPlayersSend(t *testing.T) {
 		close(ticking)
 		<-ticked
 	}()
+	// Mo sends nothing, so the ticks stop short of dropping him as silent.
 	go func() {
 		defer close(ticked)
-		for {
+		for range SilenceTicks / 2 {
 			select {
 			case <-ticking:
 				return
@@ -109,6 +114,57 @@ func TestHandleWS_LagHoldsWhatPlayersSend(t *testing.T) {
 		if got[i] < got[i-1] {
 			t.Fatalf("Mo saw Sanne at x %v, want her states in the order she sent them", got)
 		}
+	}
+}
+
+func TestHandleWS_LagClosesAfterTheLastHeldFrame(t *testing.T) {
+	t.Parallel()
+
+	s := newWSServer(t, WithLag(testLag, testLag))
+	token := s.register(t, "Mo")
+	first := dialWS(t, s.url, wire.Binary)
+	first.send(hello(token))
+	if first.must().GetWelcome() == nil {
+		t.Fatal("no welcome for the first tab")
+	}
+	const frames = 5
+	s.tick(frames)
+
+	second := dialWS(t, s.url, wire.Binary)
+	second.send(hello(token))
+	if second.must().GetWelcome() == nil {
+		t.Fatal("no welcome for the second tab")
+	}
+
+	for range frames {
+		wsSnapshot(t, first)
+	}
+	if got, want := closeStatus(t, first), StatusReplaced; got != want {
+		t.Errorf("the first tab's close status = %d, want %d", got, want)
+	}
+}
+
+func TestHandleWS_LagHoldsFull(t *testing.T) {
+	t.Parallel()
+
+	s := newWSServer(t, WithLag(testLag, 0))
+	for i := range MaxPlayers {
+		if _, _, err := s.hub.Join(t.Context(), players.Player{ID: strconv.Itoa(i)}); err != nil {
+			t.Fatalf("Join() error = %v", err)
+		}
+	}
+
+	start := time.Now()
+	c := dialWS(t, s.url, wire.Binary)
+	c.send(hello(s.register(t, "Late")))
+	if msg := c.must(); msg.GetFull() == nil {
+		t.Errorf("got %v, want full", msg)
+	}
+	if got, want := time.Since(start), 2*testLag; got < want {
+		t.Errorf("full came after %v, want at least %v", got, want)
+	}
+	if got, want := closeStatus(t, c), websocket.StatusTryAgainLater; got != want {
+		t.Errorf("close status = %d, want %d", got, want)
 	}
 }
 

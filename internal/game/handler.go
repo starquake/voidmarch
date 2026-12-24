@@ -37,7 +37,7 @@ var errNoHello = errors.New("the first message must be hello")
 // HandleWS serves the game over a WebSocket: Hello with a player token, then
 // ship states and shots in, snapshots and other players' shots out, a tick's
 // worth per message. Each connection talks in the format its client uses;
-// wireLog logs every message.
+// wireLog logs every message, and opts change how connections are served.
 func HandleWS(
 	logger *slog.Logger,
 	hub *Hub,
@@ -241,17 +241,45 @@ func (c *connection) writeHeld(
 	welcome *pb.ServerMessage,
 	session *Session,
 ) error {
+	var err error
+	for msg := range delayLine(ctx, c.lag.next, framesOf(ctx, welcome, session)) {
+		// Read on after a failure, so the session's queue empties until the hub
+		// closes it.
+		if err != nil {
+			continue
+		}
+		if err = c.write(ctx, msg); err != nil {
+			_ = c.conn.CloseNow()
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if err = ctx.Err(); err != nil {
+		return fmt.Errorf("error writing to %s: %w", c.player, err)
+	}
+
+	return nil
+}
+
+// framesOf passes on the welcome, then the session's frames as the hub sends
+// them, until the hub closes the session or ctx ends.
+func framesOf(
+	ctx context.Context,
+	welcome *pb.ServerMessage,
+	session *Session,
+) <-chan *pb.ServerMessage {
 	frames := make(chan *pb.ServerMessage)
+	pass := func(msg *pb.ServerMessage) bool {
+		select {
+		case frames <- msg:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
 	go func() {
 		defer close(frames)
-		pass := func(msg *pb.ServerMessage) bool {
-			select {
-			case frames <- msg:
-				return true
-			case <-ctx.Done():
-				return false
-			}
-		}
 		if !pass(welcome) {
 			return
 		}
@@ -265,19 +293,8 @@ func (c *connection) writeHeld(
 			}
 		}
 	}()
-	var err error
-	for msg := range delayLine(ctx, c.lag.next, frames) {
-		// Read on after a failure, so the session's queue empties until the hub
-		// closes it.
-		if err != nil {
-			continue
-		}
-		if err = c.write(ctx, msg); err != nil {
-			_ = c.conn.CloseNow()
-		}
-	}
 
-	return err
+	return frames
 }
 
 // read decodes one frame in the format its frame type says.

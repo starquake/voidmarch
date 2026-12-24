@@ -9,6 +9,7 @@ import (
 // WSOption changes how HandleWS serves its connections.
 type WSOption func(*wsOptions)
 
+// wsOptions is how HandleWS serves its connections.
 type wsOptions struct {
 	lag lag
 }
