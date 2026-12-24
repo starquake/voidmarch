@@ -130,10 +130,14 @@ func TestHandleWS_LagClosesAfterTheLastHeldFrame(t *testing.T) {
 	const frames = 5
 	s.tick(frames)
 
-	second := dialWS(t, s.url, wire.Binary)
-	second.send(hello(token))
-	if second.must().GetWelcome() == nil {
-		t.Fatal("no welcome for the second tab")
+	// Replaced at once, so the frames are still held when the hub closes the
+	// first session.
+	player, ok, err := s.store.ByToken(t.Context(), token)
+	if err != nil || !ok {
+		t.Fatalf("ByToken() = %v, %v", ok, err)
+	}
+	if _, _, err = s.hub.Join(t.Context(), player); err != nil {
+		t.Fatalf("Join() error = %v", err)
 	}
 
 	for range frames {
