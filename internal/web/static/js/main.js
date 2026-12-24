@@ -1670,17 +1670,28 @@ function saveBloomBroken(store = browserStorage()) {
 }
 
 // src/settingsscreen.ts
+var REPORT_BUTTON = "Copy debug report";
+var REPORT_BUTTON_COPIED = "Copied";
+var REPORT_BUTTON_NOT_COPIED = "Could not copy";
 var SettingsScreen = class {
   form;
   list;
+  report;
   change;
+  reportTimer;
   rows = [];
   selected = 0;
+  /** copyReport copies the debug report, and says whether it worked. */
   constructor(change, copyReport, doc = document) {
     this.change = change;
     this.form = doc.querySelector("#settings-form");
     this.list = doc.querySelector("#settings-rows");
-    doc.querySelector("#settings-report")?.addEventListener("click", copyReport);
+    this.report = doc.querySelector("#settings-report");
+    this.report?.addEventListener("click", () => {
+      void copyReport().then((copied) => {
+        this.reported(copied);
+      });
+    });
     this.form?.addEventListener("submit", (event) => {
       event.preventDefault();
     });
@@ -1735,6 +1746,28 @@ var SettingsScreen = class {
   hide() {
     if (this.form !== null) {
       this.form.hidden = true;
+    }
+    this.resetReport();
+  }
+  /** Says on the button whether the report was copied, for a while. */
+  reported(copied) {
+    const view = this.report?.ownerDocument.defaultView;
+    if (this.report === null || view === null || view === void 0) {
+      return;
+    }
+    this.report.textContent = copied ? REPORT_BUTTON_COPIED : REPORT_BUTTON_NOT_COPIED;
+    this.report.classList.toggle("copied", copied);
+    view.clearTimeout(this.reportTimer);
+    this.reportTimer = view.setTimeout(() => {
+      this.resetReport();
+    }, NOTICE_MS);
+  }
+  resetReport() {
+    this.report?.ownerDocument.defaultView?.clearTimeout(this.reportTimer);
+    this.reportTimer = void 0;
+    if (this.report !== null) {
+      this.report.textContent = REPORT_BUTTON;
+      this.report.classList.remove("copied");
     }
   }
   /** Handles a key while open: up and down pick a row, Enter and Space change it, and left and right change it that way. Returns whether the key was the screen's. */
@@ -7810,9 +7843,7 @@ var SandboxScene = class extends Phaser16.Scene {
     (row, how) => {
       this.setOption(row.id, how);
     },
-    () => {
-      this.copyReport();
-    }
+    () => this.copyReport()
   );
   squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
@@ -8382,7 +8413,10 @@ var SandboxScene = class extends Phaser16.Scene {
       const partSlot = PART_KEY_SLOTS.get(event.code);
       if (event.code === "F9") {
         event.preventDefault();
-        this.copyReport();
+        void this.copyReport().then((copied) => {
+          this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
+          this.updateHud();
+        });
       } else if (this.elsewhereScreen.open) {
         this.elsewhereKey(event);
       } else if (event.code === "F1") {
@@ -9434,14 +9468,11 @@ var SandboxScene = class extends Phaser16.Scene {
     }
     return this.sim.downed ? "down" : "";
   }
-  /** Copies the debug report (#481): F9, or the settings' button. A toast says whether it worked. */
+  /** Copies the debug report (#481), for F9 or the settings' button; whether it worked. */
   copyReport() {
     const text = formatReport(this.stutters.report(this.reportContext(), performance.now()));
     this.debug.debugReport = text;
-    void copyText(text, navigator.clipboard).then((copied) => {
-      this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
-      this.updateHud();
-    });
+    return copyText(text, navigator.clipboard);
   }
   /** The device and the settings, for the debug report (#481, decision 3). */
   reportContext() {

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { NOTICE_MS } from '../src/sim/tuning.ts';
 import type { StutterReport } from '../src/stutters.ts';
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
@@ -83,18 +84,21 @@ test('F9 copies a report with the long frame and the late snapshot the page just
   expect((await state(page)).debugReport).toBe((await page.evaluate(() => window.copied ?? []))[0]);
 });
 
-test('the settings\' Copy debug report button copies it too, and Enter after the click changes only the picked row (#481)', async ({ page }) => {
+test('the settings\' Copy debug report button copies it and says so itself, on a phone held sideways too (#481)', async ({ page }) => {
+  await page.setViewportSize({ width: 812, height: 375 });
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   const button = page.locator('#settings-report');
   await expect(button).toHaveText('Copy debug report');
   await button.click();
-  await expect.poll(async () => (await state(page)).hud.toasts).toContain('Debug report copied');
+  await expect(button, 'the screen can cover the toasts, so the button says it').toHaveText('Copied');
   expect(await copiedReports(page)).toHaveLength(1);
+  expect((await state(page)).hud.toasts).not.toContain('Debug report copied');
 
   await page.keyboard.press('Enter');
   await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound90%');
   expect(await copiedReports(page), 'Enter changed the row, and copied nothing').toHaveLength(1);
+  await expect(button, 'then its own words again').toHaveText('Copy debug report', { timeout: NOTICE_MS + 5000 });
 });
 
 test('a page without the clipboard says the report was not copied (#481)', async ({ page }) => {
@@ -103,4 +107,9 @@ test('a page without the clipboard says the report was not copied (#481)', async
   });
   await page.keyboard.press('F9');
   await expect.poll(async () => (await state(page)).hud.toasts).toContain('Could not copy the debug report');
+
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await page.locator('#settings-report').click();
+  await expect(page.locator('#settings-report')).toHaveText('Could not copy');
 });

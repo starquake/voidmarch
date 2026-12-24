@@ -386,7 +386,7 @@ export function formatReport(report: StutterReport): string {
   return `${top()},\n "events": [${kept === '' ? '' : `\n${kept}\n `}]\n}`;
 }
 
-/** The toasts after F9 or the settings' Copy debug report (#481, decision 4). */
+/** The toasts after F9 (#481, decision 4); the settings' button says it on itself. */
 export const REPORT_COPIED = 'Debug report copied';
 export const REPORT_NOT_COPIED = 'Could not copy the debug report';
 

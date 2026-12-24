@@ -210,9 +210,7 @@ export class SandboxScene extends Phaser.Scene {
     (row, how) => {
       this.setOption(row.id, how);
     },
-    () => {
-      this.copyReport();
-    },
+    () => this.copyReport(),
   );
   private readonly squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
@@ -840,7 +838,10 @@ export class SandboxScene extends Phaser.Scene {
       if (event.code === 'F9') {
         // Firefox opens its reader view on F9.
         event.preventDefault();
-        this.copyReport();
+        void this.copyReport().then((copied) => {
+          this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
+          this.updateHud();
+        });
       } else if (this.elsewhereScreen.open) {
         this.elsewhereKey(event);
       } else if (event.code === 'F1') {
@@ -2009,14 +2010,12 @@ export class SandboxScene extends Phaser.Scene {
     return this.sim.downed ? 'down' : '';
   }
 
-  /** Copies the debug report (#481): F9, or the settings' button. A toast says whether it worked. */
-  private copyReport(): void {
+  /** Copies the debug report (#481), for F9 or the settings' button; whether it worked. */
+  private copyReport(): Promise<boolean> {
     const text = formatReport(this.stutters.report(this.reportContext(), performance.now()));
     this.debug.debugReport = text;
-    void copyText(text, navigator.clipboard).then((copied) => {
-      this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
-      this.updateHud();
-    });
+
+    return copyText(text, navigator.clipboard);
   }
 
   /** The device and the settings, for the debug report (#481, decision 3). */
