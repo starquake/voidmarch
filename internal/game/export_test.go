@@ -1,7 +1,12 @@
 package game
 
 import (
+	"context"
+	"log/slog"
 	"math"
+	"time"
+
+	"github.com/coder/websocket"
 
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
@@ -266,4 +271,22 @@ func NextFrame(out <-chan *pb.ServerMessage) ([]*pb.ServerMessage, bool) {
 // Frame exposes frame for tests.
 func Frame(msgs []*pb.ServerMessage) *pb.ServerMessage {
 	return frame(msgs)
+}
+
+// DelayLine exposes delayLine for tests.
+func DelayLine[T any](ctx context.Context, hold func() time.Duration, in <-chan T) <-chan T {
+	return delayLine(ctx, hold, in)
+}
+
+// WriteHeld runs a connection's lagged writer on conn, held for delay.
+func WriteHeld(
+	ctx context.Context,
+	conn *websocket.Conn,
+	delay time.Duration,
+	welcome *pb.ServerMessage,
+	session *Session,
+) error {
+	c := &connection{logger: slog.New(slog.DiscardHandler), conn: conn, lag: lag{delay: delay}}
+
+	return c.writeHeld(ctx, welcome, session)
 }

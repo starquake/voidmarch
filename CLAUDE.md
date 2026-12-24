@@ -107,7 +107,8 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   It compresses the frames with `permessage-deflate`, which keeps what it
   learned from earlier messages (#241). A server frame may be a `Batch`, whose
   messages end with the tick's snapshot (#242). `WIRE_LOG=true` logs every
-  message, decoded.
+  message, decoded. On a development server, `LAG_MS` and `LAG_JITTER_MS`
+  hold every message both ways, to try a slow link (#168).
 - **Generated code is committed and never edited**: `internal/gen/` and
   `frontend/src/gen/` come from `make proto`, and `make proto-check` fails when
   they are stale. A Dependabot bump of `google.golang.org/protobuf` or
