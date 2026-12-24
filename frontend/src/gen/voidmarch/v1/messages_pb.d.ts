@@ -444,8 +444,8 @@ export declare type DevStartAttack = Message<"voidmarch.v1.DevStartAttack"> & {
   sector: string;
 
   /**
-   * How long the attack lasts in seconds; 0 for the usual 10 minutes. A
-   * short one lets a spec watch a sector fall (#411).
+   * How long the attack lasts in seconds, at most an hour; 0 for the usual
+   * 10 minutes. A short one lets a spec watch a sector fall (#411).
    *
    * @generated from field: uint32 seconds = 2;
    */

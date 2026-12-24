@@ -1298,8 +1298,8 @@ func (*DevStartRaid) Descriptor() ([]byte, []int) {
 type DevStartAttack struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Sector string                 `protobuf:"bytes,1,opt,name=sector,proto3" json:"sector,omitempty"`
-	// How long the attack lasts in seconds; 0 for the usual 10 minutes. A
-	// short one lets a spec watch a sector fall (#411).
+	// How long the attack lasts in seconds, at most an hour; 0 for the usual
+	// 10 minutes. A short one lets a spec watch a sector fall (#411).
 	Seconds       uint32 `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

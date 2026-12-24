@@ -102,35 +102,42 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
 
-  // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
-  await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
-  const joiner = await context.newPage();
-  try {
-    // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
-    // the HUD counts it down and a banner says what to do.
-    const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
-    const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
-    await page.keyboard.press('Shift+K');
-    await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
+  await test.step('an attack nobody fights takes it back, and a joiner sees its banner (#411)', async () => {
+    // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
+    const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+    await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
+    const joiner = await context.newPage();
+    try {
+      // One load first, so the join during the attack comes from the cache and fits in its 45 s.
+      await joiner.goto('/');
+      await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      await joiner.goto('about:blank');
 
-    // The second player joins while it runs, and sees the same banner (#411). The first page's
-    // banner can wait behind mission banners, so the join doesn't wait for it.
-    await Promise.all([
-      announced(page, underAttack, 20_000),
-      (async () => {
-        await joiner.goto('/');
-        await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
-        await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
-        await announced(joiner, underAttack, 20_000);
-      })(),
-    ]);
+      // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
+      // the HUD counts it down and a banner says what to do.
+      const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
+      const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
+      await page.keyboard.press('Shift+K');
+      await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
 
-    // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
-    const fallen = new RegExp(`^Sector ${sector} has fallen$`);
-    await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
-    expect((await state(page)).clearedSectors).not.toContain(sector);
-  } finally {
-    await context.close();
-  }
+      // The second player joins while it runs, and sees the same banner. The first page's
+      // banner can wait behind mission banners, so the join doesn't wait for it.
+      await Promise.all([
+        announced(page, underAttack, 20_000),
+        (async () => {
+          await joiner.goto('/');
+          await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
+          await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
+          await announced(joiner, underAttack, 20_000);
+        })(),
+      ]);
+
+      // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
+      const fallen = new RegExp(`^Sector ${sector} has fallen$`);
+      await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
+      expect((await state(page)).clearedSectors).not.toContain(sector);
+    } finally {
+      await context.close();
+    }
+  });
 });

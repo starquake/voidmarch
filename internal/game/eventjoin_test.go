@@ -43,9 +43,16 @@ func TestEventJoin_AJoinerIsToldOfTheAttackRunningAndOfItsSectorFalling(t *testi
 	wantAttackOn(t, "the joiner's world event", w.GetWorldEvent(), "E4")
 	ended := make([]*pb.EventEnded, 0, 1)
 	for range 45 {
-		_, end, _ := eventMessages(t, b, tick, 1, 0, 0)
+		start, end, _ := eventMessages(t, b, tick, 1, 0, 0)
 		ended = append(ended, end...)
 		drain(a)
+		// The next event may start once the attack is over; the attack itself came only in the Welcome.
+		for _, s := range start {
+			e := s.GetEvent()
+			if e.GetKind() == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK && e.GetSector() == "E4" {
+				t.Errorf("the joiner got EventStarted %+v, want the attack only in its Welcome", s)
+			}
+		}
 	}
 	wantFallen(t, ended, "E4")
 }
