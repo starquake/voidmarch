@@ -8,7 +8,8 @@ export type RowChange = -1 | 0 | 1;
 
 /**
  * The settings screen (#145): F2 opens it over the running game (#408), and each
- * row changes an option, by a click or by the arrow keys and Enter.
+ * row changes an option, by a click or by the arrow keys and Enter. Its last
+ * button copies the debug report (#481).
  */
 export class SettingsScreen {
   private readonly form: HTMLFormElement | null;
@@ -17,10 +18,11 @@ export class SettingsScreen {
   private rows: readonly OptionRow[] = [];
   private selected = 0;
 
-  constructor(change: (row: OptionRow, how: RowChange) => void, doc: Document = document) {
+  constructor(change: (row: OptionRow, how: RowChange) => void, copyReport: () => void, doc: Document = document) {
     this.change = change;
     this.form = doc.querySelector<HTMLFormElement>('#settings-form');
     this.list = doc.querySelector<HTMLElement>('#settings-rows');
+    doc.querySelector('#settings-report')?.addEventListener('click', copyReport);
     this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
     });

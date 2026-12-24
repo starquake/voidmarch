@@ -1,0 +1,105 @@
+import type { Page } from '@playwright/test';
+
+import type { StutterReport } from '../src/stutters.ts';
+import { expect, test } from './fixtures.ts';
+import { state } from './hunt.ts';
+
+declare global {
+  interface Window {
+    /** What the game copied to the clipboard, oldest first. */
+    copied?: string[];
+  }
+}
+
+/** How long the spec holds the page up: far longer than any frame, even in CI's software WebGL. */
+const BLOCK_MS = 400;
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    window.copied = copied;
+    // Firefox lets no page read the clipboard under test, so the spec keeps what the game copies.
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string): Promise<void> => {
+          copied.push(text);
+
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await expect(page.locator('#loading-strip'), 'play starts, and with it the recording').toBeHidden();
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+});
+
+/** Lets the game run steady for a second, so the recorder knows its usual frame, then holds the page up. */
+async function stutter(page: Page): Promise<void> {
+  await page.waitForTimeout(1000);
+  await page.evaluate(
+    (ms) =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          const end = performance.now() + ms;
+          while (performance.now() < end) {
+            // Holds the main thread, as a long frame of the game's own would.
+          }
+          resolve();
+        });
+      }),
+    BLOCK_MS,
+  );
+}
+
+/** The reports the game copied, read back as JSON. */
+async function copiedReports(page: Page): Promise<StutterReport[]> {
+  const texts = await page.evaluate(() => window.copied ?? []);
+
+  return texts.map((text) => JSON.parse(text) as StutterReport);
+}
+
+test('F9 copies a report with the long frame and the late snapshot the page just had (#481)', async ({ page }) => {
+  await stutter(page);
+  await expect
+    .poll(async () => (await state(page)).stutters.some((e) => e.kind === 'longFrame' && e.ms >= BLOCK_MS - 50), { message: 'window.voidmarch has it' })
+    .toBe(true);
+
+  await page.keyboard.press('F9');
+  await expect.poll(async () => (await state(page)).hud.toasts).toContain('Debug report copied');
+  const [report] = await copiedReports(page);
+  expect(report?.report).toBe('voidmarch stutters');
+  expect(report?.context.online).toBe(true);
+  expect(report?.context.dpr).toBeGreaterThan(0);
+  expect(report?.frames).toBeGreaterThan(0);
+  const long = report?.events.find((e) => e.kind === 'longFrame' && e.ms >= BLOCK_MS - 50);
+  expect(long, 'the long frame').toBeDefined();
+  expect(long?.kind === 'longFrame' ? long.frames.length : 0, 'with the frames up to it').toBe(3);
+  const late = report?.events.find((e) => e.kind === 'lateSnapshot' && e.gapMs >= BLOCK_MS - 100);
+  expect(late, 'the snapshots waited for the page too').toBeDefined();
+  expect((await state(page)).debugReport).toBe((await page.evaluate(() => window.copied ?? []))[0]);
+});
+
+test('the settings\' Copy debug report button copies it too, and Enter after the click changes only the picked row (#481)', async ({ page }) => {
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  const button = page.locator('#settings-report');
+  await expect(button).toHaveText('Copy debug report');
+  await button.click();
+  await expect.poll(async () => (await state(page)).hud.toasts).toContain('Debug report copied');
+  expect(await copiedReports(page)).toHaveLength(1);
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound90%');
+  expect(await copiedReports(page), 'Enter changed the row, and copied nothing').toHaveLength(1);
+});
+
+test('a page without the clipboard says the report was not copied (#481)', async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  });
+  await page.keyboard.press('F9');
+  await expect.poll(async () => (await state(page)).hud.toasts).toContain('Could not copy the debug report');
+});

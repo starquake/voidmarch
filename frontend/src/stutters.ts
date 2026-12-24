@@ -1,0 +1,315 @@
+import { FrameTimes } from './frametimes.ts';
+
+/** How many events the recorder keeps, newest last (#481, decision 3). */
+export const KEEP_EVENTS = 200;
+
+/** How many frames' marks a long frame carries: the long one and those just before it. */
+export const FRAMES_BEFORE = 3;
+
+/** A frame is long past this many times the average of the second before it... */
+const LONG_FRAME_FACTOR = 2;
+
+/** ...and never below this, so a fast display's one late frame isn't a stutter. */
+const LONG_FRAME_MIN_MS = 25;
+
+/** A snapshot is late when it comes more than this many ticks after the one before it. */
+const LATE_SNAPSHOT_TICKS = 2;
+
+/** How many of a slow frame's scripts the report names, the slowest first. */
+const KEEP_SCRIPTS = 3;
+
+/** What happened in one frame, as counts by kind, such as "text 37x8" or "messages". */
+export interface FrameMarks {
+  /** How long the frame took, until the next one started, in ms. */
+  ms: number;
+  marks: Record<string, number>;
+}
+
+/** What the browser says took a slow frame's time, where it can (Chrome's Long Animation Frames). */
+export interface SlowFrameScripts {
+  ms: number;
+  /** How long the frame held up input. */
+  blockingMs: number;
+  /** The time spent in style and layout, and in rendering, at the frame's end. */
+  layoutMs: number;
+  renderMs: number;
+  scripts: { what: string; ms: number }[];
+}
+
+/** The game itself halted: a frame took much longer than the ones before it. */
+export interface LongFrame {
+  kind: 'longFrame';
+  /** When the frame ended, in ms since the page opened. */
+  at: number;
+  ms: number;
+  /** The average frame of the second before it. */
+  averageMs: number;
+  /** The frames up to the long one, oldest first, the long one last. */
+  frames: FrameMarks[];
+  browser?: SlowFrameScripts;
+}
+
+/** The game ran on, but a snapshot came late, so others may jump. */
+export interface LateSnapshot {
+  kind: 'lateSnapshot';
+  at: number;
+  /** The time since the snapshot before it. */
+  gapMs: number;
+  /** How long others were flown on along their velocity meanwhile, and held still after that. */
+  flownOnMs: number;
+  heldMs: number;
+}
+
+/** A slow frame the browser reported that no long frame matched, such as one while the game was between scenes. */
+export interface SlowScript extends SlowFrameScripts {
+  kind: 'slowScript';
+  at: number;
+}
+
+export type StutterEvent = LongFrame | LateSnapshot | SlowScript;
+
+/** The part of a Long Animation Frames entry the recorder reads. */
+export interface AnimationFrameEntry {
+  startTime: number;
+  duration: number;
+  blockingDuration: number;
+  renderStart: number;
+  styleAndLayoutStart: number;
+  scripts: readonly { invoker: string; sourceURL: string; sourceFunctionName: string; duration: number }[];
+}
+
+/** What the report says about the device and the settings (#481, decision 3). */
+export interface ReportContext {
+  browser: string;
+  dpr: number;
+  canvas: string;
+  window: string;
+  renderer: string;
+  resolution: 'low' | 'full';
+  pixelPerfect: boolean;
+  effects: boolean;
+  fpsCap: boolean;
+  touch: boolean;
+  online: boolean;
+  others: number;
+  enemies: number;
+}
+
+/** The debug report: the context, the counts since play started, and the last events. */
+export interface StutterReport {
+  report: 'voidmarch stutters';
+  sinceBootMs: number;
+  context: ReportContext;
+  frames: number;
+  /** Every mark's kind since play started, such as "text" or "upload", to see one that happens on every frame. */
+  totals: Record<string, number>;
+  events: StutterEvent[];
+}
+
+/** Rounds to a tenth, to keep the report short. */
+const tenth = (ms: number): number => Math.round(ms * 10) / 10;
+
+/** A script's name in the report: its file without the path, and its function. */
+function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
+  const file = script.sourceURL.split('/').at(-1)?.split('?')[0] ?? '';
+  const where = [file, script.sourceFunctionName].filter((s) => s !== '').join(' ');
+
+  return where === '' ? script.invoker : `${script.invoker} (${where})`;
+}
+
+/**
+ * Records the game's stutters (#481): long frames, with what happened in
+ * the frames before them, and late snapshots, with how long others were
+ * flown on. It keeps the last 200 events in memory and only counts while
+ * the game runs, so it costs nothing noticeable.
+ */
+export class StutterRecorder {
+  private readonly recorded: StutterEvent[] = [];
+  /** The last frames and their marks, oldest first; the last is the frame running now. */
+  private readonly recent: { ms: number; marks: Map<string, number> }[] = [];
+  private readonly total = new Map<string, number>();
+  private readonly times = new FrameTimes();
+  private frameCount = 0;
+  private started = false;
+  private startedAt = 0;
+  private skipNext = false;
+  private lastSnapshotAt: number | undefined;
+  /** The most ticks any other moving thing was drawn past its newest snapshot, since that snapshot. */
+  private beyondTicks = 0;
+  private hiddenNow = false;
+  private readonly maxFlyTicks: number;
+
+  /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
+  constructor(maxFlyTicks: number) {
+    this.maxFlyTicks = maxFlyTicks;
+  }
+
+  /** The events kept, oldest first. The same array every time, so reading it copies nothing. */
+  get events(): readonly StutterEvent[] {
+    return this.recorded;
+  }
+
+  /** Starts recording once play starts, at now, so the boot's own frames don't count. */
+  start(now: number): void {
+    this.started = true;
+    this.startedAt = now;
+    this.skipNext = true;
+    this.recent.length = 0;
+    this.recent.push({ ms: 0, marks: new Map() });
+  }
+
+  /** Notes that the page was hidden or shown: a hidden page draws no frames, and that gap isn't a stutter. */
+  setHidden(hidden: boolean): void {
+    this.hiddenNow = hidden;
+    this.skipNext = true;
+    this.lastSnapshotAt = undefined;
+  }
+
+  /** Counts something that happened in the frame running now, such as "text 37x8". */
+  mark(what: string): void {
+    const marks = this.recent.at(-1)?.marks;
+    if (!this.started || marks === undefined) {
+      return;
+    }
+    marks.set(what, (marks.get(what) ?? 0) + 1);
+    const space = what.indexOf(' ');
+    const kind = space < 0 ? what : what.slice(0, space);
+    this.total.set(kind, (this.total.get(kind) ?? 0) + 1);
+  }
+
+  /**
+   * Ends the frame that ran for ms, until now, and starts the next. One much
+   * longer than the average of the second before it is recorded, with the
+   * marks of the frames up to it.
+   */
+  frame(ms: number, now: number): void {
+    const running = this.recent.at(-1);
+    if (!this.started || running === undefined) {
+      return;
+    }
+    const averageMs = this.times.average;
+    this.times.add(ms, now);
+    this.frameCount++;
+    running.ms = ms;
+    const skip = this.skipNext;
+    this.skipNext = false;
+    if (!skip && averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR)) {
+      const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
+      this.add({ kind: 'longFrame', at: tenth(now), ms: tenth(ms), averageMs: tenth(averageMs), frames });
+    }
+    // Reuses the oldest frame's map, so a frame allocates nothing.
+    const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : undefined;
+    if (next === undefined) {
+      this.recent.push({ ms: 0, marks: new Map() });
+
+      return;
+    }
+    next.ms = 0;
+    next.marks.clear();
+    this.recent.push(next);
+  }
+
+  /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
+  beyond(ticks: number): void {
+    this.beyondTicks = Math.max(this.beyondTicks, ticks);
+  }
+
+  /** Notes a snapshot that arrived at now; one long after the last is recorded. */
+  snapshot(now: number, tickMs: number): void {
+    const last = this.lastSnapshotAt;
+    this.lastSnapshotAt = now;
+    const beyond = this.beyondTicks;
+    this.beyondTicks = 0;
+    if (!this.started || this.hiddenNow || last === undefined || now - last <= LATE_SNAPSHOT_TICKS * tickMs) {
+      return;
+    }
+    this.add({
+      kind: 'lateSnapshot',
+      at: tenth(now),
+      gapMs: tenth(now - last),
+      flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
+      heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
+    });
+  }
+
+  /** Forgets the last snapshot, after a reconnect, so the wait for the first one isn't a late one. */
+  reconnected(): void {
+    this.lastSnapshotAt = undefined;
+    this.beyondTicks = 0;
+  }
+
+  /** Adds what the browser says took a slow frame's time to the long frame it overlaps, or as its own event. */
+  slowFrame(entry: AnimationFrameEntry): void {
+    // The browser reports a frame after it ends, so the boot's last one can come after the start.
+    if (!this.started || entry.startTime < this.startedAt) {
+      return;
+    }
+    const end = entry.startTime + entry.duration;
+    const scripts = [...entry.scripts]
+      .sort((a, b) => b.duration - a.duration)
+      .slice(0, KEEP_SCRIPTS)
+      .map((s) => ({ what: scriptName(s), ms: tenth(s.duration) }));
+    const browser: SlowFrameScripts = {
+      ms: tenth(entry.duration),
+      blockingMs: tenth(entry.blockingDuration),
+      layoutMs: tenth(entry.styleAndLayoutStart > 0 ? end - entry.styleAndLayoutStart : 0),
+      renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
+      scripts,
+    };
+    const match = this.recorded.findLast(
+      (e): e is LongFrame => e.kind === 'longFrame' && e.browser === undefined && e.at - e.ms <= end && e.at >= entry.startTime,
+    );
+    if (match !== undefined) {
+      match.browser = browser;
+
+      return;
+    }
+    this.add({ kind: 'slowScript', at: tenth(end), ...browser });
+  }
+
+  /** The report as of now, ms since the page opened. */
+  report(context: ReportContext, now: number): StutterReport {
+    return {
+      report: 'voidmarch stutters',
+      sinceBootMs: Math.round(now),
+      context,
+      frames: this.frameCount,
+      totals: Object.fromEntries(this.total),
+      events: [...this.recorded],
+    };
+  }
+
+  private add(event: StutterEvent): void {
+    this.recorded.push(event);
+    if (this.recorded.length > KEEP_EVENTS) {
+      this.recorded.shift();
+    }
+  }
+}
+
+/** The report as JSON, one event to a line, so it reads well pasted on a ticket. */
+export function formatReport(report: StutterReport): string {
+  const { events, ...head } = report;
+  const top = JSON.stringify(head, null, 1).replace(/\n}$/, '');
+  const lines = events.map((e) => `  ${JSON.stringify(e)}`).join(',\n');
+
+  return `${top},\n "events": [${lines === '' ? '' : `\n${lines}\n `}]\n}`;
+}
+
+/** The toasts after F9 or the settings' Copy debug report (#481, decision 4). */
+export const REPORT_COPIED = 'Debug report copied';
+export const REPORT_NOT_COPIED = 'Could not copy the debug report';
+
+/** Copies text to the clipboard; whether it worked. A browser without the clipboard, or one that refuses, gives false. */
+export async function copyText(text: string, clipboard: Pick<Clipboard, 'writeText'> | undefined): Promise<boolean> {
+  if (clipboard === undefined) {
+    return false;
+  }
+  try {
+    await clipboard.writeText(text);
+
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -74,6 +74,7 @@ import {
   TOUCH_AIM_REACH,
   UI_FONT,
   DEV_SHORT_ATTACK_SECONDS,
+  NOTICE_MS,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -114,6 +115,9 @@ import { fullscreenState, switchFullscreen } from '../fullscreen.ts';
 import { Diagnostics } from '../diag.ts';
 import { isSoftwareRenderer, rendererName } from '../renderer.ts';
 import { finishDrawing, warmUp } from './warmup.ts';
+import { copyText, formatReport, REPORT_COPIED, REPORT_NOT_COPIED, StutterRecorder, type ReportContext } from '../stutters.ts';
+import { MAX_EXTRAPOLATION_TICKS } from '../net/interpolation.ts';
+import { hookStutters } from './stutterhooks.ts';
 
 /** How far each background layer moves relative to the camera. */
 const PARALLAX = [0.05, 0.15, 0.3] as const;
@@ -202,9 +206,14 @@ export class SandboxScene extends Phaser.Scene {
   private ship!: ShipView;
   private net: NetPlay | undefined;
   private readonly victoryScreen = new VictoryScreen();
-  private readonly settingsScreen = new SettingsScreen((row, how) => {
-    this.setOption(row.id, how);
-  });
+  private readonly settingsScreen = new SettingsScreen(
+    (row, how) => {
+      this.setOption(row.id, how);
+    },
+    () => {
+      this.copyReport();
+    },
+  );
   private readonly squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
   private readonly elsewhereScreen = new ElsewhereScreen();
@@ -286,6 +295,13 @@ export class SandboxScene extends Phaser.Scene {
   /** Brings window.voidmarch up to date at the end of a frame, once something has read it (#264). */
   private refreshDebug!: () => void;
   private readonly frameTimes = new FrameTimes();
+  /** Long frames and late snapshots, for F9's debug report (#481). */
+  private readonly stutters = new StutterRecorder(MAX_EXTRAPOLATION_TICKS);
+  private lastFrameAt = 0;
+  /** The screen open when the recorder last heard, so it hears of each change. */
+  private markedScreen = '';
+  /** The toast after copying the debug report, and when it goes. */
+  private reportToast: { text: string; until: number } | undefined;
   private mapsDrawnAt = -Infinity;
   private displaySettings!: DisplaySettings;
   private gpuTimer: GpuTimer | undefined;
@@ -311,7 +327,9 @@ export class SandboxScene extends Phaser.Scene {
     this.sim.controlMode = loadControlMode();
     this.audioSettings = loadAudioSettings();
     this.displaySettings = loadDisplaySettings();
-    this.audio = new ShipAudio(this, this.audioSettings);
+    this.audio = new ShipAudio(this, this.audioSettings, (what) => {
+      this.stutters.mark(what);
+    });
     this.world = this.add.layer();
     this.createBackgrounds();
     this.createScenery();
@@ -382,6 +400,8 @@ export class SandboxScene extends Phaser.Scene {
       fps: 0,
       layerTextures: (this.registry.get('layerTextures') as number[] | undefined) ?? [],
       frameMs: { average: 0, worst: 0 },
+      stutters: [],
+      debugReport: undefined,
       fpsCap: false,
       cssPixels: false,
       pixelPerfect: true,
@@ -451,6 +471,7 @@ export class SandboxScene extends Phaser.Scene {
       departing: 0,
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
+    hookStutters(this, this.stutters);
     warmUp(this);
     this.readyAfterFirstFrame();
   }
@@ -469,11 +490,13 @@ export class SandboxScene extends Phaser.Scene {
       finishDrawing(this.renderer);
       this.setEffects(this.effects);
       this.ready();
+      this.stutters.start(performance.now());
     });
   }
 
   override update(time: number, deltaMs: number): void {
     this.frameTimes.add(deltaMs, time);
+    this.markFrame();
     if (this.pointerLocked && !this.lockWanted) {
       document.exitPointerLock();
     }
@@ -628,6 +651,7 @@ export class SandboxScene extends Phaser.Scene {
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
+      stutters: this.stutters,
     });
     this.net.start();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.net?.stop());
@@ -813,7 +837,11 @@ export class SandboxScene extends Phaser.Scene {
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
-      if (this.elsewhereScreen.open) {
+      if (event.code === 'F9') {
+        // Firefox opens its reader view on F9.
+        event.preventDefault();
+        this.copyReport();
+      } else if (this.elsewhereScreen.open) {
         this.elsewhereKey(event);
       } else if (event.code === 'F1') {
         // Some browsers open their own help on F1.
@@ -1405,6 +1433,7 @@ export class SandboxScene extends Phaser.Scene {
 
   private applyLoadout(): void {
     const { weapon, engine } = this.sim.ship.loadout;
+    this.stutters.mark(`loadout ${weapon}`);
     this.shownLoadout = loadoutKey(this.sim.ship.loadout);
     this.ship.setLoadout(this.sim.ship.loadout);
     this.weaponFrames = new WeaponAnimator(weaponTiming(weapon));
@@ -1413,6 +1442,7 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   private resize(): void {
+    this.stutters.mark('resize');
     const { width, height } = this.scale;
     // At full resolution width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
@@ -1943,6 +1973,71 @@ export class SandboxScene extends Phaser.Scene {
     renderer.on(Phaser.Renderer.Events.POST_RENDER, check);
   }
 
+  /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
+  private markFrame(): void {
+    const now = performance.now();
+    this.stutters.frame(now - this.lastFrameAt, now);
+    this.lastFrameAt = now;
+    const screen = this.openScreen();
+    if (screen !== this.markedScreen) {
+      this.markedScreen = screen;
+      this.stutters.mark(`screen ${screen === '' ? 'closed' : screen}`);
+    }
+  }
+
+  /** The screen in front, '' for none. */
+  private openScreen(): string {
+    if (this.settingsScreen.open) {
+      return 'settings';
+    }
+    if (this.maps.open) {
+      return 'map';
+    }
+    if (this.introScreen.open) {
+      return 'intro';
+    }
+    if (this.victoryScreen.open) {
+      return 'victory';
+    }
+    if (this.squadronScreen.open) {
+      return 'squadrons';
+    }
+
+    return this.sim.downed ? 'down' : '';
+  }
+
+  /** Copies the debug report (#481): F9, or the settings' button. A toast says whether it worked. */
+  private copyReport(): void {
+    const text = formatReport(this.stutters.report(this.reportContext(), performance.now()));
+    this.debug.debugReport = text;
+    void copyText(text, navigator.clipboard).then((copied) => {
+      this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
+      this.updateHud();
+    });
+  }
+
+  /** The device and the settings, for the debug report (#481, decision 3). */
+  private reportContext(): ReportContext {
+    const renderer = this.renderer;
+    const counts = this.net?.counts;
+
+    return {
+      browser: navigator.userAgent,
+      dpr: window.devicePixelRatio,
+      canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
+      window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
+      renderer: renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : 'canvas',
+      resolution: this.displaySettings.cssPixels ? 'low' : 'full',
+      pixelPerfect: this.displaySettings.pixelPerfect,
+      effects: this.effects,
+      fpsCap: this.displaySettings.fpsCap,
+      touch: this.touchOn,
+      online: this.net?.status === 'online',
+      others: counts?.others ?? 0,
+      enemies: counts?.enemies ?? 0,
+    };
+  }
+
   /** The HUD's frame rate: frames a second, the worst frame of the last second, and the GPU's time where known. */
   private fpsLine(): string {
     const gpu = this.gpuTimer?.last;
@@ -1984,7 +2079,8 @@ export class SandboxScene extends Phaser.Scene {
     });
     const info = net?.squadronInfo;
     const here = sectorName(ship.x, ship.y);
-    const toasts = [connectionToast(net?.status), net?.noticeText].filter((t): t is string => t !== undefined);
+    const report = this.reportToast !== undefined && performance.now() < this.reportToast.until ? this.reportToast.text : undefined;
+    const toasts = [connectionToast(net?.status), net?.noticeText, report].filter((t): t is string => t !== undefined);
     const rejoin = rejoinPips(net?.respawnCharges ?? 0, online);
     this.hudView.update({
       slots: [
@@ -2040,6 +2136,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
+    this.debug.stutters = this.stutters.events;
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);
     this.debug.audio.sound = this.audioSettings.sound;
