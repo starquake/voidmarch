@@ -7464,6 +7464,7 @@ var LONG_FRAME_FACTOR = 2;
 var LONG_FRAME_MIN_MS = 25;
 var LATE_SNAPSHOT_TICKS = 2;
 var KEEP_SCRIPTS = 3;
+var overlaps = (aFrom, aTo, bFrom, bTo) => aFrom <= bTo && aTo >= bFrom;
 var tenth = (ms) => Math.round(ms * 10) / 10;
 function fileName(url) {
   const path = url.split(/[?#]/)[0] ?? "";
@@ -7493,6 +7494,10 @@ var StutterRecorder = class {
   /** The most ticks any other moving thing was drawn past its newest snapshot, since that snapshot. */
   beyondTicks = 0;
   hiddenNow = false;
+  lastFrameEnd = 0;
+  /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
+  skippedFrom = 0;
+  skippedTo = 0;
   maxFlyTicks;
   /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
   constructor(maxFlyTicks) {
@@ -7506,6 +7511,7 @@ var StutterRecorder = class {
   start(now2) {
     this.started = true;
     this.startedAt = now2;
+    this.lastFrameEnd = now2;
     this.skipNext = true;
     this.recent.length = 0;
     this.recent.push({ ms: 0, marks: /* @__PURE__ */ new Map() });
@@ -7515,6 +7521,8 @@ var StutterRecorder = class {
     this.hiddenNow = hidden;
     this.skipNext = true;
     this.lastSnapshotAt = void 0;
+    this.skippedFrom = this.lastFrameEnd;
+    this.skippedTo = Infinity;
   }
   /** Counts something that happened in the frame running now, such as "text 37x8". */
   mark(what) {
@@ -7540,14 +7548,19 @@ var StutterRecorder = class {
     const averageMs = this.times.average;
     this.frameCount++;
     running.ms = ms;
+    this.lastFrameEnd = now2;
     const skip = this.skipNext;
     this.skipNext = false;
-    if (!skip) {
+    if (skip) {
+      this.skippedFrom = now2 - ms;
+      this.skippedTo = now2;
+    } else {
       this.times.add(ms, now2);
     }
     if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
-      this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames });
+      const browser = this.takeSlowScript(now2 - ms, now2);
+      this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames, ...browser === void 0 ? {} : { browser } });
       for (const e of this.recorded) {
         if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
           e.longFrameMs = Math.max(e.longFrameMs ?? 0, Math.min(e.gapMs, tenth(ms)));
@@ -7562,6 +7575,15 @@ var StutterRecorder = class {
     next.ms = 0;
     next.marks.clear();
     this.recent.push(next);
+  }
+  /** Takes back a slow frame the browser reported before the long frame it belongs to was recorded, if there was one from..to. */
+  takeSlowScript(from, to) {
+    const index = this.recorded.findLastIndex((e) => e.kind === "slowScript" && overlaps(e.at - e.ms, e.at, from, to));
+    const [taken] = index < 0 ? [] : this.recorded.splice(index, 1);
+    if (taken?.kind !== "slowScript") {
+      return void 0;
+    }
+    return { ms: taken.ms, blockingMs: taken.blockingMs, layoutMs: taken.layoutMs, renderMs: taken.renderMs, scripts: taken.scripts };
   }
   /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
   isLong(ms, averageMs) {
@@ -7601,10 +7623,11 @@ var StutterRecorder = class {
   }
   /** Adds what the browser says took a slow frame's time to the long frame it overlaps, or as its own event. */
   slowFrame(entry) {
-    if (!this.started || entry.startTime < this.startedAt) {
+    const end = entry.startTime + entry.duration;
+    const skipped = entry.startTime >= this.skippedFrom && end <= this.skippedTo;
+    if (!this.started || this.hiddenNow || entry.startTime < this.startedAt || skipped) {
       return;
     }
-    const end = entry.startTime + entry.duration;
     const scripts = [...entry.scripts].sort((a, b) => b.duration - a.duration).slice(0, KEEP_SCRIPTS).map((s) => ({ what: scriptName(s), ms: tenth(s.duration) }));
     const browser = {
       ms: tenth(entry.duration),
@@ -7614,7 +7637,7 @@ var StutterRecorder = class {
       scripts
     };
     const match = this.recorded.findLast(
-      (e) => e.kind === "longFrame" && e.browser === void 0 && e.at - e.ms <= end && e.at >= entry.startTime
+      (e) => e.kind === "longFrame" && e.browser === void 0 && overlaps(e.at - e.ms, e.at, entry.startTime, end)
     );
     if (match !== void 0) {
       match.browser = browser;

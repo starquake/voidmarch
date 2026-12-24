@@ -275,3 +275,31 @@ test('a canvas texture Phaser named itself counts as a text, so each new text is
   assert.equal(textureName('0f8b2c3e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', false), '0f8b2c3e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 'a dynamic texture keeps its key');
   assert.equal(textureName('starlayer-near', true), 'starlayer-near', 'a canvas the game named keeps its name');
 });
+
+test('a hidden page records no slow frame of the browser\'s, in either order, while the first frame after it counts', () => {
+  const entry: AnimationFrameEntry = { startTime: 0, duration: 200, blockingDuration: 150, renderStart: 0, styleAndLayoutStart: 0, scripts: [] };
+
+  const hidden = started();
+  hidden.setHidden(true);
+  hidden.slowFrame({ ...entry, startTime: 1100 });
+  hidden.setHidden(false);
+  hidden.slowFrame({ ...entry, startTime: 2000 });
+  hidden.frame(4000, 5000);
+  hidden.slowFrame({ ...entry, startTime: 3000 });
+  assert.deepEqual(hidden.events, [], 'reported while hidden, after it shows, and after the skipped frame');
+
+  hidden.frame(FRAME, 5000 + FRAME);
+  hidden.slowFrame({ ...entry, startTime: 4990, duration: 40 });
+  assert.equal(hidden.events.length, 1, 'one that ran past the gap\'s end is the next frame\'s');
+});
+
+test('the browser\'s slow frame reported before its long frame joins it, and is not a stutter of its own', () => {
+  const recorder = started();
+  const entry: AnimationFrameEntry = { startTime: 1005, duration: 110, blockingDuration: 60, renderStart: 0, styleAndLayoutStart: 0, scripts: [] };
+  recorder.slowFrame(entry);
+  assert.equal(recorder.events[0]?.kind, 'slowScript', 'no long frame yet');
+  recorder.frame(120, 1120);
+  assert.equal(recorder.events.length, 1);
+  const long = recorder.events.find((e): e is LongFrame => e.kind === 'longFrame');
+  assert.deepEqual(long?.browser, { ms: 110, blockingMs: 60, layoutMs: 0, renderMs: 0, scripts: [] });
+});

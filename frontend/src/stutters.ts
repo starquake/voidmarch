@@ -108,6 +108,9 @@ export interface StutterReport {
   events: StutterEvent[];
 }
 
+/** Whether the time spans [aFrom, aTo] and [bFrom, bTo] overlap. */
+const overlaps = (aFrom: number, aTo: number, bFrom: number, bTo: number): boolean => aFrom <= bTo && aTo >= bFrom;
+
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
@@ -156,6 +159,10 @@ export class StutterRecorder {
   /** The most ticks any other moving thing was drawn past its newest snapshot, since that snapshot. */
   private beyondTicks = 0;
   private hiddenNow = false;
+  private lastFrameEnd = 0;
+  /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
+  private skippedFrom = 0;
+  private skippedTo = 0;
   private readonly maxFlyTicks: number;
 
   /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
@@ -172,6 +179,7 @@ export class StutterRecorder {
   start(now: number): void {
     this.started = true;
     this.startedAt = now;
+    this.lastFrameEnd = now;
     this.skipNext = true;
     this.recent.length = 0;
     this.recent.push({ ms: 0, marks: new Map() });
@@ -182,6 +190,9 @@ export class StutterRecorder {
     this.hiddenNow = hidden;
     this.skipNext = true;
     this.lastSnapshotAt = undefined;
+    // Until the next frame ends it, the gap runs on from the last frame.
+    this.skippedFrom = this.lastFrameEnd;
+    this.skippedTo = Infinity;
   }
 
   /** Counts something that happened in the frame running now, such as "text 37x8". */
@@ -209,15 +220,20 @@ export class StutterRecorder {
     const averageMs = this.times.average;
     this.frameCount++;
     running.ms = ms;
+    this.lastFrameEnd = now;
     const skip = this.skipNext;
     this.skipNext = false;
-    // A skipped gap stays out of the average too, or it would hide the stutters of the second after it.
-    if (!skip) {
+    if (skip) {
+      this.skippedFrom = now - ms;
+      this.skippedTo = now;
+    } else {
+      // A skipped gap stays out of the average too, or it would hide the stutters of the second after it.
       this.times.add(ms, now);
     }
     if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
-      this.add({ kind: 'longFrame', at: tenth(now), ms: tenth(ms), averageMs: tenth(averageMs), frames });
+      const browser = this.takeSlowScript(now - ms, now);
+      this.add({ kind: 'longFrame', at: tenth(now), ms: tenth(ms), averageMs: tenth(averageMs), frames, ...(browser === undefined ? {} : { browser }) });
       // The messages held up by the frame are read before the next frame starts.
       for (const e of this.recorded) {
         if (e.kind === 'lateSnapshot' && e.at - e.gapMs < now && e.at > now - ms) {
@@ -235,6 +251,16 @@ export class StutterRecorder {
     next.ms = 0;
     next.marks.clear();
     this.recent.push(next);
+  }
+
+  /** Takes back a slow frame the browser reported before the long frame it belongs to was recorded, if there was one from..to. */
+  private takeSlowScript(from: number, to: number): SlowFrameScripts | undefined {
+    const index = this.recorded.findLastIndex((e) => e.kind === 'slowScript' && overlaps(e.at - e.ms, e.at, from, to));
+    const [taken] = index < 0 ? [] : this.recorded.splice(index, 1);
+    if (taken?.kind !== 'slowScript') {
+      return undefined;
+    }
+    return { ms: taken.ms, blockingMs: taken.blockingMs, layoutMs: taken.layoutMs, renderMs: taken.renderMs, scripts: taken.scripts };
   }
 
   /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
@@ -280,11 +306,12 @@ export class StutterRecorder {
 
   /** Adds what the browser says took a slow frame's time to the long frame it overlaps, or as its own event. */
   slowFrame(entry: AnimationFrameEntry): void {
-    // The browser reports a frame after it ends, so the boot's last one can come after the start.
-    if (!this.started || entry.startTime < this.startedAt) {
+    const end = entry.startTime + entry.duration;
+    // The browser reports a frame after it ends, so the boot's last one can come after the start, and a hidden page's after it shows.
+    const skipped = entry.startTime >= this.skippedFrom && end <= this.skippedTo;
+    if (!this.started || this.hiddenNow || entry.startTime < this.startedAt || skipped) {
       return;
     }
-    const end = entry.startTime + entry.duration;
     const scripts = [...entry.scripts]
       .sort((a, b) => b.duration - a.duration)
       .slice(0, KEEP_SCRIPTS)
@@ -297,7 +324,7 @@ export class StutterRecorder {
       scripts,
     };
     const match = this.recorded.findLast(
-      (e): e is LongFrame => e.kind === 'longFrame' && e.browser === undefined && e.at - e.ms <= end && e.at >= entry.startTime,
+      (e): e is LongFrame => e.kind === 'longFrame' && e.browser === undefined && overlaps(e.at - e.ms, e.at, entry.startTime, end),
     );
     if (match !== undefined) {
       match.browser = browser;
