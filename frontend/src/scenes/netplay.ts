@@ -495,12 +495,12 @@ export class NetPlay {
     this.raidersLeaving.clear();
   }
 
-  /** Other players, for the HUD and the E2E tests. */
   /** How many other ships and enemies this client has, for the debug report (#481). */
   get counts(): { others: number; enemies: number } {
     return { others: this.remotes.size, enemies: this.enemies.size };
   }
 
+  /** Other players, for the HUD and the E2E tests. */
   get others(): RemoteDebug[] {
     return [...this.remotes.entries()].map(([id, r]) => ({
       id,

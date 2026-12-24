@@ -2002,6 +2002,9 @@ export class SandboxScene extends Phaser.Scene {
     if (this.squadronScreen.open) {
       return 'squadrons';
     }
+    if (this.elsewhereScreen.open) {
+      return 'elsewhere';
+    }
 
     return this.sim.downed ? 'down' : '';
   }

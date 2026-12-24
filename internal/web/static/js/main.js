@@ -6157,11 +6157,11 @@ var NetPlay = class {
     this.departingRaiders.clear();
     this.raidersLeaving.clear();
   }
-  /** Other players, for the HUD and the E2E tests. */
   /** How many other ships and enemies this client has, for the debug report (#481). */
   get counts() {
     return { others: this.remotes.size, enemies: this.enemies.size };
   }
+  /** Other players, for the HUD and the E2E tests. */
   get others() {
     return [...this.remotes.entries()].map(([id, r]) => ({
       id,
@@ -7465,10 +7465,11 @@ var LONG_FRAME_MIN_MS = 25;
 var LATE_SNAPSHOT_TICKS = 2;
 var KEEP_SCRIPTS = 3;
 var tenth = (ms) => Math.round(ms * 10) / 10;
+var fileName = (url) => url.split("?")[0]?.split("/").at(-1) ?? "";
 function scriptName(script) {
-  const file = script.sourceURL.split("/").at(-1)?.split("?")[0] ?? "";
-  const where = [file, script.sourceFunctionName].filter((s) => s !== "").join(" ");
-  return where === "" ? script.invoker : `${script.invoker} (${where})`;
+  const where = [fileName(script.sourceURL), script.sourceFunctionName].filter((s) => s !== "").join(" ");
+  const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
+  return where === "" ? invoker : `${invoker} (${where})`;
 }
 var StutterRecorder = class {
   recorded = [];
@@ -7529,14 +7530,21 @@ var StutterRecorder = class {
       return;
     }
     const averageMs = this.times.average;
-    this.times.add(ms, now2);
     this.frameCount++;
     running.ms = ms;
     const skip = this.skipNext;
     this.skipNext = false;
-    if (!skip && averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR)) {
+    if (!skip) {
+      this.times.add(ms, now2);
+    }
+    if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
       this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames });
+      for (const e of this.recorded) {
+        if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
+          e.duringLongFrame = true;
+        }
+      }
     }
     const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : void 0;
     if (next === void 0) {
@@ -7546,6 +7554,10 @@ var StutterRecorder = class {
     next.ms = 0;
     next.marks.clear();
     this.recent.push(next);
+  }
+  /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
+  isLong(ms, averageMs) {
+    return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
   }
   /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
   beyond(ticks) {
@@ -7560,12 +7572,14 @@ var StutterRecorder = class {
     if (!this.started || this.hiddenNow || last === void 0 || now2 - last <= LATE_SNAPSHOT_TICKS * tickMs) {
       return;
     }
+    const duringLongFrame = this.recorded.some((e) => e.kind === "longFrame" && e.at - e.ms < now2 && e.at > last);
     this.add({
       kind: "lateSnapshot",
       at: tenth(now2),
       gapMs: tenth(now2 - last),
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
-      heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs)
+      heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
+      ...duringLongFrame ? { duringLongFrame } : {}
     });
   }
   /** Forgets the last snapshot, after a reconnect, so the wait for the first one isn't a late one. */
@@ -7594,7 +7608,9 @@ var StutterRecorder = class {
       match.browser = browser;
       return;
     }
-    this.add({ kind: "slowScript", at: tenth(end), ...browser });
+    if (this.isLong(entry.duration, this.times.average)) {
+      this.add({ kind: "slowScript", at: tenth(end), ...browser });
+    }
   }
   /** The report as of now, ms since the page opened. */
   report(context, now2) {
@@ -9368,6 +9384,9 @@ var SandboxScene = class extends Phaser16.Scene {
     }
     if (this.squadronScreen.open) {
       return "squadrons";
+    }
+    if (this.elsewhereScreen.open) {
+      return "elsewhere";
     }
     return this.sim.downed ? "down" : "";
   }

@@ -162,6 +162,7 @@ test('the browser\'s account of a slow frame joins the long frame it overlaps, t
       { invoker: 'TimerHandler:setTimeout', sourceURL: '', sourceFunctionName: '', duration: 5 },
       { invoker: 'Window.onmessage', sourceURL: 'https://example.test/static/js/main-abc.js', sourceFunctionName: '', duration: 20 },
       { invoker: 'Response.json.then', sourceURL: 'https://example.test/a.js', sourceFunctionName: 'f', duration: 1 },
+      { invoker: 'https://example.test/static/js/entry-123.js?v=2', sourceURL: '', sourceFunctionName: '', duration: 10 },
     ],
   };
   recorder.slowFrame(entry);
@@ -174,7 +175,7 @@ test('the browser\'s account of a slow frame joins the long frame it overlaps, t
     scripts: [
       { what: 'FrameRequestCallback (main-abc.js step)', ms: 70 },
       { what: 'Window.onmessage (main-abc.js)', ms: 20 },
-      { what: 'TimerHandler:setTimeout', ms: 5 },
+      { what: 'entry-123.js', ms: 10 },
     ],
   });
 
@@ -221,4 +222,44 @@ test('copying says whether the clipboard took the report', async () => {
   assert.equal(copied, 'report');
   assert.equal(await copyText('report', { writeText: () => Promise.reject(new Error('not allowed')) }), false);
   assert.equal(await copyText('report', undefined), false, 'no clipboard, as on a page that is not https');
+});
+
+test('a stutter right after a hidden page counts: the hidden gap stays out of the average', () => {
+  const recorder = started();
+  recorder.setHidden(true);
+  recorder.setHidden(false);
+  recorder.frame(5000, 6000);
+  for (let at = 6000 + FRAME; at <= 6500; at += FRAME) {
+    recorder.frame(FRAME, at);
+  }
+  recorder.frame(80, 6580);
+  assert.equal(recorder.events.length, 1);
+});
+
+test('the browser\'s slow frame with no long frame counts only when it is long for this device', () => {
+  const recorder = started(50);
+  const entry: AnimationFrameEntry = { startTime: 1010, duration: 55, blockingDuration: 5, renderStart: 0, styleAndLayoutStart: 0, scripts: [] };
+  recorder.slowFrame(entry);
+  assert.equal(recorder.events.length, 0, 'a device that runs at 50 ms a frame');
+  recorder.slowFrame({ ...entry, startTime: 1100, duration: 150 });
+  assert.equal(recorder.events.length, 1);
+});
+
+test('a late snapshot says when a long frame held it up, as the page then was late, not the network', () => {
+  const recorder = started();
+  recorder.snapshot(1000, TICK);
+  recorder.frame(300, 1300);
+  recorder.snapshot(1310, TICK);
+  recorder.snapshot(1500, TICK);
+  const late = recorder.events.filter((e) => e.kind === 'lateSnapshot');
+  assert.deepEqual(
+    late.map((e) => e.duringLongFrame),
+    [true, undefined],
+  );
+
+  const before = started();
+  before.snapshot(1000, TICK);
+  before.snapshot(1290, TICK);
+  before.frame(300, 1300);
+  assert.equal(before.events.find((e) => e.kind === 'lateSnapshot')?.duringLongFrame, true, 'a snapshot read before the long frame ends, as the browser does it');
 });

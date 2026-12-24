@@ -58,6 +58,8 @@ export interface LateSnapshot {
   /** How long others were flown on along their velocity meanwhile, and held still after that. */
   flownOnMs: number;
   heldMs: number;
+  /** Set when a long frame fell in the gap: the page held the snapshot up, maybe not the network. */
+  duringLongFrame?: true;
 }
 
 /** A slow frame the browser reported that no long frame matched, such as one while the game was between scenes. */
@@ -109,13 +111,18 @@ export interface StutterReport {
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
+/** An address's file name, without its host, path or query. */
+const fileName = (url: string): string => url.split('?')[0]?.split('/').at(-1) ?? '';
+
 /** A script's name in the report: its file without the path, and its function. */
 function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
-  const file = script.sourceURL.split('/').at(-1)?.split('?')[0] ?? '';
-  const where = [file, script.sourceFunctionName].filter((s) => s !== '').join(' ');
+  const where = [fileName(script.sourceURL), script.sourceFunctionName].filter((s) => s !== '').join(' ');
+  // A script's own run names it by its whole address.
+  const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
 
-  return where === '' ? script.invoker : `${script.invoker} (${where})`;
+  return where === '' ? invoker : `${invoker} (${where})`;
 }
+
 
 /**
  * Records the game's stutters (#481): long frames, with what happened in
@@ -188,16 +195,25 @@ export class StutterRecorder {
       return;
     }
     const averageMs = this.times.average;
-    this.times.add(ms, now);
     this.frameCount++;
     running.ms = ms;
     const skip = this.skipNext;
     this.skipNext = false;
-    if (!skip && averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR)) {
+    // A skipped gap stays out of the average too, or it would hide the stutters of the second after it.
+    if (!skip) {
+      this.times.add(ms, now);
+    }
+    if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
       this.add({ kind: 'longFrame', at: tenth(now), ms: tenth(ms), averageMs: tenth(averageMs), frames });
+      // The messages held up by the frame are read before the next frame starts.
+      for (const e of this.recorded) {
+        if (e.kind === 'lateSnapshot' && e.at - e.gapMs < now && e.at > now - ms) {
+          e.duringLongFrame = true;
+        }
+      }
     }
-    // Reuses the oldest frame's map, so a frame allocates nothing.
+    // Reuses the oldest frame's map, so the marks make no new map each frame.
     const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : undefined;
     if (next === undefined) {
       this.recent.push({ ms: 0, marks: new Map() });
@@ -207,6 +223,11 @@ export class StutterRecorder {
     next.ms = 0;
     next.marks.clear();
     this.recent.push(next);
+  }
+
+  /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
+  private isLong(ms: number, averageMs: number): boolean {
+    return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
   }
 
   /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
@@ -223,12 +244,15 @@ export class StutterRecorder {
     if (!this.started || this.hiddenNow || last === undefined || now - last <= LATE_SNAPSHOT_TICKS * tickMs) {
       return;
     }
+    // A long frame holds up the messages too: then the page was late, not necessarily the network.
+    const duringLongFrame = this.recorded.some((e) => e.kind === 'longFrame' && e.at - e.ms < now && e.at > last);
     this.add({
       kind: 'lateSnapshot',
       at: tenth(now),
       gapMs: tenth(now - last),
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
       heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
+      ...(duringLongFrame ? { duringLongFrame } : {}),
     });
   }
 
@@ -264,7 +288,10 @@ export class StutterRecorder {
 
       return;
     }
-    this.add({ kind: 'slowScript', at: tenth(end), ...browser });
+    // On a slow device most frames are over the browser's 50 ms; only one long for this device counts.
+    if (this.isLong(entry.duration, this.times.average)) {
+      this.add({ kind: 'slowScript', at: tenth(end), ...browser });
+    }
   }
 
   /** The report as of now, ms since the page opened. */
