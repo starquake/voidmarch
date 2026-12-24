@@ -5819,6 +5819,30 @@ function eventEndBanner(event, won) {
   }
   return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];
 }
+var EventAnnouncer = class {
+  /** The event last announced, by kind, sector and end tick. */
+  announced;
+  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one. */
+  started(event, ongoing) {
+    this.announced = eventKey(event);
+    return ongoing ? void 0 : eventStartBanner(event);
+  }
+  /** The event running as the page joins; returns its start banner unless this page announced it already. */
+  joined(event) {
+    if (event === void 0) {
+      return void 0;
+    }
+    const key = eventKey(event);
+    if (key === this.announced) {
+      return void 0;
+    }
+    this.announced = key;
+    return eventStartBanner(event);
+  }
+};
+function eventKey(event) {
+  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
+}
 var AttackReminder = class {
   /** The attack last checked, by sector and end tick, so a reconnect's copy of it counts as the same. */
   attack;
@@ -5888,6 +5912,7 @@ var NetPlay = class {
   /** The world event running, as the server last said (#102). */
   worldEvent;
   attackReminder = new AttackReminder();
+  eventAnnouncer = new EventAnnouncer();
   /** The last sector cleared and the part it gave this player, for the E2E tests (#101). */
   lastClear;
   /** Announcements waiting for the middle of the screen, oldest first (#101). */
@@ -6039,8 +6064,9 @@ var NetPlay = class {
         },
         eventStarted: (started) => {
           this.worldEvent = started.event;
-          if (started.event !== void 0 && !started.ongoing) {
-            this.banners.push(eventStartBanner(started.event));
+          const banner = started.event === void 0 ? void 0 : this.eventAnnouncer.started(started.event, started.ongoing);
+          if (banner !== void 0) {
+            this.banners.push(banner);
           }
         },
         frontier: (frontier) => {
@@ -6749,6 +6775,10 @@ var NetPlay = class {
     this.playerId = welcome.playerId;
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
+    const joinBanner = this.eventAnnouncer.joined(welcome.worldEvent);
+    if (joinBanner !== void 0) {
+      this.banners.push(joinBanner);
+    }
     this.mapName = welcome.mapName;
     this.respawnCharges = welcome.respawnCharges;
     this.chargeEarned = false;

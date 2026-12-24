@@ -73,7 +73,7 @@ import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
-import { AttackReminder, eventEndBanner, eventLine, eventStartBanner } from '../net/events.ts';
+import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import type { Pickup, PickupsView } from './pickups.ts';
@@ -253,6 +253,7 @@ export class NetPlay {
   /** The world event running, as the server last said (#102). */
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
+  private readonly eventAnnouncer = new EventAnnouncer();
   /** The last sector cleared and the part it gave this player, for the E2E tests (#101). */
   lastClear: { sector: string; reward: string | undefined } | undefined;
   /** Announcements waiting for the middle of the screen, oldest first (#101). */
@@ -407,8 +408,9 @@ export class NetPlay {
         },
         eventStarted: (started) => {
           this.worldEvent = started.event;
-          if (started.event !== undefined && !started.ongoing) {
-            this.banners.push(eventStartBanner(started.event));
+          const banner = started.event === undefined ? undefined : this.eventAnnouncer.started(started.event, started.ongoing);
+          if (banner !== undefined) {
+            this.banners.push(banner);
           }
         },
         frontier: (frontier) => {
@@ -1204,6 +1206,10 @@ export class NetPlay {
     this.playerId = welcome.playerId;
     this.name = welcome.name;
     this.worldEvent = welcome.worldEvent;
+    const joinBanner = this.eventAnnouncer.joined(welcome.worldEvent);
+    if (joinBanner !== undefined) {
+      this.banners.push(joinBanner);
+    }
     this.mapName = welcome.mapName;
     this.respawnCharges = welcome.respawnCharges;
     this.chargeEarned = false;

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './fixtures.ts';
+import { expect, otherPlayer, test } from './fixtures.ts';
 import { TRIES, aimAt, fitRockets, nearest, state } from './hunt.ts';
 
 import { sectorName } from '../src/sim/sectors.ts';
@@ -18,6 +18,11 @@ async function flyInto(page: Page): Promise<void> {
     })
     .toBeLessThan(500);
   await page.keyboard.up('w');
+}
+
+/** Waits until page's announcement banner shows text, polling often: a banner shows for 6 s. */
+async function announced(page: Page, text: RegExp, timeout: number): Promise<void> {
+  await expect.poll(async () => (await state(page)).missionBanner, { timeout, intervals: [100] }).toMatch(text);
 }
 
 /** The status line of a cleared sector. */
@@ -61,9 +66,10 @@ async function clear(page: Page, sector: string): Promise<'cleared' | 'down'> {
   return (await state(page)).downed ? 'down' : 'cleared';
 }
 
-// The e2e map gives E4 a garrison of 2. A cleared sector stays cleared, and each worker's server runs this once.
-test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page }) => {
-  test.setTimeout(240_000);
+// The e2e map gives E4 a garrison of 2. Each worker's server runs this once: its short attack takes E4 back at the end.
+test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page, browser, baseURL }) => {
+  // Clearing can take a few tries, and the attack at the end runs 45 s.
+  test.setTimeout(330_000);
   const sector = 'E4';
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -96,11 +102,25 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
 
-  // K on a development server sends an attack at the cleared sector (#102):
+  // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
   // the HUD counts it down and a banner says what to do.
-  await page.keyboard.press('k');
-  await expect.poll(async () => (await state(page)).worldEvent).toMatch(new RegExp(`^${sector} under attack · \\d+:\\d\\d to save it$`));
-  await expect
-    .poll(async () => (await state(page)).missionBanner, { timeout: 20_000 })
-    .toMatch(new RegExp(`^Sector ${sector} is under attack!\\n`));
+  const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
+  const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
+  await page.keyboard.press('Shift+K');
+  await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
+  await announced(page, underAttack, 20_000);
+
+  // A player who joins while it runs sees the same banner (#411).
+  const joiner = await otherPlayer(browser, baseURL ?? '', `Jo${String(Date.now() % 100000)}`);
+  try {
+    await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
+    await announced(joiner, underAttack, 20_000);
+
+    // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
+    const fallen = new RegExp(`^Sector ${sector} has fallen$`);
+    await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
+    expect((await state(page)).clearedSectors).not.toContain(sector);
+  } finally {
+    await joiner.context().close();
+  }
 });

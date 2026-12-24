@@ -53,6 +53,40 @@ export function eventEndBanner(event: WorldEvent, won: boolean): string[] {
 }
 
 /**
+ * Which world event this page announced, so a page that joins while one runs
+ * shows its start banner too (#411), and a reconnect during it doesn't again.
+ */
+export class EventAnnouncer {
+  /** The event last announced, by kind, sector and end tick. */
+  private announced: string | undefined;
+
+  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one. */
+  started(event: WorldEvent, ongoing: boolean): string[] | undefined {
+    this.announced = eventKey(event);
+
+    return ongoing ? undefined : eventStartBanner(event);
+  }
+
+  /** The event running as the page joins; returns its start banner unless this page announced it already. */
+  joined(event: WorldEvent | undefined): string[] | undefined {
+    if (event === undefined) {
+      return undefined;
+    }
+    const key = eventKey(event);
+    if (key === this.announced) {
+      return undefined;
+    }
+    this.announced = key;
+
+    return eventStartBanner(event);
+  }
+}
+
+function eventKey(event: WorldEvent): string {
+  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
+}
+
+/**
  * The attack's warning once more, as its time left drops to a minute (#272):
  * once per attack, and only for a player who saw it with more time left.
  */

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { create } from '@bufbuild/protobuf';
 
 import { WorldEventKind, WorldEventSchema } from '../gen/voidmarch/v1/messages_pb.js';
-import { ATTACK_WARNING, AttackReminder, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
+import { ATTACK_WARNING, AttackReminder, EventAnnouncer, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
 
 const attack = create(WorldEventSchema, { kind: WorldEventKind.ATTACK, sector: 'D3', endsTick: 12_000 });
 const distress = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 2400 });
@@ -28,6 +28,30 @@ test('an ending event says how it went', () => {
   assert.deepEqual(eventEndBanner(attack, false), ['Sector D3 has fallen']);
   assert.deepEqual(eventEndBanner(distress, true), ['Derelict rescued in sector C4']);
   assert.deepEqual(eventEndBanner(distress, false), ['The derelict in sector C4 was lost']);
+});
+
+test('a page that joins while an event runs shows its start banner (#411)', () => {
+  assert.deepEqual(new EventAnnouncer().joined(attack), eventStartBanner(attack));
+  assert.deepEqual(new EventAnnouncer().joined(distress), eventStartBanner(distress));
+  assert.equal(new EventAnnouncer().joined(undefined), undefined);
+});
+
+test('an event is announced once, through a reconnect (#411)', () => {
+  const announcer = new EventAnnouncer();
+  assert.deepEqual(announcer.started(attack, false), eventStartBanner(attack));
+  assert.equal(announcer.joined(attack), undefined, 'a reconnect during the attack it saw start');
+  assert.deepEqual(announcer.joined(distress), eventStartBanner(distress), 'a reconnect after a new event started');
+  assert.equal(announcer.joined(distress), undefined, 'a second reconnect during it');
+});
+
+test('a new event is announced, and a moved end is not (#411)', () => {
+  const announcer = new EventAnnouncer();
+  const next = create(WorldEventSchema, { kind: WorldEventKind.ATTACK, sector: 'D3', endsTick: 30_000 });
+  assert.deepEqual(announcer.joined(attack), eventStartBanner(attack));
+  assert.deepEqual(announcer.started(next, false), eventStartBanner(next), 'the next attack on the same sector');
+  const freed = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 900 });
+  assert.equal(announcer.started(freed, true), undefined, "a distress call's new end, once its derelict is freed");
+  assert.equal(announcer.joined(freed), undefined, 'a reconnect after that');
 });
 
 // The attack ends at tick 12_000; at 20 ticks a second, a minute left is tick 10_800.
