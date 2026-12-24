@@ -1296,8 +1296,11 @@ func (*DevStartRaid) Descriptor() ([]byte, []int) {
 // DevStartAttack starts an attack on a cleared sector at once, on a
 // development server only, for trying events and for E2E (#102).
 type DevStartAttack struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sector        string                 `protobuf:"bytes,1,opt,name=sector,proto3" json:"sector,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Sector string                 `protobuf:"bytes,1,opt,name=sector,proto3" json:"sector,omitempty"`
+	// How long the attack lasts in seconds, at most an hour; 0 for the usual
+	// 10 minutes. A short one lets a spec watch a sector fall (#411).
+	Seconds       uint32 `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1337,6 +1340,13 @@ func (x *DevStartAttack) GetSector() string {
 		return x.Sector
 	}
 	return ""
+}
+
+func (x *DevStartAttack) GetSeconds() uint32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
 }
 
 // DevSeasonWon asks for the season's result as if it were won now, sent to
@@ -4557,9 +4567,10 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\x04kindJ\x04\b\x06\x10\aJ\x04\b\t\x10\n" +
 	"J\x04\b\x05\x10\x06J\x04\b\a\x10\bJ\x04\b\x0f\x10\x10R\tcompanionR\x0esquadron_orderR\x06summonR\adismissR\frespawn_home\"\x0f\n" +
 	"\rRespawnBeside\"\x0e\n" +
-	"\fDevStartRaid\"(\n" +
+	"\fDevStartRaid\"B\n" +
 	"\x0eDevStartAttack\x12\x16\n" +
-	"\x06sector\x18\x01 \x01(\tR\x06sector\"\x0e\n" +
+	"\x06sector\x18\x01 \x01(\tR\x06sector\x12\x18\n" +
+	"\aseconds\x18\x02 \x01(\rR\aseconds\"\x0e\n" +
 	"\fDevSeasonWon\"%\n" +
 	"\vPickMission\x12\x16\n" +
 	"\x06sector\x18\x01 \x01(\tR\x06sector\"\x19\n" +

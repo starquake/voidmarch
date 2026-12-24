@@ -233,10 +233,10 @@ export class Connection {
     }
   }
 
-  /** Starts an attack on a cleared sector at once; a development server only (#102). */
-  sendDevStartAttack(sector: string): void {
+  /** Starts an attack on a cleared sector at once, lasting seconds or the usual time for 0; a development server only (#102, #411). */
+  sendDevStartAttack(sector: string, seconds = 0): void {
     if (this.welcomed) {
-      this.send(create(ClientMessageSchema, { kind: { case: 'devStartAttack', value: { sector } } }));
+      this.send(create(ClientMessageSchema, { kind: { case: 'devStartAttack', value: { sector, seconds } } }));
     }
   }
 

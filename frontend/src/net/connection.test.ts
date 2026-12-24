@@ -330,6 +330,14 @@ test('a development attack names its sector', () => {
   conn.sendDevStartAttack('E4');
   const sent = socket.messages().at(-1);
   assert.equal(sent?.kind.case === 'devStartAttack' ? sent.kind.value.sector : '', 'E4');
+  assert.equal(sent?.kind.case === 'devStartAttack' ? sent.kind.value.seconds : -1, 0);
+});
+
+test('a short development attack says how long it lasts (#411)', () => {
+  const { conn, socket } = welcomed();
+  conn.sendDevStartAttack('E4', 45);
+  const sent = socket.messages().at(-1);
+  assert.equal(sent?.kind.case === 'devStartAttack' ? sent.kind.value.seconds : 0, 45);
 });
 
 test('a development season win is asked for', () => {

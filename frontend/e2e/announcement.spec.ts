@@ -109,7 +109,7 @@ for (const viewport of [
       test.setTimeout(60_000);
       await page.goto('/');
       await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-      // A second player meets the join screen, the first page's squadron having room; no announcement reaches it there.
+      // A second player meets the join screen, the first page's squadron having room; no announcement reaches it there, as the E2E map has `noEvents`.
       const context = await browser.newContext({ baseURL: baseURL ?? '', viewport });
       await signIn(context, await registerPlayer(context.request, 'Joiner'));
       const joiner = await context.newPage();

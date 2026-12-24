@@ -73,6 +73,7 @@ import {
   FPS_CAP,
   TOUCH_AIM_REACH,
   UI_FONT,
+  DEV_SHORT_ATTACK_SECONDS,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -845,7 +846,7 @@ export class SandboxScene extends Phaser.Scene {
       } else if (partSlot !== undefined) {
         this.tapPartKey(partSlot);
       } else {
-        this.handleDebugKey(event.code);
+        this.handleDebugKey(event.code, event.shiftKey);
       }
     };
     const onKeyUp = (event: KeyboardEvent): void => {
@@ -1355,13 +1356,13 @@ export class SandboxScene extends Phaser.Scene {
     }
   }
 
-  private handleDebugKey(code: string): void {
+  private handleDebugKey(code: string, shift: boolean): void {
     if (!this.partKeys && code === 'F3') {
       return;
     }
     switch (code) {
       case 'KeyK':
-        this.net?.devStartAttack();
+        this.net?.devStartAttack(shift ? DEV_SHORT_ATTACK_SECONDS : 0);
         break;
       case 'KeyY':
         this.net?.devSeasonWon();

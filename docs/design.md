@@ -289,12 +289,12 @@ As built in milestone 3 (#4), Scouts and Fighters, held in garrisons since #99 a
   - A cleared boss sector's Frigate doesn't come back.
   - **Every clear rewards the whole server** (#101): a part for every player online, named in the notice ("Sector E4 cleared · Mega Zapper").
   - The maps come with #100.
-- **World events** (#102): one at a time, about every 5 minutes while anyone is online. Each is announced in a banner, named on the HUD with its time left ("D3 under attack · 9:12 to save it", "Distress call in C4 · 1:42"), and pointed at by a red arrow at the screen's edge.
+- **World events** (#102): one at a time, about every 5 minutes while anyone is online. Each is announced in a banner, also to a player who joins while it runs (#411), named on the HUD with its time left ("D3 under attack · 9:12 to save it", "Distress call in C4 · 1:42"), and pointed at by a red arrow at the screen's edge.
   - **An attack:** a Frigate and a ring-sized garrison come at a cleared sector next to hostile space. Destroy them all within 10 minutes and the sector holds. Otherwise it falls: it's forgotten as cleared and gets a fresh garrison. Its start banner warns of that, and the warning shows once more as a banner at 1:00 left, for everyone who saw the attack with more time on the clock (#272).
   - **Offline attacks:** with nobody online, an attack comes every 4 hours and runs an hour, so given long enough away everything but home goes back.
   - **A distress call:** when nothing can be attacked, a derelict (#52) waits with a guard of 3 in a sector next to cleared ground or home, held until the guard is gone (#114). Rescuing it wins the call, with a part for whoever is near. The call lasts at most 10 minutes; once the derelict is freed, it ends with the derelict's 2 minutes instead.
   - A map can keep events away (`noEvents`); the E2E map does, since an event would reach whichever spec is running.
-  - **On a development server**, **K** starts an attack at once on the cleared sector you're in, in place of any event running, for trying events and for E2E (#176).
+  - **On a development server**, **K** starts an attack at once on the cleared sector you're in, in place of any event running, for trying events and for E2E (#176). **Shift+K** starts one that lasts 45 seconds, so a spec can watch the sector fall (#411).
 - **Missions** (#101): each squadron has one, shown to everyone.
   - **The default:** the uncleared sector in the ring nearest home, nearest the squadron, so ring 1 comes first.
   - **Picking another:** a squadmate clicks another uncleared sector on the full map to send the squadron there (#100). When the sector clears, the squadron gets its next default.
