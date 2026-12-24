@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { copyText, formatReport, KEEP_EVENTS, StutterRecorder, textureName, type AnimationFrameEntry, type LongFrame, type ReportContext } from './stutters.ts';
+import { copyText, formatReport, KEEP_EVENTS, REPORT_MAX_CHARS, StutterRecorder, textureName, type AnimationFrameEntry, type LongFrame, type ReportContext, type StutterReport } from './stutters.ts';
 
 const FRAME = 16.7;
 const TICK = 50;
@@ -302,4 +302,31 @@ test('the browser\'s slow frame reported before its long frame joins it, and is 
   assert.equal(recorder.events.length, 1);
   const long = recorder.events.find((e): e is LongFrame => e.kind === 'longFrame');
   assert.deepEqual(long?.browser, { ms: 110, blockingMs: 60, layoutMs: 0, renderMs: 0, scripts: [] });
+});
+
+test('a report too long for a GitHub comment leaves out its oldest events, and says how many', () => {
+  const marks = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`text ${String(100 + i)}x${String(20 + i)}`, i + 1]));
+  const script = { what: 'FrameRequestCallback (main-0123456789abcdef.js step)', ms: 123.4 };
+  const events: LongFrame[] = Array.from({ length: KEEP_EVENTS }, (_, i) => ({
+    kind: 'longFrame',
+    at: 100_000 + i * 1000.5,
+    ms: 412.3,
+    averageMs: 16.7,
+    frames: [
+      { ms: 16.7, marks },
+      { ms: 16.7, marks },
+      { ms: 412.3, marks },
+    ],
+    browser: { ms: 410.1, blockingMs: 360.2, layoutMs: 12.3, renderMs: 4.5, scripts: [script, script, script] },
+  }));
+  const report: StutterReport = { report: 'voidmarch stutters', sinceBootMs: 400_000, context, frames: 24_000, totals: { text: 1000, upload: 900 }, events };
+  assert.ok(JSON.stringify(events).length > REPORT_MAX_CHARS, 'the test report is over the limit to begin with');
+
+  const text = formatReport(report);
+  assert.ok(text.length <= REPORT_MAX_CHARS, `${String(text.length)} characters`);
+  const read = JSON.parse(text) as StutterReport;
+  assert.ok((read.droppedEvents ?? 0) > 0);
+  assert.equal((read.droppedEvents ?? 0) + read.events.length, KEEP_EVENTS);
+  assert.deepEqual(read.events.at(-1), events.at(-1), 'the newest kept');
+  assert.deepEqual(read.events[0], events[read.droppedEvents ?? 0], 'the oldest left out');
 });

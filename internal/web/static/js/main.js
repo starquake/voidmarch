@@ -7665,13 +7665,22 @@ var StutterRecorder = class {
     }
   }
 };
+var REPORT_MAX_CHARS = 6e4;
+var REPORT_FRAME_CHARS = 32;
 function formatReport(report) {
   const { events, ...head } = report;
-  const top = JSON.stringify(head, null, 1).replace(/\n}$/, "");
-  const lines = events.map((e) => `  ${JSON.stringify(e)}`).join(",\n");
-  return `${top},
- "events": [${lines === "" ? "" : `
-${lines}
+  const lines = events.map((e) => `  ${JSON.stringify(e)}`);
+  let size = lines.reduce((sum, line) => sum + line.length + 2, 0);
+  let dropped = 0;
+  const top = () => JSON.stringify(dropped === 0 ? head : { ...head, droppedEvents: dropped }, null, 1).replace(/\n}$/, "");
+  while (dropped < lines.length && top().length + size + REPORT_FRAME_CHARS > REPORT_MAX_CHARS) {
+    size -= (lines[dropped]?.length ?? 0) + 2;
+    dropped++;
+  }
+  const kept = lines.slice(dropped).join(",\n");
+  return `${top()},
+ "events": [${kept === "" ? "" : `
+${kept}
  `}]
 }`;
 }

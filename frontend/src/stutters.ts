@@ -105,6 +105,8 @@ export interface StutterReport {
   frames: number;
   /** Every mark's kind since play started, such as "text" or "upload", to see one that happens on every frame. */
   totals: Record<string, number>;
+  /** How many of the oldest events the copy left out, to fit in a GitHub comment. */
+  droppedEvents?: number;
   events: StutterEvent[];
 }
 
@@ -357,13 +359,31 @@ export class StutterRecorder {
   }
 }
 
-/** The report as JSON, one event to a line, so it reads well pasted on a ticket. */
+/** The longest report the copy makes: a GitHub comment holds 65,536 characters, and this leaves room for a line about it. */
+export const REPORT_MAX_CHARS = 60_000;
+
+/** What the report adds around its events: the events' name, the brackets and the line ends. */
+const REPORT_FRAME_CHARS = 32;
+
+/**
+ * The report as JSON, one event to a line, so it reads well pasted on a
+ * ticket. A report longer than REPORT_MAX_CHARS leaves out its oldest events
+ * and says how many.
+ */
 export function formatReport(report: StutterReport): string {
   const { events, ...head } = report;
-  const top = JSON.stringify(head, null, 1).replace(/\n}$/, '');
-  const lines = events.map((e) => `  ${JSON.stringify(e)}`).join(',\n');
+  const lines = events.map((e) => `  ${JSON.stringify(e)}`);
+  // Each line, and the comma and line end after it.
+  let size = lines.reduce((sum, line) => sum + line.length + 2, 0);
+  let dropped = 0;
+  const top = (): string => JSON.stringify(dropped === 0 ? head : { ...head, droppedEvents: dropped }, null, 1).replace(/\n}$/, '');
+  while (dropped < lines.length && top().length + size + REPORT_FRAME_CHARS > REPORT_MAX_CHARS) {
+    size -= (lines[dropped]?.length ?? 0) + 2;
+    dropped++;
+  }
+  const kept = lines.slice(dropped).join(',\n');
 
-  return `${top},\n "events": [${lines === '' ? '' : `\n${lines}\n `}]\n}`;
+  return `${top()},\n "events": [${kept === '' ? '' : `\n${kept}\n `}]\n}`;
 }
 
 /** The toasts after F9 or the settings' Copy debug report (#481, decision 4). */
