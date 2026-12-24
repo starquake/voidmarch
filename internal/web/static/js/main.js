@@ -7175,7 +7175,12 @@ var TouchView = class {
       const radius = b.height / 2;
       g.fillStyle(PANEL, BUTTON_ALPHA).fillRoundedRect(b.x, b.y, b.width, b.height, radius);
       g.lineStyle(LINE_PX * unit, color, BUTTON_ALPHA).strokeRoundedRect(b.x, b.y, b.width, b.height, radius);
-      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
+      const css = b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff";
+      label.setText(b.label).setFontSize(FONT_PX3 * unit);
+      if (label.style.color !== css) {
+        label.setColor(css);
+      }
+      label.setPosition(b.x + b.width / 2, b.y + b.height / 2);
     });
   }
 };
