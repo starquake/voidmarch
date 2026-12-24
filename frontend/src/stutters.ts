@@ -128,6 +128,14 @@ function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
   return where === '' || where === invoker ? invoker : `${invoker} (${where})`;
 }
 
+/** The names Phaser gives the textures it makes for itself: a random UUID. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A texture's name in the report: "text" for a canvas Phaser named itself, as it does each Text's, so a new text counts as one kind. */
+export function textureName(key: string, canvas: boolean): string {
+  return canvas && UUID.test(key) ? 'text' : key;
+}
+
 /**
  * Records the game's stutters (#481): long frames, with what happened in
  * the frames before them, and late snapshots, with how long others were

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { copyText, formatReport, KEEP_EVENTS, StutterRecorder, type AnimationFrameEntry, type LongFrame, type ReportContext } from './stutters.ts';
+import { copyText, formatReport, KEEP_EVENTS, StutterRecorder, textureName, type AnimationFrameEntry, type LongFrame, type ReportContext } from './stutters.ts';
 
 const FRAME = 16.7;
 const TICK = 50;
@@ -268,4 +268,10 @@ test('a late snapshot says when a long frame held it up, as the page then was la
   before.frame(300, 1300);
   const first = before.events.find((e) => e.kind === 'lateSnapshot');
   assert.equal(first?.kind === 'lateSnapshot' ? first.longFrameMs : 0, 290, 'a snapshot read before the long frame ends, as the browser does it; no more than the gap');
+});
+
+test('a canvas texture Phaser named itself counts as a text, so each new text is one kind of mark', () => {
+  assert.equal(textureName('0f8b2c3e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', true), 'text');
+  assert.equal(textureName('0f8b2c3e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', false), '0f8b2c3e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', 'a dynamic texture keeps its key');
+  assert.equal(textureName('starlayer-near', true), 'starlayer-near', 'a canvas the game named keeps its name');
 });

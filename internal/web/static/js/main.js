@@ -7475,6 +7475,10 @@ function scriptName(script) {
   const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
   return where === "" || where === invoker ? invoker : `${invoker} (${where})`;
 }
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function textureName(key, canvas) {
+  return canvas && UUID.test(key) ? "text" : key;
+}
 var StutterRecorder = class {
   recorded = [];
   /** The last frames and their marks, oldest first; the last is the frame running now. */
@@ -7704,8 +7708,8 @@ function hookStutters(scene, recorder) {
   scene.sys.events.on(Phaser15.Scenes.Events.ADDED_TO_SCENE, (object) => {
     recorder.mark(`add ${object.type}`);
   });
-  scene.textures.on(Phaser15.Textures.Events.ADD, (key) => {
-    recorder.mark(`texture ${key}`);
+  scene.textures.on(Phaser15.Textures.Events.ADD, (key, texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser15.Textures.CanvasTexture)}`);
   });
   document.addEventListener("visibilitychange", () => {
     recorder.setHidden(document.hidden);

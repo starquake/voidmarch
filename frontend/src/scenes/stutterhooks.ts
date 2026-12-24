@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import type { AnimationFrameEntry, StutterRecorder } from '../stutters.ts';
+import { textureName, type AnimationFrameEntry, type StutterRecorder } from '../stutters.ts';
 
 /** The recorder Phaser's texts report to; the hook on their prototype is made once. */
 let textRecorder: StutterRecorder | undefined;
@@ -58,8 +58,8 @@ export function hookStutters(scene: Phaser.Scene, recorder: StutterRecorder): vo
   scene.sys.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (object: Phaser.GameObjects.GameObject) => {
     recorder.mark(`add ${object.type}`);
   });
-  scene.textures.on(Phaser.Textures.Events.ADD, (key: string) => {
-    recorder.mark(`texture ${key}`);
+  scene.textures.on(Phaser.Textures.Events.ADD, (key: string, texture: Phaser.Textures.Texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser.Textures.CanvasTexture)}`);
   });
   document.addEventListener('visibilitychange', () => {
     recorder.setHidden(document.hidden);
