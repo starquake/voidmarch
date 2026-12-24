@@ -58,7 +58,7 @@ export interface LateSnapshot {
   /** How long others were flown on along their velocity meanwhile, and held still after that. */
   flownOnMs: number;
   heldMs: number;
-  /** The longest long frame in the gap, if any: that much of it the page held the snapshot up, not the network. */
+  /** How much of the gap a long frame took, if one fell in it: that long the page held the snapshot up, not the network. */
   longFrameMs?: number;
 }
 
@@ -125,7 +125,7 @@ function scriptName(script: AnimationFrameEntry['scripts'][number]): string {
   // A script's own run names it by its whole address.
   const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
 
-  return where === '' ? invoker : `${invoker} (${where})`;
+  return where === '' || where === invoker ? invoker : `${invoker} (${where})`;
 }
 
 /**
@@ -213,7 +213,7 @@ export class StutterRecorder {
       // The messages held up by the frame are read before the next frame starts.
       for (const e of this.recorded) {
         if (e.kind === 'lateSnapshot' && e.at - e.gapMs < now && e.at > now - ms) {
-          e.longFrameMs = Math.max(e.longFrameMs ?? 0, tenth(ms));
+          e.longFrameMs = Math.max(e.longFrameMs ?? 0, Math.min(e.gapMs, tenth(ms)));
         }
       }
     }
@@ -253,13 +253,14 @@ export class StutterRecorder {
       (most, e) => (e.kind === 'longFrame' && e.at - e.ms < now && e.at > last ? Math.max(most, e.ms) : most),
       0,
     );
+    const gapMs = tenth(now - last);
     this.add({
       kind: 'lateSnapshot',
       at: tenth(now),
-      gapMs: tenth(now - last),
+      gapMs,
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
       heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
-      ...(longFrameMs > 0 ? { longFrameMs } : {}),
+      ...(longFrameMs > 0 ? { longFrameMs: Math.min(gapMs, longFrameMs) } : {}),
     });
   }
 

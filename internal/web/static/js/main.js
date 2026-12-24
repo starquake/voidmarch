@@ -7473,7 +7473,7 @@ function fileName(url) {
 function scriptName(script) {
   const where = [fileName(script.sourceURL), script.sourceFunctionName].filter((s) => s !== "").join(" ");
   const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
-  return where === "" ? invoker : `${invoker} (${where})`;
+  return where === "" || where === invoker ? invoker : `${invoker} (${where})`;
 }
 var StutterRecorder = class {
   recorded = [];
@@ -7546,7 +7546,7 @@ var StutterRecorder = class {
       this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames });
       for (const e of this.recorded) {
         if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
-          e.longFrameMs = Math.max(e.longFrameMs ?? 0, tenth(ms));
+          e.longFrameMs = Math.max(e.longFrameMs ?? 0, Math.min(e.gapMs, tenth(ms)));
         }
       }
     }
@@ -7580,13 +7580,14 @@ var StutterRecorder = class {
       (most, e) => e.kind === "longFrame" && e.at - e.ms < now2 && e.at > last ? Math.max(most, e.ms) : most,
       0
     );
+    const gapMs = tenth(now2 - last);
     this.add({
       kind: "lateSnapshot",
       at: tenth(now2),
-      gapMs: tenth(now2 - last),
+      gapMs,
       flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
       heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
-      ...longFrameMs > 0 ? { longFrameMs } : {}
+      ...longFrameMs > 0 ? { longFrameMs: Math.min(gapMs, longFrameMs) } : {}
     });
   }
   /** Forgets the last snapshot, after a reconnect, so the wait for the first one isn't a late one. */

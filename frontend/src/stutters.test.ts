@@ -175,7 +175,7 @@ test('the browser\'s account of a slow frame joins the long frame it overlaps, t
     scripts: [
       { what: 'FrameRequestCallback (main-abc.js step)', ms: 70 },
       { what: 'Window.onmessage (main-abc.js)', ms: 20 },
-      { what: 'page (page)', ms: 15 },
+      { what: 'page', ms: 15 },
     ],
   });
 
@@ -267,5 +267,5 @@ test('a late snapshot says when a long frame held it up, as the page then was la
   before.snapshot(1290, TICK);
   before.frame(300, 1300);
   const first = before.events.find((e) => e.kind === 'lateSnapshot');
-  assert.equal(first?.kind === 'lateSnapshot' ? first.longFrameMs : 0, 300, 'a snapshot read before the long frame ends, as the browser does it');
+  assert.equal(first?.kind === 'lateSnapshot' ? first.longFrameMs : 0, 290, 'a snapshot read before the long frame ends, as the browser does it; no more than the gap');
 });
