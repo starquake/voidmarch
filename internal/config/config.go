@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/starquake/voidmarch/internal/request"
 	"github.com/starquake/voidmarch/internal/world"
@@ -33,6 +34,10 @@ const RegisterLimitDefault = 20
 const DBPathDefault = "voidmarch.db"
 
 const maxPort = 65535
+
+// LagMax is the most LAG_MS and LAG_JITTER_MS may each add: more than any
+// real link.
+const LagMax = 5 * time.Second
 
 // float64Bits is the precision DROP_CHANCE parses at.
 const float64Bits = 64
@@ -63,6 +68,17 @@ var (
 	ErrDropChanceNotAllowed = errors.New("DROP_CHANCE is only allowed when APP_ENV=development")
 	// ErrWebDirNotAllowed is returned when WEB_DIR is set outside development.
 	ErrWebDirNotAllowed = errors.New("WEB_DIR is only allowed when APP_ENV=development")
+	// ErrInvalidLag is returned when LAG_MS is not a number from 0 to LagMax
+	// in milliseconds.
+	ErrInvalidLag = errors.New("invalid LAG_MS")
+	// ErrLagNotAllowed is returned when LAG_MS is set outside development.
+	ErrLagNotAllowed = errors.New("LAG_MS is only allowed when APP_ENV=development")
+	// ErrInvalidLagJitter is returned when LAG_JITTER_MS is not a number from 0
+	// to LagMax in milliseconds.
+	ErrInvalidLagJitter = errors.New("invalid LAG_JITTER_MS")
+	// ErrLagJitterNotAllowed is returned when LAG_JITTER_MS is set outside
+	// development.
+	ErrLagJitterNotAllowed = errors.New("LAG_JITTER_MS is only allowed when APP_ENV=development")
 )
 
 // Config is the server configuration.
@@ -87,6 +103,12 @@ type Config struct {
 	// DropChance, when set, is every kill's chance to drop a part instead of
 	// its kind's. Development only, for E2E.
 	DropChance *float64
+	// Lag holds every WebSocket message, both ways, this long, to try the
+	// game on a slow link (#168). Development only.
+	Lag time.Duration
+	// LagJitter adds up to this much more to each message's Lag, at random.
+	// Development only.
+	LagJitter time.Duration
 	// TrustedProxyCIDRs are the reverse proxies whose X-Forwarded-For names
 	// the client's address. Empty, the default, trusts nobody's.
 	TrustedProxyCIDRs []*net.IPNet
@@ -146,6 +168,10 @@ func Parse(getenv func(string) string) (*Config, error) {
 		return nil, err
 	}
 
+	if c.Lag, c.LagJitter, err = parseLag(getenv, c.AppEnvironment); err != nil {
+		return nil, err
+	}
+
 	c.TrustedProxyCIDRs, err = request.ParseTrustedProxyCIDRs(getenv("TRUSTED_PROXY_IPS"))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidTrustedProxyIPs, err)
@@ -200,6 +226,45 @@ func parseDropChance(val, appEnv string) (*float64, error) {
 	}
 
 	return &chance, nil
+}
+
+// parseLag is LAG_MS and LAG_JITTER_MS, each 0 when unset.
+func parseLag(getenv func(string) string, appEnv string) (lag, jitter time.Duration, err error) {
+	lag, err = parseMillis(getenv("LAG_MS"), appEnv, ErrInvalidLag, ErrLagNotAllowed)
+	if err != nil {
+		return 0, 0, err
+	}
+	jitter, err = parseMillis(
+		getenv("LAG_JITTER_MS"),
+		appEnv,
+		ErrInvalidLagJitter,
+		ErrLagJitterNotAllowed,
+	)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return lag, jitter, nil
+}
+
+// parseMillis is val, a development-only number of milliseconds, or 0 when
+// unset.
+func parseMillis(val, appEnv string, invalid, notAllowed error) (time.Duration, error) {
+	if val == "" {
+		return 0, nil
+	}
+	if appEnv != AppEnvironmentDevelopment {
+		return 0, notAllowed
+	}
+	var ms int
+	if err := parseCount(val, invalid, &ms); err != nil {
+		return 0, err
+	}
+	if ms > int(LagMax/time.Millisecond) {
+		return 0, fmt.Errorf(invalidValue, invalid, val)
+	}
+
+	return time.Duration(ms) * time.Millisecond, nil
 }
 
 // parseDBPath is DB_PATH, or the default, in a directory that exists.
