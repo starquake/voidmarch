@@ -673,12 +673,12 @@ export class NetPlay {
     }
   }
 
-  /** On a development server, starts an attack on the sector the ship is in, if it's cleared (#102). */
-  devStartAttack(): void {
+  /** On a development server, starts an attack on the sector the ship is in, if it's cleared (#102), lasting seconds or the usual time for 0 (#411). */
+  devStartAttack(seconds = 0): void {
     const { x, y } = this.options.sim.ship;
     const sector = sectorName(x, y);
     if (this.development && sector !== undefined) {
-      this.connection.sendDevStartAttack(sector);
+      this.connection.sendDevStartAttack(sector, seconds);
     }
   }
 

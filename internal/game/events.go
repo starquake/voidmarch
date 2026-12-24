@@ -108,14 +108,19 @@ func (h *Hub) startAttack(ticks uint32) bool {
 }
 
 // devStartAttack starts an attack on the named cleared sector at once, on a
-// development server, in place of any event running (#176).
-func (h *Hub) devStartAttack(name string) {
+// development server, in place of any event running (#176). It lasts
+// seconds, or the usual time for 0 (#411).
+func (h *Hub) devStartAttack(name string, seconds uint32) {
 	s, ok := sim.ParseSector(name)
 	if !h.development || !ok || !h.cleared[s] || h.dreadnoughtHolds(s) {
 		return
 	}
+	ticks := h.eventTimes.attack
+	if seconds > 0 {
+		ticks = seconds * TickRate
+	}
 	h.callOffEvent()
-	h.attack(s, h.eventTimes.attack)
+	h.attack(s, ticks)
 }
 
 // callOffEvent drops the event running with no outcome: its force or its

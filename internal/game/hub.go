@@ -547,7 +547,7 @@ func (h *Hub) handleMessage(in inbound) {
 func (h *Hub) handleDevMessage(player string, msg *pb.ClientMessage) {
 	switch kind := msg.GetKind().(type) {
 	case *pb.ClientMessage_DevStartAttack:
-		h.devStartAttack(kind.DevStartAttack.GetSector())
+		h.devStartAttack(kind.DevStartAttack.GetSector(), kind.DevStartAttack.GetSeconds())
 	case *pb.ClientMessage_DevSeasonWon:
 		h.devSeasonWon(player)
 	case *pb.ClientMessage_DevStartRaid:

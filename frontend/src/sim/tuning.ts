@@ -104,6 +104,8 @@ export const MISSION_BANNER_ALPHA = 0.6;
 export const MISSION_BANNER_BORDER_PX = 1;
 /** An attack's time left, in seconds, when its warning shows once more (#272). */
 export const ATTACK_REMINDER_SECONDS = 60;
+/** How long Shift+K's attack lasts on a development server, long enough for a second page to join (#411). */
+export const DEV_SHORT_ATTACK_SECONDS = 45;
 /** A world event's arrow and label (#102), in the enemy coral. */
 export const EVENT_COLOR = 0xff5a4a;
 export const EVENT_CSS = '#ff5a4a';
