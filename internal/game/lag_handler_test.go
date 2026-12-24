@@ -1,7 +1,13 @@
 package game_test
 
 import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +16,7 @@ import (
 	. "github.com/starquake/voidmarch/internal/game"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/players"
+	"github.com/starquake/voidmarch/internal/testutil"
 	"github.com/starquake/voidmarch/internal/wire"
 )
 
@@ -127,15 +134,15 @@ func TestHandleWS_LagClosesAfterTheLastHeldFrame(t *testing.T) {
 	if first.must().GetWelcome() == nil {
 		t.Fatal("no welcome for the first tab")
 	}
+	player, ok, err := s.store.ByToken(t.Context(), token)
+	if err != nil || !ok {
+		t.Fatalf("ByToken() = %v, %v", ok, err)
+	}
 	const frames = 5
 	s.tick(frames)
 
 	// Replaced at once, so the frames are still held when the hub closes the
 	// first session.
-	player, ok, err := s.store.ByToken(t.Context(), token)
-	if err != nil || !ok {
-		t.Fatalf("ByToken() = %v, %v", ok, err)
-	}
 	if _, _, err = s.hub.Join(t.Context(), player); err != nil {
 		t.Fatalf("Join() error = %v", err)
 	}
@@ -169,6 +176,73 @@ func TestHandleWS_LagHoldsFull(t *testing.T) {
 	}
 	if got, want := closeStatus(t, c), websocket.StatusTryAgainLater; got != want {
 		t.Errorf("close status = %d, want %d", got, want)
+	}
+}
+
+func TestHandleWS_EndingDuringTheHelloWaitIsQuiet(t *testing.T) {
+	t.Parallel()
+
+	hub, _ := testHub(t)
+	store := players.NewStore(testutil.OpenDB(t))
+	logs := &syncBuffer{}
+	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	ws := HandleWS(logger, hub, store, true, WithLag(time.Minute, 0))
+	cancels := make(chan context.CancelFunc, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		cancels <- cancel
+		ws.ServeHTTP(w, r.WithContext(ctx))
+	}))
+	t.Cleanup(srv.Close)
+	_, token, err := store.Register(t.Context(), "Mo")
+	if err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+
+	c := dialWS(t, "ws"+strings.TrimPrefix(srv.URL, "http"), wire.Binary)
+	c.send(hello(token))
+	// The hello is read, so the handler is in the hello's wait.
+	for !strings.Contains(logs.String(), "dir=in") {
+		time.Sleep(time.Millisecond)
+	}
+	(<-cancels)()
+
+	if got, want := closeStatus(t, c), websocket.StatusCode(-1); got != want {
+		t.Errorf("close status = %d, want none: the request ended", got)
+	}
+	if got := logs.String(); strings.Contains(got, "level=ERROR") {
+		t.Errorf("logs = %q, want no error: the request ended", got)
+	}
+}
+
+func TestWriteHeld_ReportsTheEndOfItsContext(t *testing.T) {
+	t.Parallel()
+
+	hub, _ := testHub(t)
+	session, welcome, err := hub.Join(t.Context(), players.Player{ID: "1"})
+	if err != nil {
+		t.Fatalf("Join() error = %v", err)
+	}
+	errs := make(chan error, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, acceptErr := websocket.Accept(w, r, nil)
+		if acceptErr != nil {
+			errs <- acceptErr
+
+			return
+		}
+		defer func() { _ = conn.CloseNow() }()
+		ctx, cancel := context.WithCancel(r.Context())
+		cancel()
+		msg := &pb.ServerMessage{Kind: &pb.ServerMessage_Welcome{Welcome: welcome}}
+		errs <- WriteHeld(ctx, conn, time.Minute, msg, session)
+	}))
+	t.Cleanup(srv.Close)
+
+	dialWS(t, "ws"+strings.TrimPrefix(srv.URL, "http"), wire.Binary)
+	if got := <-errs; !errors.Is(got, context.Canceled) {
+		t.Errorf("WriteHeld() error = %v, want %v", got, context.Canceled)
 	}
 }
 

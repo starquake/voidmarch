@@ -305,8 +305,8 @@ Each environment is one step more stable than the one before:
 | `DB_PATH` | `voidmarch.db` (`/data/voidmarch.db` in the image) | The SQLite file that keeps players and the world. Its directory must exist. |
 | `REGISTER_LIMIT` | `20`  | New names one address may register a minute, enough for a full server of friends on one network; `0` lifts the limit. A name never used to play is deleted after a day. |
 | `MAP` | `frontier` | The game map: where the bosses sit. `e2e` puts the Frigate near home for the browser tests. |
-| `LAG_MS` | `0` | Hold every WebSocket message this many milliseconds, both ways, to try the game on a slow link: `200` adds 400 ms to a round trip. At most `5000`. Development only. |
-| `LAG_JITTER_MS` | `0` | Hold each message up to this many milliseconds more, at random. Messages keep their order. At most `5000`. Development only. |
+| `LAG_MS` | `0` | Hold every WebSocket message this many milliseconds, both ways, to try the game on a slow link: `200` adds 400 ms to a round trip. At most `2000`. Development only. |
+| `LAG_JITTER_MS` | `0` | Hold each message up to this many milliseconds more, at random. Messages keep their order. At most `2000`. Development only. |
 | `TRUSTED_PROXY_IPS` | (none) | Comma-separated CIDRs of reverse proxies in front of the server, such as `10.0.0.0/8`. The limit then counts the address in their `X-Forwarded-For`, not the proxy's. |
 
 ## Development

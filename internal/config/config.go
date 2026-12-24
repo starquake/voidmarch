@@ -36,8 +36,9 @@ const DBPathDefault = "voidmarch.db"
 const maxPort = 65535
 
 // LagMax is the most LAG_MS and LAG_JITTER_MS may each add: more than any
-// real link.
-const LagMax = 5 * time.Second
+// real link, and short enough that a joining player's first message, held
+// both ways, reaches the hub well before it counts them as silent.
+const LagMax = 2 * time.Second
 
 // float64Bits is the precision DROP_CHANCE parses at.
 const float64Bits = 64

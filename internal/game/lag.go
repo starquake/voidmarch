@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"time"
 )
@@ -43,17 +44,20 @@ func (l lag) next() time.Duration {
 	return l.delay + rand.N(l.jitter+1) //nolint:gosec // network noise, not security.
 }
 
-// wait holds the caller for one message's lag, or until ctx ends. Only for
-// a connection with no session yet, since nothing can queue behind it.
-func (l lag) wait(ctx context.Context) {
+// wait holds the caller for one message's lag, or returns an error when ctx
+// ends first. Only for a connection with no session yet, since nothing can
+// queue behind it.
+func (l lag) wait(ctx context.Context) error {
 	if l.off() {
-		return
+		return nil
 	}
 	timer := time.NewTimer(l.next())
 	defer timer.Stop()
 	select {
 	case <-timer.C:
+		return nil
 	case <-ctx.Done():
+		return fmt.Errorf("error waiting out the lag: %w", ctx.Err())
 	}
 }
 

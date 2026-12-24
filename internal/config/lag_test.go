@@ -49,8 +49,8 @@ func TestParse_LongestLag(t *testing.T) {
 
 	cfg, err := Parse(envFunc(map[string]string{
 		"APP_ENV":       "development",
-		"LAG_MS":        "5000",
-		"LAG_JITTER_MS": "5000",
+		"LAG_MS":        "2000",
+		"LAG_JITTER_MS": "2000",
 	}))
 	if err != nil {
 		t.Fatalf("Parse() error = %v", err)
@@ -94,7 +94,7 @@ func TestParse_LagErrors(t *testing.T) {
 		},
 		{
 			name: "lag too long",
-			env:  map[string]string{"APP_ENV": "development", "LAG_MS": "5001"},
+			env:  map[string]string{"APP_ENV": "development", "LAG_MS": "2001"},
 			want: ErrInvalidLag,
 		},
 		{
@@ -110,6 +110,11 @@ func TestParse_LagErrors(t *testing.T) {
 		{
 			name: "jitter negative",
 			env:  map[string]string{"APP_ENV": "development", "LAG_JITTER_MS": "-5"},
+			want: ErrInvalidLagJitter,
+		},
+		{
+			name: "jitter just too long",
+			env:  map[string]string{"APP_ENV": "development", "LAG_JITTER_MS": "2001"},
 			want: ErrInvalidLagJitter,
 		},
 		{

@@ -86,7 +86,10 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 		return
 	}
-	c.lag.wait(ctx)
+	if c.lag.wait(ctx) != nil {
+		// The request ended: nobody is left to tell.
+		return
+	}
 
 	player, ok, err := store.ByToken(ctx, hello.GetToken())
 	if err != nil {
@@ -107,7 +110,9 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 	session, welcome, err := hub.Join(ctx, player)
 	if errors.Is(err, ErrFull) {
-		c.lag.wait(ctx)
+		if c.lag.wait(ctx) != nil {
+			return
+		}
 		_ = c.write(ctx, &pb.ServerMessage{Kind: &pb.ServerMessage_Full{Full: &pb.Full{}}})
 		_ = c.conn.Close(websocket.StatusTryAgainLater, ErrFull.Error())
 
