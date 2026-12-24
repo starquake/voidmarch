@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"math"
 	"testing"
 
 	. "github.com/starquake/voidmarch/internal/game"
@@ -85,4 +86,22 @@ func TestEventJoin_ADevelopmentAttackCanBeShort(t *testing.T) {
 
 	_, ended, _ := eventMessages(t, a, tick, seconds*TickRate+2, 0, 0)
 	wantFallen(t, ended, "E4")
+}
+
+func TestEventJoin_ADevelopmentAttackLastsAtMostAnHour(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t, WithDevelopment(), WithClearedSectors([]string{"E4"}), NoEvents)
+	a, _ := join(t, hub, "a")
+	a.Send(&pb.ClientMessage{Kind: &pb.ClientMessage_DevStartAttack{
+		DevStartAttack: &pb.DevStartAttack{Sector: "E4", Seconds: math.MaxUint32},
+	}})
+	started, _, snap := eventMessages(t, a, tick, 1, 0, 0)
+	if len(started) != 1 {
+		t.Fatalf("%d events started, want the attack", len(started))
+	}
+	got, want := started[0].GetEvent().GetEndsTick(), snap.GetTick()+60*60*TickRate
+	if got < want-1 || got > want+1 {
+		t.Errorf("ends at tick %d, want about %d, an hour on", got, want)
+	}
 }

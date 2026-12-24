@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, otherPlayer, test } from './fixtures.ts';
+import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 import { TRIES, aimAt, fitRockets, nearest, state } from './hunt.ts';
 
 import { sectorName } from '../src/sim/sectors.ts';
@@ -66,7 +66,7 @@ async function clear(page: Page, sector: string): Promise<'cleared' | 'down'> {
   return (await state(page)).downed ? 'down' : 'cleared';
 }
 
-// The e2e map gives E4 a garrison of 2. Each worker's server runs this once: its short attack takes E4 back at the end.
+// The e2e map gives E4 a garrison of 2. The short attack at the end takes E4 back, with that garrison.
 test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page, browser, baseURL }) => {
   // Clearing can take a few tries, and the attack at the end runs 45 s.
   test.setTimeout(330_000);
@@ -102,25 +102,35 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
 
-  // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
-  // the HUD counts it down and a banner says what to do.
-  const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
-  const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
-  await page.keyboard.press('Shift+K');
-  await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
-  await announced(page, underAttack, 20_000);
-
-  // A player who joins while it runs sees the same banner (#411).
-  const joiner = await otherPlayer(browser, baseURL ?? '', `Jo${String(Date.now() % 100000)}`);
+  // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
+  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+  await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
+  const joiner = await context.newPage();
   try {
-    await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
-    await announced(joiner, underAttack, 20_000);
+    // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
+    // the HUD counts it down and a banner says what to do.
+    const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
+    const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
+    await page.keyboard.press('Shift+K');
+    await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
+
+    // The second player joins while it runs, and sees the same banner (#411). The first page's
+    // banner can wait behind mission banners, so the join doesn't wait for it.
+    await Promise.all([
+      announced(page, underAttack, 20_000),
+      (async () => {
+        await joiner.goto('/');
+        await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
+        await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
+        await announced(joiner, underAttack, 20_000);
+      })(),
+    ]);
 
     // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
     const fallen = new RegExp(`^Sector ${sector} has fallen$`);
     await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
     expect((await state(page)).clearedSectors).not.toContain(sector);
   } finally {
-    await joiner.context().close();
+    await context.close();
   }
 });
