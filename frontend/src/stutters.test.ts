@@ -411,3 +411,43 @@ test('a script in two of a long frame\'s slow frames counts once, with its times
     { what: 'b', ms: 24 },
   ]);
 });
+
+test('a slow frame that waited joins the long frame it lies in, and one that only touches its start stays out', () => {
+  const entry = (startTime: number, duration: number): AnimationFrameEntry => ({ startTime, duration, blockingDuration: 0, renderStart: 0, styleAndLayoutStart: 0, scripts: [] });
+
+  const inside = started(40);
+  inside.slowFrame(entry(1010, 60));
+  inside.frame(200, 1200);
+  assert.equal((inside.events[0] as LongFrame).browser?.ms, 60, 'a short one, inside the long frame');
+
+  const waiting = started(40);
+  waiting.slowFrame(entry(940, 65));
+  waiting.frame(200, 1200);
+  assert.deepEqual(waiting.events.map((e) => e.kind), ['longFrame']);
+  assert.equal((waiting.events[0] as LongFrame).browser, undefined, 'one that waited, and only touches the start');
+
+  const ownEvent = started(40);
+  ownEvent.slowFrame(entry(900, 105));
+  ownEvent.frame(200, 1200);
+  assert.deepEqual(ownEvent.events.map((e) => e.kind), ['slowScript', 'longFrame']);
+  assert.equal((ownEvent.events[1] as LongFrame).browser, undefined, 'one long on its own, that only touches the start');
+});
+
+test('a script one slow frame names more than once counts once, with its times added', () => {
+  const script = (what: string, duration: number): AnimationFrameEntry['scripts'][number] => ({ invoker: what, sourceURL: '', sourceFunctionName: '', duration });
+  const recorder = started();
+  recorder.frame(130, 1130);
+  recorder.slowFrame({
+    startTime: 1005,
+    duration: 120,
+    blockingDuration: 0,
+    renderStart: 0,
+    styleAndLayoutStart: 0,
+    scripts: [script('WebSocket.onmessage', 10), script('step', 25), script('WebSocket.onmessage', 10), script('a', 12), script('WebSocket.onmessage', 10), script('b', 11)],
+  });
+  assert.deepEqual((recorder.events[0] as LongFrame).browser?.scripts, [
+    { what: 'WebSocket.onmessage', ms: 30 },
+    { what: 'step', ms: 25 },
+    { what: 'a', ms: 12 },
+  ]);
+});

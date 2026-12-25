@@ -121,22 +121,27 @@ const mostlyIn = (from: number, to: number, spanFrom: number, spanTo: number): b
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
-/** Two of the browser's slow frames as one: their times added up, and the slowest scripts of both, a script in both counted once with its times added. */
-function joinScripts(a: SlowFrameScripts, b: SlowFrameScripts): SlowFrameScripts {
+/** The slowest scripts, a script named more than once counted once with its times added. */
+function slowestScripts(list: readonly { what: string; ms: number }[]): { what: string; ms: number }[] {
   const scripts = new Map<string, number>();
-  for (const script of [...a.scripts, ...b.scripts]) {
+  for (const script of list) {
     scripts.set(script.what, (scripts.get(script.what) ?? 0) + script.ms);
   }
 
+  return [...scripts]
+    .map(([what, ms]) => ({ what, ms: tenth(ms) }))
+    .sort((x, y) => y.ms - x.ms)
+    .slice(0, KEEP_SCRIPTS);
+}
+
+/** Two of the browser's slow frames as one: their times added up, and the slowest scripts of both. */
+function joinScripts(a: SlowFrameScripts, b: SlowFrameScripts): SlowFrameScripts {
   return {
     ms: tenth(a.ms + b.ms),
     blockingMs: tenth(a.blockingMs + b.blockingMs),
     layoutMs: tenth(a.layoutMs + b.layoutMs),
     renderMs: tenth(a.renderMs + b.renderMs),
-    scripts: [...scripts]
-      .map(([what, ms]) => ({ what, ms: tenth(ms) }))
-      .sort((x, y) => y.ms - x.ms)
-      .slice(0, KEEP_SCRIPTS),
+    scripts: slowestScripts([...a.scripts, ...b.scripts]),
   };
 }
 
@@ -363,10 +368,7 @@ export class StutterRecorder {
     if (!this.started || this.hiddenNow || entry.startTime < this.startedAt || skipped) {
       return;
     }
-    const scripts = [...entry.scripts]
-      .sort((a, b) => b.duration - a.duration)
-      .slice(0, KEEP_SCRIPTS)
-      .map((s) => ({ what: scriptName(s), ms: tenth(s.duration) }));
+    const scripts = slowestScripts(entry.scripts.map((s) => ({ what: scriptName(s), ms: s.duration })));
     const browser: SlowFrameScripts = {
       ms: tenth(entry.duration),
       blockingMs: tenth(entry.blockingDuration),
