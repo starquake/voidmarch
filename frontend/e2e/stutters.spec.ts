@@ -9,6 +9,9 @@ declare global {
   interface Window {
     /** What the game copied to the clipboard, oldest first. */
     copied?: string[];
+    /** Set, the next copy waits until the spec calls releaseCopy. */
+    holdCopy?: boolean;
+    releaseCopy?: () => void;
   }
 }
 
@@ -25,8 +28,14 @@ test.beforeEach(async ({ page }) => {
       value: {
         writeText: (text: string): Promise<void> => {
           copied.push(text);
+          if (window.holdCopy !== true) {
+            return Promise.resolve();
+          }
+          window.holdCopy = false;
 
-          return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            window.releaseCopy = resolve;
+          });
         },
       },
     });
@@ -85,6 +94,8 @@ test('F9 copies a report with the long frame and the late snapshot the page just
 });
 
 test('the settings\' Copy debug report button copies it and says so itself, on a phone held sideways too (#481)', async ({ page }) => {
+  // It waits out the button's words twice.
+  test.slow();
   await page.setViewportSize({ width: 812, height: 375 });
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
@@ -106,13 +117,26 @@ test('the settings\' Copy debug report button copies it and says so itself, on a
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  await expect(button, 'closing the screen brings its own words back').toHaveText('Copy debug report');
+  await expect(button, 'closing the screen brings its own words back').toHaveText('Copy debug report', { timeout: 1000 });
+
+  await page.evaluate(() => {
+    window.holdCopy = true;
+  });
+  await button.click();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  await page.evaluate(() => {
+    window.releaseCopy?.();
+  });
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await expect(button, 'a copy that ended after the screen closed says nothing').toHaveText('Copy debug report', { timeout: 1000 });
 
   await button.click();
   await expect(button).toHaveText('Copied');
   await page.waitForTimeout(NOTICE_MS / 2);
-  await button.click();
   const second = Date.now();
+  await button.click();
   await expect(button).toHaveText('Copied');
   await expect(button, 'a second click starts the wait again').toHaveText('Copy debug report', { timeout: NOTICE_MS + 5000 });
   expect(Date.now() - second, 'the words came back a full wait after the second click').toBeGreaterThanOrEqual(NOTICE_MS - 500);
