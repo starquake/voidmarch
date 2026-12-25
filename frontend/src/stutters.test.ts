@@ -330,3 +330,47 @@ test('a report too long for a GitHub comment leaves out its oldest events, and s
   assert.deepEqual(read.events.at(-1), events.at(-1), 'the newest kept');
   assert.deepEqual(read.events[0], events[read.droppedEvents ?? 0], 'the oldest left out');
 });
+
+test('on a slow device the browser\'s slow frame joins its long frame in either order, though not long on its own', () => {
+  const entry: AnimationFrameEntry = { startTime: 1010, duration: 60, blockingDuration: 10, renderStart: 0, styleAndLayoutStart: 0, scripts: [] };
+
+  const entryFirst = started(40);
+  entryFirst.slowFrame(entry);
+  assert.deepEqual(entryFirst.events, [], 'not long for a device at 40 ms a frame, so it waits');
+  entryFirst.frame(90, 1090);
+
+  const frameFirst = started(40);
+  frameFirst.frame(90, 1090);
+  frameFirst.slowFrame(entry);
+
+  const browser = { ms: 60, blockingMs: 10, layoutMs: 0, renderMs: 0, scripts: [] };
+  assert.deepEqual((entryFirst.events[0] as LongFrame | undefined)?.browser, browser);
+  assert.deepEqual((frameFirst.events[0] as LongFrame | undefined)?.browser, browser);
+
+  const passed = started(40);
+  passed.slowFrame(entry);
+  passed.frame(40, 1040);
+  passed.frame(90, 1130);
+  assert.equal((passed.events[0] as LongFrame | undefined)?.browser, undefined, 'a frame that was not long drops what waited');
+});
+
+test('one long frame with two of the browser\'s slow frames is one event, in either order, with their times added up', () => {
+  const script = (what: string, duration: number): AnimationFrameEntry['scripts'][number] => ({ invoker: what, sourceURL: '', sourceFunctionName: '', duration });
+  const first: AnimationFrameEntry = { startTime: 1005, duration: 70, blockingDuration: 20, renderStart: 0, styleAndLayoutStart: 0, scripts: [script('a', 40), script('b', 10)] };
+  const second: AnimationFrameEntry = { startTime: 1080, duration: 50, blockingDuration: 0, renderStart: 0, styleAndLayoutStart: 0, scripts: [script('c', 30), script('d', 20)] };
+  const want = { ms: 120, blockingMs: 20, layoutMs: 0, renderMs: 0, scripts: [{ what: 'a', ms: 40 }, { what: 'c', ms: 30 }, { what: 'd', ms: 20 }] };
+
+  const entriesFirst = started();
+  entriesFirst.slowFrame(first);
+  entriesFirst.slowFrame(second);
+  entriesFirst.frame(130, 1130);
+  assert.equal(entriesFirst.events.length, 1);
+  assert.deepEqual((entriesFirst.events[0] as LongFrame).browser, want);
+
+  const frameFirst = started();
+  frameFirst.frame(130, 1130);
+  frameFirst.slowFrame(first);
+  frameFirst.slowFrame(second);
+  assert.equal(frameFirst.events.length, 1);
+  assert.deepEqual((frameFirst.events[0] as LongFrame).browser, want);
+});

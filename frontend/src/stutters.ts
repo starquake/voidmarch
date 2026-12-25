@@ -116,6 +116,17 @@ const overlaps = (aFrom: number, aTo: number, bFrom: number, bTo: number): boole
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
+/** Two of the browser's slow frames as one: their times added up, and the slowest scripts of both. */
+function joinScripts(a: SlowFrameScripts, b: SlowFrameScripts): SlowFrameScripts {
+  return {
+    ms: tenth(a.ms + b.ms),
+    blockingMs: tenth(a.blockingMs + b.blockingMs),
+    layoutMs: tenth(a.layoutMs + b.layoutMs),
+    renderMs: tenth(a.renderMs + b.renderMs),
+    scripts: [...a.scripts, ...b.scripts].sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS),
+  };
+}
+
 /** An address's file name, without its host, path or query; "page" for the page's own address. */
 function fileName(url: string): string {
   const path = url.split(/[?#]/)[0] ?? '';
@@ -165,6 +176,8 @@ export class StutterRecorder {
   /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
   private skippedFrom = 0;
   private skippedTo = 0;
+  /** The browser's slow frames that came before a frame was judged and were not long on their own: the next long frame takes them. */
+  private readonly pending: { from: number; to: number; browser: SlowFrameScripts }[] = [];
   private readonly maxFlyTicks: number;
 
   /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
@@ -234,7 +247,7 @@ export class StutterRecorder {
     }
     if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
-      const browser = this.takeSlowScript(now - ms, now);
+      const browser = this.takeSlowFrames(now - ms, now);
       this.add({ kind: 'longFrame', at: tenth(now), ms: tenth(ms), averageMs: tenth(averageMs), frames, ...(browser === undefined ? {} : { browser }) });
       // The messages held up by the frame are read before the next frame starts.
       for (const e of this.recorded) {
@@ -243,6 +256,8 @@ export class StutterRecorder {
         }
       }
     }
+    // The browser reports a frame after it ends, so what waits now is from a frame judged just now.
+    this.pending.length = 0;
     // Reuses the oldest frame's map, so the marks make no new map each frame.
     const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : undefined;
     if (next === undefined) {
@@ -255,14 +270,26 @@ export class StutterRecorder {
     this.recent.push(next);
   }
 
-  /** Takes back a slow frame the browser reported before the long frame it belongs to was recorded, if there was one from..to. */
-  private takeSlowScript(from: number, to: number): SlowFrameScripts | undefined {
-    const index = this.recorded.findLastIndex((e) => e.kind === 'slowScript' && overlaps(e.at - e.ms, e.at, from, to));
-    const [taken] = index < 0 ? [] : this.recorded.splice(index, 1);
-    if (taken?.kind !== 'slowScript') {
-      return undefined;
+  /** Takes the slow frames the browser reported from..to before the long frame they belong to was recorded, joined into one. */
+  private takeSlowFrames(from: number, to: number): SlowFrameScripts | undefined {
+    let browser: SlowFrameScripts | undefined;
+    const join = (b: SlowFrameScripts): void => {
+      browser = browser === undefined ? b : joinScripts(browser, b);
+    };
+    for (let i = this.recorded.length - 1; i >= 0; i--) {
+      const e = this.recorded[i];
+      if (e?.kind === 'slowScript' && overlaps(e.at - e.ms, e.at, from, to)) {
+        this.recorded.splice(i, 1);
+        join({ ms: e.ms, blockingMs: e.blockingMs, layoutMs: e.layoutMs, renderMs: e.renderMs, scripts: e.scripts });
+      }
     }
-    return { ms: taken.ms, blockingMs: taken.blockingMs, layoutMs: taken.layoutMs, renderMs: taken.renderMs, scripts: taken.scripts };
+    for (const p of this.pending) {
+      if (overlaps(p.from, p.to, from, to)) {
+        join(p.browser);
+      }
+    }
+
+    return browser;
   }
 
   /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
@@ -325,17 +352,17 @@ export class StutterRecorder {
       renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
       scripts,
     };
-    const match = this.recorded.findLast(
-      (e): e is LongFrame => e.kind === 'longFrame' && e.browser === undefined && overlaps(e.at - e.ms, e.at, entry.startTime, end),
-    );
+    const match = this.recorded.findLast((e): e is LongFrame => e.kind === 'longFrame' && overlaps(e.at - e.ms, e.at, entry.startTime, end));
     if (match !== undefined) {
-      match.browser = browser;
+      match.browser = match.browser === undefined ? browser : joinScripts(match.browser, browser);
 
       return;
     }
-    // On a slow device most frames are over the browser's 50 ms; only one long for this device counts.
+    // On a slow device most frames are over the browser's 50 ms; only one long for this device counts on its own.
     if (this.isLong(entry.duration, this.times.average)) {
       this.add({ kind: 'slowScript', at: tenth(end), ...browser });
+    } else {
+      this.pending.push({ from: entry.startTime, to: end, browser });
     }
   }
 

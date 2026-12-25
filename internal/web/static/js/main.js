@@ -7499,6 +7499,15 @@ var LATE_SNAPSHOT_TICKS = 2;
 var KEEP_SCRIPTS = 3;
 var overlaps = (aFrom, aTo, bFrom, bTo) => aFrom <= bTo && aTo >= bFrom;
 var tenth = (ms) => Math.round(ms * 10) / 10;
+function joinScripts(a, b) {
+  return {
+    ms: tenth(a.ms + b.ms),
+    blockingMs: tenth(a.blockingMs + b.blockingMs),
+    layoutMs: tenth(a.layoutMs + b.layoutMs),
+    renderMs: tenth(a.renderMs + b.renderMs),
+    scripts: [...a.scripts, ...b.scripts].sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS)
+  };
+}
 function fileName(url) {
   const path = url.split(/[?#]/)[0] ?? "";
   const file = path.split("/").at(-1) ?? "";
@@ -7531,6 +7540,8 @@ var StutterRecorder = class {
   /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
   skippedFrom = 0;
   skippedTo = 0;
+  /** The browser's slow frames that came before a frame was judged and were not long on their own: the next long frame takes them. */
+  pending = [];
   maxFlyTicks;
   /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
   constructor(maxFlyTicks) {
@@ -7592,7 +7603,7 @@ var StutterRecorder = class {
     }
     if (!skip && this.isLong(ms, averageMs)) {
       const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
-      const browser = this.takeSlowScript(now2 - ms, now2);
+      const browser = this.takeSlowFrames(now2 - ms, now2);
       this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames, ...browser === void 0 ? {} : { browser } });
       for (const e of this.recorded) {
         if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
@@ -7600,6 +7611,7 @@ var StutterRecorder = class {
         }
       }
     }
+    this.pending.length = 0;
     const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : void 0;
     if (next === void 0) {
       this.recent.push({ ms: 0, marks: /* @__PURE__ */ new Map() });
@@ -7609,14 +7621,25 @@ var StutterRecorder = class {
     next.marks.clear();
     this.recent.push(next);
   }
-  /** Takes back a slow frame the browser reported before the long frame it belongs to was recorded, if there was one from..to. */
-  takeSlowScript(from, to) {
-    const index = this.recorded.findLastIndex((e) => e.kind === "slowScript" && overlaps(e.at - e.ms, e.at, from, to));
-    const [taken] = index < 0 ? [] : this.recorded.splice(index, 1);
-    if (taken?.kind !== "slowScript") {
-      return void 0;
+  /** Takes the slow frames the browser reported from..to before the long frame they belong to was recorded, joined into one. */
+  takeSlowFrames(from, to) {
+    let browser;
+    const join = (b) => {
+      browser = browser === void 0 ? b : joinScripts(browser, b);
+    };
+    for (let i = this.recorded.length - 1; i >= 0; i--) {
+      const e = this.recorded[i];
+      if (e?.kind === "slowScript" && overlaps(e.at - e.ms, e.at, from, to)) {
+        this.recorded.splice(i, 1);
+        join({ ms: e.ms, blockingMs: e.blockingMs, layoutMs: e.layoutMs, renderMs: e.renderMs, scripts: e.scripts });
+      }
     }
-    return { ms: taken.ms, blockingMs: taken.blockingMs, layoutMs: taken.layoutMs, renderMs: taken.renderMs, scripts: taken.scripts };
+    for (const p of this.pending) {
+      if (overlaps(p.from, p.to, from, to)) {
+        join(p.browser);
+      }
+    }
+    return browser;
   }
   /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
   isLong(ms, averageMs) {
@@ -7669,15 +7692,15 @@ var StutterRecorder = class {
       renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
       scripts
     };
-    const match = this.recorded.findLast(
-      (e) => e.kind === "longFrame" && e.browser === void 0 && overlaps(e.at - e.ms, e.at, entry.startTime, end)
-    );
+    const match = this.recorded.findLast((e) => e.kind === "longFrame" && overlaps(e.at - e.ms, e.at, entry.startTime, end));
     if (match !== void 0) {
-      match.browser = browser;
+      match.browser = match.browser === void 0 ? browser : joinScripts(match.browser, browser);
       return;
     }
     if (this.isLong(entry.duration, this.times.average)) {
       this.add({ kind: "slowScript", at: tenth(end), ...browser });
+    } else {
+      this.pending.push({ from: entry.startTime, to: end, browser });
     }
   }
   /** The report as of now, ms since the page opened. */
