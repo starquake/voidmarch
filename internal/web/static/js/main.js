@@ -7497,15 +7497,19 @@ var LONG_FRAME_FACTOR = 2;
 var LONG_FRAME_MIN_MS = 25;
 var LATE_SNAPSHOT_TICKS = 2;
 var KEEP_SCRIPTS = 3;
-var overlaps = (aFrom, aTo, bFrom, bTo) => aFrom <= bTo && aTo >= bFrom;
+var mostlyIn = (from, to, spanFrom, spanTo) => Math.min(to, spanTo) - Math.max(from, spanFrom) > (to - from) / 2;
 var tenth = (ms) => Math.round(ms * 10) / 10;
 function joinScripts(a, b) {
+  const scripts = /* @__PURE__ */ new Map();
+  for (const script of [...a.scripts, ...b.scripts]) {
+    scripts.set(script.what, (scripts.get(script.what) ?? 0) + script.ms);
+  }
   return {
     ms: tenth(a.ms + b.ms),
     blockingMs: tenth(a.blockingMs + b.blockingMs),
     layoutMs: tenth(a.layoutMs + b.layoutMs),
     renderMs: tenth(a.renderMs + b.renderMs),
-    scripts: [...a.scripts, ...b.scripts].sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS)
+    scripts: [...scripts].map(([what, ms]) => ({ what, ms: tenth(ms) })).sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS)
   };
 }
 function fileName(url) {
@@ -7540,7 +7544,11 @@ var StutterRecorder = class {
   /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
   skippedFrom = 0;
   skippedTo = 0;
-  /** The browser's slow frames that came before a frame was judged and were not long on their own: the next long frame takes them. */
+  /**
+   * The browser's slow frames that came before their frame was judged and
+   * were not long on their own. Only the very next frame() can take them, and
+   * only if it is long; otherwise they are dropped.
+   */
   pending = [];
   maxFlyTicks;
   /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
@@ -7629,13 +7637,13 @@ var StutterRecorder = class {
     };
     for (let i = this.recorded.length - 1; i >= 0; i--) {
       const e = this.recorded[i];
-      if (e?.kind === "slowScript" && overlaps(e.at - e.ms, e.at, from, to)) {
+      if (e?.kind === "slowScript" && mostlyIn(e.at - e.ms, e.at, from, to)) {
         this.recorded.splice(i, 1);
         join({ ms: e.ms, blockingMs: e.blockingMs, layoutMs: e.layoutMs, renderMs: e.renderMs, scripts: e.scripts });
       }
     }
     for (const p of this.pending) {
-      if (overlaps(p.from, p.to, from, to)) {
+      if (mostlyIn(p.from, p.to, from, to)) {
         join(p.browser);
       }
     }
@@ -7677,7 +7685,12 @@ var StutterRecorder = class {
     this.lastSnapshotAt = void 0;
     this.beyondTicks = 0;
   }
-  /** Adds what the browser says took a slow frame's time to the long frame it overlaps, or as its own event. */
+  /**
+   * Adds what the browser says took a slow frame's time to the long frame it
+   * mostly lies in. One with no long frame yet is its own event when it is
+   * long for this device; otherwise it waits for the next frame, which takes
+   * it if that frame is long.
+   */
   slowFrame(entry) {
     const end = entry.startTime + entry.duration;
     const skipped = entry.startTime >= this.skippedFrom && end <= this.skippedTo;
@@ -7692,7 +7705,7 @@ var StutterRecorder = class {
       renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
       scripts
     };
-    const match = this.recorded.findLast((e) => e.kind === "longFrame" && overlaps(e.at - e.ms, e.at, entry.startTime, end));
+    const match = this.recorded.findLast((e) => e.kind === "longFrame" && mostlyIn(entry.startTime, end, e.at - e.ms, e.at));
     if (match !== void 0) {
       match.browser = match.browser === void 0 ? browser : joinScripts(match.browser, browser);
       return;

@@ -374,3 +374,40 @@ test('one long frame with two of the browser\'s slow frames is one event, in eit
   assert.equal(frameFirst.events.length, 1);
   assert.deepEqual((frameFirst.events[0] as LongFrame).browser, want);
 });
+
+test('the next frame\'s slow frame, which only touches a long frame\'s end, stays out of it', () => {
+  const entry = (startTime: number, duration: number): AnimationFrameEntry => ({ startTime, duration, blockingDuration: 0, renderStart: 0, styleAndLayoutStart: 0, scripts: [] });
+
+  const notLongNext = started(40);
+  notLongNext.frame(90, 1090);
+  notLongNext.slowFrame(entry(999, 85));
+  notLongNext.frame(55, 1145);
+  notLongNext.slowFrame(entry(1089, 55));
+  assert.deepEqual(
+    notLongNext.events.map((e) => (e.kind === 'longFrame' ? e.browser?.ms : e.kind)),
+    [85],
+  );
+
+  const longNext = started(40);
+  longNext.frame(90, 1090);
+  longNext.slowFrame(entry(999, 85));
+  longNext.slowFrame(entry(1089, 85));
+  longNext.frame(90, 1180);
+  assert.deepEqual(
+    longNext.events.map((e) => (e.kind === 'longFrame' ? e.browser?.ms : e.kind)),
+    [85, 85],
+  );
+});
+
+test('a script in two of a long frame\'s slow frames counts once, with its times added', () => {
+  const script = (what: string, duration: number): AnimationFrameEntry['scripts'][number] => ({ invoker: what, sourceURL: '', sourceFunctionName: '', duration });
+  const recorder = started();
+  recorder.frame(130, 1130);
+  recorder.slowFrame({ startTime: 1005, duration: 70, blockingDuration: 0, renderStart: 0, styleAndLayoutStart: 0, scripts: [script('step', 40), script('a', 25), script('b', 24)] });
+  recorder.slowFrame({ startTime: 1080, duration: 50, blockingDuration: 0, renderStart: 0, styleAndLayoutStart: 0, scripts: [script('step', 30), script('c', 20)] });
+  assert.deepEqual((recorder.events[0] as LongFrame).browser?.scripts, [
+    { what: 'step', ms: 70 },
+    { what: 'a', ms: 25 },
+    { what: 'b', ms: 24 },
+  ]);
+});

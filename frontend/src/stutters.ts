@@ -110,20 +110,33 @@ export interface StutterReport {
   events: StutterEvent[];
 }
 
-/** Whether the time spans [aFrom, aTo] and [bFrom, bTo] overlap. */
-const overlaps = (aFrom: number, aTo: number, bFrom: number, bTo: number): boolean => aFrom <= bTo && aTo >= bFrom;
+/**
+ * Whether more than half of [from, to] lies inside [spanFrom, spanTo]. The
+ * browser's frame starts a little before the game's, so the next frame's
+ * slow frame always touches a long frame's end.
+ */
+const mostlyIn = (from: number, to: number, spanFrom: number, spanTo: number): boolean =>
+  Math.min(to, spanTo) - Math.max(from, spanFrom) > (to - from) / 2;
 
 /** Rounds to a tenth, to keep the report short. */
 const tenth = (ms: number): number => Math.round(ms * 10) / 10;
 
-/** Two of the browser's slow frames as one: their times added up, and the slowest scripts of both. */
+/** Two of the browser's slow frames as one: their times added up, and the slowest scripts of both, a script in both counted once with its times added. */
 function joinScripts(a: SlowFrameScripts, b: SlowFrameScripts): SlowFrameScripts {
+  const scripts = new Map<string, number>();
+  for (const script of [...a.scripts, ...b.scripts]) {
+    scripts.set(script.what, (scripts.get(script.what) ?? 0) + script.ms);
+  }
+
   return {
     ms: tenth(a.ms + b.ms),
     blockingMs: tenth(a.blockingMs + b.blockingMs),
     layoutMs: tenth(a.layoutMs + b.layoutMs),
     renderMs: tenth(a.renderMs + b.renderMs),
-    scripts: [...a.scripts, ...b.scripts].sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS),
+    scripts: [...scripts]
+      .map(([what, ms]) => ({ what, ms: tenth(ms) }))
+      .sort((x, y) => y.ms - x.ms)
+      .slice(0, KEEP_SCRIPTS),
   };
 }
 
@@ -176,7 +189,11 @@ export class StutterRecorder {
   /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
   private skippedFrom = 0;
   private skippedTo = 0;
-  /** The browser's slow frames that came before a frame was judged and were not long on their own: the next long frame takes them. */
+  /**
+   * The browser's slow frames that came before their frame was judged and
+   * were not long on their own. Only the very next frame() can take them, and
+   * only if it is long; otherwise they are dropped.
+   */
   private readonly pending: { from: number; to: number; browser: SlowFrameScripts }[] = [];
   private readonly maxFlyTicks: number;
 
@@ -278,13 +295,13 @@ export class StutterRecorder {
     };
     for (let i = this.recorded.length - 1; i >= 0; i--) {
       const e = this.recorded[i];
-      if (e?.kind === 'slowScript' && overlaps(e.at - e.ms, e.at, from, to)) {
+      if (e?.kind === 'slowScript' && mostlyIn(e.at - e.ms, e.at, from, to)) {
         this.recorded.splice(i, 1);
         join({ ms: e.ms, blockingMs: e.blockingMs, layoutMs: e.layoutMs, renderMs: e.renderMs, scripts: e.scripts });
       }
     }
     for (const p of this.pending) {
-      if (overlaps(p.from, p.to, from, to)) {
+      if (mostlyIn(p.from, p.to, from, to)) {
         join(p.browser);
       }
     }
@@ -333,7 +350,12 @@ export class StutterRecorder {
     this.beyondTicks = 0;
   }
 
-  /** Adds what the browser says took a slow frame's time to the long frame it overlaps, or as its own event. */
+  /**
+   * Adds what the browser says took a slow frame's time to the long frame it
+   * mostly lies in. One with no long frame yet is its own event when it is
+   * long for this device; otherwise it waits for the next frame, which takes
+   * it if that frame is long.
+   */
   slowFrame(entry: AnimationFrameEntry): void {
     const end = entry.startTime + entry.duration;
     // The browser reports a frame after it ends, so the boot's last one can come after the start, and a hidden page's after it shows.
@@ -352,7 +374,7 @@ export class StutterRecorder {
       renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
       scripts,
     };
-    const match = this.recorded.findLast((e): e is LongFrame => e.kind === 'longFrame' && overlaps(e.at - e.ms, e.at, entry.startTime, end));
+    const match = this.recorded.findLast((e): e is LongFrame => e.kind === 'longFrame' && mostlyIn(entry.startTime, end, e.at - e.ms, e.at));
     if (match !== undefined) {
       match.browser = match.browser === undefined ? browser : joinScripts(match.browser, browser);
 
