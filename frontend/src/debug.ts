@@ -4,6 +4,7 @@ import type { DerelictDebug, EnemyDebug, EnemyGone, NetStatus, RemoteDebug } fro
 import type { ControlMode } from './sim/input.ts';
 import type { DamageState, Loadout } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
+import type { StutterEvent } from './stutters.ts';
 
 /** Read-only state the E2E tests inspect through window.voidmarch. */
 export interface DebugState {
@@ -49,6 +50,9 @@ export interface DebugState {
   /** The average and worst frame time of the last second in ms, and the GPU's time for a recent frame where the browser can time it (#143). */
   frameMs: { average: number; worst: number };
   gpuMs: number | undefined;
+  /** The stutter recorder's events, oldest first (#481), and the last debug report copied, as JSON. */
+  stutters: readonly StutterEvent[];
+  debugReport: string | undefined;
   /** Whether the game loop caps the frame rate (V), and whether P picked CSS pixels (#143). */
   fpsCap: boolean;
   cssPixels: boolean;

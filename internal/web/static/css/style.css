@@ -540,7 +540,8 @@ body {
   font-size: 14px;
 }
 
-.name-screen .intro-friends-buttons button.copied {
+.name-screen .intro-friends-buttons button.copied,
+.name-screen #settings-report.copied {
   color: #b4ff8c;
   border-color: #b4ff8c;
 }
