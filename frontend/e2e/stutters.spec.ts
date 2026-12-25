@@ -99,6 +99,23 @@ test('the settings\' Copy debug report button copies it and says so itself, on a
   await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound90%');
   expect(await copiedReports(page), 'Enter changed the row, and copied nothing').toHaveLength(1);
   await expect(button, 'then its own words again').toHaveText('Copy debug report', { timeout: NOTICE_MS + 5000 });
+
+  await button.click();
+  await expect(button).toHaveText('Copied');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await expect(button, 'closing the screen brings its own words back').toHaveText('Copy debug report');
+
+  await button.click();
+  await expect(button).toHaveText('Copied');
+  await page.waitForTimeout(NOTICE_MS / 2);
+  await button.click();
+  const second = Date.now();
+  await expect(button).toHaveText('Copied');
+  await expect(button, 'a second click starts the wait again').toHaveText('Copy debug report', { timeout: NOTICE_MS + 5000 });
+  expect(Date.now() - second, 'the words came back a full wait after the second click').toBeGreaterThanOrEqual(NOTICE_MS - 500);
 });
 
 test('a page without the clipboard says the report was not copied (#481)', async ({ page }) => {

@@ -102,10 +102,10 @@ export class SettingsScreen {
     this.resetReport();
   }
 
-  /** Says on the button whether the report was copied, for a while. */
+  /** Says on the button whether the report was copied, for a while; not after the screen closed. */
   private reported(copied: boolean): void {
     const view = this.report?.ownerDocument.defaultView;
-    if (this.report === null || view === null || view === undefined) {
+    if (!this.open || this.report === null || view === null || view === undefined) {
       return;
     }
     this.report.textContent = copied ? REPORT_BUTTON_COPIED : REPORT_BUTTON_NOT_COPIED;
