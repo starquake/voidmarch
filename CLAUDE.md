@@ -200,7 +200,8 @@ This section holds what is true for all work. The steps for each kind of
 work live in the skills: `work-the-board` (and its `/board` alias),
 `design-slice`, `mockup`, `build-slice`, `merge-pr`, `release` and
 `issue-comment-replies`. `docs/workflow-history.md` keeps the cases and
-@starquake's words behind the rules.
+@starquake's words behind the rules. `make check` fails when `CLAUDE.md` is
+over 35,000 bytes or a skill over 30,000 (`.claude/scripts/rule-sizes.sh`).
 
 **The ticket is canonical.** Every conversation about a piece of work happens
 in its GitHub issue. Chat is optional and the maintainer may not read it: an
