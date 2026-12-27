@@ -425,7 +425,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
 - **Approval** at a gate is the maintainer dragging the card on, a
   `go` / `approved` comment, a tick in a mockup's "Build it like this" box,
   or, at `Your input`, the answered question. Never
-  build past `Your input` or `Your sign-off` without it. A tick never
+  build past `Your input` or `Your sign-off` without it, except a flaky test's ticket (#551). A tick never
   approves a pull request: that stays an approval after a test, or an
   approving review on GitHub, for one commit.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
