@@ -22,7 +22,7 @@ You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
 `Build`, or gave a `go` / `approved` comment at `Your sign-off`, or ticked
 the mockup's "Build it like this" box (#529). Every ticket
-that is ready to build waits in `Your sign-off` for that go: a plan whose
+that is ready to build waits in `Your sign-off` for that go (a flaky test's ticket to `Build`, #551): a plan whose
 design calls were all clear, a bug or tweak that needs no plan, a chore
 (@starquake, #450). A ticket with an open question (`Your input`), or one in
 `Your sign-off` with no go yet, is not authorised: stop, and leave it there
@@ -114,7 +114,7 @@ exception (above).
    small game fix found while fixing the test stays in the PR: the PR then
    says `User-facing: yes`, and Claude tests it before the merge. A change
    to what the test checks, or a bigger fix, gets its own ticket in
-   `Your sign-off`. Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. No test is removed, skipped, given retries or loosened
+   `Your sign-off`. Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. Waiting means waiting for the condition the test checks. A longer timeout with no known reason, or retrying an assertion that should already hold, is loosening. No test is removed, skipped, given retries or loosened
    to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
@@ -326,7 +326,7 @@ gh api repos/starquake/voidmarch/pulls/<n>/comments \
 |---|---|
 | `fix` | makes the change the comment's `fix` line names (or as the reply amends), pushes, replies with the commit, and resolves the thread |
 | `skip` | leaves it, replies to acknowledge, and resolves the thread |
-| `ticket` | files it as a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), replies with the link, and resolves the thread |
+| `ticket` | files it as a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`; a flaky test's ticket to `Build`, #551), replies with the link, and resolves the thread |
 
 Any other reply is a question or an extra comment: answer it in the thread,
 and act on it only when it asks for a change. Resolve a thread once it is
