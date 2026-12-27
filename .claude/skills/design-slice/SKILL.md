@@ -17,7 +17,7 @@ record, and the maintainer may never read chat. The rule that matters most:
 you have one recommended answer for is decided by you and recorded in
 *Decisions* with its reason. A genuinely open choice goes to `Your input`.
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
-#450), and so does a mockup (any looks-driven change). Past
+#450; a flaky test's ticket aside, see Step 1), and so does a mockup (any looks-driven change). Past
 either gate, only the maintainer's OK (the card dragged on, a `go` /
 `approved` comment, or a tick in the mockup's "Build it like this" box)
 moves it.
@@ -35,6 +35,7 @@ maintainer's.
     a plan): comment *"Routing: ready to build — …"* and move it to
     `Your sign-off` (#450). No spec. The plan may wait: it is written when
     the card moves to `Build`, before the first commit (zx-sidekick#27).
+    A flaky test's ticket goes straight to `Build`, with no go (#551).
   - **A small decision**: a short spec. A clear call is decided there; an open
     one gets its checkbox question. The plan is a few lines in the same body once
     nothing is open.
