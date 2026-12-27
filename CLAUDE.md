@@ -413,7 +413,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   in `Backlog` if it still needs design. Some work needs no go: a red `main`
   is fixed without asking, a defect found in a PR's review is fixed in that
   PR, a review reply `fix` is acted on, and a flaky test's ticket goes
-  straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551).
+  straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551), unless it changes what the test checks.
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and

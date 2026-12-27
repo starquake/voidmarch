@@ -333,7 +333,7 @@ Routing: Spec first — the respawn rule changes what every player sees.
 Routing: straight to Build — a flaky test, no go needed (#551).
 ```
 
-A pass tells a flaky test's card by that last line. A pass routes a flaky test's ticket it finds waiting in `Your sign-off` the same way as a new one. A flaky test's ticket in `Backlog` follows the `Backlog` rule: it leaves only with the maintainer, or once its blocker is gone, and then it goes to `Build`. A ticket that players
+A pass tells a flaky test's card by that last line. A pass routes a flaky test's ticket it finds waiting in `Your sign-off` the same way as a new one, unless it changes what the test checks or holds a bigger fix (`build-slice`): that one waits for the go, and its routing line says so. A flaky test's ticket in `Backlog` follows the `Backlog` rule: it leaves only with the maintainer, or once its blocker is gone, and then it goes to `Build`. A ticket that players
 notice only on a phone or tablet has the line "Noticed only on a phone or
 tablet." in its body, and a pass tells its card by that line. Both decide
 the order of the builds (the build cap, #551).
