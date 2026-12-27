@@ -114,7 +114,7 @@ exception (above).
    small game fix found while fixing the test stays in the PR: the PR then
    says `User-facing: yes`, and Claude tests it before the merge. A change
    to what the test checks, or a bigger fix, gets its own ticket in
-   `Your sign-off`, which waits for the go. Its routing line says so: `Routing: ready to build — changes what <test> checks, so it waits for the go (#551).` Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. Waiting means waiting for the condition the test checks. A longer timeout with no known reason, or retrying an assertion that should already hold, is loosening. No test is removed, skipped, given retries or loosened
+   `Your sign-off`, which waits for the go. Its routing line says so: `Routing: ready to build — changes what <test> checks, so it waits for the go (#551).` (for a bigger fix: `Routing: ready to build — a bigger fix found through <test>, so it waits for the go (#551).`) Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. Waiting means waiting for the condition the test checks. A longer timeout with no known reason, or retrying an assertion that should already hold, is loosening. No test is removed, skipped, given retries or loosened
    to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
