@@ -110,7 +110,8 @@ poll() {
   # comments to ask GraphQL about.
   : > "$tmp/new"
   for f in issues pulls; do
-    api "repos/$repo/$f/comments?since=$since&per_page=100" || exit 1
+    # Every page: a monitor that goes on after a long stop reads up to a day (#552).
+    api --paginate "repos/$repo/$f/comments?since=$since&per_page=100" || exit 1
     jq -r '.[] | select(.user.login == "starquake-bot")
       | select(.body // "" | test("<!--\\s*question\\s*-->")) | .node_id' "$tmp/out" >> "$tmp/new" || exit 1
   done
@@ -148,8 +149,9 @@ poll() {
     case "$action" in
       keep) echo "$key" >> "$tmp/pending" ;;
       done)
-        echo "$key" >> "$dir/done"
+        # Printed first: a stop between the two repeats the line, never loses it.
         [[ "$text" == - ]] || echo "$text"
+        echo "$key" >> "$dir/done"
         ;;
     esac
   done < "$tmp/records"

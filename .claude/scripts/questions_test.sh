@@ -72,6 +72,14 @@ answer() {
 case "$*" in
   *"nodes(ids"*) answer nodes.json ;;
   "api graphql"*) answer open.json ;;
+  # With --paginate, gh prints each page's array in turn.
+  *--paginate*"/issues/comments?since="*)
+    [ ! -f "$STUB/issue_comments.page2.json" ] || {
+      cat "$STUB/issue_comments.json" "$STUB/issue_comments.page2.json"
+      exit 0
+    }
+    answer issue_comments.json
+    ;;
   *"/issues/comments?since="*) answer issue_comments.json ;;
   *"/pulls/comments?since="*) answer review_comments.json ;;
 esac
@@ -340,6 +348,16 @@ rest issue_comments.json starquake-bot "$body"
 node IC_1 starquake 2026-12-23T10:00:10Z "$body"
 poll 2026-12-23T10:01:10Z
 want "a blank line ends the question" "ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"
+teardown
+
+# A day of comments, read after a long stop, is more than one page.
+setup
+jq -n '[range(100) | {node_id: "IC_N\(.)", user: {login: "starquake"}, body: "A comment."}]' \
+  > "$stub/issue_comments.json"
+rest issue_comments.page2.json starquake-bot "$(q_card x ' ' ' ')"
+node IC_1 starquake 2026-12-23T10:00:10Z "$(q_card x ' ' ' ')"
+poll 2026-12-23T10:01:10Z
+want "a question on the second page" "ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"
 teardown
 
 # --- open: what a board pass reads ---

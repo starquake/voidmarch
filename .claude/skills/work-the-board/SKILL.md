@@ -583,6 +583,24 @@ Why it's shaped like this:
 - **Never report your own board writes.** `board.sh state` records each write,
   and the monitor consumes one matching entry per transition. Consuming, rather
   than just matching, keeps a later genuine move to the same state visible.
+- **A new monitor goes on from where the last one stopped** (#552). The app
+  stops a monitor after 30 minutes, and the next one may start a little
+  later. After every look the monitor saves what it saw: the time, the
+  board, the approvals, the `hold` labels, `main`, the comments it printed
+  and the questions' state. It keeps them in `board-monitor/` in the `.git`
+  folder of the main checkout, beside `board-loop-check.sh`'s records,
+  since a restart of the Mac empties the temporary folders. A new monitor
+  looks at once and reports what changed in between, each event once. It
+  reads comments from a minute before its last look, and drops the ones it
+  printed already. A saved state more than a day old, or one it can't read,
+  is dropped: the monitor starts from the present and prints a `STARTED`
+  line, and the pass reads the whole board. A monitor holds its state folder
+  with a pid file: a second one on the same folder prints
+  `MONITOR ALREADY RUNNING` and stops, so leave the first one running. Any monitor other than the loop's, by hand or in a test, gets
+  `BOARD_MONITOR_STATE` pointing at a folder of its own: in the shared one it
+  would change what the loop's monitor sees.
+- **The `STANDING work` line comes every 20 looks**, so one monitor's 30
+  minutes always hold one.
 
 With a Monitor armed, the scheduled tick is insurance only: about an hour.
 
