@@ -383,8 +383,10 @@ separate agents read the risky changes since the last release once more
 candidate step.
 
 1. **Choose the commit.** It is the commit on `main` that will be tagged,
-   and `main`'s CI passed on it. Use its full sha from here on, never "the
-   newest commit on `main`": a pull request may merge while the agents read.
+   and `main`'s CI passed on it: the tag retags the image that CI built for
+   that commit, and `ci.yml` cancels CI on an earlier `main` commit. Use
+   its full sha from here on, never "the newest commit on `main`": a pull
+   request may merge while the agents read.
 2. **Find the range.** It starts at the last release: the newest `vX.Y.Z`
    tag with no `-rc`. `git describe` would find a release candidate, so
    list the tags instead:
@@ -420,16 +422,27 @@ candidate step.
 4. **What must be fixed before the tag:** anything that could lose or
    damage saved progress, stop the server from starting on an existing
    database, let someone play as another player, or break a deploy. Each
-   gets a ticket in the release's milestone, routed like any other bug, and
-   the tag waits until its fix is merged. @starquake chooses what happens to
-   every other finding, on the release ticket, as a checkbox question
-   (CLAUDE.md, #529): fix it before the tag, fix it later, or leave it.
-5. **Record it on the release ticket**, in one comment: the commit that was
+   gets a ticket in the release's milestone, linked from the release
+   ticket. The ticket goes to the top of `Your sign-off` (`board.sh state`,
+   then the `updateProjectV2ItemPosition` mutation with no `afterId`, which
+   moves a card to the top). It keeps the go gate like any other ticket, and
+   the tag waits until its fix is merged.
+5. **@starquake chooses what happens to every other finding**, in one
+   comment on the release ticket with one checkbox question per finding,
+   in the format CLAUDE.md gives (#529): a hidden `<!-- question -->` line,
+   the question in bold, ⭐ on Claude's advice, and "Something else" last.
+   Each box says what it does:
+   - **Fix before the tag:** a ticket in the release's milestone, and the
+     tag waits for it. This tick is that ticket's go.
+   - **Fix later:** a ticket outside the milestone, in `Backlog`.
+   - **Leave it:** nothing is filed, and the release ticket says why.
+   - **Something else**, see my comment.
+6. **Record it on the release ticket**, in one comment: the commit that was
    read (its full sha), the range, which areas were read and which had no
    change, and each finding with what happens to it. The tag command in the
    Next-steps comment names that commit: *@starquake tags `v1.0.1-rc.1` on
    `main` at `<full sha>`.*
-6. **Read again whenever the commit to tag moves on**: after a fix merges,
+7. **Read again whenever the commit to tag moves on**: after a fix merges,
    before each later release candidate, and before the final tag. The range
    is then from the commit last read to the new one, with the same areas
    and the same rules. The final tag usually goes on the last release
