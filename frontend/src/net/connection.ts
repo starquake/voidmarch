@@ -38,9 +38,12 @@ export const CLOSE_TRY_AGAIN_LATER = 1013;
 const BACKOFF_MS = [1000, 2000, 4000, 8000] as const;
 const MAX_BACKOFF_MS = 10_000;
 const FULL_RETRY_MS = 10_000;
+/** WebSocket.OPEN, as a number so the tests need no browser. */
+const OPEN = 1;
 
 /** The part of the browser's WebSocket this uses, so tests can stand in. */
 export interface SocketLike {
+  readonly readyState: number;
   binaryType: BinaryType;
   onopen: ((event: Event) => void) | null;
   onmessage: ((event: MessageEvent) => void) | null;
@@ -109,6 +112,8 @@ export interface ConnectionOptions {
   format: WireFormat;
   events: ConnectionEvents;
   socket?: (url: string) => SocketLike;
+  /** The socket the page opened while the game got ready (#560), if any: the first connection uses it while it is still connecting or open. */
+  early?: () => SocketLike | undefined;
   timers?: Timers;
   /** Called for each message that arrives, before it is read, for the stutter recorder (#481). */
   received?: () => void;
@@ -131,6 +136,7 @@ export class Connection {
   private readonly options: ConnectionOptions;
   private readonly makeSocket: (url: string) => SocketLike;
   private readonly timers: Timers;
+  private early: (() => SocketLike | undefined) | undefined;
   private socket: SocketLike | undefined;
   private retry: unknown;
   private attempts = 0;
@@ -144,6 +150,7 @@ export class Connection {
     this.options = options;
     this.makeSocket = options.socket ?? ((url) => new WebSocket(url));
     this.timers = options.timers ?? browserTimers;
+    this.early = options.early;
   }
 
   /** Whether the server has welcomed this connection and it is still open. */
@@ -158,6 +165,7 @@ export class Connection {
 
   stop(): void {
     this.stopped = true;
+    this.takeEarly()?.close(1000);
     this.timers.clearTimeout(this.retry);
     this.socket?.close(1000);
     this.socket = undefined;
@@ -263,12 +271,26 @@ export class Connection {
     }
   }
 
+  /** The early socket, once, while it is still connecting or open; one that closed is replaced at once, with no wait (#560). */
+  private takeEarly(): SocketLike | undefined {
+    const early = this.early?.();
+    this.early = undefined;
+
+    return early !== undefined && early.readyState <= OPEN ? early : undefined;
+  }
+
   private open(): void {
-    const socket = this.makeSocket(this.options.url);
+    const socket = this.takeEarly() ?? this.makeSocket(this.options.url);
     socket.binaryType = 'arraybuffer';
-    socket.onopen = () => {
+    const hello = (): void => {
       this.send(create(ClientMessageSchema, { kind: { case: 'hello', value: { token: this.options.token } } }), socket);
     };
+    // An early socket may have opened before anyone listened.
+    if (socket.readyState === OPEN) {
+      hello();
+    } else {
+      socket.onopen = hello;
+    }
     socket.onmessage = (event) => {
       this.receive(event.data as string | ArrayBuffer);
     };
@@ -406,8 +428,12 @@ export class Connection {
   }
 
   private send(message: Parameters<typeof encodeClient>[0], socket = this.socket): void {
+    // A closing socket throws, or logs an error, until its close event comes (#548).
+    if (socket?.readyState !== OPEN) {
+      return;
+    }
     const data = encodeClient(message, this.options.format);
     // protobuf-es always allocates a plain ArrayBuffer, never a shared one.
-    socket?.send(typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>));
+    socket.send(typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>));
   }
 }

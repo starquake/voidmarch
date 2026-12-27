@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 354951,
+  "/static/js/main.js": 356395,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -263,6 +263,9 @@ var FrontDoor = class {
   intro;
   entered = false;
   started = false;
+  /** Resolves once every byte is in (#560), when the strip says Getting ready. */
+  downloaded;
+  markDownloaded;
   /** Until the game is up, F1 has nothing to toggle, and some browsers would open their own help. */
   keepHelpClosed = (event) => {
     if (event.code === "F1") {
@@ -275,6 +278,9 @@ var FrontDoor = class {
     this.progress = progress;
     this.strip = new LoadingStrip(doc);
     this.intro = intro;
+    this.downloaded = new Promise((resolve) => {
+      this.markDownloaded = resolve;
+    });
     doc.addEventListener("keydown", this.keepHelpClosed);
   }
   /** Part of a file is in, as a fraction of it. */
@@ -313,6 +319,10 @@ var FrontDoor = class {
     this.intro.ready();
   }
   draw() {
+    if (this.markDownloaded !== void 0 && this.progress.downloaded) {
+      this.markDownloaded();
+      this.markDownloaded = void 0;
+    }
     if (this.entered && !this.started) {
       this.strip.show(this.progress.view());
     }
@@ -949,9 +959,13 @@ var LoadProgress = class {
     }
     this.codeIn = true;
   }
+  /** Every byte is in, the game's code running, though files may still be made ready, such as the music decoding. */
+  get downloaded() {
+    return this.codeIn && this.missingBytes() === 0;
+  }
   view() {
     const missing = this.missingBytes();
-    if (this.codeIn && missing === 0) {
+    if (this.downloaded) {
       return {
         label: "Getting ready",
         categories: LOAD_CATEGORIES.map((category) => ({ category, name: LOAD_CATEGORY_NAMES[category], state: "done" }))

@@ -100,3 +100,19 @@ test('once every byte is in, the strip says Getting ready with a full bar, no nu
   d.start();
   assert.equal(byId('loading-strip').hidden, true);
 });
+
+test('downloaded resolves once every byte is in, before the files are made ready, without the strip (#560)', async () => {
+  const { doc } = fakePage();
+  const d = door(doc);
+  let downloaded = false;
+  void d.downloaded.then(() => {
+    downloaded = true;
+  });
+  d.advance('music-ending', 1);
+  await Promise.resolve();
+  assert.equal(downloaded, false, "the game's code is still to run");
+
+  d.codeLoaded();
+  await Promise.resolve();
+  assert.equal(downloaded, true);
+});

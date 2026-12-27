@@ -46,19 +46,31 @@ class FakeSocket implements SocketLike {
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
+  /** The browser's numbers: 0 connecting, 1 open, 2 closing, 3 closed. */
+  readyState = 0;
   sent: (string | Uint8Array<ArrayBuffer>)[] = [];
   closedWith: number | undefined;
 
   send(data: string | Uint8Array<ArrayBuffer>): void {
+    if (this.readyState !== 1) {
+      throw new Error('send on a socket that is not open');
+    }
     this.sent.push(data);
   }
 
   close(code?: number): void {
     this.closedWith = code;
+    this.readyState = Math.max(this.readyState, 2);
   }
 
   open(): void {
+    this.readyState = 1;
     this.onopen?.({} as Event);
+  }
+
+  /** The close has started, and onclose has not come yet. */
+  closing(): void {
+    this.readyState = 2;
   }
 
   deliver(message: ServerMessage): void {
@@ -72,6 +84,7 @@ class FakeSocket implements SocketLike {
   }
 
   drop(code: number): void {
+    this.readyState = 3;
     this.onclose?.({ code } as CloseEvent);
   }
 
@@ -107,7 +120,11 @@ interface Recorded {
   events: string[];
 }
 
-function setup(format: 'binary' | 'json' = 'binary'): { conn: Connection; sockets: FakeSocket[]; timers: FakeTimers; log: Recorded } {
+/** A connection on fake sockets; early is a socket the page opened before the game was ready (#560). */
+function setup(
+  format: 'binary' | 'json' = 'binary',
+  early?: FakeSocket,
+): { conn: Connection; sockets: FakeSocket[]; timers: FakeTimers; log: Recorded } {
   const sockets: FakeSocket[] = [];
   const timers = new FakeTimers();
   const log: Recorded = { events: [] };
@@ -152,6 +169,7 @@ function setup(format: 'binary' | 'json' = 'binary'): { conn: Connection; socket
 
       return socket;
     },
+    ...(early === undefined ? {} : { early: () => early }),
   });
 
   return { conn, sockets, timers, log };
@@ -182,6 +200,79 @@ test('the connection says hello with its token and reads arraybuffers', () => {
   const hello = socket.messages()[0];
   assert.ok(hello?.kind.case === 'hello');
   assert.equal(hello.kind.value.token, 'tok');
+});
+
+test('a socket opened early says hello on its open, once the game is ready (#560)', () => {
+  const early = new FakeSocket();
+  const { conn, sockets } = setup('binary', early);
+  conn.start();
+  assert.equal(sockets.length, 0, 'no second socket');
+  assert.equal(early.binaryType, 'arraybuffer');
+  assert.deepEqual(early.sent, []);
+
+  early.open();
+  assert.deepEqual(
+    early.messages().map((m) => m.kind.case),
+    ['hello'],
+  );
+});
+
+test('a socket that opened before the game was ready says hello as soon as it is (#560)', () => {
+  const early = new FakeSocket();
+  early.open();
+  const { conn, sockets } = setup('binary', early);
+  assert.deepEqual(early.sent, [], 'nothing before the game is ready');
+
+  conn.start();
+  assert.equal(sockets.length, 0);
+  const hello = early.messages()[0];
+  assert.ok(hello?.kind.case === 'hello');
+  assert.equal(hello.kind.value.token, 'tok');
+});
+
+test('a socket that closed before the game was ready is replaced at once, with no wait (#560)', () => {
+  const early = new FakeSocket();
+  early.drop(1006);
+  const { conn, sockets, timers, log } = setup('binary', early);
+  conn.start();
+  assert.equal(sockets.length, 1, 'a new socket');
+  assert.equal(timers.pending.length, 0, 'made at once');
+  assert.deepEqual(log.events, []);
+
+  sockets[0]?.open();
+  assert.equal(sockets[0]?.messages()[0]?.kind.case, 'hello');
+  assert.deepEqual(early.sent, []);
+});
+
+test('a socket that is closing when the game is ready is replaced at once (#560)', () => {
+  const early = new FakeSocket();
+  early.open();
+  early.closing();
+  const { conn, sockets } = setup('binary', early);
+  conn.start();
+  assert.equal(sockets.length, 1);
+  assert.deepEqual(early.sent, []);
+});
+
+test('the early socket serves the first connection only (#560)', () => {
+  const early = new FakeSocket();
+  const { conn, sockets, timers } = setup('binary', early);
+  conn.start();
+  early.open();
+  early.deliver(welcome());
+  assert.equal(conn.connected, true);
+  early.drop(1006);
+  assert.equal(timers.fire(), 1000);
+  assert.equal(sockets.length, 1, 'the reconnect makes a new socket');
+});
+
+test('stop before the game is ready closes the early socket (#560)', () => {
+  const early = new FakeSocket();
+  const { conn, sockets } = setup('binary', early);
+  conn.stop();
+  assert.equal(early.closedWith, 1000);
+  conn.start();
+  assert.equal(sockets.length, 1, 'a start after it makes a new socket');
 });
 
 test('JSON mode sends text frames', () => {
@@ -472,6 +563,16 @@ test('stop closes the socket and does not reconnect', () => {
   socket.drop(1000);
   assert.equal(timers.pending.length, 0);
   assert.equal(conn.connected, false);
+});
+
+test('nothing is sent on a socket that is closing, before its close event (#548)', () => {
+  const { conn, socket } = welcomed();
+  const before = socket.sent.length;
+  socket.closing();
+  conn.sendState(createShip(1, 2), 1000);
+  conn.sendStateNow(createShip(1, 2));
+  conn.sendHit(3, 9, 4);
+  assert.equal(socket.sent.length, before);
 });
 
 test('hits are reported once welcomed', () => {

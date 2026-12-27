@@ -12,7 +12,8 @@ type WSOption func(*wsOptions)
 
 // wsOptions is how HandleWS serves its connections.
 type wsOptions struct {
-	lag lag
+	lag          lag
+	helloTimeout time.Duration
 }
 
 // WithLag holds every message of every connection, both ways, for delay

@@ -4,6 +4,7 @@ import { deviceSize, renderRatio } from './display.ts';
 import type { FrontDoor } from './frontdoor.ts';
 import type { IntroScreen } from './introscreen.ts';
 import { orDownload } from './net/download.ts';
+import { EarlySocket, gameSocketUrl } from './net/early.ts';
 import { versioned } from './net/static.ts';
 import { FONTS } from './preload.ts';
 import { BootScene } from './scenes/boot.ts';
@@ -46,6 +47,11 @@ export function start({ door, intro, token, rules }: Handover): void {
       door.loaded(font.key);
     }),
   ]);
+  // The handshake overlaps the game's last work; waiting for the name keeps a first visit's socket from idling (#560).
+  const early = new EarlySocket(
+    Promise.all([door.downloaded, token]).then(([, t]) => t),
+    () => new WebSocket(gameSocketUrl(window.location)),
+  );
   const display = loadDisplaySettings();
   const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, display.cssPixels));
   const boot = new BootScene({
@@ -62,6 +68,7 @@ export function start({ door, intro, token, rules }: Handover): void {
         ready: () => {
           door.start();
         },
+        early: () => early.take(),
       }),
   });
   const game = new Phaser.Game({

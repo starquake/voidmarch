@@ -62,6 +62,30 @@ async function orDownload(early, url, received, fetcher = fetch) {
   return await early ?? download(url, received, fetcher);
 }
 
+// src/net/early.ts
+function gameSocketUrl(location) {
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+}
+var EarlySocket = class {
+  socket;
+  taken = false;
+  /** token resolves once the downloads are done and the name is known; undefined to play alone, which opens nothing. */
+  constructor(token, open) {
+    void token.then((t) => {
+      if (t !== void 0 && !this.taken) {
+        this.socket = open();
+      }
+    });
+  }
+  /** The socket, once, if it was opened by now; later it opens none. */
+  take() {
+    this.taken = true;
+    const socket = this.socket;
+    this.socket = void 0;
+    return socket;
+  }
+};
+
 // src/net/static.ts
 var STATIC = "/static/";
 function fileUrls(importMap) {
@@ -4857,6 +4881,7 @@ var CLOSE_TRY_AGAIN_LATER = 1013;
 var BACKOFF_MS = [1e3, 2e3, 4e3, 8e3];
 var MAX_BACKOFF_MS = 1e4;
 var FULL_RETRY_MS = 1e4;
+var OPEN = 1;
 var browserTimers = {
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (handle) => {
@@ -4867,6 +4892,7 @@ var Connection = class {
   options;
   makeSocket;
   timers;
+  early;
   socket;
   retry;
   attempts = 0;
@@ -4879,6 +4905,7 @@ var Connection = class {
     this.options = options;
     this.makeSocket = options.socket ?? ((url) => new WebSocket(url));
     this.timers = options.timers ?? browserTimers;
+    this.early = options.early;
   }
   /** Whether the server has welcomed this connection and it is still open. */
   get connected() {
@@ -4890,6 +4917,7 @@ var Connection = class {
   }
   stop() {
     this.stopped = true;
+    this.takeEarly()?.close(1e3);
     this.timers.clearTimeout(this.retry);
     this.socket?.close(1e3);
     this.socket = void 0;
@@ -4982,12 +5010,23 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "collect", value: { id } } }));
     }
   }
+  /** The early socket, once, while it is still connecting or open; one that closed is replaced at once, with no wait (#560). */
+  takeEarly() {
+    const early = this.early?.();
+    this.early = void 0;
+    return early !== void 0 && early.readyState <= OPEN ? early : void 0;
+  }
   open() {
-    const socket = this.makeSocket(this.options.url);
+    const socket = this.takeEarly() ?? this.makeSocket(this.options.url);
     socket.binaryType = "arraybuffer";
-    socket.onopen = () => {
+    const hello = () => {
       this.send(create2(ClientMessageSchema, { kind: { case: "hello", value: { token: this.options.token } } }), socket);
     };
+    if (socket.readyState === OPEN) {
+      hello();
+    } else {
+      socket.onopen = hello;
+    }
     socket.onmessage = (event) => {
       this.receive(event.data);
     };
@@ -5115,8 +5154,11 @@ var Connection = class {
     }, delay);
   }
   send(message, socket = this.socket) {
+    if (socket?.readyState !== OPEN) {
+      return;
+    }
     const data = encodeClient(message, this.options.format);
-    socket?.send(typeof data === "string" ? data : data);
+    socket.send(typeof data === "string" ? data : data);
   }
 };
 
@@ -6022,6 +6064,7 @@ var NetPlay = class {
       url: options.url,
       token: options.token,
       format: options.format,
+      early: options.early,
       received: () => {
         options.stutters.mark("messages");
       },
@@ -7905,6 +7948,7 @@ var SandboxScene = class extends Phaser16.Scene {
   introScreen;
   /** Tells the front door the game is up. */
   ready;
+  early;
   /** The season so far on the join screen, and above the down panel while down or while Tab is held (#167). */
   standingsJoin = new StandingsPanel("#standings-join");
   standingsDown = new StandingsPanel("#standings-down");
@@ -8000,6 +8044,7 @@ var SandboxScene = class extends Phaser16.Scene {
     super("sandbox");
     this.introScreen = options.intro;
     this.ready = options.ready;
+    this.early = options.early;
     this.introScreen.onClose(() => {
       if (this.squadronScreen.open) {
         this.squadronScreen.focusPick();
@@ -8158,10 +8203,10 @@ var SandboxScene = class extends Phaser16.Scene {
     this.readyAfterFirstFrame();
   }
   /**
-   * Ends the loading strip once the GPU has drawn the first frame (#471): it
-   * builds the shaders of all that is on screen from the start, so play
-   * doesn't. The bloom draws in it even with Effects off, so turning them on
-   * builds nothing.
+   * Ends the loading strip, and says hello to the server (#560), once the
+   * GPU has drawn the first frame (#471): it builds the shaders of all that
+   * is on screen from the start, so play doesn't. The bloom draws in it even
+   * with Effects off, so turning them on builds nothing.
    */
   readyAfterFirstFrame() {
     if (this.bloom !== void 0) {
@@ -8171,6 +8216,7 @@ var SandboxScene = class extends Phaser16.Scene {
       finishDrawing(this.renderer);
       this.setEffects(this.effects);
       this.ready();
+      this.net?.start();
       this.stutters.start(performance.now());
     });
   }
@@ -8298,15 +8344,15 @@ var SandboxScene = class extends Phaser16.Scene {
     if (token === void 0) {
       return;
     }
-    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
     this.net = new NetPlay({
       scene: this,
       ships: this.ships,
       sim: this.sim,
       audio: this.audio,
-      url: `${scheme}://${window.location.host}/ws`,
+      url: gameSocketUrl(window.location),
       token,
       format: wireFormatFrom(window.location.search),
+      early: this.early,
       labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
@@ -8319,7 +8365,6 @@ var SandboxScene = class extends Phaser16.Scene {
       pickups: this.pickups,
       stutters: this.stutters
     });
-    this.net.start();
     this.events.once(Phaser16.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
@@ -9729,6 +9774,10 @@ function start({ door, intro, token, rules }) {
       door.loaded(font.key);
     })
   ]);
+  const early = new EarlySocket(
+    Promise.all([door.downloaded, token]).then(([, t]) => t),
+    () => new WebSocket(gameSocketUrl(window.location))
+  );
   const display = loadDisplaySettings();
   const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, display.cssPixels));
   const boot = new BootScene({
@@ -9743,7 +9792,8 @@ function start({ door, intro, token, rules }) {
       intro,
       ready: () => {
         door.start();
-      }
+      },
+      early: () => early.take()
     })
   });
   const game = new Phaser17.Game({
