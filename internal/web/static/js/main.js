@@ -7966,6 +7966,8 @@ var SandboxScene = class extends Phaser16.Scene {
   /** Brings window.voidmarch up to date at the end of a frame, once something has read it (#264). */
   refreshDebug;
   frameTimes = new FrameTimes();
+  /** The game time the frames have been given so far, in ms. */
+  gameMs = 0;
   /** Long frames and late snapshots, for F9's debug report (#481). */
   stutters = new StutterRecorder(MAX_EXTRAPOLATION_TICKS);
   lastFrameAt = 0;
@@ -8066,6 +8068,7 @@ var SandboxScene = class extends Phaser16.Scene {
       fps: 0,
       layerTextures: this.registry.get("layerTextures") ?? [],
       frameMs: { average: 0, worst: 0 },
+      gameMs: 0,
       stutters: [],
       debugReport: void 0,
       fpsCap: false,
@@ -8160,6 +8163,7 @@ var SandboxScene = class extends Phaser16.Scene {
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
+    this.gameMs += deltaMs;
     this.markFrame();
     if (this.pointerLocked && !this.lockWanted) {
       document.exitPointerLock();
@@ -9627,6 +9631,7 @@ var SandboxScene = class extends Phaser16.Scene {
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
+    this.debug.gameMs = this.gameMs;
     this.debug.stutters = this.stutters.events;
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);

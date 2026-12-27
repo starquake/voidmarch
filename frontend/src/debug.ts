@@ -49,6 +49,8 @@ export interface DebugState {
   layerTextures: number[];
   /** The average and worst frame time of the last second in ms, and the GPU's time for a recent frame where the browser can time it (#143). */
   frameMs: { average: number; worst: number };
+  /** The game time the frames have been given so far, in ms, for timing the game against the frames (#483). */
+  gameMs: number;
   gpuMs: number | undefined;
   /** The stutter recorder's events, oldest first (#481), and the last debug report copied, as JSON. */
   stutters: readonly StutterEvent[];

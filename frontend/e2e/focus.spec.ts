@@ -14,6 +14,13 @@ const MIN_GAME_SPEED = 0.8;
 const RESUME_TIMEOUT_MS = 10_000;
 /** The shots fired while the audio is paused: each would start a sound, were they not dropped. */
 const PAUSED_SHOTS = 3;
+/**
+ * How long a one-shot sound may last, in seconds: the longest is 1.3 s, and
+ * the game's loops, the engine and the music, last 5 s and more. Phaser starts
+ * each pass of a loop itself, and a late pass starts at once, even while the
+ * audio is paused (#486).
+ */
+const ONE_SHOT_MAX_S = 2;
 
 /** A sound source started, and whether the audio was running then. */
 interface Started {
@@ -22,12 +29,12 @@ interface Started {
 }
 
 /**
- * Records every sound that starts at once: a loop's next pass, queued ahead,
- * isn't counted. A sound started while the audio is suspended waits, and
- * plays the moment the audio resumes.
+ * Records every one-shot sound that starts at once; a loop's passes aren't
+ * counted. A sound started while the audio is suspended waits, and plays the
+ * moment the audio resumes.
  */
 const recordStarts = (page: Page): Promise<void> =>
-  page.evaluate(() => {
+  page.evaluate((oneShotMax) => {
     const started: Started[] = [];
     const contexts = new Set<BaseAudioContext>();
     Object.assign(window, { started, contexts });
@@ -38,7 +45,7 @@ const recordStarts = (page: Page): Promise<void> =>
       const source = create.call(this);
       const start = source.start.bind(source);
       source.start = (when?: number, offset?: number, duration?: number): void => {
-        if ((when ?? 0) <= this.currentTime) {
+        if ((when ?? 0) <= this.currentTime && (source.buffer?.duration ?? 0) < oneShotMax) {
           started.push({ at: performance.now(), running: this.state === 'running' });
         }
         start(when, offset, duration);
@@ -46,7 +53,7 @@ const recordStarts = (page: Page): Promise<void> =>
 
       return source;
     };
-  });
+  }, ONE_SHOT_MAX_S);
 
 /** The state of each audio context that recordStarts saw make a sound. */
 const audioStates = (page: Page): Promise<string[]> =>
@@ -71,21 +78,24 @@ const slowDown = (page: Page, ms: number): Promise<void> =>
 
 /**
  * How fast the game runs over the next ms, measured from the frames: the
- * game time Phaser gives a frame over the real time between frames. 1 is
- * real time.
+ * game time Phaser gives the frames over the real time between them, both
+ * over the same frames. 1 is real time.
  */
 const gameSpeed = (page: Page, ms: number): Promise<number> =>
   page.evaluate(async (duration) => {
-    const stamps: number[] = [];
-    const end = performance.now() + duration;
-    while (performance.now() < end) {
-      stamps.push(await new Promise<number>((resolve) => requestAnimationFrame(resolve)));
-    }
-    const first = stamps[0] ?? 0;
-    const last = stamps.at(-1) ?? 0;
-    const real = (last - first) / Math.max(1, stamps.length - 1);
+    // The game steps before this in each frame, so gameMs already counts the frame stamped.
+    const frame = async (): Promise<{ at: number; game: number }> => {
+      const at = await new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
-    return (window.voidmarch?.frameMs.average ?? 0) / real;
+      return { at, game: window.voidmarch?.gameMs ?? 0 };
+    };
+    const first = await frame();
+    let last = first;
+    while (last.at - first.at < duration) {
+      last = await frame();
+    }
+
+    return (last.game - first.game) / (last.at - first.at);
   }, ms);
 
 /** The page's clock. */
