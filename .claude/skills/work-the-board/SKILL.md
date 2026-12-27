@@ -434,7 +434,8 @@ candidate step.
    Each box says what it does:
    - **Fix before the tag:** a ticket in the release's milestone, and the
      tag waits for it. This tick is that ticket's go.
-   - **Fix later:** a ticket outside the milestone, in `Backlog`.
+   - **Fix later:** a ticket outside the milestone, routed like any other
+     ticket (`Your sign-off` when it is ready to build).
    - **Leave it:** nothing is filed, and the release ticket says why.
    - **Something else**, see my comment.
 6. **Record it on the release ticket**, in one comment: the commit that was
