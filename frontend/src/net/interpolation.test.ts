@@ -151,3 +151,14 @@ test('a slow ship whose rounded position repeats is drawn within a quarter pixel
     assert.ok(drawn !== undefined && Math.abs(drawn - truth) < 0.25, `drawn at ${String(drawn)}, ${String(truth)} on its path, at tick ${String(tick)}`);
   }
 });
+
+test('beyond says how many ticks a moving ship is drawn past its newest snapshot, for the stutter recorder (#481)', () => {
+  const buffer = new StateBuffer<RemoteShip>(20);
+  assert.equal(buffer.beyond(5), 0, 'no samples');
+  buffer.push(10, ship(0, 0, 0, false, 100));
+  assert.equal(buffer.beyond(9), 0, 'before its newest');
+  assert.equal(buffer.beyond(12.5), 2.5);
+  assert.equal(buffer.beyond(20), 10, 'held past the flying on too');
+  buffer.push(11, ship(5, 0));
+  assert.equal(buffer.beyond(20), 0, 'a ship at rest is not flown on');
+});

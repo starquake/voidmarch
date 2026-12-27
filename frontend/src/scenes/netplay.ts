@@ -34,6 +34,7 @@ import {
   type RemoteShip,
 } from '../net/mapping.ts';
 import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } from '../settings.ts';
+import type { StutterRecorder } from '../stutters.ts';
 import type { SeasonResult } from '../victory.ts';
 import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
@@ -122,6 +123,8 @@ export interface NetPlayOptions {
   squadronScreen: SquadronScreen;
   /** Where pickups are drawn (#77). */
   pickups: PickupsView;
+  /** Records late snapshots and the messages each frame (#481). */
+  stutters: StutterRecorder;
 }
 
 interface Enemy {
@@ -317,6 +320,9 @@ export class NetPlay {
       url: options.url,
       token: options.token,
       format: options.format,
+      received: () => {
+        options.stutters.mark('messages');
+      },
       events: {
         welcome: (welcome) => {
           this.welcome(welcome);
@@ -487,6 +493,11 @@ export class NetPlay {
     }
     this.departingRaiders.clear();
     this.raidersLeaving.clear();
+  }
+
+  /** How many other ships and enemies this client has, for the debug report (#481). */
+  get counts(): { others: number; enemies: number } {
+    return { others: this.remotes.size, enemies: this.enemies.size };
   }
 
   /** Other players, for the HUD and the E2E tests. */
@@ -830,6 +841,7 @@ export class NetPlay {
     this.collect();
 
     for (const remote of this.remotes.values()) {
+      this.options.stutters.beyond(remote.buffer.beyond(renderTick));
       const ship = remote.buffer.draw(renderTick);
       remote.drawn = ship;
       if (ship === undefined) {
@@ -955,6 +967,9 @@ export class NetPlay {
 
   private drawEnemies(renderTick: number, frame: NetFrame): void {
     for (const enemy of this.enemies.values()) {
+      if (enemy.destroyedAt === undefined && enemy.lastSeen === this.latestSnapshot) {
+        this.options.stutters.beyond(enemy.buffer.beyond(renderTick));
+      }
       const pose = enemy.buffer.draw(renderTick);
       enemy.drawn = enemy.destroyedAt === undefined ? pose : undefined;
       if (pose !== undefined) {
@@ -1251,6 +1266,7 @@ export class NetPlay {
     this.tickRate = welcome.tickRate;
     this.resetTimeline(welcome.tickRate);
     this.timeline.snapshot(welcome.tick, now());
+    this.options.stutters.reconnected();
     // A reconnect keeps the ship where it is; only the first join places it,
     // with the loadout the player last fitted at home (#78).
     if (!this.spawned) {
@@ -1346,7 +1362,9 @@ export class NetPlay {
   }
 
   private snapshot(snapshot: ReadSnapshot): void {
-    this.timeline.snapshot(snapshot.tick, now());
+    const at = now();
+    this.options.stutters.snapshot(at, 1000 / this.tickRate);
+    this.timeline.snapshot(snapshot.tick, at);
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
       const remote =

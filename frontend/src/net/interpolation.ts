@@ -3,7 +3,7 @@ import { wrapAngle } from '../sim/math.ts';
 const MAX_SAMPLES = 32;
 
 /** How far past its newest snapshot a ship or enemy flies on along its velocity (150 ms at 20 Hz). */
-const MAX_EXTRAPOLATION_TICKS = 3;
+export const MAX_EXTRAPOLATION_TICKS = 3;
 
 /** How long a correction from a newer snapshot takes to fade out (100 ms at 20 Hz). */
 const BLEND_TICKS = 2;
@@ -60,6 +60,16 @@ export class StateBuffer<T extends Pose> {
     if (this.samples.length > MAX_SAMPLES) {
       this.samples.shift();
     }
+  }
+
+  /** How many ticks past its newest snapshot it is at tick while it moves: flown on, then held (#481). 0 when still. */
+  beyond(tick: number): number {
+    const last = this.samples.at(-1);
+    if (last === undefined || (last.state.vx === 0 && last.state.vy === 0)) {
+      return 0;
+    }
+
+    return Math.max(0, tick - last.tick);
   }
 
   get empty(): boolean {

@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser16 from "./vendor/phaser.js";
+import Phaser17 from "./vendor/phaser.js";
 
 // src/display.ts
 function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
@@ -1189,7 +1189,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser16 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -1670,16 +1670,28 @@ function saveBloomBroken(store = browserStorage()) {
 }
 
 // src/settingsscreen.ts
+var REPORT_BUTTON = "Copy debug report";
+var REPORT_BUTTON_COPIED = "Copied";
+var REPORT_BUTTON_NOT_COPIED = "Could not copy";
 var SettingsScreen = class {
   form;
   list;
+  report;
   change;
+  reportTimer;
   rows = [];
   selected = 0;
-  constructor(change, doc = document) {
+  /** copyReport copies the debug report, and says whether it worked. */
+  constructor(change, copyReport, doc = document) {
     this.change = change;
     this.form = doc.querySelector("#settings-form");
     this.list = doc.querySelector("#settings-rows");
+    this.report = doc.querySelector("#settings-report");
+    this.report?.addEventListener("click", () => {
+      void copyReport().then((copied) => {
+        this.reported(copied);
+      });
+    });
     this.form?.addEventListener("submit", (event) => {
       event.preventDefault();
     });
@@ -1734,6 +1746,28 @@ var SettingsScreen = class {
   hide() {
     if (this.form !== null) {
       this.form.hidden = true;
+    }
+    this.resetReport();
+  }
+  /** Says on the button whether the report was copied, for a while; not after the screen closed. */
+  reported(copied) {
+    const view = this.report?.ownerDocument.defaultView;
+    if (!this.open || this.report === null || view === null || view === void 0) {
+      return;
+    }
+    this.report.textContent = copied ? REPORT_BUTTON_COPIED : REPORT_BUTTON_NOT_COPIED;
+    this.report.classList.toggle("copied", copied);
+    view.clearTimeout(this.reportTimer);
+    this.reportTimer = view.setTimeout(() => {
+      this.resetReport();
+    }, NOTICE_MS);
+  }
+  resetReport() {
+    this.report?.ownerDocument.defaultView?.clearTimeout(this.reportTimer);
+    this.reportTimer = void 0;
+    if (this.report !== null) {
+      this.report.textContent = REPORT_BUTTON;
+      this.report.classList.remove("copied");
     }
   }
   /** Handles a key while open: up and down pick a row, Enter and Space change it, and left and right change it that way. Returns whether the key was the screen's. */
@@ -4235,9 +4269,12 @@ var ShipAudio = class {
   lastZap;
   scene;
   settings;
-  constructor(scene, settings) {
+  /** Tells the stutter recorder of each sound played (#481). */
+  mark;
+  constructor(scene, settings, mark = () => void 0) {
     this.scene = scene;
     this.settings = settings;
+    this.mark = mark;
     scene.sound.pauseOnBlur = true;
     this.playMusic();
   }
@@ -4452,6 +4489,7 @@ var ShipAudio = class {
     const volume = (config.volume ?? 1) * this.soundLevel;
     sound.play(key, { ...config, volume });
     this.effectsPlayed++;
+    this.mark(`sound ${key}`);
     return volume;
   }
   fadeOut(music) {
@@ -4958,6 +4996,7 @@ var Connection = class {
     this.socket = socket;
   }
   receive(data) {
+    this.options.received?.();
     this.dispatch(decodeServer(data));
   }
   /** Hands a message to its event; a batch's messages in the order the server made them (#242). */
@@ -5111,6 +5150,14 @@ var StateBuffer = class {
     if (this.samples.length > MAX_SAMPLES) {
       this.samples.shift();
     }
+  }
+  /** How many ticks past its newest snapshot it is at tick while it moves: flown on, then held (#481). 0 when still. */
+  beyond(tick) {
+    const last = this.samples.at(-1);
+    if (last === void 0 || last.state.vx === 0 && last.state.vy === 0) {
+      return 0;
+    }
+    return Math.max(0, tick - last.tick);
   }
   get empty() {
     return this.samples.length === 0;
@@ -5974,6 +6021,9 @@ var NetPlay = class {
       url: options.url,
       token: options.token,
       format: options.format,
+      received: () => {
+        options.stutters.mark("messages");
+      },
       events: {
         welcome: (welcome) => {
           this.welcome(welcome);
@@ -6139,6 +6189,10 @@ var NetPlay = class {
     }
     this.departingRaiders.clear();
     this.raidersLeaving.clear();
+  }
+  /** How many other ships and enemies this client has, for the debug report (#481). */
+  get counts() {
+    return { others: this.remotes.size, enemies: this.enemies.size };
   }
   /** Other players, for the HUD and the E2E tests. */
   get others() {
@@ -6437,6 +6491,7 @@ var NetPlay = class {
     this.options.pickups.update(serverTick, this.tickRate);
     this.collect();
     for (const remote of this.remotes.values()) {
+      this.options.stutters.beyond(remote.buffer.beyond(renderTick));
       const ship = remote.buffer.draw(renderTick);
       remote.drawn = ship;
       if (ship === void 0) {
@@ -6548,6 +6603,9 @@ var NetPlay = class {
   }
   drawEnemies(renderTick, frame) {
     for (const enemy of this.enemies.values()) {
+      if (enemy.destroyedAt === void 0 && enemy.lastSeen === this.latestSnapshot) {
+        this.options.stutters.beyond(enemy.buffer.beyond(renderTick));
+      }
       const pose = enemy.buffer.draw(renderTick);
       enemy.drawn = enemy.destroyedAt === void 0 ? pose : void 0;
       if (pose !== void 0) {
@@ -6820,6 +6878,7 @@ var NetPlay = class {
     this.tickRate = welcome.tickRate;
     this.resetTimeline(welcome.tickRate);
     this.timeline.snapshot(welcome.tick, now());
+    this.options.stutters.reconnected();
     if (!this.spawned) {
       this.spawned = true;
       this.options.sim.placeShip(welcome.spawnX, welcome.spawnY);
@@ -6906,7 +6965,9 @@ var NetPlay = class {
     this.pickupDrops = new TimedQueue(tickRate);
   }
   snapshot(snapshot) {
-    this.timeline.snapshot(snapshot.tick, now());
+    const at2 = now();
+    this.options.stutters.snapshot(at2, 1e3 / this.tickRate);
+    this.timeline.snapshot(snapshot.tick, at2);
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
       const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
@@ -7175,7 +7236,12 @@ var TouchView = class {
       const radius = b.height / 2;
       g.fillStyle(PANEL, BUTTON_ALPHA).fillRoundedRect(b.x, b.y, b.width, b.height, radius);
       g.lineStyle(LINE_PX * unit, color, BUTTON_ALPHA).strokeRoundedRect(b.x, b.y, b.width, b.height, radius);
-      label.setText(b.label).setFontSize(FONT_PX3 * unit).setColor(b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff").setPosition(b.x + b.width / 2, b.y + b.height / 2);
+      const css = b.dim ? DIM_CSS : b.gold ? "#fff08a" : "#d8f8ff";
+      label.setText(b.label).setFontSize(FONT_PX3 * unit);
+      if (label.style.color !== css) {
+        label.setColor(css);
+      }
+      label.setPosition(b.x + b.width / 2, b.y + b.height / 2);
     });
   }
 };
@@ -7424,6 +7490,343 @@ function finishDrawing(renderer) {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 }
 
+// src/stutters.ts
+var KEEP_EVENTS = 200;
+var FRAMES_BEFORE = 3;
+var LONG_FRAME_FACTOR = 2;
+var LONG_FRAME_MIN_MS = 25;
+var LATE_SNAPSHOT_TICKS = 2;
+var KEEP_SCRIPTS = 3;
+var mostlyIn = (from, to, spanFrom, spanTo) => Math.min(to, spanTo) - Math.max(from, spanFrom) > (to - from) / 2;
+var tenth = (ms) => Math.round(ms * 10) / 10;
+function slowestScripts(list) {
+  const scripts = /* @__PURE__ */ new Map();
+  for (const script of list) {
+    scripts.set(script.what, (scripts.get(script.what) ?? 0) + script.ms);
+  }
+  return [...scripts].map(([what, ms]) => ({ what, ms: tenth(ms) })).sort((x, y) => y.ms - x.ms).slice(0, KEEP_SCRIPTS);
+}
+function joinScripts(a, b) {
+  return {
+    ms: tenth(a.ms + b.ms),
+    blockingMs: tenth(a.blockingMs + b.blockingMs),
+    layoutMs: tenth(a.layoutMs + b.layoutMs),
+    renderMs: tenth(a.renderMs + b.renderMs),
+    scripts: slowestScripts([...a.scripts, ...b.scripts])
+  };
+}
+function fileName(url) {
+  const path = url.split(/[?#]/)[0] ?? "";
+  const file = path.split("/").at(-1) ?? "";
+  return file === "" && path.includes("://") ? "page" : file;
+}
+function scriptName(script) {
+  const where = [fileName(script.sourceURL), script.sourceFunctionName].filter((s) => s !== "").join(" ");
+  const invoker = script.invoker.replace(/\S+:\/\/\S+/g, fileName);
+  return where === "" || where === invoker ? invoker : `${invoker} (${where})`;
+}
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function textureName(key, canvas) {
+  return canvas && UUID.test(key) ? "text" : key;
+}
+var StutterRecorder = class {
+  recorded = [];
+  /** The last frames and their marks, oldest first; the last is the frame running now. */
+  recent = [];
+  total = /* @__PURE__ */ new Map();
+  times = new FrameTimes();
+  frameCount = 0;
+  started = false;
+  startedAt = 0;
+  skipNext = false;
+  lastSnapshotAt;
+  /** The most ticks any other moving thing was drawn past its newest snapshot, since that snapshot. */
+  beyondTicks = 0;
+  hiddenNow = false;
+  lastFrameEnd = 0;
+  /** The time span of the last skipped frame, such as a hidden page's gap: the browser's slow frames inside it are no stutter. */
+  skippedFrom = 0;
+  skippedTo = 0;
+  /**
+   * The browser's slow frames that came before their frame was judged and
+   * were not long on their own. Only the very next frame() can take them, and
+   * only if it is long; otherwise they are dropped.
+   */
+  pending = [];
+  maxFlyTicks;
+  /** maxFlyTicks is how far past its newest snapshot a ship flies on before it holds. */
+  constructor(maxFlyTicks) {
+    this.maxFlyTicks = maxFlyTicks;
+  }
+  /** The events kept, oldest first. The same array every time, so reading it copies nothing. */
+  get events() {
+    return this.recorded;
+  }
+  /** Starts recording once play starts, at now, so the boot's own frames don't count. */
+  start(now2) {
+    this.started = true;
+    this.startedAt = now2;
+    this.lastFrameEnd = now2;
+    this.skipNext = true;
+    this.recent.length = 0;
+    this.recent.push({ ms: 0, marks: /* @__PURE__ */ new Map() });
+  }
+  /** Notes that the page was hidden or shown: a hidden page draws no frames, and that gap isn't a stutter. */
+  setHidden(hidden) {
+    this.hiddenNow = hidden;
+    this.skipNext = true;
+    this.lastSnapshotAt = void 0;
+    this.skippedFrom = this.lastFrameEnd;
+    this.skippedTo = Infinity;
+  }
+  /** Counts something that happened in the frame running now, such as "text 37x8". */
+  mark(what) {
+    const marks = this.recent.at(-1)?.marks;
+    if (!this.started || marks === void 0) {
+      return;
+    }
+    marks.set(what, (marks.get(what) ?? 0) + 1);
+    const space = what.indexOf(" ");
+    const kind = space < 0 ? what : what.slice(0, space);
+    this.total.set(kind, (this.total.get(kind) ?? 0) + 1);
+  }
+  /**
+   * Ends the frame that ran for ms, until now, and starts the next. One much
+   * longer than the average of the second before it is recorded, with the
+   * marks of the frames up to it.
+   */
+  frame(ms, now2) {
+    const running = this.recent.at(-1);
+    if (!this.started || running === void 0) {
+      return;
+    }
+    const averageMs = this.times.average;
+    this.frameCount++;
+    running.ms = ms;
+    this.lastFrameEnd = now2;
+    const skip = this.skipNext;
+    this.skipNext = false;
+    if (skip) {
+      this.skippedFrom = now2 - ms;
+      this.skippedTo = now2;
+    } else {
+      this.times.add(ms, now2);
+    }
+    if (!skip && this.isLong(ms, averageMs)) {
+      const frames = this.recent.map((f) => ({ ms: tenth(f.ms), marks: Object.fromEntries(f.marks) }));
+      const browser = this.takeSlowFrames(now2 - ms, now2);
+      this.add({ kind: "longFrame", at: tenth(now2), ms: tenth(ms), averageMs: tenth(averageMs), frames, ...browser === void 0 ? {} : { browser } });
+      for (const e of this.recorded) {
+        if (e.kind === "lateSnapshot" && e.at - e.gapMs < now2 && e.at > now2 - ms) {
+          e.longFrameMs = Math.max(e.longFrameMs ?? 0, Math.min(e.gapMs, tenth(ms)));
+        }
+      }
+    }
+    this.pending.length = 0;
+    const next = this.recent.length >= FRAMES_BEFORE ? this.recent.shift() : void 0;
+    if (next === void 0) {
+      this.recent.push({ ms: 0, marks: /* @__PURE__ */ new Map() });
+      return;
+    }
+    next.ms = 0;
+    next.marks.clear();
+    this.recent.push(next);
+  }
+  /** Takes the slow frames the browser reported from..to before the long frame they belong to was recorded, joined into one. */
+  takeSlowFrames(from, to) {
+    let browser;
+    const join = (b) => {
+      browser = browser === void 0 ? b : joinScripts(browser, b);
+    };
+    for (let i = this.recorded.length - 1; i >= 0; i--) {
+      const e = this.recorded[i];
+      if (e?.kind === "slowScript" && mostlyIn(e.at - e.ms, e.at, from, to)) {
+        this.recorded.splice(i, 1);
+        join({ ms: e.ms, blockingMs: e.blockingMs, layoutMs: e.layoutMs, renderMs: e.renderMs, scripts: e.scripts });
+      }
+    }
+    for (const p of this.pending) {
+      if (mostlyIn(p.from, p.to, from, to)) {
+        join(p.browser);
+      }
+    }
+    return browser;
+  }
+  /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
+  isLong(ms, averageMs) {
+    return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
+  }
+  /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
+  beyond(ticks) {
+    this.beyondTicks = Math.max(this.beyondTicks, ticks);
+  }
+  /** Notes a snapshot that arrived at now; one long after the last is recorded. */
+  snapshot(now2, tickMs) {
+    const last = this.lastSnapshotAt;
+    this.lastSnapshotAt = now2;
+    const beyond = this.beyondTicks;
+    this.beyondTicks = 0;
+    if (!this.started || this.hiddenNow || last === void 0 || now2 - last <= LATE_SNAPSHOT_TICKS * tickMs) {
+      return;
+    }
+    const longFrameMs = this.recorded.reduce(
+      (most, e) => e.kind === "longFrame" && e.at - e.ms < now2 && e.at > last ? Math.max(most, e.ms) : most,
+      0
+    );
+    const gapMs = tenth(now2 - last);
+    this.add({
+      kind: "lateSnapshot",
+      at: tenth(now2),
+      gapMs,
+      flownOnMs: tenth(Math.min(beyond, this.maxFlyTicks) * tickMs),
+      heldMs: tenth(Math.max(0, beyond - this.maxFlyTicks) * tickMs),
+      ...longFrameMs > 0 ? { longFrameMs: Math.min(gapMs, longFrameMs) } : {}
+    });
+  }
+  /** Forgets the last snapshot, after a reconnect, so the wait for the first one isn't a late one. */
+  reconnected() {
+    this.lastSnapshotAt = void 0;
+    this.beyondTicks = 0;
+  }
+  /**
+   * Adds what the browser says took a slow frame's time to the long frame it
+   * mostly lies in. One with no long frame yet is its own event when it is
+   * long for this device; otherwise it waits for the next frame, which takes
+   * it if that frame is long.
+   */
+  slowFrame(entry) {
+    const end = entry.startTime + entry.duration;
+    const skipped = entry.startTime >= this.skippedFrom && end <= this.skippedTo;
+    if (!this.started || this.hiddenNow || entry.startTime < this.startedAt || skipped) {
+      return;
+    }
+    const scripts = slowestScripts(entry.scripts.map((s) => ({ what: scriptName(s), ms: s.duration })));
+    const browser = {
+      ms: tenth(entry.duration),
+      blockingMs: tenth(entry.blockingDuration),
+      layoutMs: tenth(entry.styleAndLayoutStart > 0 ? end - entry.styleAndLayoutStart : 0),
+      renderMs: tenth(entry.renderStart > 0 ? end - entry.renderStart : 0),
+      scripts
+    };
+    const match = this.recorded.findLast((e) => e.kind === "longFrame" && mostlyIn(entry.startTime, end, e.at - e.ms, e.at));
+    if (match !== void 0) {
+      match.browser = match.browser === void 0 ? browser : joinScripts(match.browser, browser);
+      return;
+    }
+    if (this.isLong(entry.duration, this.times.average)) {
+      this.add({ kind: "slowScript", at: tenth(end), ...browser });
+    } else {
+      this.pending.push({ from: entry.startTime, to: end, browser });
+    }
+  }
+  /** The report as of now, ms since the page opened. */
+  report(context, now2) {
+    return {
+      report: "voidmarch stutters",
+      sinceBootMs: Math.round(now2),
+      context,
+      frames: this.frameCount,
+      totals: Object.fromEntries(this.total),
+      events: [...this.recorded]
+    };
+  }
+  add(event) {
+    this.recorded.push(event);
+    if (this.recorded.length > KEEP_EVENTS) {
+      this.recorded.shift();
+    }
+  }
+};
+var REPORT_MAX_CHARS = 6e4;
+var REPORT_FRAME_CHARS = 32;
+function formatReport(report) {
+  const { events, ...head } = report;
+  const lines = events.map((e) => `  ${JSON.stringify(e)}`);
+  let size = lines.reduce((sum, line) => sum + line.length + 2, 0);
+  let dropped = 0;
+  const top = () => JSON.stringify(dropped === 0 ? head : { ...head, droppedEvents: dropped }, null, 1).replace(/\n}$/, "");
+  while (dropped < lines.length && top().length + size + REPORT_FRAME_CHARS > REPORT_MAX_CHARS) {
+    size -= (lines[dropped]?.length ?? 0) + 2;
+    dropped++;
+  }
+  const kept = lines.slice(dropped).join(",\n");
+  return `${top()},
+ "events": [${kept === "" ? "" : `
+${kept}
+ `}]
+}`;
+}
+var REPORT_COPIED = "Debug report copied";
+var REPORT_NOT_COPIED = "Could not copy the debug report";
+async function copyText(text, clipboard) {
+  if (clipboard === void 0) {
+    return false;
+  }
+  try {
+    await clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// src/scenes/stutterhooks.ts
+import Phaser15 from "./vendor/phaser.js";
+var textRecorder;
+function hookTexts(recorder) {
+  const hooked = textRecorder !== void 0;
+  textRecorder = recorder;
+  if (hooked) {
+    return;
+  }
+  const proto = Phaser15.GameObjects.Text.prototype;
+  const updateText = Reflect.get(proto, "updateText");
+  proto.updateText = function() {
+    const text = updateText.call(this);
+    textRecorder?.mark(`text ${String(Math.round(this.width))}x${String(Math.round(this.height))}`);
+    return text;
+  };
+}
+function hookGl(gl, recorder) {
+  const methods = gl;
+  const count = (name, what) => {
+    const original = methods[name];
+    if (original === void 0) {
+      return;
+    }
+    methods[name] = (...args) => {
+      recorder.mark(what);
+      return original.apply(gl, args);
+    };
+  };
+  count("texImage2D", "upload");
+  count("texSubImage2D", "upload");
+  count("createProgram", "shader");
+}
+function hookStutters(scene, recorder) {
+  hookTexts(recorder);
+  const renderer = scene.renderer;
+  if (renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer) {
+    hookGl(renderer.gl, recorder);
+  }
+  scene.sys.events.on(Phaser15.Scenes.Events.ADDED_TO_SCENE, (object) => {
+    recorder.mark(`add ${object.type}`);
+  });
+  scene.textures.on(Phaser15.Textures.Events.ADD, (key, texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser15.Textures.CanvasTexture)}`);
+  });
+  document.addEventListener("visibilitychange", () => {
+    recorder.setHidden(document.hidden);
+  });
+  if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")) {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        recorder.slowFrame(entry);
+      }
+    }).observe({ type: "long-animation-frame" });
+  }
+}
+
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
@@ -7455,7 +7858,7 @@ var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser15.Scene {
+var SandboxScene = class extends Phaser16.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -7475,9 +7878,12 @@ var SandboxScene = class extends Phaser15.Scene {
   ship;
   net;
   victoryScreen = new VictoryScreen();
-  settingsScreen = new SettingsScreen((row, how) => {
-    this.setOption(row.id, how);
-  });
+  settingsScreen = new SettingsScreen(
+    (row, how) => {
+      this.setOption(row.id, how);
+    },
+    () => this.copyReport()
+  );
   squadronScreen = new SquadronScreen();
   /** Shown while another tab of the same player plays (#353). */
   elsewhereScreen = new ElsewhereScreen();
@@ -7559,6 +7965,13 @@ var SandboxScene = class extends Phaser15.Scene {
   /** Brings window.voidmarch up to date at the end of a frame, once something has read it (#264). */
   refreshDebug;
   frameTimes = new FrameTimes();
+  /** Long frames and late snapshots, for F9's debug report (#481). */
+  stutters = new StutterRecorder(MAX_EXTRAPOLATION_TICKS);
+  lastFrameAt = 0;
+  /** The screen open when the recorder last heard, so it hears of each change. */
+  markedScreen = "";
+  /** The toast after copying the debug report, and when it goes. */
+  reportToast;
   mapsDrawnAt = -Infinity;
   displaySettings;
   gpuTimer;
@@ -7581,7 +7994,9 @@ var SandboxScene = class extends Phaser15.Scene {
     this.sim.controlMode = loadControlMode();
     this.audioSettings = loadAudioSettings();
     this.displaySettings = loadDisplaySettings();
-    this.audio = new ShipAudio(this, this.audioSettings);
+    this.audio = new ShipAudio(this, this.audioSettings, (what) => {
+      this.stutters.mark(what);
+    });
     this.world = this.add.layer();
     this.createBackgrounds();
     this.createScenery();
@@ -7610,17 +8025,17 @@ var SandboxScene = class extends Phaser15.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.softwareRenderer = renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
     this.effectsPicked = view.effects;
     if (!(view.effects ?? !this.softwareRenderer) || asked.get("effects") === "0") {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser15.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser16.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -7650,6 +8065,8 @@ var SandboxScene = class extends Phaser15.Scene {
       fps: 0,
       layerTextures: this.registry.get("layerTextures") ?? [],
       frameMs: { average: 0, worst: 0 },
+      stutters: [],
+      debugReport: void 0,
       fpsCap: false,
       cssPixels: false,
       pixelPerfect: true,
@@ -7719,6 +8136,7 @@ var SandboxScene = class extends Phaser15.Scene {
       departing: 0
     };
     this.refreshDebug = publishDebugState(() => this.debugState());
+    hookStutters(this, this.stutters);
     warmUp(this);
     this.readyAfterFirstFrame();
   }
@@ -7732,14 +8150,16 @@ var SandboxScene = class extends Phaser15.Scene {
     if (this.bloom !== void 0) {
       this.bloom.active = !this.bloomBroken;
     }
-    this.game.events.once(Phaser15.Core.Events.POST_RENDER, () => {
+    this.game.events.once(Phaser16.Core.Events.POST_RENDER, () => {
       finishDrawing(this.renderer);
       this.setEffects(this.effects);
       this.ready();
+      this.stutters.start(performance.now());
     });
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
+    this.markFrame();
     if (this.pointerLocked && !this.lockWanted) {
       document.exitPointerLock();
     }
@@ -7835,7 +8255,7 @@ var SandboxScene = class extends Phaser15.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser15.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser16.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -7846,7 +8266,7 @@ var SandboxScene = class extends Phaser15.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser15.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser16.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -7878,10 +8298,11 @@ var SandboxScene = class extends Phaser15.Scene {
         this.showElsewhere();
       },
       squadronScreen: this.squadronScreen,
-      pickups: this.pickups
+      pickups: this.pickups,
+      stutters: this.stutters
     });
     this.net.start();
-    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser16.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -7891,7 +8312,7 @@ var SandboxScene = class extends Phaser15.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser16.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -7924,7 +8345,7 @@ var SandboxScene = class extends Phaser15.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser15.BlendModes.ADD,
+      blendMode: Phaser16.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -7933,7 +8354,7 @@ var SandboxScene = class extends Phaser15.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser15.BlendModes.ADD,
+      blendMode: Phaser16.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -7945,7 +8366,7 @@ var SandboxScene = class extends Phaser15.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
@@ -7953,7 +8374,7 @@ var SandboxScene = class extends Phaser15.Scene {
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser15.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser16.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
   }
@@ -7967,7 +8388,7 @@ var SandboxScene = class extends Phaser15.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser15.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser16.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -8013,7 +8434,7 @@ var SandboxScene = class extends Phaser15.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser15.Input.Keyboard.KeyCodes;
+    const codes = Phaser16.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -8029,7 +8450,13 @@ var SandboxScene = class extends Phaser15.Scene {
         return;
       }
       const partSlot = PART_KEY_SLOTS.get(event.code);
-      if (this.elsewhereScreen.open) {
+      if (event.code === "F9") {
+        event.preventDefault();
+        void this.copyReport().then((copied) => {
+          this.reportToast = { text: copied ? REPORT_COPIED : REPORT_NOT_COPIED, until: performance.now() + NOTICE_MS };
+          this.updateHud();
+        });
+      } else if (this.elsewhereScreen.open) {
         this.elsewhereKey(event);
       } else if (event.code === "F1") {
         event.preventDefault();
@@ -8073,7 +8500,7 @@ var SandboxScene = class extends Phaser15.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser15.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser16.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -8089,7 +8516,7 @@ var SandboxScene = class extends Phaser15.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser15.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser16.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -8103,7 +8530,7 @@ var SandboxScene = class extends Phaser15.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser16.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -8562,6 +8989,7 @@ var SandboxScene = class extends Phaser15.Scene {
   }
   applyLoadout() {
     const { weapon, engine } = this.sim.ship.loadout;
+    this.stutters.mark(`loadout ${weapon}`);
     this.shownLoadout = loadoutKey(this.sim.ship.loadout);
     this.ship.setLoadout(this.sim.ship.loadout);
     this.weaponFrames = new WeaponAnimator(weaponTiming(weapon));
@@ -8569,6 +8997,7 @@ var SandboxScene = class extends Phaser15.Scene {
     this.updateHud();
   }
   resize() {
+    this.stutters.mark("resize");
     const { width, height } = this.scale;
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
@@ -8645,7 +9074,7 @@ var SandboxScene = class extends Phaser15.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser15.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser16.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -8981,7 +9410,7 @@ var SandboxScene = class extends Phaser15.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -8989,10 +9418,10 @@ var SandboxScene = class extends Phaser15.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser15.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser16.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser15.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser16.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
@@ -9013,7 +9442,7 @@ var SandboxScene = class extends Phaser15.Scene {
    */
   checkBloom() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
       return;
     }
     if (loadBloomBroken()) {
@@ -9027,7 +9456,7 @@ var SandboxScene = class extends Phaser15.Scene {
       if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
         return;
       }
-      renderer.off(Phaser15.Renderer.Events.POST_RENDER, check);
+      renderer.off(Phaser16.Renderer.Events.POST_RENDER, check);
       const gl = renderer.gl;
       const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -9043,7 +9472,66 @@ var SandboxScene = class extends Phaser15.Scene {
         saveBloomBroken();
       }
     };
-    renderer.on(Phaser15.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser16.Renderer.Events.POST_RENDER, check);
+  }
+  /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
+  markFrame() {
+    const now2 = performance.now();
+    this.stutters.frame(now2 - this.lastFrameAt, now2);
+    this.lastFrameAt = now2;
+    const screen = this.openScreen();
+    if (screen !== this.markedScreen) {
+      this.markedScreen = screen;
+      this.stutters.mark(`screen ${screen === "" ? "closed" : screen}`);
+    }
+  }
+  /** The screen in front, '' for none. */
+  openScreen() {
+    if (this.settingsScreen.open) {
+      return "settings";
+    }
+    if (this.maps.open) {
+      return "map";
+    }
+    if (this.introScreen.open) {
+      return "intro";
+    }
+    if (this.victoryScreen.open) {
+      return "victory";
+    }
+    if (this.squadronScreen.open) {
+      return "squadrons";
+    }
+    if (this.elsewhereScreen.open) {
+      return "elsewhere";
+    }
+    return this.sim.downed ? "down" : "";
+  }
+  /** Copies the debug report (#481), for F9 or the settings' button; whether it worked. */
+  copyReport() {
+    const text = formatReport(this.stutters.report(this.reportContext(), performance.now()));
+    this.debug.debugReport = text;
+    return copyText(text, navigator.clipboard);
+  }
+  /** The device and the settings, for the debug report (#481, decision 3). */
+  reportContext() {
+    const renderer = this.renderer;
+    const counts = this.net?.counts;
+    return {
+      browser: navigator.userAgent,
+      dpr: window.devicePixelRatio,
+      canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
+      window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
+      renderer: renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas",
+      resolution: this.displaySettings.cssPixels ? "low" : "full",
+      pixelPerfect: this.displaySettings.pixelPerfect,
+      effects: this.effects,
+      fpsCap: this.displaySettings.fpsCap,
+      touch: this.touchOn,
+      online: this.net?.status === "online",
+      others: counts?.others ?? 0,
+      enemies: counts?.enemies ?? 0
+    };
   }
   /** The HUD's frame rate: frames a second, the worst frame of the last second, and the GPU's time where known. */
   fpsLine() {
@@ -9082,7 +9570,8 @@ var SandboxScene = class extends Phaser15.Scene {
     });
     const info = net?.squadronInfo;
     const here = sectorName(ship.x, ship.y);
-    const toasts = [connectionToast(net?.status), net?.noticeText].filter((t) => t !== void 0);
+    const report = this.reportToast !== void 0 && performance.now() < this.reportToast.until ? this.reportToast.text : void 0;
+    const toasts = [connectionToast(net?.status), net?.noticeText, report].filter((t) => t !== void 0);
     const rejoin = rejoinPips(net?.respawnCharges ?? 0, online);
     this.hudView.update({
       slots: [
@@ -9137,6 +9626,7 @@ var SandboxScene = class extends Phaser15.Scene {
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
+    this.debug.stutters = this.stutters.events;
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);
     this.debug.audio.sound = this.audioSettings.sound;
@@ -9237,8 +9727,8 @@ function start({ door, intro, token, rules }) {
       }
     })
   });
-  const game = new Phaser16.Game({
-    type: Phaser16.AUTO,
+  const game = new Phaser17.Game({
+    type: Phaser17.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -9247,7 +9737,7 @@ function start({ door, intro, token, rules }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser16.Scale.NONE,
+      mode: Phaser17.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom

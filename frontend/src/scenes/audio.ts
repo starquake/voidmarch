@@ -61,10 +61,13 @@ export class ShipAudio {
   private lastZap: string | undefined;
   private readonly scene: Phaser.Scene;
   private readonly settings: AudioSettings;
+  /** Tells the stutter recorder of each sound played (#481). */
+  private readonly mark: (what: string) => void;
 
-  constructor(scene: Phaser.Scene, settings: AudioSettings) {
+  constructor(scene: Phaser.Scene, settings: AudioSettings, mark: (what: string) => void = () => undefined) {
     this.scene = scene;
     this.settings = settings;
+    this.mark = mark;
     scene.sound.pauseOnBlur = true;
     this.playMusic();
   }
@@ -310,6 +313,7 @@ export class ShipAudio {
     const volume = (config.volume ?? 1) * this.soundLevel;
     sound.play(key, { ...config, volume });
     this.effectsPlayed++;
+    this.mark(`sound ${key}`);
 
     return volume;
   }

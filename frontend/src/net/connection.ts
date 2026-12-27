@@ -110,6 +110,8 @@ export interface ConnectionOptions {
   events: ConnectionEvents;
   socket?: (url: string) => SocketLike;
   timers?: Timers;
+  /** Called for each message that arrives, before it is read, for the stutter recorder (#481). */
+  received?: () => void;
 }
 
 const browserTimers: Timers = {
@@ -277,6 +279,7 @@ export class Connection {
   }
 
   private receive(data: string | ArrayBuffer): void {
+    this.options.received?.();
     this.dispatch(decodeServer(data));
   }
 

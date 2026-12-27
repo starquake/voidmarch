@@ -96,6 +96,8 @@ test.describe('in the game', () => {
     await expect(page.locator('#settings-rows .settings-row', { hasText: 'Screen' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
+    // The map opens only online; a slow machine can still be connecting here.
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     await page.keyboard.press('m');
     await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
     await expect.poll(async () => (await state(page)).touchButtons).toEqual([]);

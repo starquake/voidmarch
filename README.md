@@ -57,6 +57,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | O | Victory screen, once the season is won: everyone's kills, hit rate, deaths, rescues and sectors; O or Esc closes it |
 | F2 | Settings, when no other screen is open; F2 or Esc closes it |
 | F1 | The intro screen: what the game is, the controls, the sectors and the link to share; F1 or Esc closes it |
+| F9 | Copies a debug report of the last stutters, for a bug report; the settings' *Copy debug report* button does the same |
 
 The settings screen holds the options: the sound and music volumes, controls
 (screen- or ship-relative, where W flies toward the mouse), rotation (free or
