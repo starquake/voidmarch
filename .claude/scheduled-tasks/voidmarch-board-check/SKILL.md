@@ -13,7 +13,8 @@ to `Build` waited a day).
 
 - Nothing on GitHub: no `gh`, no `git fetch`, `pull` or `push`.
 - No builds and no commits. Don't edit any file, except the one write of
-  `told` that the last paragraph allows. Don't start or stop any process.
+  `told` that the end of *The check* allows. Don't start or stop any process,
+  except archiving your own session at the end (*Last*).
 - No `cd`: every command below uses full paths, so run them exactly as
   written.
 - Don't change your own session's settings: Remote Control, model, effort or
@@ -68,7 +69,7 @@ file. That is the one file you may write.
 
 Whatever you found, and also when something above failed, end by archiving
 your own session: `mcp__ccd_session_mgmt__archive_session` with `session_id`
-`"self"`. Do it after any message and any `woke` or `told`, since it ends
+`"self"` and `reason` "hourly board check done". Do it after any message and any `woke` or `told`, since it ends
 the run. Otherwise every run stays in @starquake's sidebar as an unread
 session. This is decision 5 of #552, which @starquake gave the go for, so
 don't ask first. An archived session can still be opened. If the call is
