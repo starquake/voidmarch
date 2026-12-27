@@ -19,6 +19,7 @@ to `Build` waited a day).
 - Don't change your own session's settings: Remote Control, model, effort or
   permission mode. The app would ask @starquake to approve that on every run.
 - Nobody reads your chat. The messages below are the only way you speak.
+- Archive no session but your own, and only as your last step (*Last*).
 
 ## The sessions
 
@@ -40,8 +41,8 @@ so it is up to date even when the checkout is old. Don't fetch it yourself. Run 
 git -C /Users/starquake/src/github.com/starquake/voidmarch show origin/main:.claude/scripts/board-loop-check.sh | BOARD_REPO=/Users/starquake/src/github.com/starquake/voidmarch bash -s
 ```
 
-It waits up to a minute and prints one word. Do what that word says, and
-nothing else. "Run it with `woke`" means the same command with ` woke` after
+It waits up to a minute and prints one word. Do what that word says, then
+the last step (*Last*), and nothing else. "Run it with `woke`" means the same command with ` woke` after
 `bash -s`; the same goes for `told`.
 
 - `running` or `stopped`: send nothing. (`stopped` means @starquake stopped
@@ -62,6 +63,14 @@ treat it as `tell-assistant`, and say in the notice what you saw. Before you sen
 read `/Users/starquake/src/github.com/starquake/voidmarch/.git/board-woken`:
 if it says `told`, send nothing. Once it was delivered, write `told` into that
 file. That is the one file you may write.
+
+## Last: archive this session
+
+Whatever you found, and also when something above failed, end by archiving
+your own session: `mcp__ccd_session_mgmt__archive_session` with `session_id`
+`"self"`. Do it after any message and any `woke` or `told`, since it ends
+the run. Otherwise every run stays in @starquake's sidebar as an unread
+session (#552). An archived session can still be opened.
 
 The board session keeps the app's copy of this text the same as
 `.claude/scheduled-tasks/voidmarch-board-check/SKILL.md` in the repository.
