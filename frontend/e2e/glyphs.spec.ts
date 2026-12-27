@@ -57,14 +57,12 @@ test('the texts of play measure no character their font lacks for the first time
   // The full map's legend marks the squadrons, the bosses and the ships with shapes.
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect
+    .poll(() => page.evaluate(() => [...(window.glyphsInPlay ?? [])].some((g) => g.endsWith('|▲'))), { message: "the legend's boss mark, measured as the map opened" })
+    .toBe(true);
   await page.keyboard.press('m');
 
   const { atBoot, inPlay } = await page.evaluate(() => ({ atBoot: [...(window.glyphsAtBoot ?? [])], inPlay: [...(window.glyphsInPlay ?? [])] }));
-  expect(
-    inPlay.filter((g) => g.endsWith('|▲')),
-    "the legend's boss mark, measured as the map opened",
-  ).not.toEqual([]);
   expect(
     inPlay.filter((g) => !atBoot.includes(g)),
     'characters measured for the first time during play',
