@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 
-import { TELEPORT_WHITE, UI_FONT } from '../sim/tuning.ts';
+import { TELEPORT_WHITE } from '../sim/tuning.ts';
 import { keys } from '../sprites.ts';
+import { addLabel } from './labels.ts';
 import { DOWN_COLOR, DOWN_OFFSET, REVIVE_BAR_BELOW, REVIVE_BAR_WIDTH, SPRITE_FACING, drawReviveBar, type ShipParent } from './shipview.ts';
 import { TeleportEffect } from './teleportview.ts';
 
@@ -24,7 +25,7 @@ export class DerelictView {
   private fill = -1;
   private teleporting: TeleportEffect | undefined;
 
-  constructor(scene: Phaser.Scene, layer: ShipParent, x: number, y: number, angle: number, resolution: number) {
+  constructor(scene: Phaser.Scene, layer: ShipParent, x: number, y: number, angle: number, label: string, resolution: number) {
     this.scene = scene;
     this.layer = layer;
     this.hull = scene.add
@@ -32,10 +33,7 @@ export class DerelictView {
       .setRotation(angle + SPRITE_FACING)
       .setTint(DERELICT_TINT)
       .setTintMode(Phaser.TintModes.MULTIPLY);
-    this.label = scene.add
-      .text(x, y, '', { fontFamily: UI_FONT, fontSize: '8px', color: DOWN_COLOR, resolution })
-      .setOrigin(0.5, 0)
-      .setShadow(1, 1, '#000000', 0);
+    this.label = addLabel(scene, x, y, label, DOWN_COLOR, resolution);
     this.bar = scene.add.graphics();
     this.place(x, y);
     layer.add([this.hull, this.label, this.bar]);
