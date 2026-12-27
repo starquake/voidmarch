@@ -8,12 +8,13 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/starquake/voidmarch/internal/server"
 )
 
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
-	writeTimeout      = 10 * time.Second
 	idleTimeout       = 120 * time.Second
 	// shutdownTimeout exceeds the 5s after which Shutdown treats a connection
 	// that never sent a request (a browser preconnect) as idle, and stays under
@@ -33,7 +34,7 @@ func runHTTPServer(
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
-		WriteTimeout:      writeTimeout,
+		WriteTimeout:      server.WriteTimeout,
 		IdleTimeout:       idleTimeout,
 		Handler:           handler,
 	}

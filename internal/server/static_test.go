@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	. "github.com/starquake/voidmarch/internal/server"
 )
@@ -406,5 +407,43 @@ func TestHandleStatic_GzipFollowsDiskChanges(t *testing.T) {
 	}
 	if got, want := gunzip(t, after.Body.Bytes()), changed; !bytes.Equal(got, want) {
 		t.Errorf("gunzipped body = %q, want the changed file", got)
+	}
+}
+
+// TestHandleStatic_SendTimeAfterGzip serves a file's first gzip from a
+// server whose write deadline is gone by the time it is made, as gzipping
+// phaser.js under -race on a busy machine outlasted the server's (#532): the
+// handler gives the send its own WriteTimeout.
+func TestHandleStatic_SendTimeAfterGzip(t *testing.T) {
+	t.Parallel()
+
+	big := strings.Repeat("var shields = 1;\n", 10_000)
+	srv := httptest.NewUnstartedServer(HandleStatic(NewStatic(fstest.MapFS{
+		"js/big.js": {Data: []byte(big)},
+	}, true)))
+	srv.Config.WriteTimeout = time.Nanosecond
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/js/big.js", nil)
+	req.RequestURI = ""
+	req.Header.Set("Accept-Encoding", "gzip")
+	transport := &http.Transport{DisableCompression: true}
+	t.Cleanup(transport.CloseIdleConnections)
+	resp, err := (&http.Client{Transport: transport}).Do(req)
+	if err != nil {
+		t.Fatalf("GET /js/big.js error = %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	zr, err := gzip.NewReader(resp.Body)
+	if err != nil {
+		t.Fatalf("gzip.NewReader() error = %v", err)
+	}
+	body, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("reading the gzipped body: %v", err)
+	}
+	if got, want := len(body), len(big); got != want {
+		t.Errorf("body = %d bytes, want %d", got, want)
 	}
 }

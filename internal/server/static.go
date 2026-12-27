@@ -21,6 +21,11 @@ import (
 	"github.com/starquake/voidmarch/internal/handlers"
 )
 
+// WriteTimeout is how long a response may take to send. A static file's
+// time starts once the file is ready: gzipping one the first time can take
+// longer than that on a busy machine (#532).
+const WriteTimeout = 10 * time.Second
+
 const (
 	etagBytes = 16
 	// unlisted is the quality of a coding Accept-Encoding does not name.
@@ -137,6 +142,8 @@ func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request, name, hash s
 
 	w.Header().Set("Cache-Control", revalidate)
 	info, err := s.fileInfo(name)
+	// A writer that has no deadline to move, such as a test's recorder, refuses.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(WriteTimeout))
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			handlers.LoggerFromContext(r.Context()).
