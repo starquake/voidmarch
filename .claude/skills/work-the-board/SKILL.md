@@ -186,7 +186,7 @@ request, and they are named as exceptions.
 | unanswered comment (issue/PR) | reply: factual auto-post, substantive draft for OK | `issue-comment-replies` |
 | new issue, in no lane yet | triage by *Routing a ticket*: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too; a flaky test → `Build`); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body | `design-slice` |
 | **bug** in `Build` | reproduce → root-cause → **green PR** | debug → PR |
-| `Spec` | **choose the route first** (*Routing a ticket*); otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
+| `Spec` | **choose the route first** (*Routing a ticket*); with a real design question, draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
 | `Your input` | **stop**, UNLESS the maintainer answered: every box question ticked once (an `ANSWER` line), or a new comment → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
 | `Plan` | write the plan → `Your sign-off` (#450; a flaky test's ticket to `Build`). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
 | `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`), or it is a flaky test's ticket (*Routing a ticket*) → `Build` | `build-slice` |
@@ -196,7 +196,7 @@ request, and they are named as exceptions.
 | reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | act on `fix`, `skip` or `ticket` as `build-slice` *Review the whole diff* says, and resolve the thread; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one that step 2.2 leaves to the Assistant | `merge-pr` |
-| a release ticket, before a tag | the read of the risky changes, then the tag command | `release` |
+| a release ticket | the read before a tag, the answers to its findings question, and a new read after a fix merges | `release` |
 | Dependabot PR (no issue, no card) | **never approved by hand**: keep it mergeable, and merge one that comes to `merge-pr`, as its *Dependabot's PRs* says | `merge-pr` |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
@@ -380,8 +380,8 @@ watches is derived from **what the pass acts on**:
 The monitor is `.claude/scripts/board-monitor.sh` (#507). **A loop on this
 board always arms it.** Every hour a scheduled task runs
 `.claude/scripts/board-loop-check.sh`, which sees only the monitor: a loop
-without one reads as down, and the task asks for a restart. The `board`
-skill has the steps to start and stop it.
+without one reads as down, and the task asks for a restart. Start: `board`
+skill, *Starting a loop session*; stop: `board`, *Stopping* (marker first).
 
 Why it's shaped like this:
 

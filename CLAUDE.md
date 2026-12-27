@@ -335,7 +335,7 @@ process Claude didn't start.
   - **A user-facing PR, and a PR whose ticket has a `## Test plan` (#435),
     is tested first** by Claude itself. When its "For @starquake" list is
     empty, Claude merges a user-facing PR on its own judgement (#514),
-    recorded on the PR. Otherwise it waits in `Your test` for @starquake's
+    recorded on the PR. Otherwise, or when it isn't user-facing, it waits in `Your test` for @starquake's
     approval after a test (#490), recorded on the PR, or for their approving
     review of the head on GitHub. `merge-pr` has the records, what they
     cover, and what "ask me again" changes.
