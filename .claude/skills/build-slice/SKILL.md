@@ -114,7 +114,7 @@ exception (above).
    small game fix found while fixing the test stays in the PR: the PR then
    says `User-facing: yes`, and Claude tests it before the merge. A change
    to what the test checks, or a bigger fix, gets its own ticket in
-   `Your sign-off`. No test is removed, skipped, given retries or loosened
+   `Your sign-off`. Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. No test is removed, skipped, given retries or loosened
    to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
