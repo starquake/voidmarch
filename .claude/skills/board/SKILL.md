@@ -34,10 +34,9 @@ the timed tick is only a backstop for things no event announces.
    `running` when one is. Two monitors mean two notifications per event.
 3. **Arm the monitor**, persistent: `bash .claude/scripts/board-monitor.sh`,
    started from inside the Voidmarch checkout or one of its worktrees, up to
-   date with `main` (an old branch runs an old monitor), as `work-the-board`
-   says. The check counts a process whose command line is
-   `bash ...board-monitor.sh` and whose working folder is in the Voidmarch
-   checkout or one of its worktrees. Don't hand-roll a trimmed version or run
+   date with `main` (an old branch runs an old monitor). The check counts a
+   process whose command line is `bash ...board-monitor.sh` and whose working
+   folder is in the Voidmarch checkout or one of its worktrees. Don't hand-roll a trimmed version or run
    a copy from a temporary folder: a watch without comments drops the
    maintainer's answers, one without Status misses a card moved to `Build`,
    and a copy goes stale when the script changes on `main`.

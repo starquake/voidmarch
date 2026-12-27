@@ -18,11 +18,8 @@ description: >
 **Claude merges its own PRs once they are reviewed and green** (#373,
 decision 8), **except a sensitive PR**: a user-facing one, or one whose diff
 touches `.github/` or `deployments/`, the two paths `.github/CODEOWNERS` gives to
-@starquake (#406). User-facing means players can see or feel it: the paths
-`merge-gate.sh` lists in `user_facing` (the client, the bundle, the game
-rules, the server's game behavior, the protocol, player names, game defaults
-and saved progress), or a `User-facing: yes`
-line in the PR body. That one is mergeable only with @starquake's approval
+@starquake (#406). User-facing (CLAUDE.md) means the paths `merge-gate.sh`
+lists in `user_facing`, or a `User-facing: yes` line in the PR body. That one is mergeable only with @starquake's approval
 (after a test, as below, or their approving review of its current head
 commit), or with Claude's judgement after its own test (#514, below). **A
 PR whose ticket has a `## Test plan` waits for one of these too** (#435),
@@ -66,7 +63,15 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 A pass leaves a PR whose latest record ends its first line with
 ` (in chat)` to the Assistant, whatever its head and whatever reviews come
-later. After a day, a pass merges it (`work-the-board`).
+later. After a day, a pass merges it if it is still open, and says so on the
+PR and in its report. The latest record, whether it ends its first line with
+` (in chat)`, and whether it is a day old:
+
+```bash
+gh pr view <n> -R starquake/voidmarch --json comments --jq '[.comments[] | select(.author.login == "starquake-bot")
+  | select(.body | test("^Tested and (approved by @starquake|judged by Claude) at `?[0-9a-f]{40}"))] | last // empty
+  | {createdAt, chat: (.body | split("\n")[0] | test(" \\(in chat\\)\\s*$")), day_old: (now - (.createdAt | fromdate) > 86400)}'
+```
 
 A PR that changes nothing in the game's image has no preview, so nothing in
 the game to try: its test is only what the test plan checks elsewhere, on
@@ -81,8 +86,7 @@ and say so on it. **A tick never approves a pull request** (#529): a box
 ticked in any comment is an answer to a question, never this approval or an
 approving review, since those belong to one commit.
 
-**Recording Claude's judgement after its own test** (#514; @starquake:
-"Yes, judge it yourself, starting with #492"): a user-facing PR does not
+**Recording Claude's judgement after its own test** (#514): a user-facing PR does not
 wait for @starquake's test when Claude's own test (`build-slice`, *Run the
 test plan yourself*) passed and its "For @starquake" list is empty. Write
 the comment only when all of these hold:
@@ -111,44 +115,12 @@ test in `Your test`. Write their words on #514 (or a new ticket) at once,
 write no more judgement comments from then on, and open a PR that takes the
 rule out of `CLAUDE.md`, the skills and `merge-gate.sh`.
 
-Dependabot's PRs have no card and no preview: one whose rebuilt
-bundle changes still needs @starquake's approving review on GitHub. Claude's
-judgement never counts on one.
-
 Claude works as
 @starquake-bot and **never approves a PR**, its own or anyone else's.
 
 **Never run `gh auth switch`, never approve a PR as any account, and never
-dismiss a review.**
-
-**Dependabot's PRs mostly merge themselves.**
-`.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for
-Dependabot's own pushes, and GitHub squash-merges each once the required
-checks pass. Never approve one. One whose rebuilt bundle changes is
-user-facing and waits for @starquake's approval of its head (#406). One that
-touches `.github/` waits for
-@starquake's approval as code owner, and Claude merges it here once they give
-it, never auto-merge: merged as `GITHUB_TOKEN` after
-`dispatch-after-merge.sh` stopped waiting, it would run no CI on `main`. So
-the workflow leaves auto-merge off for an actions bump. **A Dependabot PR
-that Claude pushed onto merges only through here**: Claude turns its
-auto-merge off before the push (`work-the-board`), and the workflow turns it
-off on any push not by Dependabot as a backstop. Before merging one here,
-check `autoMergeRequest` is still null; if it isn't, turn it off again
-(`gh pr merge <n> --disable-auto`) and don't merge until it reads null. A
-direct bump in `/tools` gets no auto-merge:
-Claude mirrors its version into the Makefile's `GOLANGCI_VERSION`, and merges
-it here once it is reviewed and green.
-
-**A Dependabot PR that comes here takes Step 1's gate like any other**: a
-sensitive one needs @starquake's approval of its head, and any other a
-separate agent's review. Nothing in a commit's metadata proves Dependabot
-made it (a writer can make a commit with `dependabot[bot]` as author, and
-GitHub then signs it as `web-flow`), so its commits earn no shortcut. Record
-the review in the PR's body: add a `## Found in review` heading with the
-`Reviewed at <full sha>` line under it. Dependabot rewrites its body only
-when it pushes a new head, which needs a new review anyway. Keeping them
-mergeable is `work-the-board`'s.
+dismiss a review.** Dependabot's PRs have their own section, *Dependabot's
+PRs*, below.
 
 **Anything that becomes permanent at merge is verified AT merge**: a push
 that changes the diff dismisses an approval, CI can go stale on a push, and
@@ -286,34 +258,55 @@ If the scope changed since the PR was opened, fix the title with
 
 ## Step 4: rebase if behind
 
-The ruleset is strict, so a branch behind `main` does not merge. A
-Dependabot PR with no commit of Claude's on it gets a `@dependabot rebase`
+The ruleset is strict, so a branch behind `main` does not merge. **Claude
+rebases without asking** (#404): after every merge to `main`, each open PR
+that is now behind it, one at a time, except one labeled `hold` and one
+waiting in `Your test`, whose preview a push would restart (#537); that one
+is rebased right before its own merge, after its test. A PR never waits for
+another because they share files (#464): whoever merges second rebases and
+fixes the conflicts.
+
+A Dependabot PR with no commit of Claude's on it gets a `@dependabot rebase`
 comment instead, so Dependabot stays the pusher. One Claude has pushed to
 can't go that way (Dependabot refuses, or drops Claude's commit): rebase it
-locally like any other, turning its auto-merge off first (the Dependabot
-paragraph above). Otherwise, if `mergeStateStatus` is `BEHIND`/`DIRTY` or
+locally like any other, turning its auto-merge off first (*Dependabot's
+PRs*, below). Otherwise, if `mergeStateStatus` is `BEHIND`/`DIRTY` or
 `mergeable` is `CONFLICTING`, rebase locally:
 
 ```bash
 gh pr view <n> --json mergeable,mergeStateStatus
 git fetch origin --quiet && git checkout <branch> && git rebase origin/main
-make check          # the combined result must be green; add make test-e2e only after a source conflict (CLAUDE.md, #404)
+make check          # the combined result must be green
 git push --force-with-lease
 ```
 
+- **A clean rebase** has no conflict, and Claude changes no code in it: it
+  runs `make check` locally and leaves E2E to CI.
+- **A rebase with a source conflict** also runs `make test-e2e`.
+- **After any conflict, even one only in docs**, the PR gets a new review,
+  since the merge gate accepts only a clean replay of the reviewed work
+  (Step 1). The exception is a PR with a recorded approval or judgement
+  after a test: a conflict only in generated files needs no new review and
+  no new test (#490).
+- **A conflict in a generated file is not fixed by hand**: rerun the target
+  that writes it. Such files are the bundle in `internal/web/static/js/`,
+  `frontend/src/bootsizes.gen.ts`, `internal/gen/`, `frontend/src/gen/`,
+  `internal/db/`, `internal/web/static/wasm/`,
+  `frontend/src/sim/rules.gen.ts` and `THIRD-PARTY.md`.
+
 **Never merge `main` into the branch, and never `gh pr update-branch`** (or the
-"Update branch" button): a server-side update makes unsigned commits, which the
-ruleset blocks. Step 1 also holds any branch with a merge commit until it is
-reviewed again: the tree check would see a merge's code, but a linear branch
-is easier to review, so this is caution. The local rebase re-signs the
-commits with the local SSH key.
+"Update branch" button; CLAUDE.md). Step 1 also holds any branch with a merge
+commit until it is reviewed again: the tree check would see a merge's code,
+but a linear branch is easier to review, so this is caution. The local rebase
+re-signs the commits with the local SSH key.
 
 A force-push re-runs CI, so go back to Step 1 with the new head. A clean
 rebase usually keeps the approval: GitHub dismisses one only when a push
 changes the PR's diff, and otherwise moves it to the new head, which counts
 (#431). Step 1 shows whether it did. When GitHub dismissed it, a sensitive
 PR waits for @starquake to approve it again, unless a recorded approval after
-a test, or Claude's recorded judgement, still covers the new head.
+a test, or Claude's recorded judgement, still covers the new head; say so in
+your report, so they know to approve again.
 
 ## Step 5: merge
 
@@ -362,3 +355,69 @@ that changes the diff needs a new one.
 If `gh pr merge` is refused by the permission classifier while Step 1's gate
 is met and CI is green, re-read the gate and retry once. If the gate is not
 met (a missing approval, a review not done), that's a real stop.
+
+## Dependabot's PRs
+
+They have no issue behind them and no card (`.github/dependabot.yml`), and
+**most merge themselves**: `.github/workflows/dependabot-auto-merge.yml`
+turns on auto-merge for Dependabot's own pushes, and GitHub squash-merges
+each once the required checks pass. Its merge starts no workflows, so the
+same workflow then dispatches CI on `main`, which publishes `:edge`, and when
+it passes Deploy for development and test. **Never approve one.**
+
+**A board pass keeps them mergeable:**
+
+- **Behind `main` with no commit of Claude's on it:** comment
+  `@dependabot rebase`, so Dependabot stays the pusher and auto-merge carries
+  on with no review round. Never rebase it yourself for that, and never
+  `update-branch`.
+- **Behind `main` after Claude pushed to it:** Dependabot won't rebase it
+  without dropping that commit, so rebase it locally and `--force-with-lease`
+  (which re-signs its commits), with the auto-merge steps below. It merges
+  through here, with a review.
+- **Claude pushes to one only for what Dependabot can't do:** a `frontend/`
+  bump that is red only on bundle drift gets the rebuilt bundle committed
+  onto its branch (push, then watch CI), and one that changes
+  `THIRD-PARTY.md` gets `make third-party` committed the same way. A bump of
+  `@playwright/test` gets the E2E job's image tag (`ci.yml`,
+  `mcr.microsoft.com/playwright:v<version>-noble`) moved to the same version
+  on its branch: the image carries the browsers that version expects.
+- **Red on anything else:** comment what broke on the PR.
+- **Before Claude pushes to one, it turns its auto-merge off**
+  (`gh pr merge <n> --disable-auto`), checks that `gh pr view <n> --json
+  autoMergeRequest` reads null, pushes, and checks again. Not null after the
+  push? Turn it off again, and don't merge until it reads null. The workflow
+  also turns it off on any push not by Dependabot, as a backstop. Before
+  merging one here, check `autoMergeRequest` is still null too.
+- **No auto-merge on one that should have it:** say so in the report.
+
+**Which ones merge through here:**
+
+- **One that Claude pushed onto** merges only through here, after a separate
+  agent's review recorded in its body.
+- **One that touches `.github/`** (the actions bumps, and the Playwright image
+  tag) waits for @starquake's approval as code owner (say so in the report),
+  and Claude merges it here once they give it, never auto-merge: merged as
+  `GITHUB_TOKEN` after `dispatch-after-merge.sh` stopped waiting, it would
+  run no CI on `main`. So the workflow leaves auto-merge off for an actions
+  bump.
+- **One whose rebuilt bundle changes** (a runtime dependency such as
+  `phaser`) is user-facing, so it waits for @starquake's approving review of
+  its head on GitHub (#406). It has no card and no preview, so it isn't
+  tried on test, and Claude's judgement never counts on one.
+- **A direct bump in `/tools`** gets no auto-merge: Claude mirrors its
+  version into the Makefile's `GOLANGCI_VERSION`, and merges it here once it
+  is reviewed and green.
+
+A push of Claude's that changes the diff (a new commit) dismisses an approval
+@starquake gave, so a sensitive one waits for them again; a clean rebase
+usually keeps it (#431).
+
+**A Dependabot PR that comes here takes Step 1's gate like any other**: a
+sensitive one needs @starquake's approval of its head, and any other a
+separate agent's review. Nothing in a commit's metadata proves Dependabot
+made it (a writer can make a commit with `dependabot[bot]` as author, and
+GitHub then signs it as `web-flow`), so its commits earn no shortcut. Record
+the review in the PR's body: add a `## Found in review` heading with the
+`Reviewed at <full sha>` line under it. Dependabot rewrites its body only
+when it pushes a new head, which needs a new review anyway.

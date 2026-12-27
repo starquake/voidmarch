@@ -16,14 +16,12 @@ description: >
 ---
 
 You run the issue tracker forward so the maintainer can drive everything
-through tickets and the board. The ticket is canonical (CLAUDE.md): the
-maintainer may never read chat. So a question about a ticket or a PR is
-asked on GitHub, never in chat (#441): in the ticket's comments, or in a
-review comment for a PR finding. CLAUDE.md lists the few questions that stay
-in chat. A pass reads the board, does every
-**work-state** step it can, carries out actions the maintainer has already
-authorised (a go signal, an approving review), merges what is reviewed and
-green, and **stops at every gate that is theirs**.
+through tickets and the board. The ticket is canonical, and a question about
+a ticket or a PR is asked on GitHub, never in chat (CLAUDE.md, *How work
+lands*, which also lists the few questions that stay in chat). A pass reads
+the board, does every **work-state** step it can, carries out actions the
+maintainer has already authorised (a go signal, an approving review), merges
+what is reviewed and green, and **stops at every gate that is theirs**.
 
 Read the board with `.claude/scripts/board.sh list "<state>"` and move a card
 with `.claude/scripts/board.sh state <n> "<state>"`. The board is the
@@ -48,9 +46,7 @@ players can see or feel it, else under *Found in review*. Only the few kinds
 that rule asks about are review comments, and the PR waits in `Your review`
 until the maintainer answers them.
 Converting a work state back into "shall I start?" re-invents a gate the
-maintainer already opened. (mediumrogue, 2026-07-21: a large `Build` was held with "kick it off
-now, or park it?"; the maintainer asked *"why don't you pick up the needs build
-now?"*)
+maintainer already opened.
 
 **But a work state is not a promise that the ticket is workable.** When a
 ticket lacks the information to do the work (an empty body, a symptom with no
@@ -65,47 +61,19 @@ found and let the maintainer confirm the shape first.
 
 ## The autonomy contract: do not cross
 
-- **Decide a clear design call; ask an open one** (@starquake, #382). A design
-  question you have one recommended answer for goes into the ticket's
-  *Decisions* with its reason, and the ticket moves on to its plan. A
-  genuinely open choice, or one that is the maintainer's by nature (their
-  accounts, their machine, security settings, the merge rules), goes TO the
-  maintainer (`Your input`) as a checkbox question (`design-slice`).
-  When unsure which kind a question is, ask.
-- **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
-  #450; except a flaky test's ticket, #551): a plan whose calls were all clear, a bug or tweak that needs no
-  plan, a chore, and a mockup alike. It may have no plan yet; the plan is
-  written once the card moves to `Build`.
-- **Never approve a PR.** A PR that is not sensitive doesn't wait for
-  @starquake: merge it once the separate agent's review is done, CI is green
-  and every thread is resolved. **Never merge a sensitive one** (user-facing,
-  or touching `.github/` or `deployments/`, the paths in `.github/CODEOWNERS`, #406)
-  **without @starquake's approval** (`merge-pr`, Step 1): of its current head
-  on GitHub, or, for a user-facing one, after a test and recorded on the PR
-  (#490). A user-facing one may instead merge on Claude's own test, when its
-  "For @starquake" list is empty and Claude recorded its judgement on the PR
-  (#514). Nothing but their review on GitHub clears `.github/` or
-  `deployments/`.
+- **Decide a clear design call; ask an open one** (#382; `design-slice`).
+- **A ticket that is ready to build waits in `Your sign-off`** (#450), a
+  flaky test's ticket aside (*Routing a ticket*).
+- **Never approve a PR, and merge only through `merge-pr`**, whose Step 1
+  says which PRs wait for @starquake (a sensitive one: user-facing, or
+  touching `.github/` or `deployments/`) and what clears them. A PR that is
+  not sensitive doesn't wait for them.
   Re-read the gate from the API at the moment you merge, never from a
   notification: a push that changes the diff dismisses an approval (a clean
   rebase usually keeps it, #431), and the maintainer can take it back. The
   same goes for CI: green before a push is not green after it.
-- **Never approve a Dependabot PR.**
-  `.github/workflows/dependabot-auto-merge.yml` turns on auto-merge for
-  Dependabot's own pushes, and GitHub squash-merges them once the required
-  checks pass. **Before you push to one, turn its auto-merge off yourself**
-  (`gh pr merge <n> --disable-auto`), check `gh pr view <n> --json
-  autoMergeRequest` reads null, push, and check again. Not null after the
-  push? Turn it off again, and don't merge until it reads null. The workflow
-  turns it off too, as a backstop. From then on it merges only through `merge-pr`,
-  after a separate review recorded in its body. One that touches `.github/`
-  (an actions bump, or the Playwright image tag you moved) also waits for
-  @starquake's approval as code owner. A direct bump in `/tools` gets no
-  auto-merge; after you mirror its pin into the Makefile, it merges through
-  `merge-pr` once it is reviewed and green. One whose rebuilt bundle changes
-  (a runtime dependency such as `phaser`) is user-facing, so it waits for
-  @starquake's approval too. Your part is
-  keeping them mergeable (see the table).
+- **Never approve a Dependabot PR.** Your part is keeping them mergeable
+  (`merge-pr`, *Dependabot's PRs*).
 - **Build only what's authorised**: a card the maintainer moved to `Build`,
   a `go` / `approved` comment on a `Your sign-off` ticket, or a tick in the
   mockup's "Build it like this" box. A card that went
@@ -115,16 +83,10 @@ found and let the maintainer confirm the shape first.
   no go: a red `main` (below), a defect found in a PR's review, a review
   reply `fix`, and a flaky test's ticket, except one in `Backlog` (#551).
 - **Skip anything labelled `hold`** entirely: no comment, no build, no merge.
-- **You post as @starquake-bot, with no attribution line** (CLAUDE.md). The
-  monitor tells your comments from the maintainer's by the author and date:
-  anything by @starquake-bot is yours, and so is a @starquake comment created
-  before 2026-11-27T21:00:00Z that starts with `> 🤖` (posted through their
-  account before the bot, #373). Any other @starquake comment is theirs,
-  whatever it starts with.
-- **Never bring a branch forward on the server.** No merging `main` into a
-  branch, no `gh pr update-branch`, no "Update branch" button: those make
-  unsigned commits, which the ruleset refuses. Rebase locally and
-  force-push (`merge-pr`, Step 4).
+- **You post as @starquake-bot, with no attribution line.** CLAUDE.md
+  (*Claude's account*) says how to tell your comments from the maintainer's.
+- **Never bring a branch forward on the server** (CLAUDE.md): rebase locally
+  and force-push (`merge-pr`, Step 4).
 - **At most THREE builds at once** (see the cap).
 - **Sweep for closed issues not in `Done`.** `Item closed → Done` is a GitHub
   automation, and when it breaks nothing announces it:
@@ -180,9 +142,7 @@ request, and they are named as exceptions.
 
    For anything merged since the last pass: check `main` is still good (above),
    close out its ticket and card, and rebase any open branch that was cut
-   before it (the strict ruleset refuses it otherwise), except a PR waiting
-   in `Your test`: a push restarts its preview, so it is rebased right
-   before its own merge (#537).
+   before it (`merge-pr`, Step 4, which says which ones wait).
 
 1. **Enumerate.** `gh issue list --state open`, `gh pr list --state open`, and
    a recently-closed sweep for comments that landed after close. Drop anything
@@ -199,11 +159,8 @@ request, and they are named as exceptions.
    question (a mockup's boxes), and of every open review thread that is your
    question (`ANSWER`, `TWO TICKS`, `WAITING`, or `SETTLING` for a tick less
    than a minute old, which you leave for the next pass). Scope the read of
-   comments by your last comment, never by a wall-clock window. An answer is a comment by @starquake; yours are by
-   @starquake-bot. A @starquake comment created before 2026-11-27T21:00:00Z
-   that starts with `> 🤖` is yours too: Claude posted it through
-   @starquake's account before the bot (#373). A later one is theirs,
-   whatever it starts with.
+   comments by your last comment, never by a wall-clock window. Which
+   comments are yours: CLAUDE.md, *Claude's account*.
 
    **Read a ticket before answering anything about it**, including your own
    earlier comments. After a context break especially: a summary carries
@@ -214,30 +171,11 @@ request, and they are named as exceptions.
    pending merge lands on a stale base):
 
    1. cheap advancement (replies, labels, specs, plans, reminders)
-   2. every PR whose `merge-pr` gate is met (reviewed and green; a sensitive
-      one, or one whose ticket has a test plan, also approved by @starquake:
-      on GitHub at its current head, or after a test, recorded on the PR;
-      or, for a user-facing one, judged by Claude after its own test left
-      nothing for them, recorded on the PR, #514):
-      merge them all
-      (`merge-pr`), then re-pull. Only a PR opened by @starquake-bot or
-      Dependabot from a branch in this repository can merge without that
-      approval; anyone else's, @starquake's own included, waits for them.
-      **The first session to act owns the PR** (#533; `merge-pr`). A PR
-      whose latest record ends its first line with ` (in chat)` is the
-      Assistant's: it records an approval said in chat and merges the PR
-      itself. Leave it alone, whatever its head and whatever reviews come
-      later. After a day, a pass merges it if it is still open, and says so
-      on the PR and in its report. Any other PR whose gate is met is the
-      pass's: one approved in a review on GitHub, or by a comment on GitHub.
-      The latest record, whether it ends its first line with ` (in chat)`,
-      and whether it is a day old:
-
-      ```bash
-      gh pr view <n> -R "$R" --json comments --jq '[.comments[] | select(.author.login == "starquake-bot")
-        | select(.body | test("^Tested and (approved by @starquake|judged by Claude) at `?[0-9a-f]{40}"))] | last // empty
-        | {createdAt, chat: (.body | split("\n")[0] | test(" \\(in chat\\)\\s*$")), day_old: (now - (.createdAt | fromdate) > 86400)}'
-      ```
+   2. every PR whose `merge-pr` gate is met: merge them all (`merge-pr`),
+      then re-pull. **The first session to act owns the PR** (#533): leave
+      one whose latest record ends its first line with ` (in chat)` to the
+      Assistant until it is a day old (`merge-pr` has the rule and the
+      query).
    3. then the pass's builds, up to three (see the cap), each branched off the
       freshly merged `main`
 
@@ -246,19 +184,20 @@ request, and they are named as exceptions.
 | State | Action | Owner |
 |---|---|---|
 | unanswered comment (issue/PR) | reply: factual auto-post, substantive draft for OK | `issue-comment-replies` |
-| new issue, in no lane yet | triage: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too); a flaky test → `Build`, with no go (#551); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body. No route label in any lane (#450) | `design-slice` |
+| new issue, in no lane yet | triage by *Routing a ticket*: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too; a flaky test → `Build`); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body | `design-slice` |
 | **bug** in `Build` | reproduce → root-cause → **green PR** | debug → PR |
-| `Spec` | **choose the route first** (see Routing): no design question left (a bug, a tweak, a chore) → comment the route → `Your sign-off` (a flaky test's ticket to `Build`, #551); otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
+| `Spec` | **choose the route first** (*Routing a ticket*); otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
 | `Your input` | **stop**, UNLESS the maintainer answered: every box question ticked once (an `ANSWER` line), or a new comment → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
-| `Plan` | write the plan → `Your sign-off` (#450; a flaky test's ticket to `Build`, #551). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
-| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`), or it is a flaky test's ticket, which goes to `Build` with no go (*Routing a ticket*, #551) → `Build` | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else, if players can see it or it has a test plan (a *Chosen while building* line makes one) and nothing else holds it, Claude runs the test plan itself and posts the outcome on the ticket (#506; `build-slice`, *Run the test plan yourself*): a user-facing one with an empty "For @starquake" list is merged on Claude's recorded judgement (#514), else `Your test`; else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in the order the cap gives (#450, #551) | `build-slice` |
-| `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): 1. record their approval on it (`merge-pr`); 2. rebase it if it is behind, and merge it. One they approved in chat is the Assistant's to record and merge: a PR whose latest record ends its first line with ` (in chat)` is the Assistant's, whatever its head and whatever reviews come later. After a day, a pass merges it (step 2.2, #533). Any other PR here whose gate is met is the pass's. A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
-| `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. A PR that players can see or feel, or whose ticket has a test plan, is tested once its last question is answered and it isn't approved yet: Claude runs the test plan itself (`build-slice`, *Run the test plan yourself*), again if a `fix` reply added commits, and merges a user-facing one on its judgement when the "For @starquake" list is empty, else it goes to `Your test`. One that touches `.github/` or `deployments/` still waits for @starquake's review on GitHub. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
-| reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`; a flaky test's ticket to `Build`, #551), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
+| `Plan` | write the plan → `Your sign-off` (#450; a flaky test's ticket to `Build`). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
+| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`), or it is a flaky test's ticket (*Routing a ticket*) → `Build` | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → test, merge or hand over as `build-slice` *Finish* says. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in the order the cap gives (#450, #551) | `build-slice` |
+| `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): record their approval on it, rebase it if it is behind, and merge it (`merge-pr`; one approved in chat is the Assistant's, step 2.2). A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
+| `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it, after the test that `build-slice` *Finish* asks for once the last question is answered. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
+| reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | act on `fix`, `skip` or `ticket` as `build-slice` *Review the whole diff* says, and resolve the thread; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
-| PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one whose latest record ends its first line with ` (in chat)`: that PR is the Assistant's, whatever reviews come later. After a day, a pass merges it (step 2.2) | `merge-pr` |
-| Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. One whose rebuilt bundle changes (a runtime dependency such as `phaser`) is user-facing, so it waits for @starquake's approval too. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; it then merges through `merge-pr` once it is reviewed and green. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. A push of yours that changes the diff (a new commit) dismisses an approval @starquake gave, so a sensitive one waits for them again; a clean rebase usually keeps it (#431). No auto-merge on one that should have it: say so in the report | rework |
+| PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one that step 2.2 leaves to the Assistant | `merge-pr` |
+| a release ticket, before a tag | the read of the risky changes, then the tag command | `release` |
+| Dependabot PR (no issue, no card) | **never approved by hand**: keep it mergeable, and merge one that comes to `merge-pr`, as its *Dependabot's PRs* says | `merge-pr` |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
@@ -267,42 +206,20 @@ request, and they are named as exceptions.
    with two exceptions (#551). A flaky test's ticket starts only when no other card in `Build` waits to start, except phone-only tickets: it goes before those. A
    ticket that players notice only on a phone or tablet comes last, after
    the flaky tests too, unless @starquake asks for it sooner, on the ticket
-   or in chat (their words then go on the ticket). @starquake: "The phone
-   might work but it's not a priority". *Routing a ticket* says how a pass
-   tells these cards.
+   or in chat (their words then go on the ticket). *Routing a ticket* says
+   how a pass tells these cards.
    Read that order from the board on every pass. `board.sh list` sorts by
    number, so read it with the query under *Which backlog ticket is next*,
    with `Build` as the lane and no `head -1`.
    Run up to three in parallel, each by its own agent in its own worktree,
    with its own temp-file prefix and its own separate reviewer agent
    (`build-slice`). Each builder writes a body file fresh and reads it again
-   right before `--body-file`: once, one ticket's text ended up in another
-   ticket (#527). The cap counts builders at work: a build still running
-   from an earlier pass counts toward the three, and a PR that waits for
-   review is not a running build (#464).
+   right before `--body-file` (#527). The cap counts builders at work: a
+   build still running from an earlier pass counts toward the three, and a
+   PR that waits for review is not a running build (#464).
    **A card never waits for another PR because they share files**
-   (@starquake, #464). Every build has its own worktree, so cards start in
-   the order above while the cap has room. Whoever merges second rebases onto
-   `main` (the ruleset is strict) and fixes the conflicts, then:
-
-   - runs `make check`, and `make test-e2e` too after a source conflict;
-   - gets a new review after any conflict, even one only in docs, since the
-     merge gate accepts only a clean replay of the reviewed work (`merge-pr`,
-     Step 1). The exception is a PR with a recorded approval or judgement
-     after a test: a conflict only in generated files needs no new review
-     and no new test (#490);
-   - waits for @starquake's approval again if it is sensitive and the
-     rebase changed its diff, unless that recorded approval or judgement
-     still covers it.
-     A clean rebase usually keeps an approval on GitHub (#431).
-
-   A conflict in a generated file is not fixed by hand: rerun the target that
-   writes it. Such files are the bundle in `internal/web/static/js/`,
-   `frontend/src/bootsizes.gen.ts`, `internal/gen/`, `frontend/src/gen/`,
-   `internal/db/`, `internal/web/static/wasm/`,
-   `frontend/src/sim/rules.gen.ts` and `THIRD-PARTY.md`.
-   A shared test file is still avoided when that is easy: the builder puts
-   its new test in a new file, which keeps the later rebase clean.
+   (@starquake, #464): cards start in the order above while the cap has
+   room, and whoever merges second rebases (`merge-pr`, Step 4).
    **A waiting card's Next-steps comment names the real reason**, which is
    the cap. When a slot frees up, the next pass starts it.
    If nothing is authorised, build nothing and say so.
@@ -385,100 +302,6 @@ gh api graphql --paginate -f query='query($endCursor: String) { user(login:"star
 Picking it up moves it to `Spec`, where the route is decided as above. Post a
 Next-steps comment saying it was picked up and by whose request.
 
-## Before a release
-
-Production holds players' saved progress. A pull request that isn't
-user-facing merges after one review, by an agent that the building session
-briefed. So before @starquake gets the command to tag a release candidate,
-separate agents read the risky changes since the last release once more
-(#553). This is a step in the release ticket's plan, before its release
-candidate step.
-
-1. **Choose the commit.** It is the commit on `main` that will be tagged,
-   and `main`'s CI passed on it: the tag retags the image that CI built for
-   that commit, and `ci.yml` cancels CI on an earlier `main` commit once a
-   newer one lands, so that commit may have no image. Use its full sha from
-   here on, never "the newest commit on `main`": a pull request may merge
-   while the agents read.
-2. **Find the range.** It starts at the last release: the newest `vX.Y.Z`
-   tag with no `-rc`. `git describe` would find a release candidate, so
-   list the tags instead:
-
-   ```bash
-   git fetch origin --tags --quiet
-   last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-   git diff --stat "$last" <sha> -- internal/store internal/players cmd/voidmarch
-   git diff --stat -G'h\.saves|WithSave' "$last" <sha> -- internal/game
-   git diff --stat "$last" <sha> -- proto internal/wire internal/server internal/players/handlers.go \
-     internal/game/handler.go internal/game/frames.go internal/game/season.go
-   git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config internal/health
-   ```
-
-3. **Read the code, not the pull requests.** There are three areas:
-   - **Saved progress:** `internal/store`, its migrations included,
-     `internal/players`, and `cmd/voidmarch`, which opens the database,
-     loads the saved world and starts a new season. The hub saves from
-     `internal/game` too, so this agent also reads, at the commit to tag,
-     every send on `h.saves` and the hub's `startSaver` and `Run`, and
-     the changes that step 2's `-G` line shows. A search finds them, so no
-     list of files goes stale.
-   - **Joining, and the protocol:** `proto/`, `internal/wire`, and the
-     way a player gets in: registration in `internal/players/handlers.go`,
-     routing in `internal/server` (`routes.go`), and the connection in
-     `internal/game/handler.go`, `frames.go` and the hub's `admit` in
-     `season.go`.
-   - **Deploys:** `.github/`, `deployments/`, `Dockerfile`,
-     `internal/config` and `internal/health`, whose `/healthz` is the
-     deploy's health check.
-
-   Start one separate agent for each area with a change in the range, all
-   at once, at high effort. Its brief gives the range (`<last>..<sha>`), the
-   area and its paths, the list of what must be fixed (below), and the
-   Simple English rule. It asks for every finding, each with its file and
-   line and what it would do to players. The brief leaves out what earlier
-   reviews said, and your own view, so each agent judges the code itself.
-4. **What must be fixed before the tag:** anything that could lose or
-   damage saved progress, stop the server from starting on an existing
-   database, let someone play as another player, or break a deploy. Each
-   gets a ticket in the release's milestone, linked from the release
-   ticket. The ticket goes to the top of `Your sign-off`. It keeps the go
-   gate like any other ticket, and the tag waits until its fix is merged.
-   `board.sh` sets the lane; the position needs the card's item id, and
-   `updateProjectV2ItemPosition` with no `afterId` moves it to the top:
-
-   ```bash
-   .claude/scripts/board.sh state <n> "Your sign-off"
-   item=$(gh api graphql -f query='{ repository(owner:"starquake", name:"voidmarch") { issue(number:<n>) {
-     projectItems(first:10) { nodes { id project { number } } } } } }' \
-     --jq '.data.repository.issue.projectItems.nodes[] | select(.project.number==6) | .id')
-   gh api graphql -f query='mutation($item: ID!) { updateProjectV2ItemPosition(input:{
-     projectId:"PVT_kwHOAA_wQM4Bk29o", itemId:$item}) { clientMutationId } }' -f item="$item"
-   ```
-
-5. **@starquake chooses what happens to every other finding**, in one
-   comment on the release ticket with one checkbox question per finding,
-   in the format CLAUDE.md gives (#529): a hidden `<!-- question -->` line,
-   the question in bold, ⭐ on Claude's advice, and "Something else" last.
-   Posting it moves the release ticket to `Your input` and adds the
-   `question` label. Each box says what it does:
-   - **Fix before the tag:** a ticket in the release's milestone, and the
-     tag waits for it. This tick is that ticket's go, so it goes straight
-     to `Build`.
-   - **Fix later:** a ticket outside the milestone, routed like any other
-     ticket (`Your sign-off` when it is ready to build).
-   - **Leave it:** nothing is filed, and the release ticket says why.
-   - **Something else**, see my comment.
-6. **Record it on the release ticket**, in one comment: the commit that was
-   read (its full sha), the range, which areas were read and which had no
-   change, and each finding with what happens to it. The tag command in the
-   Next-steps comment names that commit: *@starquake tags `v1.0.1-rc.1` on
-   `main` at `<full sha>`.*
-7. **Read again whenever the commit to tag moves on**: after a fix merges,
-   before each later release candidate, and before the final tag. The range
-   is then from the commit last read to the new one, with the same areas
-   and the same rules. The final tag usually goes on the last release
-   candidate's commit. Then nothing is left to read, and the record says so.
-
 ## The Next-steps comment: a new one whenever the state moves
 
 Every open ticket carries a comment headed `> 🤖 **Next steps**`, stating
@@ -498,9 +321,8 @@ it):
 
 - `Your input`: *Next: tick one box per question (or write a comment, or
   answer in chat and I'll write it back).* **Always include the questions**,
-  as checkboxes in this comment: a `<!-- question -->` line, the question in
-  bold, one box per choice, ⭐ on the recommended one, and "Something else"
-  last (`design-slice` has an example). Never edit it afterwards.
+  as checkboxes in this comment, in the form `design-slice` gives. Never edit
+  it afterwards.
 - `Your sign-off`: *Next: drag the card to `Build` or comment `go` when you
   want it built (for a mockup, once it looks right, or tick its "Build it
   like this" box); a pass builds it into a PR.*
@@ -541,8 +363,7 @@ three builds at once, counting those still running from an earlier pass.
 A persistent Monitor runs the poll in the shell, outside the agent's context,
 and only a printed line wakes the agent: quiet minutes cost nothing. Arm it at
 the start of a loop session (check it isn't already running first). What it
-watches is derived from **what the pass acts on**; every omission has cost a
-real miss on mediumrogue.
+watches is derived from **what the pass acts on**:
 
 | signal | why the pass cares |
 |---|---|
@@ -559,28 +380,8 @@ real miss on mediumrogue.
 The monitor is `.claude/scripts/board-monitor.sh` (#507). **A loop on this
 board always arms it.** Every hour a scheduled task runs
 `.claude/scripts/board-loop-check.sh`, which sees only the monitor: a loop
-without one reads as down, and the task asks for a restart. Starting and
-stopping (the `board` skill has the same steps):
-
-1. **Start**: run `bash .claude/scripts/board-loop-check.sh start`, which
-   removes the marker that a stop left. Then run
-   `BOARD_CHECK_PAUSE=0 bash .claude/scripts/board-loop-check.sh`: `running`
-   means a monitor is up already, and a second one would send every event
-   twice. Otherwise arm it as a persistent Monitor, from inside the Voidmarch
-   checkout or one of its worktrees, up to date with `main` (an old branch
-   runs an old monitor):
-
-   ```bash
-   bash .claude/scripts/board-monitor.sh
-   ```
-
-   The check counts a process whose command line is `bash ...board-monitor.sh`
-   and whose working folder is in the Voidmarch checkout or one of its
-   worktrees. Never run a copy from a temporary folder: a copy goes stale
-   when the script changes on `main`.
-2. **Stop** ("stop the board"): first run
-   `bash .claude/scripts/board-loop-check.sh stop`, so the hourly check knows
-   the loop is off on purpose. Then stop the monitor and end the schedule.
+without one reads as down, and the task asks for a restart. The `board`
+skill has the steps to start and stop it.
 
 Why it's shaped like this:
 

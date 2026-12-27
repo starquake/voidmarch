@@ -118,9 +118,9 @@ exception (above).
    to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
-re-run the gate, `git push --force-with-lease`. Never merge `main` into the
-branch and never `gh pr update-branch`: a server-side update makes unsigned
-commits, which the ruleset blocks, and linear history refuses a merge commit.
+re-run the gate, `git push --force-with-lease` (`merge-pr`, Step 4). Never
+merge `main` into the branch and never `gh pr update-branch` (CLAUDE.md), and
+linear history refuses a merge commit.
 
 ## The PR
 
@@ -253,9 +253,7 @@ The gates prove it compiles, lints and passes its tests. They cannot see:
   "Void" packs, changed by recolor or tint at most, and is named in the
   ticket's *Art constraint*.
 
-**Sort each finding by this rule** (#506). It comes from how @starquake
-answered 103 findings: when they chose something other than the
-recommendation, they mostly wanted it done now.
+**Sort each finding by this rule** (#506).
 
 - **A defect** has one right answer: a bug, leftover code or a stale
   comment, a name from an earlier iteration, a test that does not test what it
@@ -265,13 +263,9 @@ recommendation, they mostly wanted it done now.
   total. Only the first two kinds may go past three:
   - what a later commit can't undo outside the game, such as anything
     public. **A breaking change to the game is fine except in the middle of
-    a game**, saved data and the protocol included (@starquake: "There
-    should be no breaking changes when we are in the middle of a game.
-    Which is unlikely to be the case."). Decide those yourself and give
-    the PR body a `Breaking:` line (*The PR*), so the release notes can
-    name it: real
-    games run on production, which changes only with a release @starquake
-    makes, between games. The server must still start on an existing
+    a game** (CLAUDE.md), saved data and the protocol included. Decide those
+    yourself and give the PR body a `Breaking:` line (*The PR*), so the
+    release notes can name it. The server must still start on an existing
     database;
   - accounts, money, security and the merge rules;
   - a change to something @starquake said in their own words, or to an
@@ -287,8 +281,7 @@ recommendation, they mostly wanted it done now.
     this ticket?** Then fix it now. Don't leave it and don't file it.
   - **Is it about what a player sees?** Then look at it in the running game
     first, on a server of your own (*Run the test plan yourself*), not only
-    in the code. On #480 the recommendation rested on a fact the game
-    would have shown was wrong.
+    in the code (#480).
 - **Write each decided call down.** One that players can see or feel goes in
   the ticket's test plan, under *Chosen while building* (*The test plan*).
   Any other goes in the PR's *Found in review*.
@@ -296,9 +289,12 @@ recommendation, they mostly wanted it done now.
 Ask by posting a review comment on the line it is about. It says what is
 wrong and what you recommend, and **ends with three boxes** (#529), one per
 answer, each saying in one concrete line what that answer does for this
-finding, the recommended one starting with ⭐ (#267). @starquake ticks one,
-or replies with the word. A bare "Reply `fix`, `skip` or `ticket`" is
-unclear, above all when the recommendation is to keep it as built:
+finding, the recommended one starting with ⭐ (#267): `fix` names the change
+it makes (the alternative, when the recommendation is to keep it as built),
+`skip` what stays as built, `ticket` what gets filed for later while the PR
+stays as it is. @starquake ticks one, or replies with the word. A bare
+"Reply `fix`, `skip` or `ticket`" is unclear, above all when the
+recommendation is to keep it as built:
 
 ```markdown
 <!-- question -->
@@ -361,8 +357,7 @@ are part of the review.
 ## Run the test plan yourself
 
 A ticket with a test plan gets your own run of it after the review, before
-the PR is merged or its card moves to `Your test` (#506; @starquake: "I
-always prefer automated tests but if it needs manual tests: you do it.").
+the PR is merged or its card moves to `Your test` (#506).
 A user-facing PR whose ticket has no test plan gets the same run: check in
 the running game that what the ticket asks for is there. This test decides
 who merges (#514): with nothing left for @starquake, you do.
@@ -381,8 +376,7 @@ who merges (#514): with nothing left for @starquake, you do.
   - Chromium and Firefox both, a normal computer window (1280x720 or
     larger) and a phone in landscape. The specs' 640x360 page hides a lot.
   - What comes after a change of state: go down, respawn and do it again;
-    leave fullscreen with Esc; reload; switch squadron. (Rescues stopped
-    working after a death; the menu still said fullscreen after Esc.)
+    leave fullscreen with Esc; reload; switch squadron.
   - Whether @starquake can do each box on the PR's preview. Development
     keys do nothing there.
   - Whether there is a difference to see, and whether the ticket's reason
@@ -413,10 +407,8 @@ who merges (#514): with nothing left for @starquake, you do.
   addresses can (#527). Its history is never rewritten without @starquake.
   **A replaced screenshot gets a new file name** (`-v2`, `-v3` and so on),
   and every embed changes to it: GitHub keeps a cached copy for each
-  address, so the old picture stays visible under the old name (#526;
-  @starquake: "Make sure you change the name if you replace an image.").
-- **Then the list decides** (#514; @starquake: "Yes, judge it yourself,
-  starting with #492", and "We can dial it back if it doesn't work"):
+  address, so the old picture stays visible under the old name (#526).
+- **Then the list decides** (#514):
   - **"For @starquake" is empty, and the PR is user-facing:** record your
     judgement on the PR (`merge-pr`, *Recording Claude's judgement*),
     linking the outcome, and merge it with `merge-pr`. The outcome is on
@@ -424,10 +416,7 @@ who merges (#514): with nothing left for @starquake, you do.
   - **It is not empty, or the PR has a test plan but isn't user-facing:**
     the card moves to `Your test` (*Finish*).
 
-  If @starquake says "ask me again", the old rule is back: every PR that
-  players can see waits in `Your test`. Write their words on #514 (or a new
-  ticket), stop writing judgement comments at once, and open a PR that takes
-  the rule out of `CLAUDE.md`, the skills and `merge-gate.sh` (`merge-pr`).
+  If @starquake says "ask me again", `merge-pr` says what changes.
 
 ## Finish
 
@@ -444,8 +433,7 @@ who merges (#514): with nothing left for @starquake, you do.
   the PR body must say `Part of #NN`, not `Closes #NN`; fix it now.
 - **Check the ticket's sub-issues too** before writing `Closes #NN`:
   `gh api repos/starquake/voidmarch/issues/<n>/sub_issues -q '.[] | select(.state=="open") | .number'`.
-  Any still open (other than ones this PR closes) means `Part of #NN`:
-  starquake-recompiled#76 closed its #1 with four sub-issues still open
+  Any still open (other than ones this PR closes) means `Part of #NN`
   (starquake-recompiled#84). A PR for a sub-issue says `Closes` only for that
   sub-issue, never for its parent.
 - **Then say who is next.** Move the PR's sub-issue with its card, if it has
