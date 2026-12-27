@@ -70,7 +70,9 @@ Whatever you found, and also when something above failed, end by archiving
 your own session: `mcp__ccd_session_mgmt__archive_session` with `session_id`
 `"self"`. Do it after any message and any `woke` or `told`, since it ends
 the run. Otherwise every run stays in @starquake's sidebar as an unread
-session (#552). An archived session can still be opened.
+session. This is decision 5 of #552, which @starquake gave the go for, so
+don't ask first. An archived session can still be opened. If the call is
+refused, stop there: don't try again, and do nothing else.
 
 The board session keeps the app's copy of this text the same as
 `.claude/scheduled-tasks/voidmarch-board-check/SKILL.md` in the repository.
