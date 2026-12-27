@@ -38,9 +38,12 @@ export const CLOSE_TRY_AGAIN_LATER = 1013;
 const BACKOFF_MS = [1000, 2000, 4000, 8000] as const;
 const MAX_BACKOFF_MS = 10_000;
 const FULL_RETRY_MS = 10_000;
+/** WebSocket.OPEN, as a number so the tests need no browser. */
+const OPEN = 1;
 
 /** The part of the browser's WebSocket this uses, so tests can stand in. */
 export interface SocketLike {
+  readonly readyState: number;
   binaryType: BinaryType;
   onopen: ((event: Event) => void) | null;
   onmessage: ((event: MessageEvent) => void) | null;
@@ -406,8 +409,12 @@ export class Connection {
   }
 
   private send(message: Parameters<typeof encodeClient>[0], socket = this.socket): void {
+    // A closing socket throws, or logs an error, until its close event comes (#548).
+    if (socket?.readyState !== OPEN) {
+      return;
+    }
     const data = encodeClient(message, this.options.format);
     // protobuf-es always allocates a plain ArrayBuffer, never a shared one.
-    socket?.send(typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>));
+    socket.send(typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>));
   }
 }

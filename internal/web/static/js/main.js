@@ -4857,6 +4857,7 @@ var CLOSE_TRY_AGAIN_LATER = 1013;
 var BACKOFF_MS = [1e3, 2e3, 4e3, 8e3];
 var MAX_BACKOFF_MS = 1e4;
 var FULL_RETRY_MS = 1e4;
+var OPEN = 1;
 var browserTimers = {
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (handle) => {
@@ -5115,8 +5116,11 @@ var Connection = class {
     }, delay);
   }
   send(message, socket = this.socket) {
+    if (socket?.readyState !== OPEN) {
+      return;
+    }
     const data = encodeClient(message, this.options.format);
-    socket?.send(typeof data === "string" ? data : data);
+    socket.send(typeof data === "string" ? data : data);
   }
 };
 

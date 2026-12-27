@@ -46,19 +46,31 @@ class FakeSocket implements SocketLike {
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
+  /** The browser's numbers: 0 connecting, 1 open, 2 closing, 3 closed. */
+  readyState = 0;
   sent: (string | Uint8Array<ArrayBuffer>)[] = [];
   closedWith: number | undefined;
 
   send(data: string | Uint8Array<ArrayBuffer>): void {
+    if (this.readyState !== 1) {
+      throw new Error('send on a socket that is not open');
+    }
     this.sent.push(data);
   }
 
   close(code?: number): void {
     this.closedWith = code;
+    this.readyState = Math.max(this.readyState, 2);
   }
 
   open(): void {
+    this.readyState = 1;
     this.onopen?.({} as Event);
+  }
+
+  /** The close has started, and onclose has not come yet. */
+  closing(): void {
+    this.readyState = 2;
   }
 
   deliver(message: ServerMessage): void {
@@ -72,6 +84,7 @@ class FakeSocket implements SocketLike {
   }
 
   drop(code: number): void {
+    this.readyState = 3;
     this.onclose?.({ code } as CloseEvent);
   }
 
@@ -472,6 +485,16 @@ test('stop closes the socket and does not reconnect', () => {
   socket.drop(1000);
   assert.equal(timers.pending.length, 0);
   assert.equal(conn.connected, false);
+});
+
+test('nothing is sent on a socket that is closing, before its close event (#548)', () => {
+  const { conn, socket } = welcomed();
+  const before = socket.sent.length;
+  socket.closing();
+  conn.sendState(createShip(1, 2), 1000);
+  conn.sendStateNow(createShip(1, 2));
+  conn.sendHit(3, 9, 4);
+  assert.equal(socket.sent.length, before);
 });
 
 test('hits are reported once welcomed', () => {
