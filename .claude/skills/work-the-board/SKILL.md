@@ -594,9 +594,9 @@ Why it's shaped like this:
   reads comments from a minute before its last look, and drops the ones it
   printed already. A saved state more than a day old, or one it can't read,
   is dropped: the monitor starts from the present, and the pass reads the
-  whole board. Never run the monitor by hand or in a test without
-  `BOARD_MONITOR_STATE` pointing at a folder of its own: it would change what
-  the loop's monitor sees.
+  whole board. Any monitor other than the loop's, by hand or in a test, gets
+  `BOARD_MONITOR_STATE` pointing at a folder of its own: in the shared one it
+  would change what the loop's monitor sees.
 - **The `STANDING work` line comes every 20 looks**, so one monitor's 30
   minutes always hold one.
 

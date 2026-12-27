@@ -42,8 +42,8 @@ git -C /Users/starquake/src/github.com/starquake/voidmarch show origin/main:.cla
 ```
 
 It waits up to a minute and prints one word. Do what that word says, then
-the last step (*Last*), and nothing else. "Run it with `woke`" means the same command with ` woke` after
-`bash -s`; the same goes for `told`.
+the last step (*Last*), and nothing else. "Run it with `woke`" means the same
+command with ` woke` after `bash -s`; the same goes for `told`.
 
 - `running` or `stopped`: send nothing. (`stopped` means @starquake stopped
   the loop on purpose.)
