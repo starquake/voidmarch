@@ -334,7 +334,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
   BEFORE a build: every ticket that is ready to build waits there for the go,
-  a mockup included. `Your test` comes AFTER the build and its review: a
+  a mockup included, except a flaky test's ticket (#551). `Your test` comes AFTER the build and its review: a
   reviewed, green PR that players can see or feel, or whose ticket has a test
   plan, waits there for @starquake to try it on its preview (#490, #537). A user-facing
   one waits only when Claude's own test left something for them (#514).
@@ -344,7 +344,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   review question waiting for their reply). Any other PR doesn't wait for
   @starquake: a pass merges it once it is reviewed and green. Cards move both
   ways and stages can be skipped: a bug or tweak goes straight to
-  `Your sign-off`.
+  `Your sign-off` (a flaky test to `Build`, #551).
 
 - **Who does what** (#507, #527): the board session runs the loop and all
   builds, and works through GitHub; its chat only reports. @starquake talks
@@ -677,8 +677,8 @@ for looking, never for assuring behaviour.
 - **Coverage**: CI fails the Go total below 80% (`threshold-total` in
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
-  cause first: when a combined ticket for flaky tests is open and its build
-  hasn't started, the new test is filed, then closed as a duplicate of that
+  cause first: when a combined ticket for flaky tests is open, its build
+  hasn't started, and the new test may share its cause, it is filed, then closed as a duplicate of that
   ticket, with its evidence added to that ticket's body (as #550 did).
   Otherwise it gets its own ticket (#551).
 
