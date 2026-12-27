@@ -55,7 +55,7 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: check
-check: lint lint-ascii proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
+check: lint lint-ascii rule-sizes proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
 
 # --- Go -----------------------------------------------------------------------
 
@@ -83,6 +83,11 @@ lint-fix: $(GOLANGCI_BIN) $(JS_DEPS) ## Lint and auto-fix Go and TypeScript code
 lint-ascii: ## Fail on non-ASCII characters in Go sources
 	@hits=$$(find cmd internal test -name '*.go' -print0 | xargs -0 perl -ne 'print "$$ARGV:$$.: $$_" if /[^\x00-\x7F]/; close ARGV if eof'); \
 	if [ -n "$$hits" ]; then echo "$$hits"; echo "non-ASCII characters in Go sources"; exit 1; fi
+
+# Also run by test-scripts, through its test, so CI checks it without a job of its own.
+.PHONY: rule-sizes
+rule-sizes: ## Fail when CLAUDE.md or a skill is over its size limit (#554)
+	bash .claude/scripts/rule-sizes.sh
 
 .PHONY: build
 build: ## Build the server binary into build/bin
@@ -120,6 +125,7 @@ test-scripts: ## Test the workflows' and the skills' shell scripts
 	bash .claude/scripts/board-loop-check_test.sh
 	bash .claude/scripts/questions_test.sh
 	bash .claude/scripts/board-monitor_test.sh
+	bash .claude/scripts/rule-sizes_test.sh
 
 .PHONY: test-coverage-html
 test-coverage-html: test-coverage ## Open the Go coverage report in a browser

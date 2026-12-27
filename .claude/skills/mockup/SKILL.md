@@ -91,5 +91,4 @@ new version in a new comment with new boxes, never by editing the old one.
 **A new version gets a new file name** (#526, #527): add `-v2`, `-v3` and so
 on, change every embed to it, and remove the old file from the branch.
 GitHub keeps a cached copy for each address, so a picture replaced under the
-same name still shows the old one (@starquake: "it seems I was looking at a
-cached image. Make sure you change the name if you replace an image.").
+same name still shows the old one.

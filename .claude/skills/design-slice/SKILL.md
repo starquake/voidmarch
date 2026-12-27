@@ -51,8 +51,7 @@ maintainer's.
 - **A sub-issue** (filed under a parent, or split out of one) names its parent
   as `Part of #NN` and never with `Closes`, `Fixes` or `Resolves`; nor does
   its plan ask its PR to close the parent. A parent's own plan, while any
-  sub-issue is open, ends in `Part of #NN` too: starquake-recompiled#76 closed
-  its #1 with four sub-issues still open (starquake-recompiled#84).
+  sub-issue is open, ends in `Part of #NN` too (starquake-recompiled#84).
 - **A plan built in several PRs** names each PR; `build-slice` gives each one
   a sub-issue for its PR to close, so every PR links to an issue.
 - **The issue exists but is free-form?** Restructure its body into the
@@ -92,11 +91,11 @@ maintainer's.
   plan that changes when something loads says so in its *Decisions*. If the
   change would download, decode, bake or make anything during play, it is not
   your call: it goes to `Your input` as an open question, with "keep it loaded
-  at boot" as the ⭐ choice. #237 went wrong here: it was specced to load ship
-  sheets on first use, built, reviewed, and closed unmerged.
-- **Open questions are checkboxes in the Next-steps comment** (@starquake,
-  #529: "Use checkboxes for all questions"). @starquake answers by ticking
-  one box per question. Each question is a hidden `<!-- question -->` line
+  at boot" as the ⭐ choice (#237).
+- **Open questions are checkboxes in the Next-steps comment** (#529).
+  @starquake answers by ticking one box per question, with nothing to copy.
+  The comment holds only the open questions: a clear call is decided, not
+  asked. Each question is a hidden `<!-- question -->` line
   (`questions.sh` finds the question by it), the question in bold, and one
   box per choice, **the recommended one starting with ⭐**. One line says
   that ⭐ is Claude's advice. The last box is always "Something else",
@@ -135,7 +134,8 @@ maintainer's.
     or added question is a new comment that says it replaces the old one,
     and asks every question still open.
   - **Reading the answer**: it counts when every question in the comment has
-    exactly one tick by @starquake, and nothing changed for a minute. The
+    exactly one tick by @starquake (GitHub keeps who edited a comment last),
+    and nothing changed for a minute. A change after that is a new answer. The
     board monitor prints an `ANSWER` line for it, or `TWO TICKS` when one
     question has two and every other question has a tick: then ask which one was meant, in a new comment. A
     board pass also runs `.claude/scripts/questions.sh open` to find ticks
@@ -160,8 +160,9 @@ maintainer's.
   (`mockup` skill) and embed it in the *Mockup* section. Approving the
   screenshot is part of the spec OK.
 - **Hand off**: posting the question moves the ticket to `Your input` and adds
-  the `question` label in the same step. Nothing open? Skip straight to the
-  plan, and ask nothing.
+  the `question` label in the same step; a ticket filed straight into
+  `Backlog` keeps its questions there, labeled, until it's picked up. Nothing
+  open? Skip straight to the plan, and ask nothing.
 - **The `question` label** follows the question, in any lane: it goes on
   with the question comment and comes off in the same step as the last answer moves into
   *Decisions*, answered on GitHub or in chat alike (#228).
