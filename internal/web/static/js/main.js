@@ -7434,10 +7434,12 @@ function warmUpDraws(texturesPerBatch) {
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
   return [...batches, { kind: "glow" }];
 }
+var WARM_UP_GLYPHS = "\xB7\u2192\u25A0\u25CF\u25B2";
 
 // src/scenes/warmup.ts
 var TARGET_KEY = "warm-up";
 var TARGET_PX = 8;
+var GLYPH_FONT_PX = 16;
 var pixelKey = (i) => `${TARGET_KEY}-${String(i)}`;
 function addPixel(textures, key) {
   const canvas = document.createElement("canvas");
@@ -7458,7 +7460,18 @@ function spritesFor(scene, draw, pixels) {
   wearPickupGlow(glowing, 16777215);
   return [glowing];
 }
+function warmUpGlyphs() {
+  const context = document.createElement("canvas").getContext("2d");
+  if (context === null) {
+    return;
+  }
+  for (const font of [UI_FONT, HEADING_FONT]) {
+    context.font = `${String(GLYPH_FONT_PX)}px ${font}`;
+    context.measureText(WARM_UP_GLYPHS);
+  }
+}
 function warmUp(scene) {
+  warmUpGlyphs();
   const renderer = scene.renderer;
   if (!(renderer instanceof Phaser14.Renderer.WebGL.WebGLRenderer)) {
     return;
