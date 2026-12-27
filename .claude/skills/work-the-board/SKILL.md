@@ -373,6 +373,62 @@ gh api graphql --paginate -f query='query($endCursor: String) { user(login:"star
 Picking it up moves it to `Spec`, where the route is decided as above. Post a
 Next-steps comment saying it was picked up and by whose request.
 
+## Before a release
+
+Production holds players' saved progress. A pull request that isn't
+user-facing merges after one review, by an agent that the building session
+briefed. So before @starquake gets the command to tag a release candidate,
+separate agents read the risky changes since the last release once more
+(#553). This is a step in the release ticket's plan, before its release
+candidate step.
+
+1. **Choose the commit.** It is the commit on `main` that will be tagged,
+   and `main`'s CI passed on it. Use its full sha from here on, never "the
+   newest commit on `main`": a pull request may merge while the agents read.
+2. **Find the range.** It starts at the last release: the newest `vX.Y.Z`
+   tag with no `-rc`. `git describe` would find a release candidate, so
+   list the tags instead:
+
+   ```bash
+   git fetch origin --tags --quiet
+   last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+   git diff --stat "$last" <sha> -- internal/store internal/players
+   git diff --stat "$last" <sha> -- proto internal/wire internal/game
+   git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config
+   ```
+
+3. **Read the code, not the pull requests.** There are three areas:
+   - **Saved progress:** `internal/store`, its migrations included, and
+     `internal/players`.
+   - **Joining, and the protocol:** `proto/`, `internal/wire`, and the
+     handler and connection code in `internal/game`.
+   - **Deploys:** `.github/`, `deployments/`, `Dockerfile` and
+     `internal/config`.
+
+   Start one separate agent for each area with a change in the range, all
+   at once, at high effort. Its brief gives the range (`<last>..<sha>`), the
+   area and its paths, the list of what must be fixed (below), and the
+   Simple English rule. It asks for every finding, each with its file and
+   line and what it would do to players. The brief leaves out what earlier
+   reviews said, and your own view, so each agent judges the code itself.
+4. **What must be fixed before the tag:** anything that could lose or
+   damage saved progress, stop the server from starting on an existing
+   database, let someone play as another player, or break a deploy. Each
+   gets a ticket in the release's milestone, routed like any other bug, and
+   the tag waits until its fix is merged. @starquake chooses what happens to
+   every other finding, on the release ticket, as a checkbox question
+   (CLAUDE.md, #529): fix it before the tag, fix it later, or leave it.
+5. **Record it on the release ticket**, in one comment: the commit that was
+   read (its full sha), the range, which areas were read and which had no
+   change, and each finding with what happens to it. The tag command in the
+   Next-steps comment names that commit: *@starquake tags `v1.0.1-rc.1` on
+   `main` at `<full sha>`.*
+6. **Read again whenever the commit to tag moves on**: after a fix merges,
+   before each later release candidate, and before the final tag. The range
+   is then from the commit last read to the new one, with the same areas
+   and the same rules. The final tag usually goes on the last release
+   candidate's commit. Then nothing is left to read, and the record says so.
+
 ## The Next-steps comment: a new one whenever the state moves
 
 Every open ticket carries a comment headed `> 🤖 **Next steps**`, stating
