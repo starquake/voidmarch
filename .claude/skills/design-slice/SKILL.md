@@ -179,10 +179,11 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
 
 ## Step 4: wait for the go
 
-- **Every design call clear?** Set `Your sign-off` (a flaky test's ticket to `Build`, #551), post a Next-steps
+- **Every design call clear?** Set `Your sign-off`, post a Next-steps
   comment saying which calls you decided (*Next: drag the card to `Build` or
   comment `go` when you want it built*), and **end there** (#450). The build
   starts only on the maintainer's go, and then `build-slice` takes it.
+- **A flaky test's ticket** goes to `Build` instead, with the `Build` Next-steps text, and a pass starts it with no go (#551).
 - **A mockup?** Set `Your sign-off`, post a Next-steps comment
   (*Next: OK the mockup: tick "Build it like this", drag the card to `Build`
   or comment `go`*), with the two boxes (`mockup`), and **end there**. The build starts only on the maintainer's go.
