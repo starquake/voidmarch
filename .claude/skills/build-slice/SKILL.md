@@ -27,7 +27,7 @@ design calls were all clear, a bug or tweak that needs no plan, a chore
 (@starquake, #450). A ticket with an open question (`Your input`), or one in
 `Your sign-off` with no go yet, is not authorised: stop, and leave it there
 or route it to `design-slice`. A flaky test's ticket needs no go: it goes
-straight to `Build` when it is filed (#551).
+straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551).
 A card that went to `Your input` during its
 build goes back to `Build` once the question is answered: a go stays a go.
 Builds run in the board session (#527). In the Assistant session, a go moves
