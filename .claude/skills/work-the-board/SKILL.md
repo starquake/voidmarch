@@ -447,7 +447,8 @@ candidate step.
    comment on the release ticket with one checkbox question per finding,
    in the format CLAUDE.md gives (#529): a hidden `<!-- question -->` line,
    the question in bold, ⭐ on Claude's advice, and "Something else" last.
-   Each box says what it does:
+   Posting it moves the release ticket to `Your input` and adds the
+   `question` label. Each box says what it does:
    - **Fix before the tag:** a ticket in the release's milestone, and the
      tag waits for it. This tick is that ticket's go, so it goes straight
      to `Build`.
