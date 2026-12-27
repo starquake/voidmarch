@@ -428,10 +428,20 @@ candidate step.
    damage saved progress, stop the server from starting on an existing
    database, let someone play as another player, or break a deploy. Each
    gets a ticket in the release's milestone, linked from the release
-   ticket. The ticket goes to the top of `Your sign-off` (`board.sh state`,
-   then the `updateProjectV2ItemPosition` mutation with no `afterId`, which
-   moves a card to the top). It keeps the go gate like any other ticket, and
-   the tag waits until its fix is merged.
+   ticket. The ticket goes to the top of `Your sign-off`. It keeps the go
+   gate like any other ticket, and the tag waits until its fix is merged.
+   `board.sh` sets the lane; the position needs the card's item id, and
+   `updateProjectV2ItemPosition` with no `afterId` moves it to the top:
+
+   ```bash
+   .claude/scripts/board.sh state <n> "Your sign-off"
+   item=$(gh api graphql -f query='{ repository(owner:"starquake", name:"voidmarch") { issue(number:<n>) {
+     projectItems(first:10) { nodes { id project { number } } } } } }' \
+     --jq '.data.repository.issue.projectItems.nodes[] | select(.project.number==6) | .id')
+   gh api graphql -f query='mutation($item: ID!) { updateProjectV2ItemPosition(input:{
+     projectId:"PVT_kwHOAA_wQM4Bk29o", itemId:$item}) { clientMutationId } }' -f item="$item"
+   ```
+
 5. **@starquake chooses what happens to every other finding**, in one
    comment on the release ticket with one checkbox question per finding,
    in the format CLAUDE.md gives (#529): a hidden `<!-- question -->` line,
