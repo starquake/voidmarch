@@ -392,14 +392,15 @@ candidate step.
    ```bash
    git fetch origin --tags --quiet
    last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-   git diff --stat "$last" <sha> -- internal/store internal/players
+   git diff --stat "$last" <sha> -- internal/store internal/players cmd/voidmarch
    git diff --stat "$last" <sha> -- proto internal/wire internal/game
    git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config
    ```
 
 3. **Read the code, not the pull requests.** There are three areas:
-   - **Saved progress:** `internal/store`, its migrations included, and
-     `internal/players`.
+   - **Saved progress:** `internal/store`, its migrations included,
+     `internal/players`, and `cmd/voidmarch`, which opens the database,
+     loads the saved world and starts a new season.
    - **Joining, and the protocol:** `proto/`, `internal/wire`, and the
      handler and connection code in `internal/game`.
    - **Deploys:** `.github/`, `deployments/`, `Dockerfile` and
