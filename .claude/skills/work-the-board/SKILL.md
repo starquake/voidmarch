@@ -395,6 +395,7 @@ candidate step.
    git fetch origin --tags --quiet
    last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
    git diff --stat "$last" <sha> -- internal/store internal/players cmd/voidmarch
+   git diff --stat -G'h\.saves|WithSave' "$last" <sha> -- internal/game
    git diff --stat "$last" <sha> -- proto internal/wire internal/server internal/players/handlers.go \
      internal/game/handler.go internal/game/frames.go internal/game/season.go
    git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config internal/health
@@ -403,7 +404,11 @@ candidate step.
 3. **Read the code, not the pull requests.** There are three areas:
    - **Saved progress:** `internal/store`, its migrations included,
      `internal/players`, and `cmd/voidmarch`, which opens the database,
-     loads the saved world and starts a new season.
+     loads the saved world and starts a new season. The hub saves from
+     `internal/game` too, so this agent also reads, at the commit to tag,
+     every send on `h.saves` and the hub's `startSaver` and `Run`, and
+     the changes that step 2's `-G` line shows. A search finds them, so no
+     list of files goes stale.
    - **Joining, and the protocol:** `proto/`, `internal/wire`, and the
      way a player gets in: registration in `internal/players/handlers.go`,
      routing in `internal/server` (`routes.go`), and the connection in
