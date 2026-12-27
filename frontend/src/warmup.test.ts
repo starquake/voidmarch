@@ -27,11 +27,6 @@ test("the boot draws the pickups' glow once", () => {
   );
 });
 
-/** Characters beyond ASCII in the sources that only the page's own text shows, never a canvas, so the boot needn't measure them. */
-const PAGE_ONLY_GLYPHS: Readonly<Record<string, string>> = {
-  '–': 'the standings table marks no shots with it (sim/standings.ts)',
-};
-
 /** The game's own sources: no generated code and no tests. */
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -71,11 +66,7 @@ test('the boot measures every character beyond ASCII that a text of the game can
   const root = import.meta.dirname;
   const found = new Set(sources(root).flatMap((path) => glyphsIn(relative(root, path), readFileSync(path, 'utf8'))));
   assert.ok(found.has(`→ ${join('sim', 'sectormap.ts')}`), 'the scan reads the sources');
-  const missing = [...found].filter((f) => {
-    const character = f.split(' ')[0] ?? '';
-
-    return !WARM_UP_GLYPHS.includes(character) && !(character in PAGE_ONLY_GLYPHS);
-  });
+  const missing = [...found].filter((f) => !WARM_UP_GLYPHS.includes(f.split(' ')[0] ?? ''));
 
   assert.deepEqual(missing, []);
 });

@@ -26,4 +26,4 @@ export function warmUpDraws(texturesPerBatch: number): WarmUpDraw[] {
  * it, which can halt a frame (#564), so the boot measures them all in each
  * font.
  */
-export const WARM_UP_GLYPHS = '·→■□●▲';
+export const WARM_UP_GLYPHS = '·–→■□●▲';

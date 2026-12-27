@@ -7434,7 +7434,7 @@ function warmUpDraws(texturesPerBatch) {
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
   return [...batches, { kind: "glow" }];
 }
-var WARM_UP_GLYPHS = "\xB7\u2192\u25A0\u25A1\u25CF\u25B2";
+var WARM_UP_GLYPHS = "\xB7\u2013\u2192\u25A0\u25A1\u25CF\u25B2";
 
 // src/scenes/warmup.ts
 var TARGET_KEY = "warm-up";
