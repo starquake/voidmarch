@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 
-import { warmUpDraws, type WarmUpDraw } from '../warmup.ts';
+import { HEADING_FONT, UI_FONT } from '../sim/tuning.ts';
+import { WARM_UP_GLYPHS, warmUpDraws, type WarmUpDraw } from '../warmup.ts';
 import { wearPickupGlow } from './pickups.ts';
 
 /** The off-screen texture the draws go into, and the prefix of the plain textures they draw. */
 const TARGET_KEY = 'warm-up';
 const TARGET_PX = 8;
+/** The size the glyphs are measured at: the search for a font that has them is the cost, whatever the size. */
+const GLYPH_FONT_PX = 16;
 
 /** The key of the warm-up's ith plain texture. */
 const pixelKey = (i: number): string => `${TARGET_KEY}-${String(i)}`;
@@ -34,13 +37,27 @@ function spritesFor(scene: Phaser.Scene, draw: WarmUpDraw, pixels: readonly stri
   return [glowing];
 }
 
+/** Measures the texts' characters beyond ASCII in each of the game's fonts, so the browser finds a font for those they lack now, not in play (#564). */
+function warmUpGlyphs(): void {
+  const context = document.createElement('canvas').getContext('2d');
+  if (context === null) {
+    return;
+  }
+  for (const font of [UI_FONT, HEADING_FONT]) {
+    context.font = `${String(GLYPH_FONT_PX)}px ${font}`;
+    context.measureText(WARM_UP_GLYPHS);
+  }
+}
+
 /**
- * Draws, once and off screen, what builds the shaders that play would
- * otherwise build the first time it needs them (#471): a batch of sprites
- * from each count of textures the GPU batches, and the pickups' glow.
- * Nothing on a canvas renderer, which has no shaders.
+ * Does, once and off screen, what play would otherwise do the first time it
+ * needs it. It measures the characters the fonts lack (#564), and draws
+ * what builds the shaders (#471): a batch of sprites from each count of
+ * textures the GPU batches, and the pickups' glow. A canvas renderer has no
+ * shaders, so it only measures.
  */
 export function warmUp(scene: Phaser.Scene): void {
+  warmUpGlyphs();
   const renderer = scene.renderer;
   if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
     return;

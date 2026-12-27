@@ -18,3 +18,12 @@ export function warmUpDraws(texturesPerBatch: number): WarmUpDraw[] {
 
   return [...batches, { kind: 'glow' }];
 }
+
+/**
+ * Every character beyond ASCII that the game's texts can draw (a unit test
+ * reads them from the sources). The game's fonts lack some of them, and the
+ * first text that draws one makes the browser search for a font that has
+ * it, which can halt a frame (#564), so the boot measures them all in each
+ * font.
+ */
+export const WARM_UP_GLYPHS = '·–→■□●▲';
