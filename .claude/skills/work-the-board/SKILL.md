@@ -433,7 +433,8 @@ candidate step.
    the question in bold, ⭐ on Claude's advice, and "Something else" last.
    Each box says what it does:
    - **Fix before the tag:** a ticket in the release's milestone, and the
-     tag waits for it. This tick is that ticket's go.
+     tag waits for it. This tick is that ticket's go, so it goes straight
+     to `Build`.
    - **Fix later:** a ticket outside the milestone, routed like any other
      ticket (`Your sign-off` when it is ready to build).
    - **Leave it:** nothing is filed, and the release ticket says why.
