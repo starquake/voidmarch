@@ -413,7 +413,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   in `Backlog` if it still needs design. Some work needs no go: a red `main`
   is fixed without asking, a defect found in a PR's review is fixed in that
   PR, a review reply `fix` is acted on, and a flaky test's ticket goes
-  straight to `Build` when it is filed (#551).
+  straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551).
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and
@@ -446,7 +446,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   `Backlog` is the priority for what gets picked up for a spec** (#450).
   `Backlog` means "not ready yet": a ticket there still needs design, waits on
   a blocker, or is a parent. Nothing leaves `Backlog` without the maintainer,
-  except a ready ticket whose blocker is gone; "pick up the next one" means
+  except a ready ticket whose blocker is gone (a flaky test's ticket then goes to `Build`, #551); "pick up the next one" means
   its top card.
 - **A release is planned as a GitHub milestone named after its version**
   (`v1.0.0`): its tickets are the milestone's, and a ticket in none is
