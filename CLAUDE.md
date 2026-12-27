@@ -403,13 +403,13 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   So the column shows what only waits for the go. This holds for a ticket
   filed with no design question left, a plan whose design calls were all
   clear, a bug or tweak that needs no plan, a card dragged to `Spec` that
-  needs no spec, and a chore (CI, scripts, docs). Such a ticket may have no
+  needs no spec, and a chore (CI, scripts, docs), but not a flaky test's ticket, which goes to `Build` (#551). Such a ticket may have no
   plan yet: the plan is written when the card moves to `Build`, before the
   first commit. **A go stays a go**: a question that comes up during a build
   sends the card to `Your input`, and once it is answered the card goes back
   to `Build`, not through `Your sign-off` again. A ticket that can't be built
   yet stays in `Backlog` with its blocker named; once the blocker is gone,
-  Claude moves it to `Your sign-off` if it is ready to build, and leaves it
+  Claude moves it to `Your sign-off` if it is ready to build (a flaky test's ticket to `Build`, #551), and leaves it
   in `Backlog` if it still needs design. Some work needs no go: a red `main`
   is fixed without asking, a defect found in a PR's review is fixed in that
   PR, a review reply `fix` is acted on, and a flaky test's ticket goes
@@ -430,7 +430,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   approving review on GitHub, for one commit.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
-  on to `Your sign-off`; a spec whose questions Claude could all decide goes
+  on to `Your sign-off` (a flaky test's ticket to `Build`, #551); a spec whose questions Claude could all decide goes
   on to `Plan`, and from there to `Your sign-off`.
 - **A card dragged to `Build` is the go**, from any lane, even when its plan
   is missing or names another project's code: the plan is written into the
@@ -678,8 +678,7 @@ for looking, never for assuring behaviour.
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
   cause first: when a combined ticket for flaky tests is open, its build
-  hasn't started, and the new test may share its cause, it is filed, then closed as a duplicate of that
-  ticket, with its evidence added to that ticket's body (as #550 did).
+  hasn't started, and the new test may share its cause, the new test still gets a ticket, which is then closed as a duplicate of the combined one, with its evidence added to that ticket's body (as #550 did).
   Otherwise it gets its own ticket (#551).
 
 ## CI required checks
