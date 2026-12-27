@@ -14,7 +14,7 @@ BUF_VERSION := v1.73.0
 BUF_BIN := $(BIN_DIR)/buf
 # Generates internal/db from internal/store/queries (#77). Dependabot watches
 # tools/go.mod; mirror a bump there into this pin.
-SQLC_VERSION := v1.31.1
+SQLC_VERSION := v1.32.0
 SQLC_BIN := $(BIN_DIR)/sqlc
 # Compiles internal/sim to WebAssembly for the browser (#53). Toolchains
 # unpack under a _ directory, which ./... skips: TinyGo ships Go sources.
