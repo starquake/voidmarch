@@ -395,7 +395,7 @@ candidate step.
    git diff --stat "$last" <sha> -- internal/store internal/players cmd/voidmarch
    git diff --stat "$last" <sha> -- proto internal/wire internal/server internal/players/handlers.go \
      internal/game/handler.go internal/game/frames.go internal/game/season.go
-   git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config
+   git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config internal/health
    ```
 
 3. **Read the code, not the pull requests.** There are three areas:
@@ -407,8 +407,9 @@ candidate step.
      routing in `internal/server` (`routes.go`), and the connection in
      `internal/game/handler.go`, `frames.go` and the hub's `admit` in
      `season.go`.
-   - **Deploys:** `.github/`, `deployments/`, `Dockerfile` and
-     `internal/config`.
+   - **Deploys:** `.github/`, `deployments/`, `Dockerfile`,
+     `internal/config` and `internal/health`, whose `/healthz` is the
+     deploy's health check.
 
    Start one separate agent for each area with a change in the range, all
    at once, at high effort. Its brief gives the range (`<last>..<sha>`), the
