@@ -593,8 +593,10 @@ Why it's shaped like this:
   looks at once and reports what changed in between, each event once. It
   reads comments from a minute before its last look, and drops the ones it
   printed already. A saved state more than a day old, or one it can't read,
-  is dropped: the monitor starts from the present, and the pass reads the
-  whole board. Any monitor other than the loop's, by hand or in a test, gets
+  is dropped: the monitor starts from the present and prints a `STARTED`
+  line, and the pass reads the whole board. A monitor holds its state folder
+  with a pid file: a second one on the same folder prints
+  `MONITOR ALREADY RUNNING` and stops, so leave the first one running. Any monitor other than the loop's, by hand or in a test, gets
   `BOARD_MONITOR_STATE` pointing at a folder of its own: in the shared one it
   would change what the loop's monitor sees.
 - **The `STANDING work` line comes every 20 looks**, so one monitor's 30
