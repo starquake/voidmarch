@@ -310,6 +310,9 @@ your report, so they know to approve again.
 
 ## Step 5: merge
 
+A Dependabot PR: first check that `autoMergeRequest` is still null
+(*Dependabot's PRs*).
+
 ```bash
 gh pr merge <n> --squash --match-head-commit <head from Step 1>
 ```
@@ -388,7 +391,9 @@ it passes Deploy for development and test. **Never approve one.**
   autoMergeRequest` reads null, pushes, and checks again. Not null after the
   push? Turn it off again, and don't merge until it reads null. The workflow
   also turns it off on any push not by Dependabot, as a backstop. Before
-  merging one here, check `autoMergeRequest` is still null too.
+  merging one here, check `autoMergeRequest` is still null too; if it isn't,
+  turn it off again (`gh pr merge <n> --disable-auto`) and don't merge until
+  it reads null.
 - **No auto-merge on one that should have it:** say so in the report.
 
 **Which ones merge through here:**
