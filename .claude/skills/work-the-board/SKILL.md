@@ -384,9 +384,10 @@ candidate step.
 
 1. **Choose the commit.** It is the commit on `main` that will be tagged,
    and `main`'s CI passed on it: the tag retags the image that CI built for
-   that commit, and `ci.yml` cancels CI on an earlier `main` commit. Use
-   its full sha from here on, never "the newest commit on `main`": a pull
-   request may merge while the agents read.
+   that commit, and `ci.yml` cancels CI on an earlier `main` commit once a
+   newer one lands, so that commit may have no image. Use its full sha from
+   here on, never "the newest commit on `main`": a pull request may merge
+   while the agents read.
 2. **Find the range.** It starts at the last release: the newest `vX.Y.Z`
    tag with no `-rc`. `git describe` would find a release candidate, so
    list the tags instead:

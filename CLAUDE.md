@@ -453,7 +453,8 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   so it goes out between games (#506). The README's Versions section says
   which number goes up; when the release is cut, Claude proposes the level
   and the milestone is renamed if it changed. Before each tag, separate
-  agents read the risky changes since the last release once more, and the
+  agents read the risky changes since the last release (later reads: since
+  the last read) once more, and the
   tag command names the commit they read (`work-the-board`, *Before a
   release*, #553). The issues titled
   "Milestone 1" to "Milestone 10" are the design's stages, not releases
