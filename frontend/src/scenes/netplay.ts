@@ -19,7 +19,7 @@ import type {
 } from '../gen/voidmarch/v1/messages_pb.js';
 import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
 import type { WireFormat } from '../net/codec.ts';
-import { Connection } from '../net/connection.ts';
+import { Connection, type SocketLike } from '../net/connection.ts';
 import { StateBuffer, type Pose } from '../net/interpolation.ts';
 import {
   fromEnemyFaction,
@@ -113,6 +113,8 @@ export interface NetPlayOptions {
   url: string;
   token: string;
   format: WireFormat;
+  /** The socket the page opened while the game got ready (#560), for the first connection. */
+  early: () => SocketLike | undefined;
   /** Text resolution for names, so they stay crisp at the camera's zoom. */
   labelResolution: () => number;
   /** The server forgot the token (it restarted); the player registers again. */
@@ -320,6 +322,7 @@ export class NetPlay {
       url: options.url,
       token: options.token,
       format: options.format,
+      early: options.early,
       received: () => {
         options.stutters.mark('messages');
       },

@@ -139,10 +139,15 @@ export class LoadProgress {
     this.codeIn = true;
   }
 
+  /** Every byte is in, the game's code running, though files may still be made ready, such as the music decoding. */
+  get downloaded(): boolean {
+    return this.codeIn && this.missingBytes() === 0;
+  }
+
   view(): LoadView {
     const missing = this.missingBytes();
     // The music still decodes and the game gets its graphics ready, so nothing is counted from here on (#521).
-    if (this.codeIn && missing === 0) {
+    if (this.downloaded) {
       return {
         label: 'Getting ready',
         categories: LOAD_CATEGORIES.map((category) => ({ category, name: LOAD_CATEGORY_NAMES[category], state: 'done' })),

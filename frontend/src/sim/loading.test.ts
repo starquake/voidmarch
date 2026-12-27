@@ -217,6 +217,16 @@ test("Getting ready waits for the game's code to run, and never goes back to a n
   assert.deepEqual(seen, [GETTING_READY, GETTING_READY, GETTING_READY]);
 });
 
+test('downloaded says every byte is in once the code runs, while files are still made ready (#560)', () => {
+  const p = new LoadProgress(bytes({ '/static/js/main.js': 10 }), bytes({ 'sfx-charge': 10 }));
+  p.advance('sfx-charge', 1);
+  assert.equal(p.downloaded, false);
+  p.finishCode();
+  assert.equal(p.downloaded, true);
+  p.finish('sfx-charge');
+  assert.equal(p.downloaded, true);
+});
+
 test('a file of no size left waiting counts as in: nothing more is downloaded (#521)', () => {
   const p = new LoadProgress(bytes({}), bytes({ 'sfx-charge': 0, planet: 10 }));
   p.finishCode();

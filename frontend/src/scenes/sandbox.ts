@@ -4,6 +4,8 @@ import { BackgroundTicker, workerTimer } from '../background.ts';
 import { publishDebugState, type DebugState } from '../debug.ts';
 import { FrameTimes, GpuTimer } from '../frametimes.ts';
 import { wireFormatFrom } from '../net/codec.ts';
+import type { SocketLike } from '../net/connection.ts';
+import { gameSocketUrl } from '../net/early.ts';
 import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
 import { renderRatio } from '../display.ts';
 import {
@@ -183,6 +185,8 @@ export interface SandboxOptions {
   intro: IntroScreen;
   /** Runs once the scene is up. */
   ready: () => void;
+  /** The socket the page opened while the game got ready, if any (#560). */
+  early: () => SocketLike | undefined;
 }
 
 /** The single-player sandbox: fly, aim and shoot around the home planet. */
@@ -219,6 +223,7 @@ export class SandboxScene extends Phaser.Scene {
   private readonly introScreen: IntroScreen;
   /** Tells the front door the game is up. */
   private readonly ready: () => void;
+  private readonly early: () => SocketLike | undefined;
   /** The season so far on the join screen, and above the down panel while down or while Tab is held (#167). */
   private readonly standingsJoin = new StandingsPanel('#standings-join');
   private readonly standingsDown = new StandingsPanel('#standings-down');
@@ -315,6 +320,7 @@ export class SandboxScene extends Phaser.Scene {
     super('sandbox');
     this.introScreen = options.intro;
     this.ready = options.ready;
+    this.early = options.early;
     this.introScreen.onClose(() => {
       // On a first visit the join screen waited behind it; Enter joins again.
       if (this.squadronScreen.open) {
@@ -478,10 +484,10 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   /**
-   * Ends the loading strip once the GPU has drawn the first frame (#471): it
-   * builds the shaders of all that is on screen from the start, so play
-   * doesn't. The bloom draws in it even with Effects off, so turning them on
-   * builds nothing.
+   * Ends the loading strip, and says hello to the server (#560), once the
+   * GPU has drawn the first frame (#471): it builds the shaders of all that
+   * is on screen from the start, so play doesn't. The bloom draws in it even
+   * with Effects off, so turning them on builds nothing.
    */
   private readyAfterFirstFrame(): void {
     if (this.bloom !== undefined) {
@@ -491,6 +497,7 @@ export class SandboxScene extends Phaser.Scene {
       finishDrawing(this.renderer);
       this.setEffects(this.effects);
       this.ready();
+      this.net?.start();
       this.stutters.start(performance.now());
     });
   }
@@ -634,15 +641,15 @@ export class SandboxScene extends Phaser.Scene {
     if (token === undefined) {
       return;
     }
-    const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
     this.net = new NetPlay({
       scene: this,
       ships: this.ships,
       sim: this.sim,
       audio: this.audio,
-      url: `${scheme}://${window.location.host}/ws`,
+      url: gameSocketUrl(window.location),
       token,
       format: wireFormatFrom(window.location.search),
+      early: this.early,
       labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
         clearToken();
@@ -655,7 +662,7 @@ export class SandboxScene extends Phaser.Scene {
       pickups: this.pickups,
       stutters: this.stutters,
     });
-    this.net.start();
+    // Started once the game is ready (readyAfterFirstFrame): its hello puts the ship in the world (#560).
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.net?.stop());
 
     // While the tab is hidden, a worker steps the game so the server keeps us (#57).

@@ -88,6 +88,9 @@ export class FrontDoor {
   private readonly intro: IntroScreen;
   private entered = false;
   private started = false;
+  /** Resolves once every byte is in (#560), when the strip says Getting ready. */
+  readonly downloaded: Promise<void>;
+  private markDownloaded: (() => void) | undefined;
 
   /** Until the game is up, F1 has nothing to toggle, and some browsers would open their own help. */
   private readonly keepHelpClosed = (event: KeyboardEvent): void => {
@@ -102,6 +105,9 @@ export class FrontDoor {
     this.progress = progress;
     this.strip = new LoadingStrip(doc);
     this.intro = intro;
+    this.downloaded = new Promise((resolve) => {
+      this.markDownloaded = resolve;
+    });
     doc.addEventListener('keydown', this.keepHelpClosed);
   }
 
@@ -147,6 +153,10 @@ export class FrontDoor {
   }
 
   private draw(): void {
+    if (this.markDownloaded !== undefined && this.progress.downloaded) {
+      this.markDownloaded();
+      this.markDownloaded = undefined;
+    }
     if (this.entered && !this.started) {
       this.strip.show(this.progress.view());
     }
