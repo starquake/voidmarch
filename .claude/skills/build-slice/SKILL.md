@@ -26,7 +26,9 @@ that is ready to build waits in `Your sign-off` for that go: a plan whose
 design calls were all clear, a bug or tweak that needs no plan, a chore
 (@starquake, #450). A ticket with an open question (`Your input`), or one in
 `Your sign-off` with no go yet, is not authorised: stop, and leave it there
-or route it to `design-slice`. A card that went to `Your input` during its
+or route it to `design-slice`. A flaky test's ticket needs no go: it goes
+straight to `Build` when it is filed (#551).
+A card that went to `Your input` during its
 build goes back to `Build` once the question is answered: a go stays a go.
 Builds run in the board session (#527). In the Assistant session, a go moves
 the card to `Build`, with a Next-steps comment, and the board starts it.
@@ -107,7 +109,10 @@ with no go: it waits in `Your sign-off`.
    and `docker`. A subagent is never woken by its own background task, so
    don't background the watch and end. **A flaky test is a bug**: reproduce it,
    root-cause it, and fix the cause. A re-run unblocks a PR; it doesn't end
-   the flake.
+   the flake. Going straight to `Build` covers only the test (#551): a fix
+   that changes the game, or what the test checks, follows the normal rules
+   for that change. No test is removed, skipped, given retries or loosened
+   to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
 re-run the gate, `git push --force-with-lease`. Never merge `main` into the
