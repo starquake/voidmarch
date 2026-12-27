@@ -73,7 +73,7 @@ found and let the maintainer confirm the shape first.
   maintainer (`Your input`) as a checkbox question (`design-slice`).
   When unsure which kind a question is, ask.
 - **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
-  #450): a plan whose calls were all clear, a bug or tweak that needs no
+  #450; a flaky test's ticket aside, #551): a plan whose calls were all clear, a bug or tweak that needs no
   plan, a chore, and a mockup alike. It may have no plan yet; the plan is
   written once the card moves to `Build`.
 - **Never approve a PR.** A PR that is not sensitive doesn't wait for
@@ -265,10 +265,12 @@ request, and they are named as exceptions.
    (@starquake, #382). Replies, advancement and merges are
    unlimited. Take the cards in `Build` in board order, top first (#450),
    with two exceptions (#551). A flaky test's ticket takes a free place
-   only, never one that another card waits for. A
-   ticket that players notice only on a phone or tablet comes after the
-   other cards in `Build`, unless @starquake puts it higher (@starquake:
-   "The phone might work but it's not a priority").
+   only, never one that another card waits for, except a phone-only one. A
+   ticket that players notice only on a phone or tablet comes last, after
+   the flaky tests too, unless @starquake asks for it sooner, on the ticket
+   or in chat (their words then go on the ticket). @starquake: "The phone
+   might work but it's not a priority". *Routing a ticket* says how a pass
+   tells these cards.
    Read that order from the board on every pass. `board.sh list` sorts by
    number, so read it with the query under *Which backlog ticket is next*,
    with `Build` as the lane and no `head -1`.
@@ -329,7 +331,13 @@ Every ticket you file states its route, with the reason:
 ```
 Routing: ready to build — a tweak, no unexamined assumption.
 Routing: Spec first — the respawn rule changes what every player sees.
+Routing: straight to Build — a flaky test, no go needed (#551).
 ```
+
+A pass tells a flaky test's card by that last line. A ticket that players
+notice only on a phone or tablet has the line "Noticed only on a phone or
+tablet." in its body, and a pass tells its card by that line. Both decide
+the order of the builds (the build cap, #551).
 
 The route is a lane, and no label carries it (#450):
 

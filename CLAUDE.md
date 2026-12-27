@@ -678,8 +678,9 @@ for looking, never for assuring behaviour.
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
   cause first: when a combined ticket for flaky tests is open and its build
-  hasn't started, the new test becomes a part of it. Otherwise it gets its
-  own ticket (#551).
+  hasn't started, the new test is filed, then closed as a duplicate of that
+  ticket, with its evidence added to that ticket's body (as #550 did).
+  Otherwise it gets its own ticket (#551).
 
 ## CI required checks
 
