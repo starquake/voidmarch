@@ -113,7 +113,7 @@ found and let the maintainer confirm the shape first.
   stays a go. Never build a `Your input` ticket, never a `Your sign-off` one
   without the go, and never pull one from `Backlog` (below). Some work needs
   no go: a red `main` (below), a defect found in a PR's review, a review
-  reply `fix`, and a flaky test's ticket (#551).
+  reply `fix`, and a flaky test's ticket, except one in `Backlog` (#551).
 - **Skip anything labelled `hold`** entirely: no comment, no build, no merge.
 - **You post as @starquake-bot, with no attribution line** (CLAUDE.md). The
   monitor tells your comments from the maintainer's by the author and date:
@@ -264,7 +264,7 @@ request, and they are named as exceptions.
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
    (@starquake, #382). Replies, advancement and merges are
    unlimited. Take the cards in `Build` in board order, top first (#450),
-   with two exceptions (#551). A flaky test's ticket starts only when no other card in `Build` waits, except phone-only tickets: it goes before those. A
+   with two exceptions (#551). A flaky test's ticket starts only when no other card in `Build` waits to start, except phone-only tickets: it goes before those. A
    ticket that players notice only on a phone or tablet comes last, after
    the flaky tests too, unless @starquake asks for it sooner, on the ticket
    or in chat (their words then go on the ticket). @starquake: "The phone
@@ -333,7 +333,7 @@ Routing: Spec first — the respawn rule changes what every player sees.
 Routing: straight to Build — a flaky test, no go needed (#551).
 ```
 
-A pass tells a flaky test's card by that last line. A pass routes a flaky test's ticket it finds in another lane (`Backlog`, `Your sign-off`) the same way as a new one. A ticket that players
+A pass tells a flaky test's card by that last line. A pass routes a flaky test's ticket it finds waiting in `Your sign-off` the same way as a new one. A flaky test's ticket in `Backlog` follows the `Backlog` rule: it leaves only with the maintainer, or once its blocker is gone, and then it goes to `Build`. A ticket that players
 notice only on a phone or tablet has the line "Noticed only on a phone or
 tablet." in its body, and a pass tells its card by that line. Both decide
 the order of the builds (the build cap, #551).
@@ -368,7 +368,7 @@ for a spec**, top first; the maintainer ranks it by dragging. (The order of
 `Your sign-off` is the build priority, #450.) A pass never pulls from
 `Backlog` on its own: a card leaves it only when the maintainer moves it, when
 its blocker is gone and it is ready to build (it then goes to
-`Your sign-off`), or when they ask in chat or a comment to "pick up the next
+`Your sign-off`; a flaky test's ticket to `Build`, #551), or when they ask in chat or a comment to "pick up the next
 one", which means the **top** card.
 Read the order through the API; the position sort is what the board shows.
 Every board query pages (`--paginate`): the board holds more than 100 items,
