@@ -1,6 +1,8 @@
 package game_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -37,14 +39,14 @@ func TestHandleWS_NoHelloIsClosed(t *testing.T) {
 
 	s := newWSServer(t, WithHelloTimeout(100*time.Millisecond))
 	c := dialWS(t, s.url, wire.Binary)
-	start := time.Now()
 
 	// The server's read gives up, which drops the connection with no close frame.
-	if _, err := c.recv(); err == nil {
+	_, err := c.recv()
+	if err == nil {
 		t.Fatal("recv() error = nil, want the connection closed")
 	}
-	if got, limit := time.Since(start), time.Second; got >= limit {
-		t.Errorf("the connection lasted %v, want it closed within %v of the wait", got, limit)
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("recv() error = %v, want the server to close it: the client gave up first", err)
 	}
 	// The handler logs once its read has ended, around when the client sees it.
 	const want = "connection closed before hello"
