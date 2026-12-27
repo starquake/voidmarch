@@ -1014,14 +1014,16 @@ function stamps(layout, frame) {
   return layout.pieces.map((p, i) => ({ name: frameName(i, frame % p.frames), x: p.x, y: p.y }));
 }
 
-// src/portraits.ts
+// src/pageimages.ts
 var held = [];
 var portraitUrl = (state) => versioned(hullUrl(state));
-async function decodePortraits(doc = document) {
+var partIconUrl = (file) => versioned(`${STATIC}assets/pickups/${file}.png`);
+var pageImageUrls = () => [...DAMAGE_STATES.map(portraitUrl), ...PARTS.map((part) => partIconUrl(pickupFile(part)))];
+async function decodePageImages(urls = pageImageUrls(), doc = document) {
   await Promise.all(
-    DAMAGE_STATES.map(async (state) => {
+    urls.map(async (url) => {
       const image = doc.createElement("img");
-      image.src = portraitUrl(state);
+      image.src = url;
       try {
         await image.decode();
         held.push(image);
@@ -1179,8 +1181,8 @@ var BootScene = class extends Phaser2.Scene {
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
-    const portraits = decodePortraits();
-    void Promise.all([this.options.go, portraits]).then(([token]) => {
+    const images = decodePageImages();
+    void Promise.all([this.options.go, images]).then(([token]) => {
       this.registry.set("token", token);
       this.scene.add("sandbox", this.options.game(), true);
       this.scene.stop();
@@ -1923,7 +1925,6 @@ function playerCards(players, squadron, joined = []) {
 }
 
 // src/hud.ts
-var ASSETS2 = `${STATIC}assets`;
 var TOAST_FADE_MS = 600;
 var HudView = class _HudView {
   root;
@@ -2201,7 +2202,7 @@ var HudView = class _HudView {
   }
   static icon(doc, file) {
     const icon = doc.createElement("i");
-    icon.style.backgroundImage = `url(${versioned(`${ASSETS2}/pickups/${file}.png`)})`;
+    icon.style.backgroundImage = `url(${partIconUrl(file)})`;
     return icon;
   }
   drawPanel(rows) {

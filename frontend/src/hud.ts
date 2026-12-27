@@ -1,10 +1,8 @@
-import { STATIC, versioned } from './net/static.ts';
-import { portraitUrl } from './portraits.ts';
+import { partIconUrl, portraitUrl } from './pageimages.ts';
 import { playerCards, type PlayerCard, type PlayerVitals } from './sim/cards.ts';
 import { MAX_DAMAGE } from './sim/rules.gen.ts';
 import type { PanelRow, Pips } from './sim/hud.ts';
 
-const ASSETS = `${STATIC}assets`;
 /** How long a toast takes to fade out, matching the CSS transition. */
 const TOAST_FADE_MS = 600;
 
@@ -356,7 +354,7 @@ export class HudView {
 
   private static icon(doc: Document, file: string): HTMLElement {
     const icon = doc.createElement('i');
-    icon.style.backgroundImage = `url(${versioned(`${ASSETS}/pickups/${file}.png`)})`;
+    icon.style.backgroundImage = `url(${partIconUrl(file)})`;
 
     return icon;
   }
