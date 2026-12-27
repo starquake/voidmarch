@@ -9,7 +9,7 @@
 #   bash .claude/scripts/board-monitor.sh
 #
 # The app stops a monitor after 30 minutes, and the board session starts the
-# next (#552). So after every look the monitor saves what it saw: the time,
+# next (#552). So as it looks, the monitor saves what it saw: the time,
 # the board, the approvals, the `hold` labels, `main`, the comments it printed
 # and the questions' state. A new monitor goes on from there and looks at once,
 # so an event between two monitors prints once. A saved state more than a day
@@ -72,8 +72,9 @@ new_only(){
   while IFS=$'\t' read -r key line; do
     [ -n "$key" ] || continue
     grep -qxF "$key" "$STATE/seen" 2>/dev/null && continue
-    printf '%s\n' "$key" >> "$STATE/seen"
+    # Printed first: a stop between the two repeats the line, never loses it.
     printf '%s\n' "$line"
+    printf '%s\n' "$key" >> "$STATE/seen"
   done
 }
 # comments PATH FORMAT: the comments on PATH changed since $from, as FORMAT
@@ -93,7 +94,8 @@ resumable(){
   jq -en --arg was "$(cat "$STATE/since")" --arg now "$1" --argjson max "$MAX_AGE" \
     '($now | fromdateiso8601) - ($was | fromdateiso8601) | . >= 0 and . <= $max' > /dev/null 2>&1
 }
-# save: each file whole or not at all, since the app may stop the monitor at any moment.
+# Each file is written whole or not at all, and right after its lines print:
+# the app may stop the monitor at any moment, also in the middle of a look.
 put(){ printf '%s\n' "$2" > "$STATE/$1.tmp" && mv "$STATE/$1.tmp" "$STATE/$1"; }
 save(){
   put board "$prev_s"; put approved "$prev_a"; put hold "$prev_h"
@@ -143,7 +145,7 @@ look_board(){
     fi
     if [ -z "$was" ]; then echo "BOARD: #$n added as '$st'"; else echo "BOARD: #$n moved $was -> $st"; fi
   done
-  prev_s=$cur_s
+  prev_s=$cur_s; put board "$prev_s"
 
   # Level-triggered heartbeat: edge signals can't see work that is only waiting.
   # Every 20 looks, so it comes within the 30 minutes one monitor runs.
@@ -175,21 +177,21 @@ while true; do
   # A set that was non-empty and is now empty is an outage until proven otherwise.
   if cur=$(snap_approved) && { [ -n "$cur" ] || [ -z "$prev_a" ]; }; then
     comm -13 <(echo "$prev_a") <(echo "$cur") | grep -E '^[0-9]+\|' | cut -d'|' -f1 | sed 's/^/APPROVED by starquake: PR #/' || true
-    prev_a=$cur
+    prev_a=$cur; put approved "$prev_a"
   fi
   if cur=$(snap_hold) && { [ -n "$cur" ] || [ -z "$prev_h" ]; }; then
     comm -13 <(echo "$prev_h") <(echo "$cur") | grep -E '^[0-9]+$' | sed 's/^/HOLD ADDED: #/' || true
     comm -23 <(echo "$prev_h") <(echo "$cur") | grep -E '^[0-9]+$' | sed 's/^/HOLD LIFTED: #/' || true
-    prev_h=$cur
+    prev_h=$cur; put hold "$prev_h"
   fi
   cur=$(snap_main)
   [ "$cur" != "$prev_main" ] && [ "$cur" = "failure" ] && echo "MAIN IS RED: CI failed on main"
-  prev_main=$cur
+  prev_main=$cur; put main "$prev_main"
 
   # An empty result is an outage, not an empty branch, so only act on a real sha.
   if cur=$(snap_head) && [ -n "$cur" ]; then
     [ "$cur" != "$prev_head" ] && echo "MAIN MOVED to ${cur:0:8}: something merged, reconcile and check it builds"
-    prev_head=$cur
+    prev_head=$cur; put head "$prev_head"
   fi
 
   look_board
@@ -201,5 +203,5 @@ while true; do
     [ -f "$STATE/seen" ] && awk -F'|' -v c="$from" '$2 >= c' "$STATE/seen" > "$STATE/seen.tmp" &&
       mv "$STATE/seen.tmp" "$STATE/seen"
   fi
-  save
+  put since "$since"
 done

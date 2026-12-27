@@ -33,7 +33,12 @@ case "$*" in
   *"nodes(ids"*) cat "$STUB/nodes.json" ;;
   "issue list"*) cat "$STUB/hold" ;;
   "run list"*) echo success ;;
-  *"/commits/main"*) cat "$STUB/head" ;;
+  *"/commits/main"*)
+    # The app stopping the monitor in the middle of a look. gh runs in the
+    # subshell of a command substitution, whose parent is the monitor.
+    [[ -f "$STUB/stop-at-head" ]] && kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+    cat "$STUB/head"
+    ;;
   *"/comments?since="*)
     list=issue_comments
     [[ "$*" == *"/pulls/"* ]] && list=review_comments
@@ -158,26 +163,36 @@ BOARD: #526 moved Your input -> Build"
 [[ "$out" == "$want" ]] || fail "next monitor: got '$out', want '$want'"
 [[ -s "$stub/selfset" ]] && fail "next monitor: board.sh's move was not consumed: $(cat "$stub/selfset")"
 
-# 3. After more than a day, a new monitor starts from the present: nothing
+# 3. Stopped in the middle of a look, after it printed an approval: the next
+# monitor doesn't print it again.
+echo '541|2026-12-23T10:06:30Z' >> "$stub/approved"
+touch "$stub/stop-at-head"
+out=$(run "$state" 9 2026-12-23T10:07:00Z 2026-12-23T10:07:00Z)
+rm "$stub/stop-at-head"
+[[ "$out" == "APPROVED by starquake: PR #541" ]] || fail "stopped in a look: got '$out', want the approval"
+out=$(run "$state" 2 2026-12-23T10:08:00Z 2026-12-23T10:08:00Z 2026-12-23T10:09:00Z)
+[[ -z "$out" ]] || fail "after a stop in a look: got '$out', want nothing"
+
+# 4. After more than a day, a new monitor starts from the present: nothing
 # from the stop is reported.
 jq '. + [{node_id: "IC_6", issue_url: "https://api.github.com/repos/starquake/voidmarch/issues/526",
   user: {login: "starquake"}, updated_at: "2026-12-24T09:00:00Z", body: "Old news."}]' \
   "$stub/issue_comments.json" > "$stub/x.json"
 mv "$stub/x.json" "$stub/issue_comments.json"
-echo '541|2026-12-24T09:00:00Z' >> "$stub/approved"
+echo '542|2026-12-24T09:00:00Z' >> "$stub/approved"
 printf '%s\n' '526|Your test' '527|Your sign-off' > "$stub/board"
-out=$(run "$state" 3 2026-12-24T10:07:00Z 2026-12-24T10:08:00Z 2026-12-24T10:09:00Z)
+out=$(run "$state" 3 2026-12-24T10:20:00Z 2026-12-24T10:21:00Z 2026-12-24T10:22:00Z)
 [[ -z "$out" ]] || fail "stale state: got '$out', want nothing"
-[[ "$(cat "$state/since" 2>/dev/null)" == 2026-12-24T10:09:00Z ]] ||
+[[ "$(cat "$state/since" 2>/dev/null)" == 2026-12-24T10:22:00Z ]] ||
   fail "stale state: saved since '$(cat "$state/since" 2>/dev/null)', want its last look"
 
-# 4. A state that can't be read is the same as none.
+# 5. A state that can't be read is the same as none.
 echo garbage > "$state/since"
 printf '%s\n' '526|Done' '527|Your sign-off' > "$stub/board"
-out=$(run "$state" 2 2026-12-24T10:10:00Z 2026-12-24T10:11:00Z)
+out=$(run "$state" 2 2026-12-24T10:23:00Z 2026-12-24T10:24:00Z)
 [[ -z "$out" ]] || fail "unreadable state: got '$out', want nothing"
 
-# 5. Work waiting in Build gives one STANDING line in 20 looks, so it fits in
+# 6. Work waiting in Build gives one STANDING line in 20 looks, so it fits in
 # the 30 minutes the app gives one monitor.
 echo '[]' > "$stub/issue_comments.json"
 echo '[]' > "$stub/review_comments.json"
