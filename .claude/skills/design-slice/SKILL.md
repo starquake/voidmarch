@@ -35,7 +35,8 @@ maintainer's.
     a plan): comment *"Routing: ready to build — …"* and move it to
     `Your sign-off` (#450). No spec. The plan may wait: it is written when
     the card moves to `Build`, before the first commit (zx-sidekick#27).
-    A flaky test's ticket goes straight to `Build`, with no go (#551).
+    A flaky test's ticket goes straight to `Build`, with no go (#551), and its comment is *"Routing: straight to Build — a flaky test, no go needed (#551)."* instead.
+    A ticket that players notice only on a phone or tablet gets the line "Noticed only on a phone or tablet." in its body (see `work-the-board`, *Routing a ticket*).
   - **A small decision**: a short spec. A clear call is decided there; an open
     one gets its checkbox question. The plan is a few lines in the same body once
     nothing is open.

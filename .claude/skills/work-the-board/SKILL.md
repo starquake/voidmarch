@@ -283,7 +283,7 @@ request, and they are named as exceptions.
    review is not a running build (#464).
    **A card never waits for another PR because they share files**
    (@starquake, #464). Every build has its own worktree, so cards start in
-   board order while the cap has room. Whoever merges second rebases onto
+   the order above while the cap has room. Whoever merges second rebases onto
    `main` (the ruleset is strict) and fixes the conflicts, then:
 
    - runs `make check`, and `make test-e2e` too after a source conflict;
