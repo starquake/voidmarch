@@ -27,7 +27,8 @@ test.describe('in the game', () => {
   test.beforeEach(async ({ page }) => {
     await countAsks(page);
     await page.goto('/');
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    // The map needs the server's state: M does nothing until the game is online.
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   });
 
   const corner = async (page: Page): Promise<{ x: number; y: number }> => {

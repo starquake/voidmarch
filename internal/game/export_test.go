@@ -126,6 +126,16 @@ func (h *Hub) addEnemy(x, y float64) {
 	h.addEnemyOf(kind, sim.Klaed, x, y)
 }
 
+// Settle returns once the hub has finished what it took before, a tick
+// included: Run takes a leave only between them, and this one is no
+// member's.
+func (h *Hub) Settle() {
+	select {
+	case h.leave <- &Session{}:
+	case <-h.done:
+	}
+}
+
 // WithEventTimes sets the world events' timings in hub ticks (#102).
 func WithEventTimes(every, attack, offlineAttack, offlineEvery uint32) HubOption {
 	return func(o *hubOptions) {

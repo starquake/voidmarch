@@ -293,6 +293,8 @@ export class SandboxScene extends Phaser.Scene {
   /** Brings window.voidmarch up to date at the end of a frame, once something has read it (#264). */
   private refreshDebug!: () => void;
   private readonly frameTimes = new FrameTimes();
+  /** The game time the frames have been given so far, in ms. */
+  private gameMs = 0;
   /** Long frames and late snapshots, for F9's debug report (#481). */
   private readonly stutters = new StutterRecorder(MAX_EXTRAPOLATION_TICKS);
   private lastFrameAt = 0;
@@ -398,6 +400,7 @@ export class SandboxScene extends Phaser.Scene {
       fps: 0,
       layerTextures: (this.registry.get('layerTextures') as number[] | undefined) ?? [],
       frameMs: { average: 0, worst: 0 },
+      gameMs: 0,
       stutters: [],
       debugReport: undefined,
       fpsCap: false,
@@ -494,6 +497,7 @@ export class SandboxScene extends Phaser.Scene {
 
   override update(time: number, deltaMs: number): void {
     this.frameTimes.add(deltaMs, time);
+    this.gameMs += deltaMs;
     this.markFrame();
     if (this.pointerLocked && !this.lockWanted) {
       document.exitPointerLock();
@@ -2138,6 +2142,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
+    this.debug.gameMs = this.gameMs;
     this.debug.stutters = this.stutters.events;
     this.debug.gpuMs = this.gpuTimer?.last;
     this.debug.weaponFrame = Number(this.ship.weapon.frame.name);

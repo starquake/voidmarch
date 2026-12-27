@@ -37,10 +37,13 @@ func loggedHub(tb testing.TB, logger *slog.Logger, opts ...HubOption) (*Hub, fun
 		<-done
 	})
 
+	// Each step ends before tick returns, so a reader times only its own
+	// wait, never how long a step takes on a busy machine (#531).
 	return hub, func(n int) {
 		for range n {
 			ticks <- time.Time{}
 		}
+		hub.Settle()
 	}
 }
 

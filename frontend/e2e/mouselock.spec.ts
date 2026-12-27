@@ -25,6 +25,8 @@ const lockByClick = async (page: Page): Promise<void> => {
   }
   await page.mouse.click(box.x + box.width / 2 + 100, box.y + box.height / 2);
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(true);
+  // The lock shows on the document before its pointerlockchange event places the crosshair.
+  await expect.poll(async () => (await state(page)).crosshair).toBeDefined();
 };
 
 /** What the browser does on Esc: it lets the mouse go, whatever the page wants. */
@@ -33,6 +35,8 @@ const browserLetsGo = async (page: Page): Promise<void> => {
     document.exitPointerLock();
   });
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
+  // And before its pointerlockchange event clears the crosshair.
+  await expect.poll(async () => (await state(page)).crosshair).toBeUndefined();
 };
 
 /** Clicks the fullscreen switch in the top left, where the page's own height puts it. */
@@ -47,14 +51,13 @@ const clickSwitch = async (page: Page): Promise<void> => {
 test('a click keeps the mouse in and draws the crosshair; a screen lets it go', async ({ page }) => {
   await expect.poll(async () => (await state(page)).touchButtons, 'the fullscreen switch shows while the mouse is free').toEqual(['fullscreen']);
   await lockByClick(page);
-  // The lock shows on the document before its pointerlockchange event places or clears the crosshair.
-  await expect.poll(async () => (await state(page)).crosshair).toBeDefined();
   expect((await state(page)).fullscreen, 'a click in the game never goes fullscreen').toBe(false);
   await expect.poll(async () => (await state(page)).touchButtons, 'and hides while it is kept in').toEqual([]);
 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
   await expect.poll(async () => (await state(page)).pointerLocked).toBe(false);
+  // The lock goes from the document before its pointerlockchange event clears the crosshair.
   await expect.poll(async () => (await state(page)).crosshair).toBeUndefined();
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
