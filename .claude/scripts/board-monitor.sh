@@ -199,7 +199,7 @@ while true; do
   # A failed comment read keeps `since`, so the next look reads those minutes again.
   if [ "$read_all" = yes ]; then
     since=$now
-    # What is older than this look's start can't come back in a later one.
+    # A comment changed before `$from` can't come back: the next look reads from later.
     [ -f "$STATE/seen" ] && awk -F'|' -v c="$from" '$2 >= c' "$STATE/seen" > "$STATE/seen.tmp" &&
       mv "$STATE/seen.tmp" "$STATE/seen"
   fi
