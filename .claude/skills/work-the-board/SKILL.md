@@ -393,7 +393,8 @@ candidate step.
    git fetch origin --tags --quiet
    last=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
    git diff --stat "$last" <sha> -- internal/store internal/players cmd/voidmarch
-   git diff --stat "$last" <sha> -- proto internal/wire internal/game
+   git diff --stat "$last" <sha> -- proto internal/wire internal/server internal/players/handlers.go \
+     internal/game/handler.go internal/game/frames.go internal/game/season.go
    git diff --stat "$last" <sha> -- .github deployments Dockerfile internal/config
    ```
 
@@ -402,7 +403,10 @@ candidate step.
      `internal/players`, and `cmd/voidmarch`, which opens the database,
      loads the saved world and starts a new season.
    - **Joining, and the protocol:** `proto/`, `internal/wire`, and the
-     handler and connection code in `internal/game`.
+     way a player gets in: registration in `internal/players/handlers.go`,
+     routing in `internal/server` (`routes.go`), and the connection in
+     `internal/game/handler.go`, `frames.go` and the hub's `admit` in
+     `season.go`.
    - **Deploys:** `.github/`, `deployments/`, `Dockerfile` and
      `internal/config`.
 
