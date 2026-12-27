@@ -735,19 +735,19 @@ export class NetPlay {
     const seen = new Set<number>();
     for (const state of states) {
       seen.add(state.derelictId);
+      const label = state.held
+        ? heldLabel(holders(state.x, state.y, [...this.enemies.values()].map((e) => e.view)))
+        : derelictLabel(state.goneTick, tick, this.tickRate);
       let drawn = this.derelicts.get(state.derelictId);
       if (drawn === undefined) {
         const { scene, ships } = this.options;
-        drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, this.options.labelResolution()), state };
+        drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
           this.say('Derelict released: hover beside it to rescue it');
         }
       }
       drawn.state = state;
-      const label = state.held
-        ? heldLabel(holders(state.x, state.y, [...this.enemies.values()].map((e) => e.view)))
-        : derelictLabel(state.goneTick, tick, this.tickRate);
       drawn.view.place(state.x, state.y);
       drawn.view.update(label, state.held, state.rescue);
     }

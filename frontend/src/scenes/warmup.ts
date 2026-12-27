@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 
 import { HEADING_FONT, UI_FONT } from '../sim/tuning.ts';
 import { WARM_UP_GLYPHS, warmUpDraws, type WarmUpDraw } from '../warmup.ts';
+import { measureLabelFont } from './labels.ts';
 import { wearPickupGlow } from './pickups.ts';
 
 /** The off-screen texture the draws go into, and the prefix of the plain textures they draw. */
@@ -51,13 +52,14 @@ function warmUpGlyphs(): void {
 
 /**
  * Does, once and off screen, what play would otherwise do the first time it
- * needs it. It measures the characters the fonts lack (#564), and draws
- * what builds the shaders (#471): a batch of sprites from each count of
- * textures the GPU batches, and the pickups' glow. A canvas renderer has no
- * shaders, so it only measures.
+ * needs it. It measures the characters the fonts lack (#564) and the
+ * labels' font (#575), and draws what builds the shaders (#471): a batch of
+ * sprites from each count of textures the GPU batches, and the pickups'
+ * glow. A canvas renderer has no shaders, so it only measures.
  */
 export function warmUp(scene: Phaser.Scene): void {
   warmUpGlyphs();
+  measureLabelFont(scene);
   const renderer = scene.renderer;
   if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
     return;
