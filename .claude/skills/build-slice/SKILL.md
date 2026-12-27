@@ -33,8 +33,8 @@ build goes back to `Build` once the question is answered: a go stays a go.
 Builds run in the board session (#527). In the Assistant session, a go moves
 the card to `Build`, with a Next-steps comment, and the board starts it.
 Up to three builds run at once, each in its own worktree with its own review
-(`work-the-board`, the build cap); cards beyond that wait in `Build`, top
-first. A build never waits for another PR because they share files: whoever
+(`work-the-board`, the build cap); cards beyond that wait in `Build`, in
+the order the cap gives (#551). A build never waits for another PR because they share files: whoever
 merges second rebases and fixes the conflicts (#464). A new test goes in a
 new file when that is easy, so the rebase stays clean.
 
@@ -110,9 +110,11 @@ exception (above).
    and `docker`. A subagent is never woken by its own background task, so
    don't background the watch and end. **A flaky test is a bug**: reproduce it,
    root-cause it, and fix the cause. A re-run unblocks a PR; it doesn't end
-   the flake. Going straight to `Build` covers only the test (#551): a fix
-   that changes the game, or what the test checks, follows the normal rules
-   for that change. No test is removed, skipped, given retries or loosened
+   the flake. Going straight to `Build` covers only the test (#551). A
+   small game fix found while fixing the test stays in the PR: the PR then
+   says `User-facing: yes`, and Claude tests it before the merge. A change
+   to what the test checks, or a bigger fix, gets its own ticket in
+   `Your sign-off`. No test is removed, skipped, given retries or loosened
    to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
