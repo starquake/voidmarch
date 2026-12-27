@@ -265,7 +265,7 @@ request, and they are named as exceptions.
    (@starquake, #382). Replies, advancement and merges are
    unlimited. Take the cards in `Build` in board order, top first (#450),
    with two exceptions (#551). A flaky test's ticket takes a free place
-   only, never one that a card @starquake moved to `Build` waits for. A
+   only, never one that another card waits for. A
    ticket that players notice only on a phone or tablet comes after the
    other cards in `Build`, unless @starquake puts it higher (@starquake:
    "The phone might work but it's not a priority").
@@ -336,7 +336,7 @@ The route is a lane, and no label carries it (#450):
 - **Ready to build** (no design question left, with a plan or without):
   `Your sign-off`, where it waits for the maintainer's go. That holds for a
   bug, a tweak and a chore too. A plan it lacks is written once the card
-  moves to `Build`.
+  moves to `Build`. A flaky test's ticket goes straight to `Build` (#551).
 - **A design question still to settle**: `Spec`, or `Your input` with its
   checkbox question.
 - **Not ready yet**: `Backlog`. A ticket there still needs design, waits on a

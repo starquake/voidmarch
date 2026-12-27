@@ -45,7 +45,8 @@ have no plan yet, #450), or naming code this repository doesn't have (a ticket
 ported from a sibling project). Write the plan into the body before the first
 commit, say so in a comment, and build it; don't send it back for sign-off
 (zx-sidekick#27). What you would still never do is start a build on a ticket
-with no go: it waits in `Your sign-off`.
+with no go: it waits in `Your sign-off`. A flaky test's ticket is the
+exception (above).
 
 ## Setup
 
