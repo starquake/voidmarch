@@ -412,7 +412,8 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   Claude moves it to `Your sign-off` if it is ready to build, and leaves it
   in `Backlog` if it still needs design. Some work needs no go: a red `main`
   is fixed without asking, a defect found in a PR's review is fixed in that
-  PR, and a review reply `fix` is acted on.
+  PR, a review reply `fix` is acted on, and a flaky test's ticket goes
+  straight to `Build` when it is filed (#551).
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and
@@ -439,7 +440,8 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   worktree and each with its own separate review. Tickets that touch the same
   files don't wait for each other: whoever merges second rebases
   (`work-the-board`, #464). Cards beyond three wait in `Build` and are taken
-  in board order, top first (#450).
+  in board order, top first (#450), except where `work-the-board` says
+  otherwise (#551).
 - **The order of `Your sign-off` is the build priority; the order of
   `Backlog` is the priority for what gets picked up for a spec** (#450).
   `Backlog` means "not ready yet": a ticket there still needs design, waits on
@@ -674,7 +676,10 @@ for looking, never for assuring behaviour.
   (`frontend/e2e/*.test.ts`, run by `make ts-test`).
 - **Coverage**: CI fails the Go total below 80% (`threshold-total` in
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
-- **A flaky test is a bug to file**, not to rerun past.
+- **A flaky test is a bug to file**, not to rerun past. Look for a shared
+  cause first: when a combined ticket for flaky tests is open and its build
+  hasn't started, the new test becomes a part of it. Otherwise it gets its
+  own ticket (#551).
 
 ## CI required checks
 
