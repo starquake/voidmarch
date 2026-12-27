@@ -7,7 +7,7 @@ import { PART_NAMES } from '../src/sim/parts.ts';
 interface HandlerTexts {
   /** The words of every text it drew, in order. */
   drawn: string[];
-  /** The words of each text it drew more than once. */
+  /** Each text it drew more than once: how many times, and the words drawn. */
   twice: string[];
   /** How many times Phaser measured a font's height for a new text. */
   fontMeasures: number;
@@ -24,15 +24,32 @@ test('play draws each new label once, and measures no font: the boot did (#575)'
   await page.addInitScript(() => {
     const handlers: HandlerTexts[] = [];
     window.handlerTexts = handlers;
-    let draws: Map<HTMLCanvasElement | OffscreenCanvas, string[]> | undefined;
+    /** Per canvas, how many times it was drawn and the words drawn on it. */
+    let draws: Map<HTMLCanvasElement | OffscreenCanvas, { saves: number; texts: string[] }> | undefined;
     let fontMeasures = 0;
     let playing = false;
     const proto = CanvasRenderingContext2D.prototype;
+    const drawOf = (canvas: HTMLCanvasElement | OffscreenCanvas): { saves: number; texts: string[] } | undefined => {
+      if (!playing || draws === undefined) {
+        return undefined;
+      }
+      const draw = draws.get(canvas) ?? { saves: 0, texts: [] };
+      draws.set(canvas, draw);
+
+      return draw;
+    };
+    // Phaser's updateText saves the context once per draw; fillText runs once per line.
+    const save = Reflect.get<CanvasRenderingContext2D, 'save'>(proto, 'save');
+    proto.save = function (this: CanvasRenderingContext2D): void {
+      const draw = drawOf(this.canvas);
+      if (draw !== undefined) {
+        draw.saves++;
+      }
+      save.call(this);
+    };
     const fillText = Reflect.get<CanvasRenderingContext2D, 'fillText'>(proto, 'fillText');
     proto.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth?: number): void {
-      if (playing) {
-        draws?.set(this.canvas, [...(draws.get(this.canvas) ?? []), text]);
-      }
+      drawOf(this.canvas)?.texts.push(text);
       if (maxWidth === undefined) {
         fillText.call(this, text, x, y);
       } else {
@@ -61,8 +78,9 @@ test('play draws each new label once, and measures no font: the boot did (#575)'
         const drawn = [...draws.values()];
         if (drawn.length > 0 || fontMeasures > 0) {
           handlers.push({
-            drawn: drawn.flat(),
-            twice: drawn.filter((texts) => texts.length > 1).map((texts) => texts.join(' | ')),
+            drawn: drawn.flatMap((d) => d.texts),
+            // Only canvases with words: Phaser's canvas renderer (Firefox without WebGL) saves the game's own canvas too.
+            twice: drawn.filter((d) => d.texts.length > 0 && d.saves > 1).map((d) => `${String(d.saves)} draws: ${d.texts.join(' | ')}`),
             fontMeasures,
           });
         }
