@@ -71,6 +71,11 @@ async function aimsRight(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => Math.abs(window.voidmarch?.ship.angle ?? 9)), 'the ship aims at the mouse').toBeLessThan(0.2);
 }
 
+/** Waits until the game is online: on joining, the server places the ship 20 px from where it starts, and the camera eases after it (#536). */
+async function online(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+}
+
 test.use({ viewport: { width: 960, height: 540 } });
 
 test.describe('on a 2x screen', () => {
@@ -80,7 +85,7 @@ test.describe('on a 2x screen', () => {
     // Software WebGL draws a 2x canvas slowly.
     test.setTimeout(60_000);
     await page.goto('/');
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await online(page);
     await expect.poll(() => shipFromMiddle(page)).toEqual(inMiddle(960, 540));
 
     expect(await switchResolution(page), 'low resolution, at once').toEqual(inMiddle(960, 540));
@@ -97,7 +102,7 @@ test.describe('on a 1x screen', () => {
 
   test('the canvas follows the window when it gets smaller (#444)', async ({ page }) => {
     await page.goto('/');
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await online(page);
     await expect.poll(() => shipFromMiddle(page)).toEqual(inMiddle(960, 540));
 
     await page.setViewportSize({ width: 800, height: 450 });
@@ -227,7 +232,7 @@ for (const screen of SCREENS) {
       // Software WebGL draws a large canvas slowly, and the settings change three times.
       test.setTimeout(90_000);
       await page.goto('/');
-      await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+      await online(page);
 
       const order: Display[] = [
         { low: false, pixelPerfect: true },
@@ -257,7 +262,7 @@ test.describe('on a 1x screen between two whole zooms', () => {
 
   test('Pixel-perfect switches the zoom at once, and is remembered (#475)', async ({ page }) => {
     await page.goto('/');
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await online(page);
     expect((await shownAt(page, { low: false, pixelPerfect: true })).zoom).toBe(1);
 
     await page.keyboard.press('F2');
@@ -266,7 +271,7 @@ test.describe('on a 1x screen between two whole zooms', () => {
     await page.keyboard.press('Escape');
 
     await page.reload();
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await online(page);
     expect((await shownAt(page, { low: false, pixelPerfect: false })).zoom, 'off after a reload').toBe(1.25);
     await page.keyboard.press('F2');
     await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
