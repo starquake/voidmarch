@@ -300,3 +300,14 @@ func WriteHeld(
 
 	return c.writeHeld(ctx, welcome, session)
 }
+
+// HelloTimeout exposes helloTimeout for tests.
+const HelloTimeout = helloTimeout
+
+// WithHelloTimeout waits d for each connection's Hello, so a test needn't
+// wait out the real one.
+func WithHelloTimeout(d time.Duration) WSOption {
+	return func(o *wsOptions) {
+		o.helloTimeout = d
+	}
+}

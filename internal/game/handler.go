@@ -25,7 +25,10 @@ const (
 	// another tab; the client waits for its player rather than reconnecting.
 	StatusReplaced websocket.StatusCode = 4002
 
-	helloTimeout = 5 * time.Second
+	// helloTimeout is how long a connection may wait for its Hello: a page
+	// opens its socket before its last loading work and says hello once the
+	// game is ready, which takes a slow phone a while (#560).
+	helloTimeout = 30 * time.Second
 	writeTimeout = 5 * time.Second
 	// maxMessageSize caps a client frame; the largest real one is a ShipState.
 	maxMessageSize = 4096
@@ -45,7 +48,7 @@ func HandleWS(
 	wireLog bool,
 	opts ...WSOption,
 ) http.Handler {
-	var o wsOptions
+	o := wsOptions{helloTimeout: helloTimeout}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -64,18 +67,25 @@ func HandleWS(
 		defer func() { _ = conn.CloseNow() }()
 		conn.SetReadLimit(maxMessageSize)
 
-		c := &connection{logger: logger, conn: conn, wireLog: wireLog, lag: o.lag}
+		c := &connection{
+			logger:       logger,
+			conn:         conn,
+			wireLog:      wireLog,
+			lag:          o.lag,
+			helloTimeout: o.helloTimeout,
+		}
 		c.serve(r.Context(), hub, store)
 	})
 }
 
 type connection struct {
-	logger  *slog.Logger
-	conn    *websocket.Conn
-	format  wire.Format
-	wireLog bool
-	lag     lag
-	player  string
+	logger       *slog.Logger
+	conn         *websocket.Conn
+	format       wire.Format
+	wireLog      bool
+	lag          lag
+	helloTimeout time.Duration
+	player       string
 }
 
 func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) {
@@ -137,7 +147,7 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 // readHello reads the first message, which picks the connection's format.
 func (c *connection) readHello(ctx context.Context) (*pb.Hello, error) {
-	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.helloTimeout)
 	defer cancel()
 
 	msg, format, err := c.read(ctx)
