@@ -13,7 +13,9 @@
 # the board, the approvals, the `hold` labels, `main`, the comments it printed
 # and the questions' state. A new monitor goes on from there and looks at once,
 # so an event between two monitors prints once. A saved state more than a day
-# old, or one it can't read, is dropped: the monitor starts from the present.
+# old, or one it can't read, is dropped: the monitor starts from the present,
+# and says so in a STARTED line. A monitor holds its state folder with a pid
+# file; a second one on the same folder prints MONITOR ALREADY RUNNING and stops.
 # The state lives in board-monitor/ in the main checkout's .git, which a
 # restart doesn't empty, or in BOARD_MONITOR_STATE (the tests set it).
 # pipefail is LOAD-BEARING: every snapshot ends in `| sort`, and without it a
@@ -33,6 +35,17 @@ STATE=$BOARD_MONITOR_STATE
 # questions.sh keeps the question comments still waiting for a minute's quiet here.
 QDIR="$STATE/questions"
 mkdir -p "$QDIR" || exit 1
+# One monitor per state folder: a second would print every event twice and
+# race the first on the files. A pid file whose process is gone, or isn't a
+# monitor, is taken over.
+PIDF="$STATE/pid"
+if held=$(cat "$PIDF" 2>/dev/null) && [ -n "$held" ] && [ "$held" != $$ ] && kill -0 "$held" 2>/dev/null &&
+  ps -o command= -p "$held" 2>/dev/null | grep -q 'board-monitor\.sh'; then
+  echo "MONITOR ALREADY RUNNING: pid $held keeps $STATE, so this one stops"
+  exit 1
+fi
+echo $$ > "$PIDF" || exit 1
+trap '[ "$(cat "$PIDF" 2>/dev/null)" = $$ ] && rm -f "$PIDF"' EXIT
 trap 'exit 130' INT
 # Comments are read from a minute before the last look, for a local clock
 # ahead of GitHub's or a comment the list shows late; `seen` drops repeats.
@@ -112,6 +125,7 @@ else
   rm -f "$STATE/since" "$STATE/board" "$STATE/approved" "$STATE/hold" \
     "$STATE/main" "$STATE/head" "$STATE/seen"
   rm -rf "$QDIR" && mkdir -p "$QDIR" || exit 1
+  echo "STARTED from the present: no saved state, or it was unreadable or over a day old"
   since=$start
   # Guard the initialisation too: a failed first call would start from a lie.
   # An empty board is not a failure, so wait only on the call itself. A paged

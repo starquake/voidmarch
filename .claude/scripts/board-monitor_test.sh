@@ -90,6 +90,8 @@ run() {
     BOARD_MONITOR_STATE="$state" bash "$script" 2>&1
 }
 
+started="STARTED from the present: no saved state, or it was unreadable or over a day old"
+
 question() {
   printf '%s\n' '<!-- question -->' "**$1** Tick one box." '' \
     '- [x] **Only your own squadron**: at most 3 cards.' \
@@ -99,7 +101,8 @@ question() {
 
 # 1. A fresh monitor, two minutes. In the first: @starquake comments twice, and
 # ticks a box in Claude's question. Each comment comes back in the overlap of
-# the next minute, and prints once.
+# the next minute, and prints once. The pid file of a monitor that is gone is
+# taken over.
 printf '%s\n' '526|Your input' '527|Plan' > "$stub/board"
 jq -n --arg q "$(question 'Who gets a card?')" '[
   {node_id: "IC_2", issue_url: "https://api.github.com/repos/starquake/voidmarch/issues/526",
@@ -115,8 +118,14 @@ jq -n --arg q "$(question 'Who gets a card?')" '{data: {nodes: [{__typename: "Is
   lastEditedAt: "2026-12-23T10:00:30Z", issue: {number: 526}}]}}' > "$stub/nodes.json"
 
 state="$stub/state"
+mkdir -p "$state"
+true &
+gone=$!
+wait "$gone"
+echo "$gone" > "$state/pid"
 out=$(run "$state" 3 2026-12-23T10:00:00Z 2026-12-23T10:01:00Z 2026-12-23T10:02:00Z)
-want="COMMENT on #526: I like it.
+want="$started
+COMMENT on #526: I like it.
 COMMENT on #527: Later.
 ANSWER on #526: Who gets a card? = Only your own squadron https://example.test/IC_1"
 [[ "$out" == "$want" ]] || fail "fresh monitor: got '$out', want '$want'"
@@ -128,16 +137,20 @@ if ls -d "$stub"/voidmarch-* > /dev/null 2>&1; then
 fi
 [[ "$(cat "$state/since" 2>/dev/null)" == 2026-12-23T10:02:00Z ]] ||
   fail "fresh monitor: saved since '$(cat "$state/since" 2>/dev/null)', want its last look"
+grep -q '^IC_2|' "$state/seen" || fail "fresh monitor: IC_2 is not in seen: $(cat "$state/seen")"
 
 # 2. Between two monitors: a comment, a tick, an approval, a hold, a merge, a
-# card move, and a card move board.sh made. The next monitor looks at once,
-# prints each event once, and none from before.
+# card move, and a card move board.sh made. Also a comment the list showed
+# late: changed in the minute before the last look, but not in it. The next
+# monitor looks at once, prints each event once, and none from before.
 jq --arg q "$(question 'Which lane?')" '. + [
   {node_id: "IC_4", issue_url: "https://api.github.com/repos/starquake/voidmarch/issues/530",
    user: {login: "starquake"}, updated_at: "2026-12-23T10:02:40Z", body: "Go."},
   {node_id: "IC_5", issue_url: "https://api.github.com/repos/starquake/voidmarch/issues/531",
    user: {login: "starquake-bot"}, created_at: "2026-12-23T09:30:00Z",
-   updated_at: "2026-12-23T10:03:00Z", body: $q}]' "$stub/issue_comments.json" > "$stub/x.json"
+   updated_at: "2026-12-23T10:03:00Z", body: $q},
+  {node_id: "IC_7", issue_url: "https://api.github.com/repos/starquake/voidmarch/issues/533",
+   user: {login: "starquake"}, updated_at: "2026-12-23T10:01:45Z", body: "Late."}]' "$stub/issue_comments.json" > "$stub/x.json"
 mv "$stub/x.json" "$stub/issue_comments.json"
 jq --arg q "$(question 'Which lane?')" '.data.nodes += [{__typename: "IssueComment", id: "IC_5",
   body: $q, url: "https://example.test/IC_5", editor: {login: "starquake"},
@@ -154,6 +167,7 @@ echo '527|Your sign-off' > "$stub/selfset"
 
 out=$(run "$state" 2 2026-12-23T10:05:00Z 2026-12-23T10:05:00Z 2026-12-23T10:06:00Z)
 want="COMMENT on #530: Go.
+COMMENT on #533: Late.
 REVIEW COMMENT on #540 Makefile: Why?
 ANSWER on #531: Which lane? = Only your own squadron https://example.test/IC_5
 APPROVED by starquake: PR #540
@@ -162,6 +176,7 @@ MAIN MOVED to 22222222: something merged, reconcile and check it builds
 BOARD: #526 moved Your input -> Build"
 [[ "$out" == "$want" ]] || fail "next monitor: got '$out', want '$want'"
 [[ -s "$stub/selfset" ]] && fail "next monitor: board.sh's move was not consumed: $(cat "$stub/selfset")"
+grep -q '^IC_2|' "$state/seen" && fail "next monitor: IC_2 was not pruned from seen: $(cat "$state/seen")"
 
 # 3. Stopped in the middle of a look, after it printed an approval: the next
 # monitor doesn't print it again.
@@ -169,6 +184,7 @@ echo '541|2026-12-23T10:06:30Z' >> "$stub/approved"
 touch "$stub/stop-at-head"
 out=$(run "$state" 9 2026-12-23T10:07:00Z 2026-12-23T10:07:00Z)
 rm "$stub/stop-at-head"
+[[ -e "$stub/sleep.count" ]] && fail "stopped in a look: it slept before its first look"
 [[ "$out" == "APPROVED by starquake: PR #541" ]] || fail "stopped in a look: got '$out', want the approval"
 out=$(run "$state" 2 2026-12-23T10:08:00Z 2026-12-23T10:08:00Z 2026-12-23T10:09:00Z)
 [[ -z "$out" ]] || fail "after a stop in a look: got '$out', want nothing"
@@ -182,7 +198,7 @@ mv "$stub/x.json" "$stub/issue_comments.json"
 echo '542|2026-12-24T09:00:00Z' >> "$stub/approved"
 printf '%s\n' '526|Your test' '527|Your sign-off' > "$stub/board"
 out=$(run "$state" 3 2026-12-24T10:20:00Z 2026-12-24T10:21:00Z 2026-12-24T10:22:00Z)
-[[ -z "$out" ]] || fail "stale state: got '$out', want nothing"
+[[ "$out" == "$started" ]] || fail "stale state: got '$out', want '$started'"
 [[ "$(cat "$state/since" 2>/dev/null)" == 2026-12-24T10:22:00Z ]] ||
   fail "stale state: saved since '$(cat "$state/since" 2>/dev/null)', want its last look"
 
@@ -190,7 +206,7 @@ out=$(run "$state" 3 2026-12-24T10:20:00Z 2026-12-24T10:21:00Z 2026-12-24T10:22:
 echo garbage > "$state/since"
 printf '%s\n' '526|Done' '527|Your sign-off' > "$stub/board"
 out=$(run "$state" 2 2026-12-24T10:23:00Z 2026-12-24T10:24:00Z)
-[[ -z "$out" ]] || fail "unreadable state: got '$out', want nothing"
+[[ "$out" == "$started" ]] || fail "unreadable state: got '$out', want '$started'"
 
 # 6. Work waiting in Build gives one STANDING line in 20 looks, so it fits in
 # the 30 minutes the app gives one monitor.
@@ -200,8 +216,23 @@ echo '526|Build' > "$stub/board"
 times=()
 for m in $(seq 0 22); do times+=("$(printf '2026-12-25T10:%02d:00Z' "$m")"); done
 out=$(run "$stub/state2" 22 "${times[@]}")
-want="STANDING work, outranks anything newly arrived — Build: #526 "
+want="$started
+STANDING work, outranks anything newly arrived — Build: #526 "
 [[ "$out" == "$want" ]] || fail "21 looks: got '$out', want '$want'"
+
+# 7. A state folder that another monitor holds: the new one says so, and stops.
+mkdir -p "$stub/fake"
+printf '%s\n' 'while :; do /bin/sleep 1; done' > "$stub/fake/board-monitor.sh"
+bash "$stub/fake/board-monitor.sh" &
+other=$!
+echo "$other" > "$stub/state2/pid"
+out=$(run "$stub/state2" 2 2026-12-25T11:00:00Z 2026-12-25T11:01:00Z)
+code=$?
+kill "$other"
+wait "$other" 2> /dev/null
+want="MONITOR ALREADY RUNNING: pid $other keeps $stub/state2, so this one stops"
+[[ "$out" == "$want" && "$code" -ne 0 ]] || fail "a held state folder: got '$out' (exit $code), want '$want'"
+[[ "$(cat "$stub/state2/pid")" == "$other" ]] || fail "a held state folder: the pid file changed"
 
 if [[ "$failed" -ne 0 ]]; then
   exit 1
