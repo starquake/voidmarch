@@ -334,7 +334,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   `Spec`, `Plan` and `Build` are Claude's and proceed without re-asking.
   `Your input` (open questions) can interrupt any stage. `Your sign-off` comes
   BEFORE a build: every ticket that is ready to build waits there for the go,
-  a mockup included. `Your test` comes AFTER the build and its review: a
+  a mockup included, except a flaky test's ticket (#551). `Your test` comes AFTER the build and its review: a
   reviewed, green PR that players can see or feel, or whose ticket has a test
   plan, waits there for @starquake to try it on its preview (#490, #537). A user-facing
   one waits only when Claude's own test left something for them (#514).
@@ -344,7 +344,7 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   review question waiting for their reply). Any other PR doesn't wait for
   @starquake: a pass merges it once it is reviewed and green. Cards move both
   ways and stages can be skipped: a bug or tweak goes straight to
-  `Your sign-off`.
+  `Your sign-off` (a flaky test to `Build`, #551).
 
 - **Who does what** (#507, #527): the board session runs the loop and all
   builds, and works through GitHub; its chat only reports. @starquake talks
@@ -403,16 +403,17 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   So the column shows what only waits for the go. This holds for a ticket
   filed with no design question left, a plan whose design calls were all
   clear, a bug or tweak that needs no plan, a card dragged to `Spec` that
-  needs no spec, and a chore (CI, scripts, docs). Such a ticket may have no
+  needs no spec, and a chore (CI, scripts, docs), but not a flaky test's ticket, which goes to `Build` (#551). Such a ticket may have no
   plan yet: the plan is written when the card moves to `Build`, before the
   first commit. **A go stays a go**: a question that comes up during a build
   sends the card to `Your input`, and once it is answered the card goes back
   to `Build`, not through `Your sign-off` again. A ticket that can't be built
   yet stays in `Backlog` with its blocker named; once the blocker is gone,
-  Claude moves it to `Your sign-off` if it is ready to build, and leaves it
+  Claude moves it to `Your sign-off` if it is ready to build (a flaky test's ticket to `Build`, #551), and leaves it
   in `Backlog` if it still needs design. Some work needs no go: a red `main`
   is fixed without asking, a defect found in a PR's review is fixed in that
-  PR, and a review reply `fix` is acted on.
+  PR, a review reply `fix` is acted on, and a flaky test's ticket goes
+  straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551), unless it changes what the test checks or holds a bigger fix.
 - **Claude decides a clear design call and asks an open one** (@starquake,
   #382). A design question Claude has one recommended answer for goes into
   the ticket's _Decisions_ with its reason; Claude then writes the plan, and
@@ -424,12 +425,12 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
 - **Approval** at a gate is the maintainer dragging the card on, a
   `go` / `approved` comment, a tick in a mockup's "Build it like this" box,
   or, at `Your input`, the answered question. Never
-  build past `Your input` or `Your sign-off` without it. A tick never
+  build past `Your input` or `Your sign-off` without it, except a flaky test's ticket (#551). A tick never
   approves a pull request: that stays an approval after a test, or an
   approving review on GitHub, for one commit.
 - **A card dragged to `Spec` means "your call"**: first decide whether it needs
   a spec at all, and say so on the ticket. With no design question left it goes
-  on to `Your sign-off`; a spec whose questions Claude could all decide goes
+  on to `Your sign-off` (a flaky test's ticket to `Build`, #551); a spec whose questions Claude could all decide goes
   on to `Plan`, and from there to `Your sign-off`.
 - **A card dragged to `Build` is the go**, from any lane, even when its plan
   is missing or names another project's code: the plan is written into the
@@ -439,12 +440,13 @@ belongs to no ticket or PR, such as stopping a process Claude didn't start.
   worktree and each with its own separate review. Tickets that touch the same
   files don't wait for each other: whoever merges second rebases
   (`work-the-board`, #464). Cards beyond three wait in `Build` and are taken
-  in board order, top first (#450).
+  in board order, top first (#450), except where `work-the-board` says
+  otherwise (#551).
 - **The order of `Your sign-off` is the build priority; the order of
   `Backlog` is the priority for what gets picked up for a spec** (#450).
   `Backlog` means "not ready yet": a ticket there still needs design, waits on
   a blocker, or is a parent. Nothing leaves `Backlog` without the maintainer,
-  except a ready ticket whose blocker is gone; "pick up the next one" means
+  except a ready ticket whose blocker is gone (a flaky test's ticket then goes to `Build`, #551); "pick up the next one" means
   its top card.
 - **A release is planned as a GitHub milestone named after its version**
   (`v1.0.0`): its tickets are the milestone's, and a ticket in none is
@@ -674,7 +676,10 @@ for looking, never for assuring behaviour.
   (`frontend/e2e/*.test.ts`, run by `make ts-test`).
 - **Coverage**: CI fails the Go total below 80% (`threshold-total` in
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
-- **A flaky test is a bug to file**, not to rerun past.
+- **A flaky test is a bug to file**, not to rerun past. Look for a shared
+  cause first: when a combined ticket for flaky tests is open, its build
+  hasn't started, and the new test may share its cause, the new test still gets a ticket, which is then closed as a duplicate of the combined one, with its evidence added to that ticket's body (as #550 did).
+  Otherwise it gets its own ticket (#551).
 
 ## CI required checks
 

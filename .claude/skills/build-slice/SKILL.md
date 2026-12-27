@@ -22,17 +22,19 @@ You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
 `Build`, or gave a `go` / `approved` comment at `Your sign-off`, or ticked
 the mockup's "Build it like this" box (#529). Every ticket
-that is ready to build waits in `Your sign-off` for that go: a plan whose
+that is ready to build waits in `Your sign-off` for that go (a flaky test's ticket to `Build`, #551): a plan whose
 design calls were all clear, a bug or tweak that needs no plan, a chore
 (@starquake, #450). A ticket with an open question (`Your input`), or one in
 `Your sign-off` with no go yet, is not authorised: stop, and leave it there
-or route it to `design-slice`. A card that went to `Your input` during its
+or route it to `design-slice`. A flaky test's ticket needs no go: it goes
+straight to `Build` when it is filed, or found waiting in `Your sign-off` (#551).
+A card that went to `Your input` during its
 build goes back to `Build` once the question is answered: a go stays a go.
 Builds run in the board session (#527). In the Assistant session, a go moves
 the card to `Build`, with a Next-steps comment, and the board starts it.
 Up to three builds run at once, each in its own worktree with its own review
-(`work-the-board`, the build cap); cards beyond that wait in `Build`, top
-first. A build never waits for another PR because they share files: whoever
+(`work-the-board`, the build cap); cards beyond that wait in `Build`, in
+the order the cap gives (#551). A build never waits for another PR because they share files: whoever
 merges second rebases and fixes the conflicts (#464). A new test goes in a
 new file when that is easy, so the rebase stays clean.
 
@@ -43,7 +45,8 @@ have no plan yet, #450), or naming code this repository doesn't have (a ticket
 ported from a sibling project). Write the plan into the body before the first
 commit, say so in a comment, and build it; don't send it back for sign-off
 (zx-sidekick#27). What you would still never do is start a build on a ticket
-with no go: it waits in `Your sign-off`.
+with no go: it waits in `Your sign-off`. A flaky test's ticket is the
+exception (above).
 
 ## Setup
 
@@ -107,7 +110,12 @@ with no go: it waits in `Your sign-off`.
    and `docker`. A subagent is never woken by its own background task, so
    don't background the watch and end. **A flaky test is a bug**: reproduce it,
    root-cause it, and fix the cause. A re-run unblocks a PR; it doesn't end
-   the flake.
+   the flake. Going straight to `Build` covers only the test (#551). A
+   small game fix found while fixing the test stays in the PR: the PR then
+   says `User-facing: yes`, and Claude tests it before the merge. A change
+   to what the test checks, or a bigger fix, gets its own ticket in
+   `Your sign-off`, which waits for the go. Its routing line says so: `Routing: ready to build — changes what <test> checks, so it waits for the go (#551).` (for a bigger fix: `Routing: ready to build — a bigger fix found through <test>, so it waits for the go (#551).`) Waiting for the right state, or reading the player's own state instead of a shared one, is a fix, not a change to what the test checks. The test must still prove the same behavior. Waiting means waiting for the condition the test checks. A longer timeout with no known reason, or retrying an assertion that should already hold, is loosening. No test is removed, skipped, given retries or loosened
+   to make it pass.
 
 **Behind `main`?** Rebase locally (`git fetch origin && git rebase origin/main`),
 re-run the gate, `git push --force-with-lease`. Never merge `main` into the
@@ -318,7 +326,7 @@ gh api repos/starquake/voidmarch/pulls/<n>/comments \
 |---|---|
 | `fix` | makes the change the comment's `fix` line names (or as the reply amends), pushes, replies with the commit, and resolves the thread |
 | `skip` | leaves it, replies to acknowledge, and resolves the thread |
-| `ticket` | files it as a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), replies with the link, and resolves the thread |
+| `ticket` | files it as a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`; a flaky test's ticket to `Build`, #551), replies with the link, and resolves the thread |
 
 Any other reply is a question or an extra comment: answer it in the thread,
 and act on it only when it asks for a change. Resolve a thread once it is

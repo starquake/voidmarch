@@ -7,7 +7,8 @@ description: >
   spec and plan are written IN the GitHub issue (spec template), clear design
   calls are decided and recorded there, open ones are settled with the
   maintainer through checkbox questions in a comment, and a ticket that is ready to
-  build waits in `Your sign-off` for the maintainer's go. Trigger even if the
+  build waits in `Your sign-off` for the maintainer's go (a flaky test's
+  ticket goes to `Build`). Trigger even if the
   user doesn't say "skill".
 ---
 
@@ -17,7 +18,7 @@ record, and the maintainer may never read chat. The rule that matters most:
 you have one recommended answer for is decided by you and recorded in
 *Decisions* with its reason. A genuinely open choice goes to `Your input`.
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
-#450), and so does a mockup (any looks-driven change). Past
+#450; except a flaky test's ticket, see Step 1), and so does a mockup (any looks-driven change). Past
 either gate, only the maintainer's OK (the card dragged on, a `go` /
 `approved` comment, or a tick in the mockup's "Build it like this" box)
 moves it.
@@ -35,12 +36,14 @@ maintainer's.
     a plan): comment *"Routing: ready to build — …"* and move it to
     `Your sign-off` (#450). No spec. The plan may wait: it is written when
     the card moves to `Build`, before the first commit (zx-sidekick#27).
+    A flaky test's ticket goes straight to `Build`, with no go (#551), and its comment is *"Routing: straight to Build — a flaky test, no go needed (#551)."* instead.
   - **A small decision**: a short spec. A clear call is decided there; an open
     one gets its checkbox question. The plan is a few lines in the same body once
     nothing is open.
   - **A feature**: the full route below.
 
   The maintainer overrides by dragging the card back.
+- **On every route**, a ticket that players notice only on a phone or tablet gets the line "Noticed only on a phone or tablet." in its body (see `work-the-board`, *Routing a ticket*).
 - **No issue yet?** Create one from `.github/ISSUE_TEMPLATE/spec.md`. Read that
   file and fill its sections; `gh issue create --body-file` bypasses templates
   entirely, so nothing fails when the structure goes missing. You file it as
@@ -180,6 +183,7 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
   comment saying which calls you decided (*Next: drag the card to `Build` or
   comment `go` when you want it built*), and **end there** (#450). The build
   starts only on the maintainer's go, and then `build-slice` takes it.
+- **A flaky test's ticket** goes to `Build` instead, with the `Build` Next-steps text from `work-the-board` (*The Next-steps comment*), and a pass starts it with no go (#551).
 - **A mockup?** Set `Your sign-off`, post a Next-steps comment
   (*Next: OK the mockup: tick "Build it like this", drag the card to `Build`
   or comment `go`*), with the two boxes (`mockup`), and **end there**. The build starts only on the maintainer's go.

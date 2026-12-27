@@ -33,7 +33,7 @@ hand-written query goes through `user(login:"starquake")`, never
 
 **Two kinds of state, and the name tells you which:**
 
-- **Gate states** (`Your input`, `Your sign-off`, `Your test`, `Your review`): work *stops*.
+- **Gate states** (`Your input`, `Your sign-off`, `Your test`, `Your review`): work *stops* (a flaky test's ticket in `Your sign-off` goes to `Build` with no go, *Routing a ticket*, #551).
   The maintainer decides. You may ask; you never answer for them.
 - **Work states** (`Spec`, `Plan`, `Build`): work *proceeds*. The state is the
   instruction, and acting on it needs no further permission.
@@ -73,7 +73,7 @@ found and let the maintainer confirm the shape first.
   maintainer (`Your input`) as a checkbox question (`design-slice`).
   When unsure which kind a question is, ask.
 - **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
-  #450): a plan whose calls were all clear, a bug or tweak that needs no
+  #450; except a flaky test's ticket, #551): a plan whose calls were all clear, a bug or tweak that needs no
   plan, a chore, and a mockup alike. It may have no plan yet; the plan is
   written once the card moves to `Build`.
 - **Never approve a PR.** A PR that is not sensitive doesn't wait for
@@ -112,8 +112,8 @@ found and let the maintainer confirm the shape first.
   to `Your input` during its build goes back to `Build` once answered: a go
   stays a go. Never build a `Your input` ticket, never a `Your sign-off` one
   without the go, and never pull one from `Backlog` (below). Some work needs
-  no go: a red `main` (below), a defect found in a PR's review, and a review
-  reply `fix`.
+  no go: a red `main` (below), a defect found in a PR's review, a review
+  reply `fix`, and a flaky test's ticket, except one in `Backlog` (#551).
 - **Skip anything labelled `hold`** entirely: no comment, no build, no merge.
 - **You post as @starquake-bot, with no attribution line** (CLAUDE.md). The
   monitor tells your comments from the maintainer's by the author and date:
@@ -246,16 +246,16 @@ request, and they are named as exceptions.
 | State | Action | Owner |
 |---|---|---|
 | unanswered comment (issue/PR) | reply: factual auto-post, substantive draft for OK | `issue-comment-replies` |
-| new issue, in no lane yet | triage: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body. No route label in any lane (#450) | `design-slice` |
+| new issue, in no lane yet | triage: an open design question → spec + questions → `Your input`; none left, or only clear calls you decide → `Your sign-off` (a bug, a tweak or a chore too); a flaky test → `Build`, with no go (#551); a plan it brings is checked first, in `Plan`. Can't be built yet → `Backlog`, its blocker named in the body. No route label in any lane (#450) | `design-slice` |
 | **bug** in `Build` | reproduce → root-cause → **green PR** | debug → PR |
-| `Spec` | **choose the route first** (see Routing): no design question left (a bug, a tweak, a chore) → comment the route → `Your sign-off`; otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
+| `Spec` | **choose the route first** (see Routing): no design question left (a bug, a tweak, a chore) → comment the route → `Your sign-off` (a flaky test's ticket to `Build`, #551); otherwise draft the spec, decide each clear call into *Decisions* with its reason, and ask the genuinely open ones as checkbox questions → `Your input` (or `Plan` if nothing is open) | `design-slice` |
 | `Your input` | **stop**, UNLESS the maintainer answered: every box question ticked once (an `ANSWER` line), or a new comment → write the answers into the body → nothing left open → `Plan`, or back to `Build` if the question came up during a build (a go stays a go, #450) | `design-slice` |
-| `Plan` | write the plan → `Your sign-off` (#450). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
-| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`) → `Build` | `build-slice` |
-| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else, if players can see it or it has a test plan (a *Chosen while building* line makes one) and nothing else holds it, Claude runs the test plan itself and posts the outcome on the ticket (#506; `build-slice`, *Run the test plan yourself*): a user-facing one with an empty "For @starquake" list is merged on Claude's recorded judgement (#514), else `Your test`; else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in board order, top first (#450) | `build-slice` |
+| `Plan` | write the plan → `Your sign-off` (#450; a flaky test's ticket to `Build`, #551). A plan already in the body (ported, or drafted earlier)? Check it against this repository, say in the Next-steps comment what does not fit, and move on to `Your sign-off`. Looks-driven? Its mockup first → `Your sign-off`. An open choice found while planning → `Your input` | `design-slice`, `mockup` |
+| `Your sign-off` | **stop**: a ticket that is ready to build, or a mockup, waits for the maintainer's go (#450). The column's order is the build priority. UNLESS they signalled go (a `go`/`approved` comment, a tick in the mockup's "Build it like this" box, OR moved it to `Build`), or it is a flaky test's ticket, which goes to `Build` with no go (*Routing a ticket*, #551) → `Build` | `build-slice` |
+| `Build` | build the slice → green PR → the separate agent's review → merge it if it is not sensitive (user-facing, or touching `.github/` or `deployments/`), has no test plan and carries no open question; else, if players can see it or it has a test plan (a *Chosen while building* line makes one) and nothing else holds it, Claude runs the test plan itself and posts the outcome on the ticket (#506; `build-slice`, *Run the test plan yourself*): a user-facing one with an empty "For @starquake" list is merged on Claude's recorded judgement (#514), else `Your test`; else `Your review`. No plan that fits this repository? Write it into the body first and build it: the move was the go. More cards than the build cap? The rest wait in `Build`, taken in the order the cap gives (#450, #551) | `build-slice` |
 | `Your test` | **stop**: each card's PR runs at its own preview, `https://pr-<n>.voidmarch.bananajuice.net` (#490, #537), so @starquake tries them in any order. When @starquake says on GitHub that one works (a comment or an approving review): 1. record their approval on it (`merge-pr`); 2. rebase it if it is behind, and merge it. One they approved in chat is the Assistant's to record and merge: a PR whose latest record ends its first line with ` (in chat)` is the Assistant's, whatever its head and whatever reviews come later. After a day, a pass merges it (step 2.2, #533). Any other PR here whose gate is met is the pass's. A problem they found → `Build`. A PR here isn't rebased before its test: a push restarts its preview. A card whose preview is gone (removed to make room for a newer one; at most 10 run) gets it back with `gh pr ready <n> --undo && gh pr ready <n>`, which keeps its head | `merge-pr` |
 | `Your review` | **stop**, UNLESS its `merge-pr` gate is now met: @starquake approved the current head of a sensitive PR, or answered the last open question on any other → merge it. A PR that players can see or feel, or whose ticket has a test plan, is tested once its last question is answered and it isn't approved yet: Claude runs the test plan itself (`build-slice`, *Run the test plan yourself*), again if a `fix` reply added commits, and merges a user-facing one on its judgement when the "For @starquake" list is empty, else it goes to `Your test`. One that touches `.github/` or `deployments/` still waits for @starquake's review on GitHub. Do keep the PR mergeable: CI green, rebased locally if behind, and no thread left open that Claude has acted on (the ruleset refuses to merge with one). | `merge-pr` |
-| reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
+| reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | `fix`: fix, push, reply with the commit, **resolve the thread**; `skip`: acknowledge, resolve; `ticket`: file a new issue in the lane its content puts it in (`Your sign-off` if it is ready to build, else `Backlog`; a flaky test's ticket to `Build`, #551), reply with the link, resolve; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one whose latest record ends its first line with ` (in chat)`: that PR is the Assistant's, whatever reviews come later. After a day, a pass merges it (step 2.2) | `merge-pr` |
 | Dependabot PR (no issue, no card) | **never approved by hand**: the auto-merge workflow turns on auto-merge for Dependabot's own pushes, and GitHub lands them once the required checks pass. Before any push of yours, turn its auto-merge off (`gh pr merge <n> --disable-auto`) and check `autoMergeRequest` is null before and after the push; not null after it, turn it off again and don't merge until it reads null (the workflow turns it off too, as a backstop); from then on it merges only through `merge-pr`, after a separate agent's review recorded as `Reviewed at <sha>` under a `## Found in review` heading in its body. One that touches `.github/` (an actions bump, or the Playwright image tag you moved) also waits for @starquake's approval: say so in the report. One whose rebuilt bundle changes (a runtime dependency such as `phaser`) is user-facing, so it waits for @starquake's approval too. A direct bump in `/tools`: mirror its version into the Makefile's `GOLANGCI_VERSION` and push; it then merges through `merge-pr` once it is reviewed and green. Behind `main` with no commit of yours on it: comment `@dependabot rebase`, so Dependabot stays the pusher and auto-merge keeps working with no review round; never rebase it yourself for that, and never `update-branch`. Behind `main` after you pushed to it: Dependabot won't rebase it without dropping your commit, so rebase it locally and `--force-with-lease` (which re-signs its commits), with the auto-merge steps below, and it merges through `merge-pr` with a review. Push to it yourself otherwise only for what Dependabot can't do, below. Red only on bundle drift (a `frontend/` dependency that changes the bundle): rebuild the bundle on the branch, commit it, push, watch CI. Red on anything else: comment what broke on the PR. A push of yours that changes the diff (a new commit) dismisses an approval @starquake gave, so a sensitive one waits for them again; a clean rebase usually keeps it (#431). No auto-merge on one that should have it: say so in the report | rework |
@@ -263,7 +263,13 @@ request, and they are named as exceptions.
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).
 4. **The build cap: up to three builds at once, and ZERO is a valid pass**
    (@starquake, #382). Replies, advancement and merges are
-   unlimited. Take the cards in `Build` in board order, top first (#450).
+   unlimited. Take the cards in `Build` in board order, top first (#450),
+   with two exceptions (#551). A flaky test's ticket starts only when no other card in `Build` waits to start, except phone-only tickets: it goes before those. A
+   ticket that players notice only on a phone or tablet comes last, after
+   the flaky tests too, unless @starquake asks for it sooner, on the ticket
+   or in chat (their words then go on the ticket). @starquake: "The phone
+   might work but it's not a priority". *Routing a ticket* says how a pass
+   tells these cards.
    Read that order from the board on every pass. `board.sh list` sorts by
    number, so read it with the query under *Which backlog ticket is next*,
    with `Build` as the lane and no `head -1`.
@@ -276,7 +282,7 @@ request, and they are named as exceptions.
    review is not a running build (#464).
    **A card never waits for another PR because they share files**
    (@starquake, #464). Every build has its own worktree, so cards start in
-   board order while the cap has room. Whoever merges second rebases onto
+   the order above while the cap has room. Whoever merges second rebases onto
    `main` (the ruleset is strict) and fixes the conflicts, then:
 
    - runs `make check`, and `make test-e2e` too after a source conflict;
@@ -324,20 +330,26 @@ Every ticket you file states its route, with the reason:
 ```
 Routing: ready to build — a tweak, no unexamined assumption.
 Routing: Spec first — the respawn rule changes what every player sees.
+Routing: straight to Build — a flaky test, no go needed (#551).
 ```
+
+A pass tells a flaky test's card by that last line. A pass routes a flaky test's ticket it finds waiting in `Your sign-off` the same way as a new one, unless it changes what the test checks or holds a bigger fix (`build-slice`): that one waits for the go, and its routing line says so. A flaky test's ticket in `Backlog` follows the `Backlog` rule: it leaves only with the maintainer, or once its blocker is gone, and then it goes to `Build`. A ticket that players
+notice only on a phone or tablet has the line "Noticed only on a phone or
+tablet." in its body, and a pass tells its card by that line. Both decide
+the order of the builds (the build cap, #551).
 
 The route is a lane, and no label carries it (#450):
 
 - **Ready to build** (no design question left, with a plan or without):
   `Your sign-off`, where it waits for the maintainer's go. That holds for a
   bug, a tweak and a chore too. A plan it lacks is written once the card
-  moves to `Build`.
+  moves to `Build`. A flaky test's ticket goes straight to `Build` (#551).
 - **A design question still to settle**: `Spec`, or `Your input` with its
   checkbox question.
 - **Not ready yet**: `Backlog`. A ticket there still needs design, waits on a
   blocker (named in its body), or is a parent with sub-issues. Once a
   ticket's blocker is gone, move it to `Your sign-off` if it is ready to
-  build; one that still needs design stays in `Backlog`.
+  build (a flaky test's ticket to `Build`, #551); one that still needs design stays in `Backlog`.
 
 The maintainer disagrees by dragging the card elsewhere, and that is the
 override. **Never add a Status option to carry a property**: reordering a
@@ -346,7 +358,7 @@ single-select replaces every option and clears every card's value.
 **A card the maintainer drags to `Spec` means "your call, go"** (starquake-recompiled#26). The
 first step there is choosing the route, not writing a spec: comment the route
 with its reason, and move a ticket with no design question left (a bug, a
-tweak or a chore included) on to `Your sign-off`. Only a real design question
+tweak or a chore included) on to `Your sign-off` (a flaky test's ticket to `Build`, #551). Only a real design question
 gets a spec.
 
 ## Which backlog ticket is next
@@ -356,7 +368,7 @@ for a spec**, top first; the maintainer ranks it by dragging. (The order of
 `Your sign-off` is the build priority, #450.) A pass never pulls from
 `Backlog` on its own: a card leaves it only when the maintainer moves it, when
 its blocker is gone and it is ready to build (it then goes to
-`Your sign-off`), or when they ask in chat or a comment to "pick up the next
+`Your sign-off`; a flaky test's ticket to `Build`, #551), or when they ask in chat or a comment to "pick up the next
 one", which means the **top** card.
 Read the order through the API; the position sort is what the board shows.
 Every board query pages (`--paginate`): the board holds more than 100 items,
