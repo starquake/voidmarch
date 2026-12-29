@@ -304,7 +304,7 @@ Each environment is one step more stable than the one before:
 | `WEB_DIR` | (embedded)   | Serve the client from this directory instead of the embedded copy, never cached for good, so edits show on a reload. Development only. |
 | `WIRE_LOG` | `false`     | Log every WebSocket message, decoded. For debugging. |
 | `DB_PATH` | `voidmarch.db` (`/data/voidmarch.db` in the image) | The SQLite file that keeps players and the world. Its directory must exist. |
-| `REGISTER_LIMIT` | `20`  | New names one address may register a minute, enough for a full server of friends on one network; `0` lifts the limit. A name never used to play is deleted after a day. |
+| `REGISTER_LIMIT` | `20`  | New names one address may register a minute, enough for a full server of friends on one network; `0` lifts the limit. A name never used to play is deleted after a day. The same number, counted on its own, caps how often one address may ask which of its old keys the server knows (#581). |
 | `MAP` | `frontier` | The game map: where the bosses sit. `e2e` puts the Frigate near home for the browser tests. |
 | `LAG_MS` | `0` | Hold every WebSocket message this many milliseconds, both ways, to try the game on a slow link: `200` adds 400 ms to a round trip. At most `2000`. Development only. |
 | `LAG_JITTER_MS` | `0` | Hold each message up to this many milliseconds more, at random. Messages keep their order. At most `2000`. Development only. |
