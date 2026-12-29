@@ -115,9 +115,38 @@ func TestPlayers_RegisterRejectsForms(t *testing.T) {
 func TestPlayers_AFullServerOnOneNetwork(t *testing.T) {
 	t.Parallel()
 
-	// Sixteen friends on one Wi-Fi share an address; all of them get a name.
+	// Sixteen friends on one Wi-Fi share an address; all of them get a name,
+	// each after asking about an old token, which has a count of its own.
 	baseURL := startServer(t, nil)
 	for i := range 16 {
+		if got, want := askKnownStatus(t, baseURL), http.StatusOK; got != want {
+			t.Fatalf("friend %d: POST /api/players/known status = %d, want %d", i+1, got, want)
+		}
 		registerPlayer(t, baseURL, "Friend "+strconv.Itoa(i+1))
 	}
+}
+
+// askKnownStatus asks the server about a token it doesn't know and returns
+// the answer's status.
+func askKnownStatus(t *testing.T, baseURL string) int {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		baseURL+"/api/players/known",
+		strings.NewReader(`{"tokens":["nope"]}`),
+	)
+	if err != nil {
+		t.Fatalf("http.NewRequestWithContext() error = %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /api/players/known error = %v", err)
+	}
+	_ = resp.Body.Close()
+
+	return resp.StatusCode
 }
