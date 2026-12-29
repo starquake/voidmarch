@@ -144,11 +144,24 @@ func (h *Hub) warnRaid(s sim.Sector, ships []upShip) {
 		at:      at,
 		arrives: h.tick + raidWarnTicks,
 	}
-	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_RaidWarned{RaidWarned: &pb.RaidWarned{
-		Faction: pbEnemyFaction(h.raid.faction),
-		Sector:  s.Name(),
-		Tick:    h.raid.arrives,
-	}}}, "")
+	h.broadcast(h.raid.warning(), "")
+}
+
+// warning is the message announcing r.
+func (r *raid) warning() *pb.ServerMessage {
+	return &pb.ServerMessage{Kind: &pb.ServerMessage_RaidWarned{RaidWarned: &pb.RaidWarned{
+		Faction: pbEnemyFaction(r.faction),
+		Sector:  r.sector.Name(),
+		Tick:    r.arrives,
+	}}}
+}
+
+// warnJoiner tells a player who just joined of a raid whose raider is still
+// on its way; once it's there, they see it in their snapshots.
+func (h *Hub) warnJoiner(id string) {
+	if h.raid != nil && h.raid.enemyID == 0 {
+		h.send(id, h.raid.warning())
+	}
 }
 
 // stepRaid brings the raider in once it's due, and sends it off when ring,

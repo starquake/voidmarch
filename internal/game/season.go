@@ -66,6 +66,7 @@ func (h *Hub) admit(player players.Player) joinResult {
 		if h.seasonWon {
 			res.welcome.SeasonWon = h.seasonResult(h.seasonWonAt)
 		}
+		h.warnJoiner(player.ID)
 	}
 
 	return res
