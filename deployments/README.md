@@ -28,7 +28,10 @@ gives the image main built for that commit the version's tags
 forward, and a tag that doesn't match `VERSION` fails there. This holds only
 for tags made after #583: a tag's CI runs the `ci.yml` of the tag's own
 commit, so `v1.0.0` and `v1.1.0` still have the old `promote`. Never run CI
-again on them, or `latest` can move back. A PR builds its
+again on them, or `latest` can move back. In the same way, a re-run of an
+old tag's Deploy run uses that tag's own `deploy.sh`, so starting the game
+again after a deploy that ends early, and keeping a copy for each version,
+cover only tags made after #583. A PR builds its
 own image for its preview, unsigned. The previews' user runs code nobody
 reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
 all previews together. Development's and test's have the same caps.
@@ -103,8 +106,9 @@ unit.
 If the deploy ends before the restart, it puts the old unit back if the new
 one is already in place. So a reboot never starts a version that wasn't
 checked, and the next deploy names its copy right. If the deploy stopped the
-game, the old version starts again. That covers a step that fails, a run
-that is cancelled and a lost connection. A preview's new unit stays. A
+game, the old version starts again. If putting the old unit back fails, the
+game stays stopped. That covers a step that fails, a run that is cancelled
+and a lost connection. A preview's new unit stays. A
 server that doesn't get healthy after the restart stays as it is.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).

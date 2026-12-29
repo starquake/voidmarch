@@ -16,7 +16,8 @@
 # restarts voidmarch.service and waits until the server answers on its port.
 # If the deploy ends before that restart (a failure, a cancel or a lost
 # connection), it puts the old unit back if the new one was already in place,
-# and starts the game again if it stopped it.
+# and starts the game again if it stopped it. If putting the old unit back
+# fails, the game stays stopped.
 # A server that is not healthy after the restart stays as it is. The run's
 # folder is removed in any case.
 #
