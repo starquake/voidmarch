@@ -6137,6 +6137,17 @@ var SeasonKills = class {
   }
 };
 
+// src/net/label.ts
+function relabel(shown, next) {
+  if (shown.name === next.name && shown.color === next.color && shown.squadron === next.squadron) {
+    return false;
+  }
+  shown.name = next.name;
+  shown.color = next.color;
+  shown.squadron = next.squadron;
+  return true;
+}
+
 // src/net/remoteshots.ts
 var TimedQueue = class {
   pending = [];
@@ -8103,14 +8114,16 @@ var NetPlay = class {
         remote = this.add(player.playerId, player.name, player.color, player.squadron);
         added = true;
       }
-      if (remote.squadron !== player.squadron) {
-        remote.squadron = player.squadron;
-        this.regradePickups();
+      const moved = remote.squadron !== player.squadron;
+      if (relabel(remote, player)) {
+        if (moved) {
+          this.regradePickups();
+        }
         remote.view.setLabel(
           this.options.scene,
           this.options.ships,
-          playerLabel(player.name, player.squadron),
-          player.color,
+          playerLabel(remote.name, remote.squadron),
+          remote.color,
           this.options.labelResolution()
         );
       }
