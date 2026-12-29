@@ -61,10 +61,10 @@ old_digest() {
   echo "${d:-unknown}"
 }
 
-# prune_copies keeps the newest copy of each digest, for the KEEP_VERSIONS
+# prune_copies COPY keeps the newest copy of each digest, for the KEEP_VERSIONS
 # digests with the newest copies, so failed deploys of one version never push
-# out the copy from before it. It removes nothing in ~/data/backups that is
-# not named like a copy.
+# out the copy from before it. It never removes COPY, and removes nothing in
+# ~/data/backups that is not named like a copy.
 prune_copies() {
   find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name "$COPY_GLOB" > "$tmp/copies" || return 1
   # Newest first: the first copy of a digest is its newest. The digest (or
@@ -78,8 +78,19 @@ prune_copies() {
     if (++versions > keep) print
   }' > "$tmp/drop" || return 1
   while IFS= read -r copy; do
+    # Never the copy just made: with the server's clock behind, it sorts oldest.
+    [ "$copy" != "$1" ] || continue
     rm -rf "$copy" || return 1
   done < "$tmp/drop"
+}
+
+# clear_leftovers removes the folders a killed deploy left: its own under the
+# home and a half copy. Holding the lock, no other deploy is using them.
+clear_leftovers() {
+  find "$HOME" -mindepth 1 -maxdepth 1 -type d -name '.deploy.*' -exec rm -rf {} + || true
+  if [ -d "$BACKUPS" ]; then
+    find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '.copy.*' -exec rm -rf {} + || true
+  fi
 }
 
 # remove_preview N stops pull request N's preview and removes its unit,
@@ -246,6 +257,7 @@ exec 9> .deploy.lock
 flock -w 900 9
 # A run whose deploy never started leaves its upload; none is a day old.
 find "$HOME/voidmarch-deploy" -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec rm -rf {} + 2> /dev/null || true
+clear_leftovers
 
 umask 077
 tmp="$(mktemp -d "$HOME/.deploy.XXXXXX")"
@@ -313,7 +325,7 @@ if [ "$DEPLOY_ENV" != preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/null)
     die "could not copy ~/data/voidmarch to $BACKUPS/$name; the unit was not changed"
   fi
   echo "Copied the database to $BACKUPS/$name."
-  if ! prune_copies; then
+  if ! prune_copies "$BACKUPS/$name"; then
     echo "warning: could not remove the old copies in $BACKUPS" >&2
   fi
 fi
