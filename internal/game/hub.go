@@ -382,6 +382,7 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 	savesDone := h.startSaver()
 	defer func() {
 		h.saveChangedStats()
+		h.saveAwakeDreadnoughts()
 		for id := range h.members {
 			h.remove(id)
 		}
