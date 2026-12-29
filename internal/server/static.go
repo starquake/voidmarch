@@ -23,7 +23,10 @@ import (
 
 // WriteTimeout is how long a response may take to send. A static file's
 // time starts once the file is ready: gzipping one the first time can take
-// longer than that on a busy machine (#532).
+// longer than that on a busy machine (#532). A slow link behind a proxy on
+// the same machine, as Caddy is, doesn't cut a file off: Linux takes each
+// file whole at once (pinned by
+// TestStatic_EveryFileIsTakenAtOnceSoASlowLinkCantCutItOff).
 const WriteTimeout = 10 * time.Second
 
 const (
