@@ -361,6 +361,7 @@ var MISSION_BANNER_MS = 6e3;
 var MISSION_BANNER_Y = 0.22;
 var MISSION_BANNER_ALPHA = 0.6;
 var MISSION_BANNER_BORDER_PX = 1;
+var NEW_VERSION_NOTICE_MS = 2e3;
 var ATTACK_REMINDER_SECONDS = 60;
 var DEV_SHORT_ATTACK_SECONDS = 45;
 var EVENT_COLOR = 16734794;
@@ -4238,6 +4239,93 @@ var Timeline = class {
   }
 };
 
+// src/net/version.ts
+function versionAction({ page, server, reloadedFor, hidden }) {
+  if (page === "" || server === "" || page === server || reloadedFor === void 0 || reloadedFor === server) {
+    return "play";
+  }
+  return hidden ? "wait" : "reload";
+}
+var RELOADED_KEY = "voidmarch.reloadedFor";
+var NEW_VERSION_BANNER = ["New version. Loading it now\u2026"];
+var VersionCheck = class {
+  options;
+  server = "";
+  reloading = false;
+  listening;
+  constructor(options) {
+    this.options = options;
+  }
+  /** Takes the server's build id from a Welcome. */
+  welcome(server) {
+    this.server = server;
+    if (!this.reloading) {
+      this.decide();
+    }
+  }
+  /** Stops waiting for the tab to show. */
+  stop() {
+    this.unlisten();
+  }
+  decide() {
+    const { build, page } = this.options;
+    const action = versionAction({ page: build, server: this.server, reloadedFor: this.reloadedFor(), hidden: page.visibilityState === "hidden" });
+    switch (action) {
+      case "play":
+        this.unlisten();
+        return;
+      case "wait":
+        this.listen(() => {
+          this.decide();
+        });
+        return;
+      case "reload":
+        this.unlisten();
+        this.start();
+    }
+  }
+  start() {
+    try {
+      this.options.storage().setItem(RELOADED_KEY, this.server);
+    } catch {
+      return;
+    }
+    this.reloading = true;
+    this.options.announce();
+    this.options.after(this.options.noticeMs, () => {
+      this.reloadWhenVisible();
+    });
+  }
+  reloadWhenVisible() {
+    if (this.options.page.visibilityState !== "hidden") {
+      this.unlisten();
+      this.options.reload();
+      return;
+    }
+    this.listen(() => {
+      this.reloadWhenVisible();
+    });
+  }
+  reloadedFor() {
+    try {
+      return this.options.storage().getItem(RELOADED_KEY);
+    } catch {
+      return void 0;
+    }
+  }
+  listen(changed) {
+    this.unlisten();
+    this.listening = changed;
+    this.options.page.addEventListener("visibilitychange", changed);
+  }
+  unlisten() {
+    if (this.listening !== void 0) {
+      this.options.page.removeEventListener("visibilitychange", this.listening);
+      this.listening = void 0;
+    }
+  }
+};
+
 // src/scenes/audio.ts
 import Phaser4 from "./vendor/phaser.js";
 
@@ -6975,6 +7063,7 @@ var NetPlay = class {
         this.options.sim.setLoadout(withTiers(fromLoadout(welcome.loadout), this.unlocks));
       }
     }
+    this.options.onBuild(welcome.build);
   }
   /** Reports each pickup the ship flies over once, until it leaves it (#77). */
   collect() {
@@ -7522,7 +7611,7 @@ function warmUpDraws(texturesPerBatch) {
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
   return [...batches, { kind: "glow" }];
 }
-var WARM_UP_GLYPHS = "\xB7\u2013\u2192\u25A0\u25A1\u25CF\u25B2";
+var WARM_UP_GLYPHS = "\xB7\u2013\u2026\u2192\u25A0\u25A1\u25CF\u25B2";
 
 // src/scenes/warmup.ts
 var TARGET_KEY = "warm-up";
@@ -8046,6 +8135,8 @@ var SandboxScene = class extends Phaser17.Scene {
   /** The announcement banner, a page element over everything (#272, decision 3). */
   announcement = new AnnouncementView();
   announcedMission;
+  /** The new version's announcement shows until the page reloads (#462). */
+  newVersion = false;
   /** When the announcement showing ends, or undefined while none shows. */
   announcementUntil;
   downPanel;
@@ -8315,7 +8406,7 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   announceMission(time) {
     const net = this.net;
-    if (net === void 0) {
+    if (net === void 0 || this.newVersion) {
       return;
     }
     const mission = net.mission;
@@ -8391,6 +8482,23 @@ var SandboxScene = class extends Phaser17.Scene {
     if (token === void 0) {
       return;
     }
+    const version = new VersionCheck({
+      build: document.querySelector('meta[name="voidmarch-build"]')?.content ?? "",
+      page: document,
+      storage: () => window.sessionStorage,
+      announce: () => {
+        this.newVersion = true;
+        this.announcement.show(NEW_VERSION_BANNER);
+      },
+      reload: () => {
+        window.location.reload();
+      },
+      after: (ms, callback) => window.setTimeout(callback, ms),
+      noticeMs: NEW_VERSION_NOTICE_MS
+    });
+    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+      version.stop();
+    });
     this.net = new NetPlay({
       scene: this,
       ships: this.ships,
@@ -8407,6 +8515,9 @@ var SandboxScene = class extends Phaser17.Scene {
       },
       onReplaced: () => {
         this.showElsewhere();
+      },
+      onBuild: (build) => {
+        version.welcome(build);
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
