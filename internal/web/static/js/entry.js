@@ -818,7 +818,8 @@ async function register(name, fetcher = fetch) {
   }
   return body.token;
 }
-async function knownToken(tokens, fetcher = fetch) {
+var KNOWN_TOKEN_TIMEOUT_MS = 5e3;
+async function knownToken(tokens, fetcher = fetch, timeoutMs = KNOWN_TOKEN_TIMEOUT_MS) {
   if (tokens.length === 0) {
     return void 0;
   }
@@ -826,7 +827,8 @@ async function knownToken(tokens, fetcher = fetch) {
     const response = await fetcher("/api/players/known", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tokens })
+      body: JSON.stringify({ tokens }),
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (!response.ok) {
       return void 0;

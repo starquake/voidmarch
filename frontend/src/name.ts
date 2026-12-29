@@ -37,12 +37,19 @@ export async function register(name: string, fetcher: typeof fetch = fetch): Pro
   return body.token;
 }
 
+/** How long the page waits for knownToken's answer: the page is empty meanwhile. */
+export const KNOWN_TOKEN_TIMEOUT_MS = 5000;
+
 /**
  * Asks the server which of tokens it knows (#581), and returns the first it
- * knows, or undefined when it knows none or can't be asked. With no tokens it
- * asks nothing.
+ * knows, or undefined when it knows none, can't be asked or takes longer than
+ * timeoutMs. With no tokens it asks nothing.
  */
-export async function knownToken(tokens: readonly string[], fetcher: typeof fetch = fetch): Promise<string | undefined> {
+export async function knownToken(
+  tokens: readonly string[],
+  fetcher: typeof fetch = fetch,
+  timeoutMs: number = KNOWN_TOKEN_TIMEOUT_MS,
+): Promise<string | undefined> {
   if (tokens.length === 0) {
     return undefined;
   }
@@ -51,6 +58,7 @@ export async function knownToken(tokens: readonly string[], fetcher: typeof fetc
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tokens }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       return undefined;

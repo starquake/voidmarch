@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { RegisterError, knownToken, nameProblem, register, rememberedToken } from './name.ts';
+import { KNOWN_TOKEN_TIMEOUT_MS, RegisterError, knownToken, nameProblem, register, rememberedToken } from './name.ts';
 import { loadOldTokens, loadToken, saveToken, setTokenAside } from './settings.ts';
 import { memoryStore } from './testutil/storage.ts';
 
@@ -86,6 +86,22 @@ test('knownToken is undefined when the server knows none or cannot answer', asyn
   assert.equal(await knownToken(['a'], noFetch), undefined);
   const notJSON = (() => Promise.resolve(new Response('<html>', { status: 200 }))) as typeof fetch;
   assert.equal(await knownToken(['a'], notJSON), undefined);
+});
+
+test('knownToken gives up after its timeout, as after any other failure', async () => {
+  assert.equal(KNOWN_TOKEN_TIMEOUT_MS, 5000);
+  let signal: AbortSignal | undefined;
+  const stalled = ((_url: string, init?: RequestInit) => {
+    signal = init?.signal ?? undefined;
+
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => {
+        reject(signal?.reason as Error);
+      });
+    });
+  }) as typeof fetch;
+  assert.equal(await knownToken(['a'], stalled, 10), undefined);
+  assert.equal(signal?.aborted, true);
 });
 
 test('rememberedToken uses the saved token without asking the server', async () => {
