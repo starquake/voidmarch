@@ -6722,6 +6722,19 @@ function ringsClosedBanner(before, after) {
 function raidBanner(faction, sector) {
   return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It raids ${sector}.`];
 }
+var RaidAnnouncer = class {
+  /** The raid last warned about, by faction, sector and arrival tick. */
+  warnedOf;
+  /** A raid's warning; returns its banner unless this page showed it already. */
+  warned(faction, sector, tick) {
+    const raid = `${faction}:${sector}@${String(tick)}`;
+    if (raid === this.warnedOf) {
+      return void 0;
+    }
+    this.warnedOf = raid;
+    return raidBanner(faction, sector);
+  }
+};
 function raidEndedBanner(faction, drivenOff, part) {
   const name = `The ${FACTION_NAMES[faction]} Dreadnought`;
   if (!drivenOff) {
@@ -6942,6 +6955,7 @@ var NetPlay = class {
   worldEvent;
   attackReminder = new AttackReminder();
   eventAnnouncer = new EventAnnouncer();
+  raidAnnouncer = new RaidAnnouncer();
   /** The last sector cleared and the part it gave this player, for the E2E tests (#101). */
   lastClear;
   /** Announcements waiting for the middle of the screen, oldest first (#101). */
@@ -7126,8 +7140,11 @@ var NetPlay = class {
           this.setStandings(standings);
         },
         raidWarned: (warned) => {
-          this.banners.push(raidBanner(fromEnemyFaction(warned.faction), warned.sector));
-          this.options.audio.raidWarned();
+          const banner = this.raidAnnouncer.warned(fromEnemyFaction(warned.faction), warned.sector, warned.tick);
+          if (banner !== void 0) {
+            this.banners.push(banner);
+            this.options.audio.raidWarned();
+          }
         },
         raidEnded: (ended) => {
           this.raidEnded(ended);

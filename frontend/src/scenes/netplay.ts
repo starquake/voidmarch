@@ -72,7 +72,7 @@ import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
 import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
-import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
+import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
@@ -264,6 +264,7 @@ export class NetPlay {
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
   private readonly eventAnnouncer = new EventAnnouncer();
+  private readonly raidAnnouncer = new RaidAnnouncer();
   /** The last sector cleared and the part it gave this player, for the E2E tests (#101). */
   lastClear: { sector: string; reward: string | undefined } | undefined;
   /** Announcements waiting for the middle of the screen, oldest first (#101). */
@@ -451,8 +452,11 @@ export class NetPlay {
           this.setStandings(standings);
         },
         raidWarned: (warned) => {
-          this.banners.push(raidBanner(fromEnemyFaction(warned.faction), warned.sector));
-          this.options.audio.raidWarned();
+          const banner = this.raidAnnouncer.warned(fromEnemyFaction(warned.faction), warned.sector, warned.tick);
+          if (banner !== undefined) {
+            this.banners.push(banner);
+            this.options.audio.raidWarned();
+          }
         },
         raidEnded: (ended) => {
           this.raidEnded(ended);
