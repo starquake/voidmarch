@@ -77,10 +77,10 @@ unit.
    build, checks CI's signature on it.
 2. `.github/scripts/deploy-ssh.sh` logs in as the environment's user with its
    `SSH_KEY` and sends `deployments/podman/deploy.sh` and the environment's
-   unit, from the checked-out commit (`main`, or the tag's for staging and
-   production), into `~/voidmarch-deploy/<id>`. The deploy
-   keys are in `authorized_keys` with `restrict`: commands only, no terminal
-   or forwarding. The user has no sudo.
+   unit, from the checked-out commit, into `~/voidmarch-deploy/<id>`: the
+   tag's for staging and for a production run that a tag starts, `main`'s
+   otherwise. The deploy keys are in `authorized_keys` with `restrict`:
+   commands only, no terminal or forwarding. The user has no sudo.
 3. `deploy.sh` runs there. It refuses to run as any user but
    `voidmarch-<env>`, so a key or secret mixed up between environments
    changes nothing. It takes `~/.deploy.lock`, fills the digest into
