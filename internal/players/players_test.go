@@ -3,6 +3,7 @@ package players_test
 import (
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -100,6 +101,58 @@ func TestStore_ByTokenUnknown(t *testing.T) {
 	_, ok, err := newStore(t).ByToken(t.Context(), "nope")
 	if err != nil || ok {
 		t.Errorf("ByToken(unknown) = _, %t, %v, want false, nil", ok, err)
+	}
+}
+
+func TestStore_Known(t *testing.T) {
+	t.Parallel()
+
+	store := newStore(t)
+	tokens := make([]string, 0, 2)
+	for _, name := range []string{"Sanne", "Mo"} {
+		_, token, err := store.Register(t.Context(), name)
+		if err != nil {
+			t.Fatalf("Register(%q) error = %v", name, err)
+		}
+		tokens = append(tokens, token)
+	}
+
+	tests := []struct {
+		name   string
+		tokens []string
+		want   []string
+	}{
+		{name: "none asked", tokens: nil, want: []string{}},
+		{name: "unknown", tokens: []string{"nope", ""}, want: []string{}},
+		{name: "known", tokens: []string{tokens[0]}, want: []string{tokens[0]}},
+		{
+			name:   "mixed, in the order given",
+			tokens: []string{tokens[1], "nope", tokens[0]},
+			want:   []string{tokens[1], tokens[0]},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := store.Known(t.Context(), tc.tokens)
+			if err != nil {
+				t.Fatalf("Known() error = %v", err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Known() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestStore_KnownDatabaseFailure(t *testing.T) {
+	t.Parallel()
+
+	db := testutil.OpenDB(t)
+	_ = db.Close()
+	if _, err := NewStore(db).Known(t.Context(), []string{"nope"}); err == nil {
+		t.Error("Known() on a closed database = nil error, want one")
 	}
 }
 

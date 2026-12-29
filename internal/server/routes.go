@@ -39,6 +39,17 @@ func addRoutes(
 		),
 	)
 	mux.Handle(
+		"POST /api/players/known",
+		players.HandleKnown(
+			logger,
+			svc.Players,
+			players.NewLimiter(
+				cfg.RegisterLimit,
+				players.WithTrustedProxies(cfg.TrustedProxyCIDRs),
+			),
+		),
+	)
+	mux.Handle(
 		"GET /ws",
 		game.HandleWS(
 			logger,

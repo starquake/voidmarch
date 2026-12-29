@@ -3,6 +3,7 @@ package integration_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,6 +47,43 @@ func TestPlayers_Register(t *testing.T) {
 
 	baseURL := startServer(t, nil)
 	registerPlayer(t, baseURL, "Sanne")
+}
+
+func TestPlayers_Known(t *testing.T) {
+	t.Parallel()
+
+	baseURL := startServer(t, nil)
+	token := registerPlayer(t, baseURL, "Sanne")
+
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		baseURL+"/api/players/known",
+		strings.NewReader(`{"tokens":["nope","`+token+`"]}`),
+	)
+	if err != nil {
+		t.Fatalf("http.NewRequestWithContext() error = %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /api/players/known error = %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if got, want := resp.StatusCode, http.StatusOK; got != want {
+		t.Fatalf("status = %d, want %d", got, want)
+	}
+	var res struct {
+		Known []string `json:"known"`
+	}
+	if err = json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		t.Fatalf("decoding response: %v", err)
+	}
+	if got, want := res.Known, []string{token}; !slices.Equal(got, want) {
+		t.Errorf("known = %v, want %v", got, want)
+	}
 }
 
 func TestPlayers_RegisterRejectsForms(t *testing.T) {
