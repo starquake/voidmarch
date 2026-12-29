@@ -1,6 +1,8 @@
 package integration_test
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 )
@@ -27,7 +29,12 @@ func TestWebClient_WelcomeNamesThePagesBuild(t *testing.T) {
 func TestWebClient_NoBuildFromAWebDir(t *testing.T) {
 	t.Parallel()
 
-	baseURL := startServer(t, map[string]string{"WEB_DIR": t.TempDir()})
+	dir := t.TempDir()
+	page := `<meta name="voidmarch-build" content="">`
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(page), 0o600); err != nil {
+		t.Fatalf("writing index.html: %v", err)
+	}
+	baseURL := startServer(t, map[string]string{"WEB_DIR": dir})
 
 	_, welcome := connect(t, baseURL, "Sanne")
 	if got := welcome.GetBuild(); got != "" {
