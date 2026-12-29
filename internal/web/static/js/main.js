@@ -7005,6 +7005,7 @@ var NetPlay = class {
     }
   }
   welcome(welcome) {
+    this.options.onBuild(welcome.build);
     this.welcomes++;
     this.status = "online";
     this.playerId = welcome.playerId;
@@ -7063,7 +7064,6 @@ var NetPlay = class {
         this.options.sim.setLoadout(withTiers(fromLoadout(welcome.loadout), this.unlocks));
       }
     }
-    this.options.onBuild(welcome.build);
   }
   /** Reports each pickup the ship flies over once, until it leaves it (#77). */
   collect() {

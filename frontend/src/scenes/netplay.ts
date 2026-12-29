@@ -1226,6 +1226,8 @@ export class NetPlay {
   }
 
   private welcome(welcome: Welcome): void {
+    // First, so an old page reloads even if the rest of a newer server's welcome trips it.
+    this.options.onBuild(welcome.build);
     this.welcomes++;
     this.status = 'online';
     this.playerId = welcome.playerId;
@@ -1286,7 +1288,6 @@ export class NetPlay {
         this.options.sim.setLoadout(withTiers(fromLoadout(welcome.loadout), this.unlocks));
       }
     }
-    this.options.onBuild(welcome.build);
   }
 
   /** Reports each pickup the ship flies over once, until it leaves it (#77). */
