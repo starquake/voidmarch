@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { RegisterError, nameProblem, register } from './name.ts';
+import { RegisterError, knownToken, nameProblem, register, rememberedToken } from './name.ts';
+import { loadOldTokens, loadToken, saveToken, setTokenAside } from './settings.ts';
+import { memoryStore } from './testutil/storage.ts';
 
 test('names follow the server rules', () => {
   for (const name of ['Mo', 'Joost-2', 'space_pilot', 'Zoë', '  Sanne  ', 'x'.repeat(16)]) {
@@ -50,4 +52,67 @@ test('register passes on the registration limit', async () => {
 
     return true;
   });
+});
+
+/** A fetch that answers with the tokens the server knows, and records what it was sent. */
+const knows = (known: readonly string[]): { fetcher: typeof fetch; asked: unknown[] } => {
+  const asked: unknown[] = [];
+  const fetcher = ((url: string, init?: RequestInit) => {
+    asked.push({ url, method: init?.method, body: JSON.parse(init?.body as string) as unknown });
+
+    return Promise.resolve(new Response(JSON.stringify({ known }), { status: 200 }));
+  }) as typeof fetch;
+
+  return { fetcher, asked };
+};
+
+const noFetch = (() => Promise.reject(new Error('asked the server'))) as typeof fetch;
+
+test('knownToken posts the tokens in the body and returns the first one the server knows', async () => {
+  const server = knows(['c', 'b']);
+  assert.equal(await knownToken(['a', 'b', 'c'], server.fetcher), 'b');
+  assert.deepEqual(server.asked, [{ url: '/api/players/known', method: 'POST', body: { tokens: ['a', 'b', 'c'] } }]);
+});
+
+test('knownToken asks nothing without tokens', async () => {
+  assert.equal(await knownToken([], noFetch), undefined);
+});
+
+test('knownToken is undefined when the server knows none or cannot answer', async () => {
+  assert.equal(await knownToken(['a'], knows([]).fetcher), undefined);
+  assert.equal(await knownToken(['a'], reply(200, {})), undefined);
+  assert.equal(await knownToken(['a'], reply(429, { error: 'too many questions' })), undefined);
+  assert.equal(await knownToken(['a'], reply(500, { known: ['a'] })), undefined);
+  assert.equal(await knownToken(['a'], noFetch), undefined);
+  const notJSON = (() => Promise.resolve(new Response('<html>', { status: 200 }))) as typeof fetch;
+  assert.equal(await knownToken(['a'], notJSON), undefined);
+});
+
+test('rememberedToken uses the saved token without asking the server', async () => {
+  const store = memoryStore();
+  saveToken('saved', store);
+  setTokenAside('old', store);
+  assert.equal(await rememberedToken(noFetch, store), 'saved');
+});
+
+test('rememberedToken asks nothing on a first visit', async () => {
+  assert.equal(await rememberedToken(noFetch, memoryStore()), undefined);
+});
+
+test('rememberedToken saves again the newest set-aside token the server knows (#581)', async () => {
+  const store = memoryStore();
+  for (const token of ['older', 'old', 'unknown']) {
+    setTokenAside(token, store);
+  }
+  assert.equal(await rememberedToken(knows(['older', 'old']).fetcher, store), 'old');
+  assert.equal(loadToken(store), 'old');
+  assert.deepEqual(loadOldTokens(store), ['unknown', 'older']);
+});
+
+test('rememberedToken keeps the set-aside tokens when the server knows none', async () => {
+  const store = memoryStore();
+  setTokenAside('unknown', store);
+  assert.equal(await rememberedToken(knows([]).fetcher, store), undefined);
+  assert.equal(loadToken(store), undefined);
+  assert.deepEqual(loadOldTokens(store), ['unknown']);
 });

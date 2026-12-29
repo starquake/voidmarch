@@ -9,7 +9,6 @@ import { gameSocketUrl } from '../net/early.ts';
 import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
 import { renderRatio } from '../display.ts';
 import {
-  clearToken,
   loadAudioSettings,
   loadControlMode,
   loadDisplaySettings,
@@ -19,6 +18,7 @@ import {
   saveControlMode,
   saveDisplaySettings,
   saveViewSettings,
+  setTokenAside,
   type AudioSettings,
   type DisplaySettings,
 } from '../settings.ts';
@@ -652,7 +652,7 @@ export class SandboxScene extends Phaser.Scene {
       early: this.early,
       labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
-        clearToken();
+        setTokenAside(token);
         window.location.reload();
       },
       onReplaced: () => {

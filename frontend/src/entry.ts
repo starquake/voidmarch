@@ -1,10 +1,10 @@
 import { CODE_BYTES, FILE_BYTES } from './bootsizes.gen.ts';
 import { FrontDoor } from './frontdoor.ts';
 import { IntroScreen } from './introscreen.ts';
-import { askName } from './name.ts';
+import { askName, rememberedToken } from './name.ts';
 import { download } from './net/download.ts';
 import { versioned } from './net/static.ts';
-import { loadIntroSeen, loadToken, saveIntroSeen, saveToken } from './settings.ts';
+import { loadIntroSeen, saveIntroSeen, saveToken } from './settings.ts';
 import { LoadProgress, RULES, SOUND_TYPES, fileSizes } from './sim/loading.ts';
 import { touchMode } from './sim/touch.ts';
 
@@ -67,11 +67,11 @@ async function prefetch(url: string, door: FrontDoor): Promise<void> {
   door.loaded(url);
 }
 
-/** The player's token: the saved one, or one from the name screen on the first visit; undefined to play alone. */
+/** The player's token: a remembered one, or one from the name screen; undefined to play alone. */
 async function askToken(): Promise<string | undefined> {
-  const saved = loadToken();
-  if (saved !== undefined) {
-    return saved;
+  const remembered = await rememberedToken();
+  if (remembered !== undefined) {
+    return remembered;
   }
   const token = await askName();
   if (token !== undefined) {
