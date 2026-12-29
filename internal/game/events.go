@@ -120,29 +120,34 @@ func (h *Hub) devStartAttack(name string, seconds uint32) {
 	if seconds > 0 {
 		ticks = min(seconds, maxDevAttackSecs) * TickRate
 	}
-	h.callOffEvent()
+	if h.callOffEvent() {
+		h.broadcastSquadrons()
+	}
 	h.attack(s, ticks)
 }
 
 // callOffEvent drops the event running with no outcome: its force or its
 // derelict gone, its sector as it was, and nobody told, since the event
-// that replaces it is.
-func (h *Hub) callOffEvent() {
+// that replaces it is. The squadrons sent to defend a called-off attack get
+// their next mission (#409); it reports whether any did.
+func (h *Hub) callOffEvent() bool {
 	e := h.event
 	if e == nil {
-		return
+		return false
 	}
 	h.event = nil
 	if e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_DISTRESS {
 		delete(h.derelicts, e.derelict)
 
-		return
+		return false
 	}
 	h.standDown(e.force)
 	h.retireFrigate(e.frigate)
 	if h.garrisons[e.sector] == e.force {
 		delete(h.garrisons, e.sector)
 	}
+
+	return h.moveMissionsOn(e.sector)
 }
 
 // attack sends a Frigate and a garrison at s, to last ticks.
@@ -276,14 +281,19 @@ func (h *Hub) loseSector(s sim.Sector) {
 }
 
 // endEvent tells everyone the event is over (#102), and the squadrons, whose
-// missions a lost sector may have changed.
+// missions a lost sector may have changed, or a held one moved on (#409).
 //
 //nolint:revive // won is the outcome everyone is told, not a mode.
 func (h *Hub) endEvent(won bool) {
 	e := h.event
 	h.event = nil
-	if e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK && h.garrisons[e.sector] == e.force {
-		delete(h.garrisons, e.sector)
+	if e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK {
+		if h.garrisons[e.sector] == e.force {
+			delete(h.garrisons, e.sector)
+		}
+		if won {
+			h.moveMissionsOn(e.sector)
+		}
 	}
 	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_EventEnded{EventEnded: &pb.EventEnded{
 		Event: eventMessage(e),

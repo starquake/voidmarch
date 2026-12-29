@@ -18,20 +18,30 @@ func shipAt(m *member) sim.Vec {
 }
 
 // pickMission sends m's squadron to the named sector, if it's on the grid,
-// open, not home and not cleared (#101, #123).
+// open, not home and not cleared (#101, #123), or under attack (#409).
 func (h *Hub) pickMission(m *member, name string) {
 	sq := h.squadrons[m.squadron]
 	s, ok := sim.ParseSector(name)
-	if sq == nil || !ok || s == sim.HomeSector() || h.cleared[s] || !h.frontier.Open(s) {
+	if sq == nil || !ok || s == sim.HomeSector() || !h.frontier.Open(s) ||
+		h.cleared[s] && !h.underAttack(s) {
 		return
 	}
 	sq.mission, sq.hasMission = s, true
 	h.broadcastSquadrons()
 }
 
-// moveMissionsOn gives every squadron sent to s, now cleared, its next
-// default mission, near its first member.
-func (h *Hub) moveMissionsOn(s sim.Sector) {
+// underAttack reports whether the event running is an attack on s.
+func (h *Hub) underAttack(s sim.Sector) bool {
+	e := h.event
+
+	return e != nil && e.kind == pb.WorldEventKind_WORLD_EVENT_KIND_ATTACK && e.sector == s
+}
+
+// moveMissionsOn gives every squadron sent to s, now cleared or held, its
+// next default mission, near its first member, and reports whether any
+// moved.
+func (h *Hub) moveMissionsOn(s sim.Sector) bool {
+	moved := false
 	for _, name := range slices.Sorted(maps.Keys(h.squadrons)) {
 		sq := h.squadrons[name]
 		if !sq.hasMission || sq.mission != s {
@@ -42,7 +52,10 @@ func (h *Hub) moveMissionsOn(s sim.Sector) {
 			first = h.members[sq.members[0]]
 		}
 		sq.mission, sq.hasMission = sim.MissionFor(h.cleared, h.frontier, shipAt(first))
+		moved = true
 	}
+
+	return moved
 }
 
 // rewardClear grants every player online a part they can use (#101,
