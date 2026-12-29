@@ -70,10 +70,11 @@ fi
 exec "$real_cp" "\$@"
 STUB
   # The image is never here yet, so deploy.sh pulls it. unshare runs its
-  # command as it is.
+  # command as it is. PULL_SIGNAL sends deploy.sh that signal while it pulls.
   cat > "$home/bin/podman" <<'STUB'
 #!/bin/sh
 echo "podman $*" >> "$HOME/calls"
+[ "$1" != pull ] || [ -z "${PULL_SIGNAL:-}" ] || kill -"$PULL_SIGNAL" "$PPID"
 if [ "$1" = unshare ]; then
   shift
   exec "$@"
@@ -666,6 +667,37 @@ for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD
     *always) grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")" ;;
     active*) grep -q "started again on its old version" "$home/out" || fail "'$case': the deploy does not say the game started again: $(cat "$home/out")" ;;
   esac
+  rm -rf "$home"
+done
+
+# A signal before the stop ends the deploy with the game as it was: nothing
+# is stopped or started.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 PULL_SIGNAL=TERM; then
+  fail "a signal before the stop: deploy.sh went on"
+fi
+! grep -q '^systemctl' "$home/calls" || fail "a signal before the stop: systemctl ran: $(grep ^systemctl "$home/calls")"
+grep -qx "Image=$old_image" "$(unit)" || fail "a signal before the stop: the unit changed"
+[[ -z "$(copies)" ]] || fail "a signal before the stop: a copy was made: $(copies)"
+[[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a signal before the stop: the upload was left behind"
+rm -rf "$home"
+
+# A preview's deploy that ends early never starts voidmarch.service.
+for how in PULL_SIGNAL=TERM RELOAD_SIGNAL=TERM RELOAD_FAIL=once; do
+  setup
+  upload preview run1
+  deploy preview run1 PR_NUMBER=534 IMAGE="$old_image" || fail "preview #534: $(cat "$home/out")"
+  rm "$home/calls"
+  upload preview run2
+  if deploy preview run2 PR_NUMBER=534 "$how"; then
+    fail "preview, $how: deploy.sh went on"
+  fi
+  ! grep -q '^systemctl --user start\|voidmarch\.service' "$home/calls" || fail "preview, $how: started or touched voidmarch.service: $(grep ^systemctl "$home/calls")"
   rm -rf "$home"
 done
 
