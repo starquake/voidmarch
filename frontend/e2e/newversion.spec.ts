@@ -18,35 +18,37 @@ const RELOADED_KEY = 'voidmarch.reloadedFor';
 
 declare global {
   interface Window {
-    /** Tells the spec each announcement the page shows, across reloads. */
-    noteBanner?: (text: string) => Promise<void>;
+    /** Tells the spec each change of the announcement on a load: its text, or HIDDEN. */
+    noteBanner?: (load: number, text: string) => Promise<void>;
   }
 }
 
+/** What the record holds when the announcement hides. */
+const HIDDEN = '(hidden)';
+
 /**
- * Records every announcement the page shows, on each load: the new version's
- * shows for 2 s just before the page goes, too briefly to catch from outside.
+ * Records each change of the announcement, by load: the new version's shows
+ * for 2 s just before the page goes, too briefly to catch from outside.
  */
-async function recordBanners(page: Page): Promise<string[]> {
-  const shown: string[] = [];
-  await page.exposeFunction('noteBanner', (text: string) => {
-    shown.push(text);
+async function recordBanners(page: Page): Promise<Map<number, string[]>> {
+  const loads = new Map<number, string[]>();
+  await page.exposeFunction('noteBanner', (load: number, text: string) => {
+    loads.set(load, [...(loads.get(load) ?? []), text]);
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((hidden) => {
+    const load = performance.timeOrigin;
     document.addEventListener('DOMContentLoaded', () => {
       const banner = document.querySelector<HTMLElement>('#announcement');
       if (banner === null) {
         return;
       }
       new MutationObserver(() => {
-        if (!banner.hidden) {
-          void window.noteBanner?.(banner.textContent);
-        }
+        void window.noteBanner?.(load, banner.hidden ? hidden : banner.textContent);
       }).observe(banner, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
     });
-  });
+  }, HIDDEN);
 
-  return shown;
+  return loads;
 }
 
 /** Passes every frame between the page and the real server, with each Welcome naming NEWER as the server's build. */
@@ -80,7 +82,7 @@ test('a page whose client the server no longer serves says so and reloads once, 
   test.setTimeout(120_000);
   await newerServer(page);
   const banners = await recordBanners(page);
-  const notices = (): number => banners.filter((text) => text === NOTICE).length;
+  const notices = (): number => [...banners.values()].flat().filter((text) => text === NOTICE).length;
   let loads = 0;
   page.on('load', () => {
     loads++;
@@ -101,5 +103,7 @@ test('a page whose client the server no longer serves says so and reloads once, 
   expect(loads, 'no second reload').toBe(2);
   expect(await page.evaluate(() => document.body.dataset.reloaded), 'the same page plays on').toBe('once');
   expect((await state(page)).net.status).toBe('online');
-  expect(notices(), 'the banner showed once, before the one reload').toBe(1);
+  const [first, ...later] = [...banners.values()];
+  expect(first?.slice(first.indexOf(NOTICE)), 'nothing replaced or hid the notice before the reload').toEqual([NOTICE]);
+  expect(later.flat(), 'the reloaded page shows no notice').not.toContain(NOTICE);
 });
