@@ -104,7 +104,8 @@ func WithDreadnought(faction sim.EnemyFaction, share float64) HubOption {
 }
 
 // WithSaveDreadnought saves the share of a faction's Dreadnought's health
-// left, off the tick goroutine, while it's awake and when it falls.
+// left, off the tick goroutine, while it's awake, when it falls and when the
+// hub stops.
 func WithSaveDreadnought(save func(faction sim.EnemyFaction, share float64)) HubOption {
 	return func(o *hubOptions) {
 		o.saveDreadnought = save
@@ -476,6 +477,17 @@ func (h *Hub) clearHeldSector(s sim.Sector) {
 func (h *Hub) saveDreadnoughtShare(faction sim.EnemyFaction, share float64) {
 	if h.saveDreadnought != nil {
 		h.saves <- func() { h.saveDreadnought(faction, share) }
+	}
+}
+
+// saveAwakeDreadnoughts saves the share of health left of every Dreadnought
+// on the field, the gate fight's and a raider's, so a restart keeps the
+// damage done since its last save.
+func (h *Hub) saveAwakeDreadnoughts() {
+	for _, id := range slices.Sorted(maps.Keys(h.enemies)) {
+		if e := h.enemies[id]; e.dread != nil {
+			h.saveDreadnoughtShare(e.faction, e.dread.share)
+		}
 	}
 }
 
