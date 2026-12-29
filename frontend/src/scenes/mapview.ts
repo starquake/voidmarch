@@ -199,13 +199,13 @@ export class MapView {
   }
 
   /** The sector a click on the open full map picks as the mission, if it can be picked. */
-  pick(x: number, y: number, cleared: ReadonlySet<string>, frontier: Frontier): string | undefined {
+  pick(x: number, y: number, cleared: ReadonlySet<string>, frontier: Frontier, attack: string | undefined): string | undefined {
     if (!this.open) {
       return undefined;
     }
     const name = sectorAtScreen(this.fullLayout, x, y);
 
-    return canPick(name, cleared, frontier) ? name : undefined;
+    return canPick(name, cleared, frontier, attack) ? name : undefined;
   }
 
   /** Sizes the minimap's texture to the grid and its widest line, on whole pixels so it stays sharp. */

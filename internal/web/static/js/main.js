@@ -1910,7 +1910,7 @@ function panelRows(state) {
     row("You're in", what === "home" ? `${name}, the home sector` : what === "unknown" ? name : `${name}, ${what}`);
   }
   if (state.mission !== void 0 && state.mission !== "") {
-    row("Mission", `Clear sector ${state.mission}`);
+    row("Mission", `${state.mission === state.attack ? "Defend" : "Clear"} sector ${state.mission}`);
   }
   if (state.event !== "") {
     row("Alert", state.event, true);
@@ -2711,11 +2711,17 @@ function missionArrow(ship, target, width, height, margin) {
   const scale = Math.min(halfW / Math.max(Math.abs(Math.cos(angle)), 1e-9), halfH / Math.max(Math.abs(Math.sin(angle)), 1e-9));
   return { x: width / 2 + Math.cos(angle) * scale, y: height / 2 + Math.sin(angle) * scale, angle };
 }
+function goldArrowSector(mission, attack) {
+  return mission === attack ? void 0 : mission;
+}
 function sectorFaction(name) {
   const ring2 = sectorRing(name);
   return (ring2 === void 0 ? void 0 : RING_FACTIONS[ring2]) ?? "klaed";
 }
-function missionBanner(sector) {
+function missionBanner(sector, defend = false) {
+  if (defend) {
+    return [`New mission: defend sector ${sector}`, "Destroy the attackers before the time runs out.", "Follow the red arrow at the edge of the screen."];
+  }
   return [
     `New mission: sector ${sector}`,
     `Destroy every ${FACTION_NAMES[sectorFaction(sector)]} ship in ${sector} to clear it.`,
@@ -2819,8 +2825,8 @@ function gridKey(drawn) {
 function sectorAtScreen(layout, x, y) {
   return sectorName((x - layout.x) / layout.scale, (y - layout.y) / layout.scale);
 }
-function canPick(name, cleared, frontier) {
-  return name !== void 0 && name !== HOME_SECTOR && !cleared.has(name) && sectorOpen(name, frontier);
+function canPick(name, cleared, frontier, attack) {
+  return name !== void 0 && name !== HOME_SECTOR && (!cleared.has(name) || name === attack) && sectorOpen(name, frontier);
 }
 function mapTitle(mapName, cleared) {
   const ringOne = SECTOR_NAMES.filter((name) => sectorRing(name) === 1);
@@ -2978,12 +2984,12 @@ var MapView = class {
     return this.open && within(this.fullLayout, x, y);
   }
   /** The sector a click on the open full map picks as the mission, if it can be picked. */
-  pick(x, y, cleared, frontier) {
+  pick(x, y, cleared, frontier, attack) {
     if (!this.open) {
       return void 0;
     }
     const name = sectorAtScreen(this.fullLayout, x, y);
-    return canPick(name, cleared, frontier) ? name : void 0;
+    return canPick(name, cleared, frontier, attack) ? name : void 0;
   }
   /** Sizes the minimap's texture to the grid and its widest line, on whole pixels so it stays sharp. */
   placeMiniGrid() {
@@ -6323,6 +6329,10 @@ var NetPlay = class {
     const tick = this.timeline.serverTick(nowMs);
     return tick === void 0 ? "" : eventLine(this.worldEvent, tick, this.tickRate);
   }
+  /** The sector under attack (#102), undefined while none is. */
+  get attackSector() {
+    return this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : void 0;
+  }
   /** The player's squadron's mission (#101), undefined without one. */
   get mission() {
     const mission = this.squadronInfo?.mission;
@@ -6379,7 +6389,7 @@ var NetPlay = class {
       missions: (this.squadrons?.squadrons ?? []).flatMap(
         (s) => s.mission === "" ? [] : [{ squadron: s.name, sector: s.mission, own: s.name === this.squadron }]
       ),
-      attack: this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : void 0,
+      attack: this.attackSector,
       you,
       squadmates: [...this.remotes.values()].filter((r) => this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
     };
@@ -8310,7 +8320,7 @@ var SandboxScene = class extends Phaser17.Scene {
     }
     const mission = net.mission;
     if (mission !== void 0 && mission !== this.announcedMission) {
-      net.banners.push(missionBanner(mission));
+      net.banners.push(missionBanner(mission, mission === net.attackSector));
     }
     this.announcedMission = mission;
     if (this.announcementUntil !== void 0 && time <= this.announcementUntil) {
@@ -8327,11 +8337,12 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   /**
    * The arrows at the screen's edge: gold toward the squadron's mission (#101),
-   * red toward a world event (#102), each while the ship is elsewhere.
+   * red toward a world event (#102), each while the ship is elsewhere; only
+   * the red one toward a mission to defend the sector under attack (#409).
    */
   drawMissionArrow() {
     const g = this.missionArrow.clear();
-    this.drawArrow(g, this.missionLabel, this.net?.mission, MISSION_COLOR);
+    this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
     this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
   }
   drawArrow(g, label, sector, color) {
@@ -8610,7 +8621,7 @@ var SandboxScene = class extends Phaser17.Scene {
         return;
       }
       this.requestLock(pointer);
-      const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN);
+      const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN, this.net?.attackSector);
       if (sector !== void 0) {
         this.net?.pickMission(sector);
       }
@@ -9214,7 +9225,7 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     if (this.maps.open) {
-      const sector = this.maps.pick(p.x, p.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN);
+      const sector = this.maps.pick(p.x, p.y, this.net?.clearedSectors ?? /* @__PURE__ */ new Set(), this.net?.frontier ?? ALL_OPEN, this.net?.attackSector);
       if (sector !== void 0) {
         this.net?.pickMission(sector);
       } else if (!this.maps.onFull(p.x, p.y)) {
@@ -9685,6 +9696,7 @@ var SandboxScene = class extends Phaser17.Scene {
         squadron: info?.name,
         sector: here === void 0 ? void 0 : { name: here, state: sectorState(here, online ? net.clearedSectors : void 0, net?.frontier) },
         mission: net?.mission,
+        attack: net?.attackSector,
         event: net?.eventLine(performance.now()) ?? ""
       }),
       toasts,

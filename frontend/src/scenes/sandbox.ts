@@ -84,6 +84,7 @@ import {
   ALL_OPEN,
   fadeColor,
   closedEdges,
+  goldArrowSector,
   missionArrow,
   missionBanner,
   ringTint,
@@ -558,7 +559,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     const mission = net.mission;
     if (mission !== undefined && mission !== this.announcedMission) {
-      net.banners.push(missionBanner(mission));
+      net.banners.push(missionBanner(mission, mission === net.attackSector));
     }
     this.announcedMission = mission;
     if (this.announcementUntil !== undefined && time <= this.announcementUntil) {
@@ -576,11 +577,12 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * The arrows at the screen's edge: gold toward the squadron's mission (#101),
-   * red toward a world event (#102), each while the ship is elsewhere.
+   * red toward a world event (#102), each while the ship is elsewhere; only
+   * the red one toward a mission to defend the sector under attack (#409).
    */
   private drawMissionArrow(): void {
     const g = this.missionArrow.clear();
-    this.drawArrow(g, this.missionLabel, this.net?.mission, MISSION_COLOR);
+    this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
     this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
   }
 
@@ -914,7 +916,7 @@ export class SandboxScene extends Phaser.Scene {
         return;
       }
       this.requestLock(pointer);
-      const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN);
+      const sector = this.maps.pick(pointer.x, pointer.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN, this.net?.attackSector);
       if (sector !== undefined) {
         this.net?.pickMission(sector);
       }
@@ -1586,7 +1588,7 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     if (this.maps.open) {
-      const sector = this.maps.pick(p.x, p.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN);
+      const sector = this.maps.pick(p.x, p.y, this.net?.clearedSectors ?? new Set(), this.net?.frontier ?? ALL_OPEN, this.net?.attackSector);
       if (sector !== undefined) {
         this.net?.pickMission(sector);
       } else if (!this.maps.onFull(p.x, p.y)) {
@@ -2108,6 +2110,7 @@ export class SandboxScene extends Phaser.Scene {
         squadron: info?.name,
         sector: here === undefined ? undefined : { name: here, state: sectorState(here, online ? net.clearedSectors : undefined, net?.frontier) },
         mission: net?.mission,
+        attack: net?.attackSector,
         event: net?.eventLine(performance.now()) ?? '',
       }),
       toasts,

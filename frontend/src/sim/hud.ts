@@ -53,6 +53,8 @@ export interface PanelState {
   /** The sector the ship is in, and what it is: "D4", "home". */
   sector: { name: string; state: string } | undefined;
   mission: string | undefined;
+  /** The sector under attack, which a mission there defends (#409). */
+  attack: string | undefined;
   /** A world event's line, "E4 under attack · 6:34", or empty. */
   event: string;
 }
@@ -71,7 +73,7 @@ export function panelRows(state: PanelState): PanelRow[] {
     row("You're in", what === 'home' ? `${name}, the home sector` : what === 'unknown' ? name : `${name}, ${what}`);
   }
   if (state.mission !== undefined && state.mission !== '') {
-    row('Mission', `Clear sector ${state.mission}`);
+    row('Mission', `${state.mission === state.attack ? 'Defend' : 'Clear'} sector ${state.mission}`);
   }
   if (state.event !== '') {
     row('Alert', state.event, true);

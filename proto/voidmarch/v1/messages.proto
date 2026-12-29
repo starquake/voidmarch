@@ -196,7 +196,8 @@ message DevStartAttack {
 // trying the victory screen and for E2E (#156).
 message DevSeasonWon {}
 
-// PickMission sends the player's squadron to another uncleared sector (#101).
+// PickMission sends the player's squadron to another uncleared sector (#101),
+// or to the sector under attack, to defend it (#409).
 message PickMission {
   string sector = 1;
 }
