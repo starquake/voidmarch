@@ -420,19 +420,22 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 }
 
 func (h *Hub) handleJoin(player players.Player) joinResult {
+	old, back := h.members[player.ID]
+	// Before newestKept, which hands over what the hub kept only once.
+	if !back && len(h.members) >= MaxPlayers {
+		return joinResult{err: ErrFull}
+	}
 	// A player who is back (a reconnect, a second tab) keeps their squadron.
 	var squadron string
 	unlocks, loadout := h.newestKept(player)
-	from := lastPlace(h.members[player.ID])
-	if old, ok := h.members[player.ID]; ok {
+	from := lastPlace(old)
+	if back {
 		// The hub's copies are the newest: saving them may still be under way.
 		unlocks, loadout = old.unlocks, old.loadout
 		squadron = old.squadron
 		old.session.replaced = true
 		close(old.session.queue)
 		delete(h.members, player.ID)
-	} else if len(h.members) >= MaxPlayers {
-		return joinResult{err: ErrFull}
 	}
 
 	out := make(chan *pb.ServerMessage, sendQueue)
