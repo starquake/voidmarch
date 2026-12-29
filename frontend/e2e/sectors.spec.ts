@@ -132,6 +132,10 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
       const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
       await page.keyboard.press('Shift+K');
+      // The banner shows once, for 6 s, so its watch starts before the pick below.
+      const sawAttack = announced(page, underAttack, 20_000);
+      // Awaited below; this only keeps an early failure from going unhandled meanwhile.
+      sawAttack.catch(() => undefined);
       await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
 
       // The sector under attack can be picked on the full map, and the panel says to defend it (#409).
@@ -144,7 +148,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       // banner can wait behind mission banners, so the join doesn't wait for it.
       await Promise.all([
         (async () => {
-          await announced(page, underAttack, 20_000);
+          await sawAttack;
           await announced(page, defend, 20_000);
         })(),
         (async () => {
