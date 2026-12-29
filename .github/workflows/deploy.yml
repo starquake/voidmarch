@@ -70,8 +70,9 @@ jobs:
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.tag }}
         run: .github/scripts/verify-image.sh "$IMAGE_REF" >> "$GITHUB_OUTPUT"
-      # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
-      # and runs deploy.sh there (deployments/README.md).
+      # deploy-ssh.sh sends the tag's deploy.sh and unit, from the checkout
+      # above, to the environment's user and runs deploy.sh there
+      # (deployments/README.md).
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -143,8 +144,9 @@ jobs:
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.tag }}
         run: .github/scripts/verify-image.sh "$IMAGE_REF" >> "$GITHUB_OUTPUT"
-      # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
-      # and runs deploy.sh there (deployments/README.md).
+      # deploy-ssh.sh sends the checked-out commit's deploy.sh and unit (the
+      # tag's, or main's for a manual run) to the environment's user and runs
+      # deploy.sh there (deployments/README.md).
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
