@@ -23,7 +23,9 @@ Each environment is one step more stable than the one before (the README's
 Versions section). Production, staging and the `:edge` of development and test deploy only
 an image that `ci.yml` signed on `main` (cosign, checked in
 `.github/scripts/verify-image.sh`). A tag doesn't rebuild: CI's `promote` job
-gives the image main built for that commit the version's tags. A PR builds its
+gives the image main built for that commit the version's tags
+(`.github/scripts/promote.sh`). `latest` and the short tag (`1.0`) only move
+forward, and a tag that doesn't match `VERSION` fails there. A PR builds its
 own image for its preview, unsigned. The previews' user runs code nobody
 reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
 all previews together. Development's and test's have the same caps.
