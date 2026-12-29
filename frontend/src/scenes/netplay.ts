@@ -564,6 +564,11 @@ export class NetPlay {
     return tick === undefined ? '' : eventLine(this.worldEvent, tick, this.tickRate);
   }
 
+  /** The sector under attack (#102), undefined while none is. */
+  get attackSector(): string | undefined {
+    return this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : undefined;
+  }
+
   /** The player's squadron's mission (#101), undefined without one. */
   get mission(): string | undefined {
     const mission = this.squadronInfo?.mission;
@@ -627,7 +632,7 @@ export class NetPlay {
       missions: (this.squadrons?.squadrons ?? []).flatMap((s) =>
         s.mission === '' ? [] : [{ squadron: s.name, sector: s.mission, own: s.name === this.squadron }],
       ),
-      attack: this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : undefined,
+      attack: this.attackSector,
       you,
       squadmates: [...this.remotes.values()]
         .filter((r) => this.isSquadmate(r))

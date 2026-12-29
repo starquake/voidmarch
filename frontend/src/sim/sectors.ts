@@ -216,6 +216,11 @@ export function missionArrow(
 }
 
 
+/** The sector the gold mission arrow points at: none while the mission is the sector under attack, whose red arrow points there (#409). */
+export function goldArrowSector(mission: string | undefined, attack: string | undefined): string | undefined {
+  return mission === attack ? undefined : mission;
+}
+
 /** The faction holding a sector, by its ring (#136); the Kla'ed off the grid. */
 export function sectorFaction(name: string): EnemyFaction {
   const ring = sectorRing(name);
@@ -223,8 +228,12 @@ export function sectorFaction(name: string): EnemyFaction {
   return (ring === undefined ? undefined : RING_FACTIONS[ring]) ?? 'klaed';
 }
 
-/** The lines that announce a new mission in the middle of the screen (#101, decision 8). */
-export function missionBanner(sector: string): string[] {
+/** The lines that announce a new mission in the middle of the screen (#101, decision 8), or one to defend a sector under attack (#409). */
+export function missionBanner(sector: string, defend = false): string[] {
+  if (defend) {
+    return [`New mission: defend sector ${sector}`, 'Destroy the attackers before the time runs out.', 'Follow the red arrow at the edge of the screen.'];
+  }
+
   return [
     `New mission: sector ${sector}`,
     `Destroy every ${FACTION_NAMES[sectorFaction(sector)]} ship in ${sector} to clear it.`,

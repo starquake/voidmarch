@@ -169,6 +169,15 @@ test('a click names the sector under it, and only uncleared ones can be picked',
   assert.ok(canPick('D2', cleared, ALL_OPEN));
 });
 
+test('a cleared sector can be picked while it is under attack, to defend it (#409)', () => {
+  const cleared = new Set(['E4', 'C4']);
+  assert.ok(canPick('E4', cleared, ringOne, 'E4'));
+  assert.ok(!canPick('C4', cleared, ringOne, 'E4'), 'cleared, and not the one under attack');
+  assert.ok(canPick('C3', cleared, ringOne, 'E4'), 'an uncleared one still can');
+  assert.ok(!canPick('D4', cleared, ringOne, 'D4'), 'never home');
+  assert.ok(!canPick('D2', new Set(['D2']), ringOne, 'D2'), 'never a closed one');
+});
+
 test('the title counts ring 1, and the lines name every squadron\'s mission', () => {
   assert.equal(mapTitle('frontier', new Set(['D3', 'E3', 'B2'])), 'FRONTIER  ·  2 of 6 ring-1 sectors cleared  ·  Tab closes');
   assert.match(mapTitle('', new Set()), /^SECTORS {2}· {2}0 of 6/);

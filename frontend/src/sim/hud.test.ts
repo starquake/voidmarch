@@ -45,6 +45,7 @@ const FULL: PanelState = {
   squadron: 'Alpha',
   sector: { name: 'D4', state: 'home' },
   mission: 'C3',
+  attack: 'E4',
   event: 'E4 under attack · 6:34',
 };
 
@@ -65,6 +66,7 @@ test('the panel leaves out what is not there, and words the rest to fit', () => 
     squadron: 'Beta',
     sector: { name: 'E3', state: 'hostile' },
     mission: '',
+    attack: undefined,
     event: '',
   });
   assert.deepEqual(
@@ -72,10 +74,18 @@ test('the panel leaves out what is not there, and words the rest to fit', () => 
     ['Squadron: Beta', "You're in: E3, hostile"],
   );
   assert.deepEqual(
-    panelRows({ squadron: undefined, sector: { name: 'D1', state: 'unknown' }, mission: undefined, event: '' }).map((r) => r.value),
+    panelRows({ squadron: undefined, sector: { name: 'D1', state: 'unknown' }, mission: undefined, attack: undefined, event: '' }).map((r) => r.value),
     ['D1'],
   );
-  assert.deepEqual(panelRows({ squadron: undefined, sector: undefined, mission: undefined, event: '' }), []);
+  assert.deepEqual(panelRows({ squadron: undefined, sector: undefined, mission: undefined, attack: undefined, event: '' }), []);
+});
+
+test('a mission to the sector under attack says to defend it (#409)', () => {
+  assert.deepEqual(
+    panelRows({ ...FULL, mission: 'E4' }).find((r) => r.label === 'Mission')?.value,
+    'Defend sector E4',
+  );
+  assert.deepEqual(panelRows({ ...FULL, mission: 'E4', attack: undefined }).find((r) => r.label === 'Mission')?.value, 'Clear sector E4');
 });
 
 test('the connection toasts only while it is not online', () => {

@@ -152,9 +152,9 @@ export function sectorAtScreen(layout: MapLayout, x: number, y: number): string 
   return sectorName((x - layout.x) / layout.scale, (y - layout.y) / layout.scale);
 }
 
-/** Whether a squadron can be sent to the sector: on the grid, open, not home and not cleared. */
-export function canPick(name: string | undefined, cleared: ReadonlySet<string>, frontier: Frontier): name is string {
-  return name !== undefined && name !== HOME_SECTOR && !cleared.has(name) && sectorOpen(name, frontier);
+/** Whether a squadron can be sent to the sector: on the grid, open, not home, and not cleared or else under attack (#409). */
+export function canPick(name: string | undefined, cleared: ReadonlySet<string>, frontier: Frontier, attack?: string): name is string {
+  return name !== undefined && name !== HOME_SECTOR && (!cleared.has(name) || name === attack) && sectorOpen(name, frontier);
 }
 
 /** The full map's title: the map's name and ring 1's progress. */

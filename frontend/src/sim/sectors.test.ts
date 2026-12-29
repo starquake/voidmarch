@@ -6,6 +6,7 @@ import {
   closedEdges,
   fadeColor,
   HOME_SECTOR,
+  goldArrowSector,
   missionArrow,
   sectorOpen,
   missionBanner,
@@ -133,6 +134,21 @@ test('a new mission is announced with what to do and how to find it', () => {
   assert.equal(lines[0], 'New mission: sector D3');
   assert.match(lines[1] ?? '', /D3 to clear it/);
   assert.match(lines[2] ?? '', /gold arrow/);
+});
+
+test('a mission to defend a sector under attack is announced with the red arrow (#409)', () => {
+  assert.deepEqual(missionBanner('D3', true), [
+    'New mission: defend sector D3',
+    'Destroy the attackers before the time runs out.',
+    'Follow the red arrow at the edge of the screen.',
+  ]);
+});
+
+test('the gold arrow stays away while the mission is the sector under attack, whose red arrow points there (#409)', () => {
+  assert.equal(goldArrowSector('D3', undefined), 'D3');
+  assert.equal(goldArrowSector('D3', 'E4'), 'D3');
+  assert.equal(goldArrowSector('E4', 'E4'), undefined);
+  assert.equal(goldArrowSector(undefined, 'E4'), undefined);
 });
 
 test("a sector's faction is its ring's, and the mission banner names it", () => {

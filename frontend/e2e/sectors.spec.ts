@@ -5,9 +5,12 @@ import { TRIES, aimAt, fitRockets, nearest, state } from './hunt.ts';
 
 import { sectorName } from '../src/sim/sectors.ts';
 
-/** Flies from wherever the ship is to the middle of E4, beside home's sector, where its garrison is. */
+/** E4's center in the world, beside home's sector. */
+const E4 = { x: 1485, y: 857 };
+
+/** Flies from wherever the ship is to the middle of E4, where its garrison is. */
 async function flyInto(page: Page): Promise<void> {
-  const target = { x: 1485, y: 857 };
+  const target = E4;
   await page.keyboard.down('w');
   await expect
     .poll(async () => {
@@ -23,6 +26,17 @@ async function flyInto(page: Page): Promise<void> {
 /** Waits until page's announcement banner shows text, polling often: a banner shows for 6 s. */
 async function announced(page: Page, text: RegExp, timeout: number): Promise<void> {
   await expect.poll(async () => (await state(page)).missionBanner, { timeout, intervals: [100] }).toMatch(text);
+}
+
+/** Opens the full map, clicks the sector around the world point p, and closes it again. */
+async function pickOnMap(page: Page, p: { x: number; y: number }): Promise<void> {
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
+  const { mapLayout } = await state(page);
+  const dpr = await page.evaluate(() => window.devicePixelRatio);
+  await page.mouse.click((mapLayout.x + p.x * mapLayout.scale) / dpr, (mapLayout.y + p.y * mapLayout.scale) / dpr);
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
 }
 
 /** The status line of a cleared sector. */
@@ -102,7 +116,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
 
-  await test.step('an attack nobody fights takes it back, and a joiner sees its banner (#411)', async () => {
+  await test.step('an attack nobody fights takes it back, and a joiner sees its banner (#411); a squadron sent to defend it keeps the mission (#409)', async () => {
     // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
     const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
     await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
@@ -120,10 +134,19 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       await page.keyboard.press('Shift+K');
       await expect.poll(async () => (await state(page)).worldEvent).toMatch(counting);
 
+      // The sector under attack can be picked on the full map, and the panel says to defend it (#409).
+      await pickOnMap(page, E4);
+      await expect.poll(async () => (await state(page)).mission).toBe(sector);
+      await expect.poll(async () => (await state(page)).hud.panel).toContain(`Mission: Defend sector ${sector}`);
+      const defend = new RegExp(`^New mission: defend sector ${sector}\\n.*\\nFollow the red arrow`);
+
       // The second player joins while it runs, and sees the same banner. The first page's
       // banner can wait behind mission banners, so the join doesn't wait for it.
       await Promise.all([
-        announced(page, underAttack, 20_000),
+        (async () => {
+          await announced(page, underAttack, 20_000);
+          await announced(page, defend, 20_000);
+        })(),
         (async () => {
           await joiner.goto('/');
           await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -136,6 +159,9 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       const fallen = new RegExp(`^Sector ${sector} has fallen$`);
       await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
       expect((await state(page)).clearedSectors).not.toContain(sector);
+      // The mission stays, now to clear the sector again (#409).
+      expect((await state(page)).mission).toBe(sector);
+      await expect.poll(async () => (await state(page)).hud.panel).toContain(`Mission: Clear sector ${sector}`);
     } finally {
       await context.close();
     }
