@@ -32,8 +32,9 @@ func (h *Hub) keepCharges(player players.Player) {
 // sim.MaxRespawnCharges.
 func (h *Hub) chargeRescuers(p point) {
 	for _, id := range slices.Sorted(maps.Keys(h.members)) {
-		m := h.members[id]
-		if m.state == nil || downed(m.state) {
+		// Telling a slow rescuer can drop them, and another with them.
+		m, ok := h.members[id]
+		if !ok || m.state == nil || downed(m.state) {
 			continue
 		}
 		x, y := float64(m.state.GetX()), float64(m.state.GetY())
