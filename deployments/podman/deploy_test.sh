@@ -891,16 +891,19 @@ deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, clock behi
 rm -rf "$home"
 
 # A deploy killed before its end leaves its temporary folder and a half copy:
-# the next one removes them, but not the lock.
+# the next one removes them, but not the lock or a folder named otherwise.
 setup
 upload production run1
 deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
 database
 mkdir -p "$home/.deploy.AbC123/units" "$home/data/backups/.copy.XyZ789/voidmarch"
+mkdir -p "$home/.deploy.by-hand" "$home/data/backups/.copy.by-hand"
 upload production run2
 deploy production run2 || fail "production, after a killed deploy: $(cat "$home/out")"
 [[ ! -e "$home/.deploy.AbC123" ]] || fail "a killed deploy's temporary folder is still there"
 [[ ! -e "$home/data/backups/.copy.XyZ789" ]] || fail "a killed deploy's half copy is still there"
+[[ -d "$home/.deploy.by-hand" ]] || fail "the clean-up removed a .deploy. folder mktemp didn't make"
+[[ -d "$home/data/backups/.copy.by-hand" ]] || fail "the clean-up removed a .copy. folder mktemp didn't make"
 [[ -f "$home/.deploy.lock" ]] || fail "the clean-up removed the lock"
 [[ -n "$(copies)" ]] || fail "after a killed deploy: no copy was made"
 rm -rf "$home"

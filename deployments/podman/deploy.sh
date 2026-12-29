@@ -87,9 +87,10 @@ prune_copies() {
 # clear_leftovers removes the folders a killed deploy left: its own under the
 # home and a half copy. Holding the lock, no other deploy is using them.
 clear_leftovers() {
-  find "$HOME" -mindepth 1 -maxdepth 1 -type d -name '.deploy.*' -exec rm -rf {} + || true
+  # Only names mktemp makes from the templates below, .deploy.XXXXXX and .copy.XXXXXX.
+  find "$HOME" -mindepth 1 -maxdepth 1 -type d -name '.deploy.??????' -exec rm -rf {} + || true
   if [ -d "$BACKUPS" ]; then
-    find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '.copy.*' -exec rm -rf {} + || true
+    find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '.copy.??????' -exec rm -rf {} + || true
   fi
 }
 
