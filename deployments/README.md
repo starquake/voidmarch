@@ -98,8 +98,9 @@ unit.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
 
 If the deploy ends after it stopped the game and before the restart, the old
-version starts again, if it was running. That covers a step that fails, a
-run that is cancelled and a lost connection. A server that doesn't get
+version starts again, if it was running. If the new unit is already in
+place, the old one goes back first, so the next deploy names its copy right.
+That covers a step that fails, a run that is cancelled and a lost connection. A server that doesn't get
 healthy after the restart stays as it is.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).

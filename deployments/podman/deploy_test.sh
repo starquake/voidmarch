@@ -34,8 +34,16 @@ echo "systemctl $*" >> "$HOME/calls"
 if [ "$2" = stop ] && [ -n "${STOP_FAIL:-}" ]; then
   exit 5
 fi
-if [ "$2" = daemon-reload ] && [ -n "${RELOAD_FAIL:-}" ]; then
-  exit 1
+# RELOAD_FAIL=once fails a run's first daemon-reload, RELOAD_FAIL=always
+# each one. RELOAD_SIGNAL sends deploy.sh that signal during the first one.
+if [ "$2" = daemon-reload ]; then
+  first="$HOME/.reloaded-${DEPLOY_DIR##*/}"
+  if [ ! -e "$first" ]; then
+    touch "$first"
+    [ -z "${RELOAD_SIGNAL:-}" ] || kill -"$RELOAD_SIGNAL" "$PPID"
+    [ -z "${RELOAD_FAIL:-}" ] || exit 1
+  fi
+  [ "${RELOAD_FAIL:-}" != always ] || exit 1
 fi
 if [ "$2" = is-active ]; then
   echo "${SYSTEMCTL_STATE-active}"
@@ -623,24 +631,41 @@ fi
 [[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a lost connection: the upload was left behind"
 rm -rf "$home"
 
-# A failure after the copy, before the restart, starts it again too; a game
-# that was not running stays stopped.
-for state in active inactive; do
+# A failure or a signal after the copy, before the restart, starts it again
+# too, with the old unit put back first, so the old version runs. A game that
+# was not running stays stopped.
+reload_start=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user daemon-reload'
+for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD_SIGNAL=TERM" "active RELOAD_FAIL=always"; do
+  state="${case%% *}"
+  how="${case#* }"
   setup
   upload production run1
   deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
   database
   rm "$home/calls"
   upload production run2
-  if deploy production run2 RELOAD_FAIL=1 SYSTEMCTL_STATE="$state"; then
-    fail "'$state': deploy.sh went on after daemon-reload failed"
+  if deploy production run2 "$how" SYSTEMCTL_STATE="$state"; then
+    fail "'$case': deploy.sh went on"
   fi
-  case "$state" in
-    active) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user start voidmarch.service' ;;
-    *) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user daemon-reload' ;;
+  case "$case" in
+    inactive*) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user daemon-reload' ;;
+    *always) want="$reload_start" ;;
+    *) want="$reload_start"$'\nsystemctl --user start voidmarch.service' ;;
   esac
-  [[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "'$state', daemon-reload failed: systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
-  [[ -n "$(copies)" ]] || fail "'$state', daemon-reload failed: the copy was not kept"
+  [[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "'$case': systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
+  [[ -n "$(copies)" ]] || fail "'$case': the copy was not kept"
+  case "$case" in
+    inactive*) ;;
+    *)
+      grep -qx "Image=$old_image" "$(unit)" || fail "'$case': the old unit was not put back: $(grep '^Image=' "$(unit)")"
+      # shellcheck disable=SC2012 # ls -l only for the mode
+      [[ "$(ls -l "$(unit)" | cut -c1-10)" == -rw-r--r-- ]] || fail "'$case': the old unit was put back without its mode"
+      ;;
+  esac
+  case "$case" in
+    *always) grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")" ;;
+    active*) grep -q "started again on its old version" "$home/out" || fail "'$case': the deploy does not say the game started again: $(cat "$home/out")" ;;
+  esac
   rm -rf "$home"
 done
 
