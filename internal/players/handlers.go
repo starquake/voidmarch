@@ -9,8 +9,9 @@ import (
 	"github.com/starquake/voidmarch/internal/handlers"
 )
 
-// MaxKnownTokens is how many tokens one HandleKnown request may ask about,
-// as many as the browser keeps set aside.
+// MaxKnownTokens is how many tokens one HandleKnown request may ask about:
+// as many as the browser keeps set aside, MAX_OLD_TOKENS in
+// frontend/src/settings.ts, which must match.
 const MaxKnownTokens = 5
 
 var (

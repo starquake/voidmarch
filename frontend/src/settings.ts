@@ -194,7 +194,7 @@ export function saveToken(token: string, store: Store | undefined = browserStora
 
 const OLD_TOKENS_KEY = 'voidmarch.oldTokens';
 
-/** How many tokens this browser keeps set aside (#581). */
+/** How many tokens this browser keeps set aside (#581); the server's players.MaxKnownTokens must match. */
 export const MAX_OLD_TOKENS = 5;
 
 /** The tokens set aside because a server didn't know them, newest first (#581). */
