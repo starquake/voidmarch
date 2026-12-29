@@ -670,6 +670,23 @@ for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD
   rm -rf "$home"
 done
 
+# With no unit installed before (one removed by hand), the new one is taken
+# out again before the game starts.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+rm "$(unit)"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 RELOAD_FAIL=once; then
+  fail "no old unit: deploy.sh went on after daemon-reload failed"
+fi
+[[ ! -e "$(unit)" ]] || fail "no old unit: the new unit was left installed: $(grep '^Image=' "$(unit)")"
+[[ "$(grep ^systemctl "$home/calls")" == "$reload_start"$'\nsystemctl --user start voidmarch.service' ]] ||
+  fail "no old unit: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, daemon-reload twice, start"
+rm -rf "$home"
+
 # A signal before the stop ends the deploy with the game as it was: nothing
 # is stopped or started.
 setup
