@@ -51,7 +51,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Left button (hold) | Fire |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
 | Click a part slot | Bottom left: a list of that slot's parts above it; click one to fit it, Esc or a click elsewhere closes it |
-| M | Full map: click an uncleared sector to send your squadron there; M or Esc closes it |
+| M | Full map: click an uncleared sector, or the one under attack, to send your squadron there; M or Esc closes it |
 | Tab (hold) | The season so far: the top players by kills, and you, while held |
 | C (when down) | The squadron screen, to move to another squadron or start one; C or Esc closes it and keeps you where you are |
 | O | Victory screen, once the season is won: everyone's kills, hit rate, deaths, rescues and sectors; O or Esc closes it |
