@@ -145,7 +145,7 @@ finish() {
       systemctl --user daemon-reload > /dev/null 2>&1 || restored=false
     fi
     if [ "$restored" = false ]; then
-      echo "error: the deploy ended early, and the old unit could not be put back" >&2 || true
+      echo "error: the deploy ended early, and the old unit could not be put back or loaded" >&2 || true
     fi
   fi
   if [ "$start_again" = true ]; then

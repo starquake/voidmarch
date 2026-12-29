@@ -663,7 +663,10 @@ for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD
   # shellcheck disable=SC2012 # ls -l only for the mode
   [[ "$(ls -l "$(unit)" | cut -c1-10)" == -rw-r--r-- ]] || fail "'$case': the old unit was put back without its mode"
   case "$case" in
-    *always) grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")" ;;
+    *always)
+      grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")"
+      grep -q "the old unit could not be put back or loaded" "$home/out" || fail "'$case': the deploy does not say the old unit was not loaded: $(cat "$home/out")"
+      ;;
     active*) grep -q "started again on its old version" "$home/out" || fail "'$case': the deploy does not say the game started again: $(cat "$home/out")" ;;
   esac
   rm -rf "$home"
