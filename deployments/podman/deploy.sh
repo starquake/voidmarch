@@ -11,11 +11,13 @@
 #
 # It checks the unit with the server's own Quadlet, pulls the image, stops the
 # game and copies ~/data/voidmarch to ~/data/backups/<UTC time>-<old digest>
-# (not for a preview), keeps the newest 5 copies, installs the unit as
-# ~/.config/containers/systemd/voidmarch.container, restarts voidmarch.service
-# and waits until the server answers on its port. Anything failing before the
-# copy, or the copy itself, leaves the server on its old version; a failure
-# after the copy leaves it stopped. The run's folder is removed in any case.
+# (not for a preview), keeps the newest copy of each of the 5 newest digests,
+# installs the unit as ~/.config/containers/systemd/voidmarch.container,
+# restarts voidmarch.service and waits until the server answers on its port.
+# If the deploy ends after the stop and before that restart (a failure, a
+# cancel or a lost connection), it starts the game again, if it was running.
+# A server that is not healthy after the restart stays as it is. The run's
+# folder is removed in any case.
 #
 # A preview (#537) is voidmarch-pr-<n>.container and .service, on port
 # 20000 + <n>, where the server's Caddy site for pr-<n> looks, with its own
@@ -32,7 +34,7 @@ HEALTH_SLEEP="${HEALTH_SLEEP:-5}"
 UNITS="$HOME/.config/containers/systemd"
 DATA="$HOME/data"
 BACKUPS="$DATA/backups"
-KEEP_COPIES=5
+KEEP_VERSIONS=5
 # <UTC time>-<digest>: sorted by name, the newest copy comes last.
 COPY_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-*'
 QUADLET="${QUADLET:-/usr/libexec/podman/quadlet}"
@@ -55,13 +57,22 @@ old_digest() {
   echo "${d:-unknown}"
 }
 
-# prune_copies removes all but the newest KEEP_COPIES copies, and nothing in
-# ~/data/backups that is not named like one.
+# prune_copies keeps the newest copy of each digest, for the KEEP_VERSIONS
+# digests with the newest copies, so failed deploys of one version never push
+# out the copy from before it. It removes nothing in ~/data/backups that is
+# not named like a copy.
 prune_copies() {
   find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name "$COPY_GLOB" > "$tmp/copies" || return 1
-  drop=$(($(sort "$tmp/copies" | wc -l) - KEEP_COPIES))
-  [ "$drop" -gt 0 ] || return 0
-  sort "$tmp/copies" | head -n "$drop" > "$tmp/drop" || return 1
+  # Newest first: the first copy of a digest is its newest. The digest (or
+  # unknown) follows the 16 characters of the time and a dash.
+  LC_ALL=C sort -r "$tmp/copies" | awk -v keep="$KEEP_VERSIONS" '{
+    name = $0
+    sub(/.*\//, "", name)
+    version = substr(name, 18)
+    if (version in seen) { print; next }
+    seen[version] = 1
+    if (++versions > keep) print
+  }' > "$tmp/drop" || return 1
   while IFS= read -r copy; do
     rm -rf "$copy" || return 1
   done < "$tmp/drop"
@@ -114,6 +125,21 @@ make_room() {
   done
 }
 
+# finish runs however deploy.sh ends. A game it stopped whose new version
+# was not started yet starts again, as it was before the deploy.
+finish() {
+  trap '' HUP INT PIPE TERM
+  if [ "$start_again" = true ]; then
+    # The connection may be gone, and stderr with it: nothing stops the start.
+    if systemctl --user start voidmarch.service > /dev/null 2>&1; then
+      echo "The deploy ended early: the game was started again on its old version." >&2 || true
+    else
+      echo "error: the deploy ended early, and the game did not start again" >&2 || true
+    fi
+  fi
+  rm -rf "$SRC" ${tmp:+"$tmp"} ${part:+"$part"}
+}
+
 # Only a run's own folder, so the trap below never removes anything else.
 case "${DEPLOY_DIR:-}" in
   voidmarch-deploy/*) ;;
@@ -123,7 +149,15 @@ case "${DEPLOY_DIR#voidmarch-deploy/}" in
   "" | *[!A-Za-z0-9-]*) die "DEPLOY_DIR is not voidmarch-deploy/<id>: '$DEPLOY_DIR'" ;;
 esac
 SRC="$HOME/$DEPLOY_DIR"
-trap 'rm -rf "$SRC"' EXIT
+start_again=false
+tmp=""
+part=""
+trap finish EXIT
+# A cancel or a lost connection ends it through finish too.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
 
 action="${DEPLOY_ACTION:-deploy}"
 case "$action" in
@@ -177,7 +211,6 @@ find "$HOME/voidmarch-deploy" -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec 
 
 umask 077
 tmp="$(mktemp -d "$HOME/.deploy.XXXXXX")"
-trap 'rm -rf "$tmp" "$SRC"' EXIT
 mkdir "$tmp/units"
 
 if [ "$action" = remove ]; then
@@ -217,22 +250,18 @@ if [ "$DEPLOY_ENV" != preview ] && [ -n "$(ls -A "$DATA/voidmarch" 2> /dev/null)
   [ ! -e "$BACKUPS/$name" ] || die "$BACKUPS/$name already exists; nothing was changed"
   # Named unlike a copy until it is whole, so a half copy is never kept as one.
   part="$(mktemp -d "$BACKUPS/.copy.XXXXXX")"
-  trap 'rm -rf "$tmp" "$SRC" "$part"' EXIT
   # A version failing its migration restarts over and over: activating, not active.
   state="$(systemctl --user is-active voidmarch.service || true)"
   case "$state" in
-    inactive | failed) was_running=false ;;
+    # Not started again at the end: a rollback stops it on purpose.
+    inactive | failed) ;;
     active | activating | reloading | deactivating)
-      was_running=true
+      start_again=true
       systemctl --user stop voidmarch.service
       ;;
     *) die "systemctl --user is-active voidmarch.service says '$state': the database may be in use, so nothing was changed" ;;
   esac
   if ! cp -a "$DATA/voidmarch" "$part/voidmarch" || ! mv "$part/voidmarch" "$BACKUPS/$name"; then
-    # Started again only if it ran: a rollback stops it on purpose.
-    if [ "$was_running" = true ]; then
-      systemctl --user start voidmarch.service || true
-    fi
     die "could not copy ~/data/voidmarch to $BACKUPS/$name; the unit was not changed"
   fi
   echo "Copied the database to $BACKUPS/$name."
@@ -268,6 +297,8 @@ mkdir -p "$UNITS"
 chmod 644 "$tmp/units/$installed"
 mv -f "$tmp/units/$installed" "$UNITS/$installed"
 systemctl --user daemon-reload
+# The new version starts now: what happens next is its own.
+start_again=false
 systemctl --user restart "$service"
 
 i=0

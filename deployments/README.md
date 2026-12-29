@@ -36,7 +36,7 @@ In each user's home (0700):
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
-| `~/data/backups/`                                  | the database as it was before each of the last 5 deploys, named `<UTC time>-<digest>`    |
+| `~/data/backups/`                                  | the database as it was before a deploy, named `<UTC time>-<digest>`: the newest copy of each of the 5 newest digests |
 | `~/.config/containers/systemd/voidmarch-pr-<n>.container` | preview only: PR `<n>`'s unit, from `deployments/podman/preview.container`      |
 | `~/data/pr-<n>/`                                   | preview only: PR `<n>`'s database                                                        |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
@@ -82,19 +82,23 @@ unit.
    `~/data/backups/<UTC time>-<digest>/`. The digest is the one of the image
    that ran on the database until now, or `unknown` when the installed unit
    doesn't say (on test, a PR's unit from test's old slot ran on its own
-   database, #482). It keeps
-   the 5 newest copies and deletes older ones. It doesn't copy a preview's
-   database, or an empty or missing folder. If the copy fails, the old version
-   starts again (if it was running) and the deploy stops there. If
+   database, #482). It keeps the newest copy of each digest, for the 5
+   digests with the newest copies, and deletes the rest. So a few failed
+   deploys of one version never push out the copy from the version before
+   it. It doesn't copy a preview's database, or an empty or missing folder.
+   If the copy fails, the deploy stops there. If
    `systemctl --user is-active` gives no clear answer, the deploy stops
    before it stops the game: the database may be in use.
 5. It makes the data folder, installs the unit, runs
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
-   to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
-   unit or `daemon-reload` fails, the game stays stopped until the next deploy
-   or a start by hand. Once the server is healthy, a preview's redeploy
-   removes the image it ran before.
+   to three minutes for `http://127.0.0.1:<port>/healthz`. Once the server is
+   healthy, a preview's redeploy removes the image it ran before.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
+
+If the deploy ends after it stopped the game and before the restart, the old
+version starts again, if it was running. That covers a step that fails, a
+run that is cancelled and a lost connection. A server that doesn't get
+healthy after the restart stays as it is.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
 
