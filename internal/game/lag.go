@@ -14,7 +14,7 @@ type WSOption func(*wsOptions)
 type wsOptions struct {
 	lag          lag
 	helloTimeout time.Duration
-	build        func() string
+	build        string
 }
 
 // WithLag holds every message of every connection, both ways, for delay

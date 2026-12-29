@@ -17,7 +17,7 @@ func TestHandleWS_WelcomeCarriesTheBuild(t *testing.T) {
 	}{
 		{
 			name: "a build",
-			opts: []WSOption{WithBuild(func() string { return "0123456789abcdef" })},
+			opts: []WSOption{WithBuild("0123456789abcdef")},
 			want: "0123456789abcdef",
 		},
 		{name: "none", want: ""},

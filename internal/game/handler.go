@@ -34,17 +34,14 @@ const (
 	maxMessageSize = 4096
 )
 
-// WithBuild tells each joining client the id of the client the server serves
-// (#462), so an open page with another id reloads.
-func WithBuild(build func() string) WSOption {
+// WithBuild tells each joining client build, the id of the client the server
+// serves (#462), so an open page with another id reloads. Without it, the
+// server sends none.
+func WithBuild(build string) WSOption {
 	return func(o *wsOptions) {
 		o.build = build
 	}
 }
-
-// noBuild is the build id of a server whose client can change while it runs:
-// none, so no page compares.
-func noBuild() string { return "" }
 
 // errNoHello is why a connection that doesn't open with Hello is closed.
 var errNoHello = errors.New("the first message must be hello")
@@ -60,7 +57,7 @@ func HandleWS(
 	wireLog bool,
 	opts ...WSOption,
 ) http.Handler {
-	o := wsOptions{helloTimeout: helloTimeout, build: noBuild}
+	o := wsOptions{helloTimeout: helloTimeout}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -98,7 +95,7 @@ type connection struct {
 	wireLog      bool
 	lag          lag
 	helloTimeout time.Duration
-	build        func() string
+	build        string
 	player       string
 }
 
@@ -147,7 +144,7 @@ func (c *connection) serve(ctx context.Context, hub *Hub, store *players.Store) 
 
 		return
 	}
-	welcome.Build = c.build()
+	welcome.Build = c.build
 	welcomeMsg := &pb.ServerMessage{Kind: &pb.ServerMessage_Welcome{Welcome: welcome}}
 	written := make(chan struct{})
 	go func() {
