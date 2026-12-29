@@ -34,6 +34,9 @@ echo "systemctl $*" >> "$HOME/calls"
 if [ "$2" = stop ] && [ -n "${STOP_FAIL:-}" ]; then
   exit 5
 fi
+if [ "$2" = restart ] && [ -n "${RESTART_FAIL:-}" ]; then
+  exit 1
+fi
 # RELOAD_FAIL=once fails a run's first daemon-reload, RELOAD_FAIL=always
 # each one. RELOAD_SIGNAL sends deploy.sh that signal during the first one.
 if [ "$2" = daemon-reload ]; then
@@ -713,6 +716,22 @@ for how in PULL_SIGNAL=TERM RELOAD_SIGNAL=TERM RELOAD_FAIL=once; do
   ! grep -q '^systemctl --user start\|voidmarch\.service' "$home/calls" || fail "preview, $how: started or touched voidmarch.service: $(grep ^systemctl "$home/calls")"
   rm -rf "$home"
 done
+
+# A failed restart starts nothing and keeps the new unit: the restart has
+# happened, so what follows is the new version's.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 RESTART_FAIL=1; then
+  fail "deploy.sh went on after the restart failed"
+fi
+want=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service'
+[[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "a failed restart: systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
+grep -qx "Image=$image" "$(unit)" || fail "a failed restart took the new unit away"
+rm -rf "$home"
 
 # Once the new version is restarted, a failed health check starts nothing.
 setup
