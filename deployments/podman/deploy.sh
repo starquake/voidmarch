@@ -14,9 +14,9 @@
 # (not for a preview), keeps the newest copy of each of the 5 newest digests,
 # installs the unit as ~/.config/containers/systemd/voidmarch.container,
 # restarts voidmarch.service and waits until the server answers on its port.
-# If the deploy ends after the stop and before that restart (a failure, a
-# cancel or a lost connection), it starts the game again, if it was running,
-# with the old unit put back if the new one was already in place.
+# If the deploy ends before that restart (a failure, a cancel or a lost
+# connection), it puts the old unit back if the new one was already in place,
+# and starts the game again if it stopped it.
 # A server that is not healthy after the restart stays as it is. The run's
 # folder is removed in any case.
 #
@@ -130,20 +130,24 @@ make_room() {
 # was not started yet starts again, as it was before the deploy.
 finish() {
   trap '' HUP INT PIPE TERM
-  if [ "$start_again" = true ]; then
-    # The new unit may be in place already: the old one goes back first, so
-    # the old version starts and the next deploy names its copy after it.
-    restored=true
-    if [ "$new_unit_in" = true ]; then
-      if [ -n "$old_unit" ]; then
-        { mv -f "$old_unit" "$UNITS/$installed" && chmod 644 "$UNITS/$installed"; } || restored=false
-      else
-        rm -f "$UNITS/$installed" || restored=false
-      fi
-      if [ "$restored" = true ]; then
-        systemctl --user daemon-reload > /dev/null 2>&1 || restored=false
-      fi
+  # A new unit in place but not restarted goes back out, so the old version
+  # starts (now, or at the next boot) and the next deploy names its copy
+  # after it.
+  restored=true
+  if [ "$new_unit_in" = true ]; then
+    if [ -n "$old_unit" ]; then
+      { mv -f "$old_unit" "$UNITS/$installed" && chmod 644 "$UNITS/$installed"; } || restored=false
+    else
+      rm -f "$UNITS/$installed" || restored=false
     fi
+    if [ "$restored" = true ]; then
+      systemctl --user daemon-reload > /dev/null 2>&1 || restored=false
+    fi
+    if [ "$restored" = false ]; then
+      echo "error: the deploy ended early, and the old unit could not be put back" >&2 || true
+    fi
+  fi
+  if [ "$start_again" = true ]; then
     # The connection may be gone, and stderr with it: nothing stops the start.
     if [ "$restored" = true ] && systemctl --user start voidmarch.service > /dev/null 2>&1; then
       echo "The deploy ended early: the game was started again on its old version." >&2 || true
@@ -319,14 +323,18 @@ replaced_image="$(sed -n 's/^Image=//p' "$UNITS/$installed" 2> /dev/null || true
 mkdir -p "$UNITS"
 chmod 644 "$tmp/units/$installed"
 # Kept for finish, which puts it back if the deploy ends before the restart.
-if [ -e "$UNITS/$installed" ]; then
-  cat "$UNITS/$installed" > "$tmp/replaced.container"
-  old_unit="$tmp/replaced.container"
+# Not a preview's: a preview keeps a failing unit installed anyway.
+if [ "$DEPLOY_ENV" != preview ]; then
+  if [ -e "$UNITS/$installed" ]; then
+    cat "$UNITS/$installed" > "$tmp/replaced.container"
+    old_unit="$tmp/replaced.container"
+  fi
+  new_unit_in=true
 fi
-new_unit_in=true
 mv -f "$tmp/units/$installed" "$UNITS/$installed"
 systemctl --user daemon-reload
 # The new version starts now: what happens next is its own.
+new_unit_in=false
 start_again=false
 systemctl --user restart "$service"
 

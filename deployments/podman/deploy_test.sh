@@ -634,7 +634,8 @@ rm -rf "$home"
 
 # A failure or a signal after the copy, before the restart, starts it again
 # too, with the old unit put back first, so the old version runs. A game that
-# was not running stays stopped.
+# was not running stays stopped, with its old unit back too, so a reboot
+# never starts a version that was never checked.
 reload_start=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user daemon-reload'
 for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD_SIGNAL=TERM" "active RELOAD_FAIL=always"; do
   state="${case%% *}"
@@ -649,20 +650,15 @@ for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD
     fail "'$case': deploy.sh went on"
   fi
   case "$case" in
-    inactive*) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user daemon-reload' ;;
+    inactive*) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user daemon-reload' ;;
     *always) want="$reload_start" ;;
     *) want="$reload_start"$'\nsystemctl --user start voidmarch.service' ;;
   esac
   [[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "'$case': systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
   [[ -n "$(copies)" ]] || fail "'$case': the copy was not kept"
-  case "$case" in
-    inactive*) ;;
-    *)
-      grep -qx "Image=$old_image" "$(unit)" || fail "'$case': the old unit was not put back: $(grep '^Image=' "$(unit)")"
-      # shellcheck disable=SC2012 # ls -l only for the mode
-      [[ "$(ls -l "$(unit)" | cut -c1-10)" == -rw-r--r-- ]] || fail "'$case': the old unit was put back without its mode"
-      ;;
-  esac
+  grep -qx "Image=$old_image" "$(unit)" || fail "'$case': the old unit was not put back: $(grep '^Image=' "$(unit)")"
+  # shellcheck disable=SC2012 # ls -l only for the mode
+  [[ "$(ls -l "$(unit)" | cut -c1-10)" == -rw-r--r-- ]] || fail "'$case': the old unit was put back without its mode"
   case "$case" in
     *always) grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")" ;;
     active*) grep -q "started again on its old version" "$home/out" || fail "'$case': the deploy does not say the game started again: $(cat "$home/out")" ;;
