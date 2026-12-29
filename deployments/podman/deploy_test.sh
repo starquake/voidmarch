@@ -703,7 +703,8 @@ grep -qx "Image=$old_image" "$(unit)" || fail "a signal before the stop: the uni
 [[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a signal before the stop: the upload was left behind"
 rm -rf "$home"
 
-# A preview's deploy that ends early never starts voidmarch.service.
+# A preview's deploy that ends early never starts voidmarch.service, and
+# keeps its unit.
 for how in PULL_SIGNAL=TERM RELOAD_SIGNAL=TERM RELOAD_FAIL=once; do
   setup
   upload preview run1
@@ -714,6 +715,12 @@ for how in PULL_SIGNAL=TERM RELOAD_SIGNAL=TERM RELOAD_FAIL=once; do
     fail "preview, $how: deploy.sh went on"
   fi
   ! grep -q '^systemctl --user start\|voidmarch\.service' "$home/calls" || fail "preview, $how: started or touched voidmarch.service: $(grep ^systemctl "$home/calls")"
+  # Its unit stays, the new one once it is in place: a preview keeps a
+  # failing unit installed.
+  [[ -e "$(preview_unit 534)" ]] || fail "preview, $how: its unit was removed"
+  case "$how" in
+    RELOAD_*) grep -qx "Image=$image" "$(preview_unit 534)" || fail "preview, $how: its new unit was not kept: $(grep '^Image=' "$(preview_unit 534)")" ;;
+  esac
   rm -rf "$home"
 done
 
