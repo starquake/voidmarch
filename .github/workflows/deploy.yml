@@ -12,6 +12,8 @@ on:
         description: Environment to deploy to
         required: true
         type: choice
+        # Not production: a click that keeps the default never deploys it.
+        default: development
         options:
           - production
           - development
@@ -55,11 +57,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
       - name: Image tag
         id: tag
         env:
-          REF: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
+          REF: ${{ github.event.workflow_run.head_branch }}
         run: .github/scripts/image-tag.sh staging "$REF" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
