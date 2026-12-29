@@ -140,6 +140,13 @@ finish() {
   rm -rf "$SRC" ${tmp:+"$tmp"} ${part:+"$part"}
 }
 
+# on_signal STATUS ends deploy.sh through finish. A write to a lost
+# connection while it exits (bash flushes what it holds) must not stop it.
+on_signal() {
+  trap '' HUP INT PIPE TERM
+  exit "$1"
+}
+
 # Only a run's own folder, so the trap below never removes anything else.
 case "${DEPLOY_DIR:-}" in
   voidmarch-deploy/*) ;;
@@ -154,10 +161,10 @@ tmp=""
 part=""
 trap finish EXIT
 # A cancel or a lost connection ends it through finish too.
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 141' PIPE
-trap 'exit 143' TERM
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 141' PIPE
+trap 'on_signal 143' TERM
 
 action="${DEPLOY_ACTION:-deploy}"
 case "$action" in

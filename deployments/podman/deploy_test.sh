@@ -573,8 +573,9 @@ fi
 rm -rf "$home"
 
 # A deploy that ends after the stop and before the new version starts (a
-# cancel or a lost connection) starts the old version again.
-for sig in HUP INT PIPE TERM; do
+# cancel or a lost connection) starts the old version again. PIPE has a test
+# of its own below: GitHub's runner starts the test with it ignored.
+for sig in HUP INT TERM; do
   setup
   upload production run1
   deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
@@ -593,6 +594,34 @@ for sig in HUP INT PIPE TERM; do
   [[ -z "$(find "$home" -maxdepth 1 -type d -name '.deploy.*')" ]] || fail "$sig: the deploy's own folder was left behind"
   rm -rf "$home"
 done
+
+# A lost connection: with no terminal, deploy.sh finds out when it next
+# writes, to a pipe that nobody reads any more: through SIGPIPE, or through
+# the write's error where SIGPIPE is ignored. Its first write comes after the
+# copy. The game starts again all the same.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+mkfifo "$home/gone"
+# The pipe's only reader closes before deploy.sh starts.
+# shellcheck disable=SC2094 # both ends of the pipe, on purpose
+exec 3<> "$home/gone" 4> "$home/gone" 3<&-
+if env HOME="$home" PATH="$home/bin:$PATH" XDG_RUNTIME_DIR="$home" QUADLET="$home/bin/quadlet" \
+  HEALTH_SLEEP=0 DEPLOY_ENV=production DEPLOY_DIR=voidmarch-deploy/run2 IMAGE="$image" \
+  "${DEPLOY_SH:-sh}" "$home/voidmarch-deploy/run2/deploy.sh" >&4 2>&4; then
+  fail "a lost connection: deploy.sh went on"
+fi
+exec 4>&-
+grep -qx "Image=$old_image" "$(unit)" || fail "a lost connection: the unit changed"
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
+  fail "a lost connection: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
+fi
+[[ -n "$(copies)" ]] || fail "a lost connection: the copy was not kept"
+[[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a lost connection: the upload was left behind"
+rm -rf "$home"
 
 # A failure after the copy, before the restart, starts it again too; a game
 # that was not running stays stopped.
