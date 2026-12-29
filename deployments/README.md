@@ -222,8 +222,8 @@ is in this repository, and the event runs `main`'s copy of `deploy.yml`.
 
 Actions, Deploy, Run workflow, then pick an environment. Production deploys
 the newest release, `:latest`; development and test deploy `main`'s `:edge`
-(any other branch fails). Staging can't be deployed this way: GitHub refuses
-a run from a tag, since the `staging` environment allows only `main`. To
+(any other branch fails). Staging is not offered: the `staging` environment
+allows only `main`, which has no release candidate to deploy. To
 deploy a release candidate again, re-run its tag's Deploy run (Actions,
 Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs). GitHub re-runs
 a run only within 30 days of it. A preview has no manual run: a
@@ -337,7 +337,7 @@ version needs its old database: deploy it only after the copy is back.
      the newest release, so it can't go back.
    - staging: re-run the old release candidate's Deploy run (Actions,
      Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs), within 30
-     days of it. GitHub refuses Run workflow from a tag, since the `staging`
+     days of it. Run workflow doesn't offer staging, since the `staging`
      environment allows only `main`.
    - development and test: they deploy only `main`'s `:edge`. Revert the change
      on `main`, or wipe the database (below).

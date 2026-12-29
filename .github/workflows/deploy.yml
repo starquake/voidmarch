@@ -13,7 +13,6 @@ on:
         required: true
         type: choice
         options:
-          - staging
           - production
           - development
           - test
@@ -31,8 +30,9 @@ env:
   PREVIEW_DOMAIN: voidmarch.bananajuice.net
 
 jobs:
-  # CI green on a vX.Y.Z-rc.N tag deploys that release candidate; a manual run
-  # deploys the release candidate tag it runs on.
+  # CI green on a vX.Y.Z-rc.N tag deploys that release candidate. There is no
+  # manual run: the staging environment allows only main, which has no release
+  # candidate to deploy. Re-running the tag's Deploy run deploys it again.
   deploy-staging:
     if: >-
       (github.event_name == 'workflow_run' &&
@@ -41,8 +41,7 @@ jobs:
           github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         startsWith(github.event.workflow_run.head_branch, 'v') &&
-        contains(github.event.workflow_run.head_branch, '-rc.')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+        contains(github.event.workflow_run.head_branch, '-rc.'))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
