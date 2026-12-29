@@ -220,10 +220,13 @@ is in this repository, and the event runs `main`'s copy of `deploy.yml`.
 
 ### Redeploy
 
-Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
-release candidate tag picked under "Use workflow from" (a branch fails);
-production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). A preview has no manual run: a
+Actions, Deploy, Run workflow, then pick an environment. Production deploys
+the newest release, `:latest`; development and test deploy `main`'s `:edge`
+(any other branch fails). Staging can't be deployed this way: GitHub refuses
+a run from a tag, since the `staging` environment allows only `main`. To
+deploy a release candidate again, re-run its tag's Deploy run (Actions,
+Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs). GitHub re-runs
+a run only within 30 days of it. A preview has no manual run: a
 push to its PR deploys it again, and so does making it a draft and ready
 again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
@@ -332,8 +335,10 @@ version needs its old database: deploy it only after the copy is back.
      (Actions, Deploy, the run for that `vX.Y.Z` tag, Re-run all jobs). GitHub
      re-runs a run only within 30 days of it. Run workflow deploys `:latest`,
      the newest release, so it can't go back.
-   - staging: Actions, Deploy, Run workflow, staging, with the old release
-     candidate's tag under "Use workflow from".
+   - staging: re-run the old release candidate's Deploy run (Actions,
+     Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs), within 30
+     days of it. GitHub refuses Run workflow from a tag, since the `staging`
+     environment allows only `main`.
    - development and test: they deploy only `main`'s `:edge`. Revert the change
      on `main`, or wipe the database (below).
 
