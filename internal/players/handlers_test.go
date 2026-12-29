@@ -217,8 +217,8 @@ func TestHandleKnown(t *testing.T) {
 			var res struct {
 				Known []string `json:"known"`
 			}
-			if err := json.NewDecoder(w.Body).Decode(&res); err != nil {
-				t.Fatalf("decoding response: %v", err)
+			if decErr := json.NewDecoder(w.Body).Decode(&res); decErr != nil {
+				t.Fatalf("decoding response: %v", decErr)
 			}
 			if res.Known == nil {
 				t.Error("known = null, want a list")
