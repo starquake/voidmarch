@@ -54,6 +54,7 @@ import {
   MISSION_ARROW_SIZE_PX,
   MISSION_LABEL_OFFSET,
   MISSION_BANNER_MS,
+  NEW_VERSION_NOTICE_MS,
   MISSION_COLOR,
   MISSION_CSS,
   SECTOR_LINE_ALPHA,
@@ -102,6 +103,7 @@ import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
 import { delayLine } from '../net/timeline.ts';
+import { NEW_VERSION_BANNER, VersionCheck } from '../net/version.ts';
 import { ShipAudio } from './audio.ts';
 import { BossBarView } from './bossbar.ts';
 import { FieldGlow } from './fieldglow.ts';
@@ -276,6 +278,8 @@ export class SandboxScene extends Phaser.Scene {
   /** The announcement banner, a page element over everything (#272, decision 3). */
   private readonly announcement = new AnnouncementView();
   private announcedMission: string | undefined;
+  /** The new version's announcement shows until the page reloads (#462). */
+  private newVersion = false;
   /** When the announcement showing ends, or undefined while none shows. */
   private announcementUntil: number | undefined;
   private downPanel!: Phaser.GameObjects.Text;
@@ -554,7 +558,7 @@ export class SandboxScene extends Phaser.Scene {
    */
   private announceMission(time: number): void {
     const net = this.net;
-    if (net === undefined) {
+    if (net === undefined || this.newVersion) {
       return;
     }
     const mission = net.mission;
@@ -643,6 +647,23 @@ export class SandboxScene extends Phaser.Scene {
     if (token === undefined) {
       return;
     }
+    const version = new VersionCheck({
+      build: document.querySelector<HTMLMetaElement>('meta[name="voidmarch-build"]')?.content ?? '',
+      page: document,
+      storage: () => window.sessionStorage,
+      announce: () => {
+        this.newVersion = true;
+        this.announcement.show(NEW_VERSION_BANNER);
+      },
+      reload: () => {
+        window.location.reload();
+      },
+      after: (ms, callback) => window.setTimeout(callback, ms),
+      noticeMs: NEW_VERSION_NOTICE_MS,
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      version.stop();
+    });
     this.net = new NetPlay({
       scene: this,
       ships: this.ships,
@@ -659,6 +680,9 @@ export class SandboxScene extends Phaser.Scene {
       },
       onReplaced: () => {
         this.showElsewhere();
+      },
+      onBuild: (build) => {
+        version.welcome(build);
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,

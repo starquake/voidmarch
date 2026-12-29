@@ -109,6 +109,20 @@ func (s *staticFiles) links() (*links, error) {
 	return linkFiles(s.served)
 }
 
+// build is the id of the client the page carries (#462), or empty when the
+// files can change under the running server, or can't be linked.
+func (s *staticFiles) build() string {
+	if !s.fixed {
+		return ""
+	}
+	l, err := s.links()
+	if err != nil {
+		return ""
+	}
+
+	return l.build
+}
+
 // cachedForGood reports whether a URL naming hash for the named file is never
 // to be asked about again: hash is the file's own, and the file never
 // changes. An older hash, from a page open across a deploy, gets today's

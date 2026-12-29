@@ -102,6 +102,8 @@ export const MISSION_BANNER_Y = 0.22;
 /** The banner's box: black at this opacity, with a gold border this thick in CSS pixels. */
 export const MISSION_BANNER_ALPHA = 0.6;
 export const MISSION_BANNER_BORDER_PX = 1;
+/** How long a new version's banner shows before the page reloads (#462). */
+export const NEW_VERSION_NOTICE_MS = 2000;
 /** An attack's time left, in seconds, when its warning shows once more (#272). */
 export const ATTACK_REMINDER_SECONDS = 60;
 /** How long Shift+K's attack lasts on a development server: short enough to watch a sector fall (#411). */

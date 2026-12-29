@@ -647,6 +647,15 @@ export declare type Welcome = Message<"voidmarch.v1.Welcome"> & {
    * @generated from field: uint32 respawn_charges = 23;
    */
   respawnCharges: number;
+
+  /**
+   * The id of the client the server serves (#462): an open page with another
+   * id reloads. Empty when the client's files can change while the server
+   * runs (WEB_DIR).
+   *
+   * @generated from field: string build = 24;
+   */
+  build: string;
 };
 
 /**

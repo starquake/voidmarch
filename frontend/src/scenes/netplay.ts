@@ -121,6 +121,8 @@ export interface NetPlayOptions {
   onUnknownToken: () => void;
   /** Another tab of the same player took over; this one waits for playHere. */
   onReplaced: () => void;
+  /** The id of the client the server serves, from each Welcome (#462); empty for none. */
+  onBuild: (build: string) => void;
   /** Where the player picks a squadron when there's one to pick. */
   squadronScreen: SquadronScreen;
   /** Where pickups are drawn (#77). */
@@ -1224,6 +1226,8 @@ export class NetPlay {
   }
 
   private welcome(welcome: Welcome): void {
+    // First, so an old page reloads even if the rest of a newer server's welcome trips it.
+    this.options.onBuild(welcome.build);
     this.welcomes++;
     this.status = 'online';
     this.playerId = welcome.playerId;
