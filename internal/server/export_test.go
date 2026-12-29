@@ -30,3 +30,8 @@ func FileURLs(fsys fs.FS) (map[string]string, error) {
 
 	return urls, nil
 }
+
+// Build returns the build id files gives each joining client.
+func Build(files *staticFiles) string {
+	return files.build()
+}

@@ -1518,8 +1518,12 @@ type Welcome struct {
 	Standings *Standings `protobuf:"bytes,22,opt,name=standings,proto3" json:"standings,omitempty"`
 	// This player's respawn charges (#433).
 	RespawnCharges uint32 `protobuf:"varint,23,opt,name=respawn_charges,json=respawnCharges,proto3" json:"respawn_charges,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The id of the client the server serves (#462): an open page with another
+	// id reloads. Empty when the client's files can change while the server
+	// runs (WEB_DIR).
+	Build         string `protobuf:"bytes,24,opt,name=build,proto3" json:"build,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Welcome) Reset() {
@@ -1690,6 +1694,13 @@ func (x *Welcome) GetRespawnCharges() uint32 {
 		return x.RespawnCharges
 	}
 	return 0
+}
+
+func (x *Welcome) GetBuild() string {
+	if x != nil {
+		return x.Build
+	}
+	return ""
 }
 
 // Standings are the season so far (#167): everyone who did anything, and
@@ -4576,7 +4587,7 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\vPickMission\x12\x16\n" +
 	"\x06sector\x18\x01 \x01(\tR\x06sector\"\x19\n" +
 	"\aCollect\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\rR\x02id\"\xcb\x06\n" +
+	"\x02id\x18\x01 \x01(\rR\x02id\"\xe1\x06\n" +
 	"\aWelcome\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\rR\x05color\x12\x17\n" +
@@ -4599,7 +4610,8 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\n" +
 	"season_won\x18\x15 \x01(\v2\x17.voidmarch.v1.SeasonWonR\tseasonWon\x125\n" +
 	"\tstandings\x18\x16 \x01(\v2\x17.voidmarch.v1.StandingsR\tstandings\x12'\n" +
-	"\x0frespawn_charges\x18\x17 \x01(\rR\x0erespawnChargesJ\x04\b\b\x10\tJ\x04\b\a\x10\bJ\x04\b\n" +
+	"\x0frespawn_charges\x18\x17 \x01(\rR\x0erespawnCharges\x12\x14\n" +
+	"\x05build\x18\x18 \x01(\tR\x05buildJ\x04\b\b\x10\tJ\x04\b\a\x10\bJ\x04\b\n" +
 	"\x10\vR\x0fsummon_anywhereR\x0fcompanion_limitR\n" +
 	"companions\"X\n" +
 	"\tStandings\x123\n" +

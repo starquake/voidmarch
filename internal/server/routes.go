@@ -57,6 +57,7 @@ func addRoutes(
 			svc.Players,
 			cfg.WireLog,
 			game.WithLag(cfg.Lag, cfg.LagJitter),
+			game.WithBuild(files.build),
 		),
 	)
 }

@@ -251,6 +251,10 @@ message Welcome {
   Standings standings = 22;
   // This player's respawn charges (#433).
   uint32 respawn_charges = 23;
+  // The id of the client the server serves (#462): an open page with another
+  // id reloads. Empty when the client's files can change while the server
+  // runs (WEB_DIR).
+  string build = 24;
 }
 
 // Standings are the season so far (#167): everyone who did anything, and

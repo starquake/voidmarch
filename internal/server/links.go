@@ -21,6 +21,8 @@ const (
 	staticPrefix = "/static/"
 	// emptyImportMap is index.html's import map, which the server fills in.
 	emptyImportMap = `<script type="importmap">{"imports":{}}</script>`
+	// emptyBuild is index.html's build id, which the server fills in.
+	emptyBuild = `<meta name="voidmarch-build" content="">`
 )
 
 // links names every file by a URL carrying its own content hash (#470): a
@@ -35,6 +37,9 @@ type links struct {
 	// scriptSource is the CSP source that allows the page's import map, or
 	// empty when the page has none.
 	scriptSource string
+	// build is the id of the client (#462): the hash of the linked page,
+	// which names every file by its hash. Empty when there is no page.
+	build string
 }
 
 // hashOf is the hash a URL carries for a file served as data.
@@ -114,7 +119,8 @@ var pageLink = regexp.MustCompile(`="/static/([^"?#]+)"`)
 
 // linkPage writes the page with its links hashed and its import map filled
 // in: the browser resolves the modules' relative imports through it, and the
-// client looks up the other files' URLs in it.
+// client looks up the other files' URLs in it. Then it writes the page's
+// hash into the page, as the client's build id.
 func (l *links) linkPage(page []byte) error {
 	page = pageLink.ReplaceAllFunc(page, func(attr []byte) []byte {
 		name := string(pageLink.FindSubmatch(attr)[1])
@@ -140,6 +146,13 @@ func (l *links) linkPage(page []byte) error {
 		sum := sha256.Sum256(importMap)
 		l.scriptSource = "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	}
+	l.build = hashOf(page)
+	page = bytes.Replace(
+		page,
+		[]byte(emptyBuild),
+		[]byte(`<meta name="voidmarch-build" content="`+l.build+`">`),
+		1,
+	)
 	l.bodies[indexFile] = page
 
 	return nil
