@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  clearToken,
+  MAX_OLD_TOKENS,
   loadAudioSettings,
   loadBloomBroken,
   loadControlMode,
   loadDisplaySettings,
   loadIntroSeen,
   loadLastSquadron,
+  loadOldTokens,
   loadSeenSeason,
   loadToken,
   loadViewSettings,
@@ -21,21 +22,10 @@ import {
   saveSeenSeason,
   saveToken,
   saveViewSettings,
+  reuseOldToken,
+  setTokenAside,
 } from './settings.ts';
-
-const memoryStore = (): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> => {
-  const data = new Map<string, string>();
-
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => {
-      data.set(key, value);
-    },
-    removeItem: (key) => {
-      data.delete(key);
-    },
-  };
-};
+import { memoryStore } from './testutil/storage.ts';
 
 const brokenStore: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
   getItem: () => {
@@ -171,21 +161,67 @@ test('rotation is free and effects are unpicked by default, and both are remembe
   assert.deepEqual(loadViewSettings(brokenStore), { snapRotation: false, effects: undefined });
 });
 
-test('the token is kept, loaded and forgotten', () => {
+test('the token is kept, loaded and set aside rather than forgotten (#581)', () => {
   const store = memoryStore();
   assert.equal(loadToken(store), undefined);
+  assert.deepEqual(loadOldTokens(store), []);
   saveToken('abc', store);
   assert.equal(loadToken(store), 'abc');
-  clearToken(store);
+  setTokenAside('abc', store);
   assert.equal(loadToken(store), undefined);
+  assert.deepEqual(loadOldTokens(store), ['abc']);
+});
+
+test('set-aside tokens are newest first, once each, and at most five', () => {
+  const store = memoryStore();
+  for (const token of ['a', 'b', 'a', 'c', 'd', 'e', 'f']) {
+    setTokenAside(token, store);
+  }
+  assert.equal(MAX_OLD_TOKENS, 5);
+  assert.deepEqual(loadOldTokens(store), ['f', 'e', 'd', 'c', 'a']);
+});
+
+test('setting a token aside keeps a newer saved token, such as one another tab saved', () => {
+  const store = memoryStore();
+  saveToken('newer', store);
+  setTokenAside('older', store);
+  assert.equal(loadToken(store), 'newer');
+  assert.deepEqual(loadOldTokens(store), ['older']);
+});
+
+test('a set-aside token is saved again and leaves the list when it is reused', () => {
+  const store = memoryStore();
+  for (const token of ['old', 'new']) {
+    setTokenAside(token, store);
+  }
+  reuseOldToken('old', store);
+  assert.equal(loadToken(store), 'old');
+  assert.deepEqual(loadOldTokens(store), ['new']);
+});
+
+test('a broken list of set-aside tokens reads as empty or keeps only its tokens', () => {
+  const store = memoryStore();
+  for (const [saved, want] of [
+    ['not json', []],
+    ['{"a":1}', []],
+    ['null', []],
+    ['["a", 2, null, "b"]', ['a', 'b']],
+    ['["a","b","c","d","e","f","g"]', ['a', 'b', 'c', 'd', 'e']],
+  ] as const) {
+    store.setItem('voidmarch.oldTokens', saved);
+    assert.deepEqual(loadOldTokens(store), want, saved);
+  }
 });
 
 test('denied storage has no token and does not throw', () => {
   assert.equal(loadToken(brokenStore), undefined);
   assert.equal(loadToken(undefined), undefined);
+  assert.deepEqual(loadOldTokens(brokenStore), []);
+  assert.deepEqual(loadOldTokens(undefined), []);
   assert.doesNotThrow(() => {
     saveToken('abc', brokenStore);
-    clearToken(brokenStore);
+    setTokenAside('abc', brokenStore);
+    reuseOldToken('abc', brokenStore);
   });
 });
 

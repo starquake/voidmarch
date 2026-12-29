@@ -192,12 +192,57 @@ export function saveToken(token: string, store: Store | undefined = browserStora
   }
 }
 
-/** Forgets the token, after the server said it doesn't know it. */
-export function clearToken(store: Pick<Storage, 'removeItem'> | undefined = browserStorage()): void {
+const OLD_TOKENS_KEY = 'voidmarch.oldTokens';
+
+/** How many tokens this browser keeps set aside (#581); the server's players.MaxKnownTokens must match. */
+export const MAX_OLD_TOKENS = 5;
+
+/** The tokens set aside because a server didn't know them, newest first (#581). */
+export function loadOldTokens(store: Store | undefined = browserStorage()): string[] {
   try {
-    store?.removeItem(TOKEN_KEY);
+    const parsed: unknown = JSON.parse(store?.getItem(OLD_TOKENS_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter((token): token is string => typeof token === 'string').slice(0, MAX_OLD_TOKENS);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Sets token aside after the server said it doesn't know it, rather than
+ * forgetting it: a server started later with the right database knows it
+ * again (#581). The saved token goes only if it is still this one, since
+ * another tab may have saved a newer one.
+ */
+export function setTokenAside(token: string, store: Store | undefined = browserStorage()): void {
+  saveOldTokens([token, ...loadOldTokens(store).filter((t) => t !== token)], store);
+  try {
+    if (store?.getItem(TOKEN_KEY) === token) {
+      store.removeItem(TOKEN_KEY);
+    }
   } catch {
     // Nothing to forget where storage is denied.
+  }
+}
+
+/** Saves a set-aside token as the player's token again, once the server knows it. */
+export function reuseOldToken(token: string, store: Store | undefined = browserStorage()): void {
+  saveToken(token, store);
+  saveOldTokens(
+    loadOldTokens(store).filter((t) => t !== token),
+    store,
+  );
+}
+
+/** Remembers the set-aside tokens, the newest MAX_OLD_TOKENS; a denied write is ignored. */
+function saveOldTokens(tokens: string[], store: Store | undefined): void {
+  try {
+    store?.setItem(OLD_TOKENS_KEY, JSON.stringify(tokens.slice(0, MAX_OLD_TOKENS)));
+  } catch {
+    // Private windows can refuse storage; the token is then lost, as before #581.
   }
 }
 

@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 356786,
+  "/static/js/main.js": 357471,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -724,6 +724,72 @@ var IntroScreen = class {
   }
 };
 
+// src/sim/math.ts
+var TAU = Math.PI * 2;
+
+// src/settings.ts
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return void 0;
+  }
+}
+var TOKEN_KEY = "voidmarch.token";
+function loadToken(store = browserStorage()) {
+  try {
+    return store?.getItem(TOKEN_KEY) ?? void 0;
+  } catch {
+    return void 0;
+  }
+}
+function saveToken(token, store = browserStorage()) {
+  try {
+    store?.setItem(TOKEN_KEY, token);
+  } catch {
+  }
+}
+var OLD_TOKENS_KEY = "voidmarch.oldTokens";
+var MAX_OLD_TOKENS = 5;
+function loadOldTokens(store = browserStorage()) {
+  try {
+    const parsed = JSON.parse(store?.getItem(OLD_TOKENS_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((token) => typeof token === "string").slice(0, MAX_OLD_TOKENS);
+  } catch {
+    return [];
+  }
+}
+function reuseOldToken(token, store = browserStorage()) {
+  saveToken(token, store);
+  saveOldTokens(
+    loadOldTokens(store).filter((t) => t !== token),
+    store
+  );
+}
+function saveOldTokens(tokens, store) {
+  try {
+    store?.setItem(OLD_TOKENS_KEY, JSON.stringify(tokens.slice(0, MAX_OLD_TOKENS)));
+  } catch {
+  }
+}
+var INTRO_SEEN_KEY = "voidmarch.introSeen";
+function loadIntroSeen(store = browserStorage()) {
+  try {
+    return store?.getItem(INTRO_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveIntroSeen(store = browserStorage()) {
+  try {
+    store?.setItem(INTRO_SEEN_KEY, "1");
+  } catch {
+  }
+}
+
 // src/name.ts
 var MAX_NAME_LENGTH = 16;
 var NAME = /^[\p{L}\p{N} _-]+$/u;
@@ -751,6 +817,39 @@ async function register(name, fetcher = fetch) {
     throw new RegisterError(body.error ?? `The server said ${response.status}.`);
   }
   return body.token;
+}
+var KNOWN_TOKEN_TIMEOUT_MS = 5e3;
+async function knownToken(tokens, fetcher = fetch, timeoutMs = KNOWN_TOKEN_TIMEOUT_MS) {
+  if (tokens.length === 0) {
+    return void 0;
+  }
+  try {
+    const response = await fetcher("/api/players/known", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tokens }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (!response.ok) {
+      return void 0;
+    }
+    const body = await response.json();
+    const known = Array.isArray(body.known) ? body.known : [];
+    return tokens.find((token) => known.includes(token));
+  } catch {
+    return void 0;
+  }
+}
+async function rememberedToken(fetcher = fetch, store) {
+  const saved = loadToken(store);
+  if (saved !== void 0) {
+    return saved;
+  }
+  const old = await knownToken(loadOldTokens(store), fetcher);
+  if (old !== void 0) {
+    reuseOldToken(old, store);
+  }
+  return old;
 }
 var RegisterError = class extends Error {
   name = "RegisterError";
@@ -833,46 +932,6 @@ function fileUrls(importMap) {
 var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
 function versioned(url, urls = PAGE) {
   return urls.get(url) ?? url;
-}
-
-// src/sim/math.ts
-var TAU = Math.PI * 2;
-
-// src/settings.ts
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return void 0;
-  }
-}
-var TOKEN_KEY = "voidmarch.token";
-function loadToken(store = browserStorage()) {
-  try {
-    return store?.getItem(TOKEN_KEY) ?? void 0;
-  } catch {
-    return void 0;
-  }
-}
-function saveToken(token, store = browserStorage()) {
-  try {
-    store?.setItem(TOKEN_KEY, token);
-  } catch {
-  }
-}
-var INTRO_SEEN_KEY = "voidmarch.introSeen";
-function loadIntroSeen(store = browserStorage()) {
-  try {
-    return store?.getItem(INTRO_SEEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function saveIntroSeen(store = browserStorage()) {
-  try {
-    store?.setItem(INTRO_SEEN_KEY, "1");
-  } catch {
-  }
 }
 
 // src/sim/loading.ts
@@ -1057,9 +1116,9 @@ async function prefetch(url, door) {
   door.loaded(url);
 }
 async function askToken() {
-  const saved = loadToken();
-  if (saved !== void 0) {
-    return saved;
+  const remembered = await rememberedToken();
+  if (remembered !== void 0) {
+    return remembered;
   }
   const token = await askName();
   if (token !== void 0) {

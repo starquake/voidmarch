@@ -9,15 +9,16 @@ import (
 	"github.com/starquake/voidmarch/internal/request"
 )
 
-// limitWindow is the span a Limiter counts registrations over.
+// limitWindow is the span a Limiter counts requests over.
 const limitWindow = time.Minute
 
 // sweepSize is how many addresses a Limiter tracks before it forgets the ones
 // whose window has passed.
 const sweepSize = 1024
 
-// Limiter caps registrations per address in each minute (#19), so nobody can
-// fill the database by registering in a loop. It is safe for concurrent use.
+// Limiter caps requests per address in each minute: registrations (#19), so
+// nobody can fill the database by registering in a loop, and questions about
+// tokens (#581). It is safe for concurrent use.
 type Limiter struct {
 	perMinute int
 	now       func() time.Time
@@ -27,14 +28,14 @@ type Limiter struct {
 	windows map[string]window
 }
 
-// window is one address's registrations since start.
+// window is one address's requests since start.
 type window struct {
 	start time.Time
 	count int
 }
 
-// NewLimiter returns a limiter allowing perMinute registrations a minute from
-// each address; 0 means no limit.
+// NewLimiter returns a limiter allowing perMinute requests a minute from each
+// address; 0 means no limit.
 func NewLimiter(perMinute int, opts ...LimiterOption) *Limiter {
 	l := &Limiter{perMinute: perMinute, now: time.Now, windows: make(map[string]window)}
 	for _, opt := range opts {
@@ -58,8 +59,8 @@ func WithTrustedProxies(cidrs []*net.IPNet) LimiterOption {
 	return func(l *Limiter) { l.trusted = cidrs }
 }
 
-// Allow counts a registration from r's address and reports whether it is
-// within the limit.
+// Allow counts a request from r's address and reports whether it is within
+// the limit.
 func (l *Limiter) Allow(r *http.Request) bool {
 	if l.perMinute <= 0 {
 		return true

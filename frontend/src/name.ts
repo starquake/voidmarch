@@ -1,3 +1,5 @@
+import { loadOldTokens, loadToken, reuseOldToken } from './settings.ts';
+
 /** The longest name, matching the server. */
 export const MAX_NAME_LENGTH = 16;
 
@@ -33,6 +35,62 @@ export async function register(name: string, fetcher: typeof fetch = fetch): Pro
   }
 
   return body.token;
+}
+
+/** How long the page waits for knownToken's answer: the page is empty meanwhile. */
+export const KNOWN_TOKEN_TIMEOUT_MS = 5000;
+
+/**
+ * Asks the server which of tokens it knows (#581), and returns the first it
+ * knows, or undefined when it knows none, can't be asked or takes longer than
+ * timeoutMs. With no tokens it asks nothing.
+ */
+export async function knownToken(
+  tokens: readonly string[],
+  fetcher: typeof fetch = fetch,
+  timeoutMs: number = KNOWN_TOKEN_TIMEOUT_MS,
+): Promise<string | undefined> {
+  if (tokens.length === 0) {
+    return undefined;
+  }
+  try {
+    const response = await fetcher('/api/players/known', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokens }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      return undefined;
+    }
+    const body = (await response.json()) as { known?: unknown };
+    const known: unknown[] = Array.isArray(body.known) ? body.known : [];
+
+    return tokens.find((token) => known.includes(token));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The token to play with without the name screen: the saved one, or else the
+ * newest set-aside one that the server knows again, which is saved once more
+ * (#581). Undefined when there is neither.
+ */
+export async function rememberedToken(
+  fetcher: typeof fetch = fetch,
+  store?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+): Promise<string | undefined> {
+  const saved = loadToken(store);
+  if (saved !== undefined) {
+    return saved;
+  }
+  const old = await knownToken(loadOldTokens(store), fetcher);
+  if (old !== undefined) {
+    reuseOldToken(old, store);
+  }
+
+  return old;
 }
 
 /** A refusal the player can act on, such as a name the server won't take. */

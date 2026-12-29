@@ -1646,9 +1646,31 @@ function loadToken(store = browserStorage()) {
     return void 0;
   }
 }
-function clearToken(store = browserStorage()) {
+var OLD_TOKENS_KEY = "voidmarch.oldTokens";
+var MAX_OLD_TOKENS = 5;
+function loadOldTokens(store = browserStorage()) {
   try {
-    store?.removeItem(TOKEN_KEY);
+    const parsed = JSON.parse(store?.getItem(OLD_TOKENS_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((token) => typeof token === "string").slice(0, MAX_OLD_TOKENS);
+  } catch {
+    return [];
+  }
+}
+function setTokenAside(token, store = browserStorage()) {
+  saveOldTokens([token, ...loadOldTokens(store).filter((t) => t !== token)], store);
+  try {
+    if (store?.getItem(TOKEN_KEY) === token) {
+      store.removeItem(TOKEN_KEY);
+    }
+  } catch {
+  }
+}
+function saveOldTokens(tokens, store) {
+  try {
+    store?.setItem(OLD_TOKENS_KEY, JSON.stringify(tokens.slice(0, MAX_OLD_TOKENS)));
   } catch {
   }
 }
@@ -8369,7 +8391,7 @@ var SandboxScene = class extends Phaser17.Scene {
       early: this.early,
       labelResolution: () => textResolution(this.cameras.main.zoom),
       onUnknownToken: () => {
-        clearToken();
+        setTokenAside(token);
         window.location.reload();
       },
       onReplaced: () => {

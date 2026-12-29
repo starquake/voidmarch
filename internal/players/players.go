@@ -152,6 +152,24 @@ func (s *Store) ByToken(ctx context.Context, token string) (Player, bool, error)
 	}, true, nil
 }
 
+// Known returns the tokens that belong to a player, in the order given; the
+// browser asks with the tokens it set aside (#581).
+func (s *Store) Known(ctx context.Context, tokens []string) ([]string, error) {
+	known := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		_, err := s.queries.PlayerByTokenHash(ctx, hashToken(token))
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("error finding player: %w", err)
+		}
+		known = append(known, token)
+	}
+
+	return known, nil
+}
+
 // Standings returns every player with stats saved this season, by id.
 func (s *Store) Standings(ctx context.Context) ([]Standing, error) {
 	rows, err := s.queries.AllStats(ctx)
