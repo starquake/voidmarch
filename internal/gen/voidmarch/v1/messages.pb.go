@@ -1388,7 +1388,8 @@ func (*DevSeasonWon) Descriptor() ([]byte, []int) {
 	return file_voidmarch_v1_messages_proto_rawDescGZIP(), []int{12}
 }
 
-// PickMission sends the player's squadron to another uncleared sector (#101).
+// PickMission sends the player's squadron to another uncleared sector (#101),
+// or to the sector under attack, to defend it (#409).
 type PickMission struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sector        string                 `protobuf:"bytes,1,opt,name=sector,proto3" json:"sector,omitempty"`

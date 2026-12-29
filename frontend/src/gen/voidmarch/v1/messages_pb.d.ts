@@ -475,7 +475,8 @@ export declare type DevSeasonWon = Message<"voidmarch.v1.DevSeasonWon"> & {
 export declare const DevSeasonWonSchema: GenMessage<DevSeasonWon>;
 
 /**
- * PickMission sends the player's squadron to another uncleared sector (#101).
+ * PickMission sends the player's squadron to another uncleared sector (#101),
+ * or to the sector under attack, to defend it (#409).
  *
  * @generated from message voidmarch.v1.PickMission
  */
