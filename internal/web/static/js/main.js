@@ -2525,7 +2525,7 @@ var Hints = class {
   waiting = [];
   /** The moments due since the last step. */
   lasting = /* @__PURE__ */ new Set();
-  /** The hint showing, how long it has shown, and whether a block hid it since. */
+  /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
   showing;
   visible;
   save;
@@ -2601,17 +2601,25 @@ var Hints = class {
     const shownId = this.showing?.hint.id;
     const over = shownId !== void 0 && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
     this.lasting.clear();
+    if (over) {
+      if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
+        this.seenIds.delete(shownId);
+        this.persist();
+      }
+      this.showing = void 0;
+    }
     if (this.showing !== void 0) {
       const limit = showMs(this.showing.hint.id);
       this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (over || this.showing.ms >= limit) {
+      if (this.showing.ms >= limit) {
         this.showing = void 0;
       }
     }
     const next = this.showing === void 0 && !blocked ? this.waiting.shift() : void 0;
     if (next !== void 0) {
-      this.showing = { hint: next, ms: 0, hidden: false };
+      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
       this.seenIds.add(next.id);
       this.persist();
     }

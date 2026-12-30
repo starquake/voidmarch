@@ -126,8 +126,8 @@ export class Hints {
   private readonly waiting: ShownHint[] = [];
   /** The moments due since the last step. */
   private readonly lasting = new Set<HintId>();
-  /** The hint showing, how long it has shown, and whether a block hid it since. */
-  private showing: { hint: ShownHint; ms: number; hidden: boolean } | undefined;
+  /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
+  private showing: { hint: ShownHint; ms: number; shownMs: number; hidden: boolean } | undefined;
   private visible: ShownHint | undefined;
   private readonly save: (saved: HintsSaved) => void;
 
@@ -212,17 +212,26 @@ export class Hints {
     // A moment's hint that a block hid comes back only if its moment still lasts.
     const over = shownId !== undefined && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
     this.lasting.clear();
+    if (over) {
+      if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
+        // Barely seen: a later moment may bring it again.
+        this.seenIds.delete(shownId);
+        this.persist();
+      }
+      this.showing = undefined;
+    }
     if (this.showing !== undefined) {
       const limit = showMs(this.showing.hint.id);
       this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (over || this.showing.ms >= limit) {
+      if (this.showing.ms >= limit) {
         this.showing = undefined;
       }
     }
     const next = this.showing === undefined && !blocked ? this.waiting.shift() : undefined;
     if (next !== undefined) {
-      this.showing = { hint: next, ms: 0, hidden: false };
+      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
       this.seenIds.add(next.id);
       this.persist();
     }
