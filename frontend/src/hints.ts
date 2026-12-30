@@ -1,4 +1,4 @@
-import { HINT_IDS, calloutKind, hintPlain, hintText, type HintId, type HintPiece, type ShownHint } from './sim/hints.ts';
+import { HINT_IDS, calloutKind, hintPlain, hintText, type HintId, type HintPiece, type PartKind, type ShownHint } from './sim/hints.ts';
 import { HINT_BELOW_SHIP } from './sim/tuning.ts';
 
 /** A hint's box on the page, and where its callout's part name goes. */
@@ -20,7 +20,8 @@ export class HintView {
   /** The ids of the hints shown on this page, in order, for the E2E tests. */
   readonly history: HintId[] = [];
 
-  constructor(touch: boolean, doc: Document = document) {
+  /** pick opens the slot a callout points at, as a click or tap on the callout does. */
+  constructor(touch: boolean, pick: (kind: PartKind) => void, doc: Document = document) {
     this.touch = touch;
     this.root = doc.querySelector<HTMLElement>('#hud-hints');
     for (const id of HINT_IDS) {
@@ -28,6 +29,16 @@ export class HintView {
       this.root?.append(box.el);
       this.boxes.set(id, box);
     }
+    // Like the gauge's slots: the click is the callout's, and doesn't close the list it opens.
+    this.root?.addEventListener('pointerdown', (event) => {
+      const callout = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-callout]') : null;
+      const kind = callout?.dataset.callout;
+      if (kind === 'weapon' || kind === 'engine' || kind === 'shield') {
+        event.preventDefault();
+        event.stopPropagation();
+        pick(kind);
+      }
+    });
   }
 
   /** Places the hint below the ship, which sits in the middle: cssPerWorld is CSS pixels per world pixel. */

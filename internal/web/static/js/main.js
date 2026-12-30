@@ -2609,7 +2609,8 @@ var HintView = class _HintView {
   shown;
   /** The ids of the hints shown on this page, in order, for the E2E tests. */
   history = [];
-  constructor(touch, doc = document) {
+  /** pick opens the slot a callout points at, as a click or tap on the callout does. */
+  constructor(touch, pick, doc = document) {
     this.touch = touch;
     this.root = doc.querySelector("#hud-hints");
     for (const id of HINT_IDS) {
@@ -2617,6 +2618,15 @@ var HintView = class _HintView {
       this.root?.append(box.el);
       this.boxes.set(id, box);
     }
+    this.root?.addEventListener("pointerdown", (event) => {
+      const callout = event.target instanceof Element ? event.target.closest("[data-callout]") : null;
+      const kind = callout?.dataset.callout;
+      if (kind === "weapon" || kind === "engine" || kind === "shield") {
+        event.preventDefault();
+        event.stopPropagation();
+        pick(kind);
+      }
+    });
   }
   /** Places the hint below the ship, which sits in the middle: cssPerWorld is CSS pixels per world pixel. */
   layout(cssPerWorld) {
@@ -8660,7 +8670,9 @@ var SandboxScene = class extends Phaser17.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
-    this.hintView = new HintView(this.touchOn);
+    this.hintView = new HintView(this.touchOn, (kind) => {
+      this.hudView.show(kind);
+    });
     this.resize();
     this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -8863,11 +8875,12 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen or the down panel.
+   * hint to show, never with a banner, a screen, the down panel or a part
+   * list, which a callout would cover.
    */
   updateHints(deltaMs) {
     const net = this.net;
-    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion;
+    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0;
     if (net?.status === "online") {
       this.hintMoments(net, blocked, deltaMs);
     }

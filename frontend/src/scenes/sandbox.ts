@@ -408,7 +408,9 @@ export class SandboxScene extends Phaser.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? renderer.gl : undefined, this.game.canvas);
     }
     this.applyLoadout();
-    this.hintView = new HintView(this.touchOn);
+    this.hintView = new HintView(this.touchOn, (kind) => {
+      this.hudView.show(kind);
+    });
     this.resize();
     this.scale.on(Phaser.Scale.Events.RESIZE, (_game: unknown, _base: unknown, _display: unknown, previousWidth: number, previousHeight: number) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -617,7 +619,8 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen or the down panel.
+   * hint to show, never with a banner, a screen, the down panel or a part
+   * list, which a callout would cover.
    */
   private updateHints(deltaMs: number): void {
     const net = this.net;
@@ -627,7 +630,8 @@ export class SandboxScene extends Phaser.Scene {
       this.squadronScreen.open ||
       this.sim.downed ||
       this.announcementUntil !== undefined ||
-      this.newVersion;
+      this.newVersion ||
+      this.hudView.dropOpen !== undefined;
     if (net?.status === 'online') {
       this.hintMoments(net, blocked, deltaMs);
     }

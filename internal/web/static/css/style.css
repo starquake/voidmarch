@@ -1337,6 +1337,8 @@ body.touch .standings-float {
 
 .hud-callout {
   --arrow: 14px;
+  pointer-events: auto;
+  cursor: pointer;
   left: 24px;
   bottom: 84px;
   display: flex;
