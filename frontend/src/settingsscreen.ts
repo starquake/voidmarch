@@ -14,9 +14,10 @@ export const REPORT_BUTTON_COPIED = 'Copied';
 export const REPORT_BUTTON_NOT_COPIED = 'Could not copy';
 
 /**
- * The settings screen (#145): F2 opens it over the running game (#408), and each
- * row changes an option, by a click or by the arrow keys and Enter. Sound and
- * Music also have a slider (#438). Its last button copies the debug report (#481).
+ * The settings screen (#145): F2 opens it over the running game (#408). The
+ * arrow keys and Enter change the picked row, and a click changes any row but
+ * Sound and Music, which it only picks: those two have a slider to drag (#438).
+ * Its last button copies the debug report (#481).
  */
 export class SettingsScreen {
   private readonly form: HTMLFormElement | null;
