@@ -118,8 +118,7 @@ test('a moment\'s hint hidden by a block comes back only while its moment lasts'
   }
   h.due('pickup');
   assert.equal(h.step(FRAME_MS, true), undefined, 'a banner hides it');
-  h.due('pickup');
-  h.step(FRAME_MS, true);
+  assert.equal(h.step(FRAME_MS, true), undefined, 'a blocked frame without its moment does not end it');
   h.due('pickup');
   assert.equal(h.step(FRAME_MS, false)?.id, 'pickup', 'back, as the part is still on screen');
   assert.equal(h.step(FRAME_MS, false)?.id, 'pickup', 'and it stays while it shows, part or not');
