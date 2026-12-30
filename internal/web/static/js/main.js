@@ -2525,6 +2525,7 @@ var Hints = class {
   waiting = [];
   /** The moments due since the last step. */
   lasting = /* @__PURE__ */ new Set();
+  /** The hint showing, how long it has shown, and whether a block hid it since. */
   showing;
   visible;
   save;
@@ -2554,15 +2555,20 @@ var Hints = class {
     }
     this.persist();
   }
-  /** Hint id's moment came: it waits for its turn, unless it was seen. */
+  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen. */
   due(id, part = "") {
-    if (!this.enabled || this.seenIds.has(id)) {
+    if (!this.enabled) {
+      return;
+    }
+    if (this.pending(id)) {
+      this.lasting.add(id);
+      return;
+    }
+    if (this.seenIds.has(id)) {
       return;
     }
     this.lasting.add(id);
-    if (!this.pending(id)) {
-      this.waiting.push({ id, part });
-    }
+    this.waiting.push({ id, part });
   }
   /** The player did what hint id says: it goes, and never shows. */
   done(id) {
@@ -2592,17 +2598,20 @@ var Hints = class {
         this.waiting.splice(i, 1);
       }
     }
+    const shownId = this.showing?.hint.id;
+    const over = shownId !== void 0 && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
     this.lasting.clear();
     if (this.showing !== void 0) {
       const limit = showMs(this.showing.hint.id);
       this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
-      if (this.showing.ms >= limit) {
+      this.showing.hidden = blocked;
+      if (over || this.showing.ms >= limit) {
         this.showing = void 0;
       }
     }
     const next = this.showing === void 0 && !blocked ? this.waiting.shift() : void 0;
     if (next !== void 0) {
-      this.showing = { hint: next, ms: 0 };
+      this.showing = { hint: next, ms: 0, hidden: false };
       this.seenIds.add(next.id);
       this.persist();
     }

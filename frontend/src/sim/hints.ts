@@ -126,7 +126,8 @@ export class Hints {
   private readonly waiting: ShownHint[] = [];
   /** The moments due since the last step. */
   private readonly lasting = new Set<HintId>();
-  private showing: { hint: ShownHint; ms: number } | undefined;
+  /** The hint showing, how long it has shown, and whether a block hid it since. */
+  private showing: { hint: ShownHint; ms: number; hidden: boolean } | undefined;
   private visible: ShownHint | undefined;
   private readonly save: (saved: HintsSaved) => void;
 
@@ -161,15 +162,21 @@ export class Hints {
     this.persist();
   }
 
-  /** Hint id's moment came: it waits for its turn, unless it was seen. */
+  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen. */
   due(id: HintId, part = ''): void {
-    if (!this.enabled || this.seenIds.has(id)) {
+    if (!this.enabled) {
+      return;
+    }
+    if (this.pending(id)) {
+      this.lasting.add(id);
+
+      return;
+    }
+    if (this.seenIds.has(id)) {
       return;
     }
     this.lasting.add(id);
-    if (!this.pending(id)) {
-      this.waiting.push({ id, part });
-    }
+    this.waiting.push({ id, part });
   }
 
   /** The player did what hint id says: it goes, and never shows. */
@@ -201,17 +208,21 @@ export class Hints {
         this.waiting.splice(i, 1);
       }
     }
+    const shownId = this.showing?.hint.id;
+    // A moment's hint that a block hid comes back only if its moment still lasts.
+    const over = shownId !== undefined && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
     this.lasting.clear();
     if (this.showing !== undefined) {
       const limit = showMs(this.showing.hint.id);
       this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
-      if (this.showing.ms >= limit) {
+      this.showing.hidden = blocked;
+      if (over || this.showing.ms >= limit) {
         this.showing = undefined;
       }
     }
     const next = this.showing === undefined && !blocked ? this.waiting.shift() : undefined;
     if (next !== undefined) {
-      this.showing = { hint: next, ms: 0 };
+      this.showing = { hint: next, ms: 0, hidden: false };
       this.seenIds.add(next.id);
       this.persist();
     }

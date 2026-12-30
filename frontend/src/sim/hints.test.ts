@@ -110,6 +110,23 @@ test('a hint hidden with little time left comes back for HINT_RETURN_MS, not for
   assert.equal(h.step(FRAME_MS, false), undefined);
 });
 
+test('a moment\'s hint hidden by a block comes back only while its moment lasts', () => {
+  const { hints: h, saved } = hints();
+  h.due('pickup');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup');
+  h.due('pickup');
+  assert.equal(h.step(FRAME_MS, true), undefined, 'a banner hides it');
+  h.due('pickup');
+  h.step(FRAME_MS, true);
+  h.due('pickup');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup', 'back, as the part is still on screen');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup', 'and it stays while it shows, part or not');
+  h.step(FRAME_MS, true);
+  assert.equal(h.step(FRAME_MS, false), undefined, 'a squadmate took the part under the next banner');
+  assert.equal(h.step(FRAME_MS, false), undefined);
+  assert.deepEqual(saved()?.seen, ['pickup'], 'it stays seen');
+});
+
 test('a moment\'s hint waits only while its moment lasts', () => {
   const { hints: h, saved } = hints();
   h.due('pickup');
