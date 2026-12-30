@@ -78,6 +78,8 @@ import {
   UI_FONT,
   DEV_SHORT_ATTACK_SECONDS,
   NOTICE_MS,
+  VERSION_LABEL_CSS,
+  VERSION_LABEL_GAP_PX,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -168,9 +170,6 @@ const DOWN_PANEL_Y = 0.8;
 const BLOOM_CHECK_FRAME = 30;
 /** Bottom right: the keys to the intro screen, which lists the rest (#193), and the settings. */
 const KEY_HINT = 'F1 help · F2 settings';
-/** The build left of the key hint (#442): small and dim, with this much room between, in CSS pixels. */
-const VERSION_LABEL_CSS = '#8f84ad';
-const VERSION_LABEL_GAP_PX = 12;
 /** The gauge slot each part key switches, and whose list it shows (#191, #259). */
 const PART_KEY_SLOTS: ReadonlyMap<string, SlotKind> = new Map([
   ['Digit1', 'weapon'],

@@ -484,6 +484,8 @@ var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 var PART_LIST_IDLE_MS = 2e3;
 var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
+var VERSION_LABEL_CSS = "#8f84ad";
+var VERSION_LABEL_GAP_PX = 12;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -8088,8 +8090,6 @@ var DOWN_PANEL_PADDING_Y = 8;
 var DOWN_PANEL_Y = 0.8;
 var BLOOM_CHECK_FRAME = 30;
 var KEY_HINT = "F1 help \xB7 F2 settings";
-var VERSION_LABEL_CSS = "#8f84ad";
-var VERSION_LABEL_GAP_PX = 12;
 var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit1", "weapon"],
   ["Digit2", "engine"],
