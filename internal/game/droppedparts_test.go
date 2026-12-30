@@ -322,6 +322,52 @@ func TestDroppedParts_TheOwnersSquadronNowCounts(t *testing.T) {
 	}
 }
 
+func TestDroppedParts_APlayerWhoLeftKeepsTheSquadronTheyWereIn(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t)
+	a, _ := joinWith(t, hub, "a", megaZapper())
+	oldMate, _ := join(t, hub, "b")
+	newMate, _ := join(t, hub, "c")
+	first := chooseAndWait(t, a, "").GetName()
+	chooseAndWait(t, oldMate, first)
+	second := chooseAndWait(t, newMate, "").GetName()
+	goDown(a, 0, 400)
+	dropped := droppedSince(t, a, tick)
+	if len(dropped) != 1 {
+		t.Fatalf("a was told of %d dropped parts, want 1", len(dropped))
+	}
+
+	// Down, a moves to the other squadron, then leaves the game.
+	chooseAndWait(t, a, second)
+	a.Leave()
+	tick(1)
+	oldMate.Send(collect(dropped[0].GetId()))
+	newMate.Send(collect(dropped[0].GetId()))
+	if got := nextPickupTaken(t, newMate).GetPlayerId(); got != "c" {
+		t.Errorf("taken by %q, want c, in the squadron a left from", got)
+	}
+}
+
+func TestDroppedParts_PlayersWithNoSquadronSaveOnlyTheirOwn(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t)
+	a, _ := joinWith(t, hub, "a", megaZapper())
+	b, _ := join(t, hub, "b")
+	goDown(a, 0, 400)
+	dropped := droppedSince(t, a, tick)
+	if len(dropped) != 1 {
+		t.Fatalf("a was told of %d dropped parts, want 1", len(dropped))
+	}
+
+	b.Send(collect(dropped[0].GetId()))
+	a.Send(collect(dropped[0].GetId()))
+	if got := nextPickupTaken(t, b).GetPlayerId(); got != "a" {
+		t.Errorf("taken by %q, want a: b, in no squadron either, isn't a squadmate", got)
+	}
+}
+
 func TestDroppedParts_TimeUpCostsATier(t *testing.T) {
 	t.Parallel()
 
