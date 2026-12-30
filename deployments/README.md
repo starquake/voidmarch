@@ -163,9 +163,10 @@ The jobs:
   disk. With less, `deploy.sh` refuses it before it changes anything, and
   the deploy fails with an `error:` line. It doesn't remove an old preview
   to make room first. A redeploy isn't checked: its preview already has its
-  space. To deploy the refused one, free some space, for example by closing
-  a PR whose preview is no longer needed, then make the PR a draft and ready
-  again (below).
+  space. To deploy the refused one, first look at what uses the disk:
+  `df -h`, then `du -sh` on the users' homes. Free space there; closing a PR
+  whose preview is no longer needed frees only a little. Then make the PR a
+  draft and ready again (below).
 - To deploy a preview again without a push (one removed to make room, or
   one waiting for its test, which isn't pushed to): make the PR a draft and
   ready again, `gh pr ready <n> --undo && gh pr ready <n>`. Its head stays
