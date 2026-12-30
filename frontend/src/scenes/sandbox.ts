@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { BackgroundTicker, workerTimer } from '../background.ts';
-import { publishDebugState, type DebugState } from '../debug.ts';
+import { canvasBox, publishDebugState, type DebugState } from '../debug.ts';
 import { FrameTimes, GpuTimer } from '../frametimes.ts';
 import { wireFormatFrom } from '../net/codec.ts';
 import type { SocketLike } from '../net/connection.ts';
@@ -168,6 +168,9 @@ const DOWN_PANEL_Y = 0.8;
 const BLOOM_CHECK_FRAME = 30;
 /** Bottom right: the keys to the intro screen, which lists the rest (#193), and the settings. */
 const KEY_HINT = 'F1 help · F2 settings';
+/** The build left of the key hint (#442): small and dim, with this much room between, in CSS pixels. */
+const VERSION_LABEL_CSS = '#8f84ad';
+const VERSION_LABEL_GAP_PX = 12;
 /** The gauge slot each part key switches, and whose list it shows (#191, #259). */
 const PART_KEY_SLOTS: ReadonlyMap<string, SlotKind> = new Map([
   ['Digit1', 'weapon'],
@@ -190,6 +193,8 @@ export interface SandboxOptions {
   ready: () => void;
   /** The socket the page opened while the game got ready, if any (#560). */
   early: () => SocketLike | undefined;
+  /** The build the bottom right names, read from /version while the game loaded; undefined for none (#442). */
+  versionLabel: string | undefined;
 }
 
 /** The single-player sandbox: fly, aim and shoot around the home planet. */
@@ -265,6 +270,10 @@ export class SandboxScene extends Phaser.Scene {
   private vignette!: Phaser.GameObjects.Image;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private hud!: Phaser.GameObjects.Text;
+  private readonly versionText: string | undefined;
+  private versionLabel: Phaser.GameObjects.Text | undefined;
+  /** The key hint alone, never drawn: the HUD's lines are right-aligned, so the hint's own width places the build beside it. */
+  private keyHintMeasure: Phaser.GameObjects.Text | undefined;
   private bossBar!: BossBarView;
   private missionArrow!: Phaser.GameObjects.Graphics;
   /** The crosshair drawn while the mouse is kept in the window (#408). */
@@ -326,6 +335,7 @@ export class SandboxScene extends Phaser.Scene {
     this.introScreen = options.intro;
     this.ready = options.ready;
     this.early = options.early;
+    this.versionText = options.versionLabel;
     this.introScreen.onClose(() => {
       // On a first visit the join screen waited behind it; Enter joins again.
       if (this.squadronScreen.open) {
@@ -391,6 +401,8 @@ export class SandboxScene extends Phaser.Scene {
       scene: this.scene.key,
       ship: { x: 0, y: 0, angle: 0, thrusting: false },
       shipOnCanvas: { x: 0, y: 0 },
+      versionLabel: undefined,
+      hudText: { x: 0, y: 0, width: 0, height: 0 },
       loadout: this.sim.ship.loadout,
       damage: 'fullHealth',
       shield: 0,
@@ -804,6 +816,7 @@ export class SandboxScene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setShadow(1, 1, '#000000', 0);
     main.ignore(this.hud);
+    this.createVersionLabel();
     this.downPanel = this.add
       .text(0, 0, '', {
         fontFamily: UI_FONT,
@@ -844,6 +857,19 @@ export class SandboxScene extends Phaser.Scene {
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
+  }
+
+  /** The build, made once with its final text, for the HUD camera alone (#442). A click on it does nothing. */
+  private createVersionLabel(): void {
+    if (this.versionText === undefined) {
+      return;
+    }
+    const style = { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px` };
+    this.versionLabel = this.add.text(0, 0, this.versionText, { ...style, color: VERSION_LABEL_CSS }).setShadow(1, 1, '#000000', 0);
+    this.cameras.main.ignore(this.versionLabel);
+    if (!this.touchOn) {
+      this.keyHintMeasure = this.make.text({ text: KEY_HINT, style }, false);
+    }
   }
 
   private createInput(): void {
@@ -1091,6 +1117,7 @@ export class SandboxScene extends Phaser.Scene {
     for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
       o.setAlpha(alpha);
     }
+    this.versionLabel?.setAlpha(alpha);
   }
 
   /** Opens the victory screen once the season is won (#156), over the map. */
@@ -1502,6 +1529,8 @@ export class SandboxScene extends Phaser.Scene {
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
+    this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
+    this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
@@ -2099,6 +2128,27 @@ export class SandboxScene extends Phaser.Scene {
   private layoutHud(): void {
     const dpr = this.dpr();
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
+    this.layoutVersionLabel();
+  }
+
+  /**
+   * Puts the build on the key hint's line, left of it, wherever F3's lines
+   * push the hint (#442, decision 5). On touch, with no hint, it sits in the
+   * corner, above any lines the HUD shows there.
+   */
+  private layoutVersionLabel(): void {
+    const label = this.versionLabel;
+    if (label === undefined) {
+      return;
+    }
+    const hud = this.hud;
+    const top = hud.text === '' ? hud.y : hud.y - hud.displayHeight;
+    if (this.keyHintMeasure === undefined) {
+      label.setOrigin(1, 1).setPosition(hud.x, top);
+
+      return;
+    }
+    label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
   }
 
   /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
@@ -2173,6 +2223,8 @@ export class SandboxScene extends Phaser.Scene {
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
     this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
+    this.debug.versionLabel = this.versionLabel === undefined ? undefined : { text: this.versionLabel.text, box: canvasBox(this.versionLabel) };
+    this.debug.hudText = canvasBox(this.hud);
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };

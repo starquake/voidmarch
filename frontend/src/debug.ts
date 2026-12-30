@@ -6,6 +6,21 @@ import type { DamageState, Loadout } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
 import type { StutterEvent } from './stutters.ts';
 
+/** A rectangle on the canvas, in canvas pixels. */
+export interface CanvasBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Where a HUD object is drawn: the HUD camera neither scrolls nor zooms, so its bounds are canvas pixels. */
+export function canvasBox(o: { getBounds: () => CanvasBox }): CanvasBox {
+  const { x, y, width, height } = o.getBounds();
+
+  return { x, y, width, height };
+}
+
 /** Read-only state the E2E tests inspect through window.voidmarch. */
 export interface DebugState {
   ready: boolean;
@@ -13,6 +28,9 @@ export interface DebugState {
   ship: { x: number; y: number; angle: number; thrusting: boolean };
   /** Where the main camera draws the ship, in canvas pixels (#444). */
   shipOnCanvas: { x: number; y: number };
+  /** The build the bottom right shows, and where, and the text HUD's box, whose top line is the key hint, in canvas pixels (#442). */
+  versionLabel: { text: string; box: CanvasBox } | undefined;
+  hudText: CanvasBox;
   loadout: Loadout;
   damage: DamageState;
   /** Shield charges left, fractional while recharging, and whether the shield is drawn. */

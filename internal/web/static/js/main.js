@@ -106,6 +106,45 @@ function versioned(url, urls = PAGE) {
   return urls.get(url) ?? url;
 }
 
+// src/net/versionlabel.ts
+var VERSION_READ_MS = 1e4;
+function text(value) {
+  return typeof value === "string" && value !== "" ? value : void 0;
+}
+function versionLabel(info) {
+  if (typeof info !== "object" || info === null) {
+    return void 0;
+  }
+  const { deployEnv, prNumber, releaseTag, version, commit } = info;
+  const shortCommit = text(commit);
+  switch (deployEnv) {
+    case "production":
+    case "staging": {
+      const tag = text(releaseTag);
+      if (tag !== void 0) {
+        return tag;
+      }
+      const release = text(version);
+      return release === void 0 ? shortCommit : `v${release}`;
+    }
+    case "preview":
+      return typeof prNumber === "number" && shortCommit !== void 0 ? `pr-${String(prNumber)} ${shortCommit}` : shortCommit;
+    default:
+      return shortCommit;
+  }
+}
+async function readVersionLabel(fetcher = fetch, timeoutMs = VERSION_READ_MS) {
+  try {
+    const response = await fetcher("/version", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      return void 0;
+    }
+    return versionLabel(await response.json());
+  } catch {
+    return void 0;
+  }
+}
+
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
 var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
@@ -1295,6 +1334,10 @@ var BackgroundTicker = class {
 };
 
 // src/debug.ts
+function canvasBox(o) {
+  const { x, y, width, height } = o.getBounds();
+  return { x, y, width, height };
+}
 function publishDebugState(build, target = window) {
   let state;
   Object.defineProperty(target, "voidmarch", { get: () => state ??= build(), configurable: true, enumerable: true });
@@ -1892,8 +1935,8 @@ function shieldPips(shield, strength) {
 function rejoinPips(charges, online) {
   return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
 }
-function startNotice(text, nowMs) {
-  return { text, untilMs: nowMs + NOTICE_MS };
+function startNotice(text2, nowMs) {
+  return { text: text2, untilMs: nowMs + NOTICE_MS };
 }
 function noticeAt(notice, nowMs) {
   return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
@@ -2044,7 +2087,7 @@ var HudView = class _HudView {
   }
   /** The texts of the toasts on screen, fading ones excluded, for the E2E tests. */
   get toastTexts() {
-    return [...this.toasts.entries()].filter(([, el]) => !el.classList.contains("gone")).map(([text]) => text);
+    return [...this.toasts.entries()].filter(([, el]) => !el.classList.contains("gone")).map(([text2]) => text2);
   }
   /**
    * What covers the HUD this frame: the full map hides all of it, and a
@@ -2204,9 +2247,9 @@ var HudView = class _HudView {
     return [_HudView.label(doc, label, kind === "rejoin"), row];
   }
   /** A bar's label; the second column's keep apart from the first's pips. */
-  static label(doc, text, second) {
+  static label(doc, text2, second) {
     const name = doc.createElement("span");
-    name.textContent = text;
+    name.textContent = text2;
     if (second) {
       name.className = "second";
     }
@@ -2224,7 +2267,7 @@ var HudView = class _HudView {
       const row = doc.createElement("div");
       row.className = option.part === slot.part ? "option fitted" : "option";
       row.dataset.part = option.part;
-      const text = doc.createElement("span");
+      const text2 = doc.createElement("span");
       const name = doc.createElement("span");
       name.className = "name";
       name.textContent = option.name;
@@ -2232,8 +2275,8 @@ var HudView = class _HudView {
       const hint = doc.createElement("span");
       hint.className = "hint";
       hint.textContent = option.hint;
-      text.append(name, hint);
-      row.append(_HudView.icon(doc, option.file), text);
+      text2.append(name, hint);
+      row.append(_HudView.icon(doc, option.file), text2);
       drop.append(row);
     }
     this.gauge?.append(drop);
@@ -2279,28 +2322,28 @@ var HudView = class _HudView {
       return;
     }
     const doc = this.toastBox.ownerDocument;
-    for (const [text, el] of this.toasts) {
-      if (!texts.includes(text) && !el.classList.contains("gone")) {
+    for (const [text2, el] of this.toasts) {
+      if (!texts.includes(text2) && !el.classList.contains("gone")) {
         el.classList.add("gone");
         setTimeout(() => {
           el.remove();
-          if (this.toasts.get(text) === el) {
-            this.toasts.delete(text);
+          if (this.toasts.get(text2) === el) {
+            this.toasts.delete(text2);
           }
         }, TOAST_FADE_MS);
       }
     }
-    for (const text of texts) {
-      const shown = this.toasts.get(text);
+    for (const text2 of texts) {
+      const shown = this.toasts.get(text2);
       if (shown !== void 0 && !shown.classList.contains("gone")) {
         continue;
       }
       shown?.remove();
       const el = doc.createElement("div");
       el.className = "hud-toast";
-      el.textContent = text;
+      el.textContent = text2;
       this.toastBox.append(el);
-      this.toasts.set(text, el);
+      this.toasts.set(text2, el);
     }
   }
 };
@@ -2893,7 +2936,7 @@ var MapView = class {
   fullLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   dpr = 1;
   constructor(scene, hideFromWorld) {
-    const text = (size) => scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: "#d8f8ff", align: "center" }).setShadow(1, 1, "#000000", 0);
+    const text2 = (size) => scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: "#d8f8ff", align: "center" }).setShadow(1, 1, "#000000", 0);
     const grid = scene.textures.addDynamicTexture(MINIMAP_GRID_TEXTURE, this.miniBox.width, this.miniBox.height);
     if (grid === null) {
       throw new Error("the minimap texture could not be made");
@@ -2902,12 +2945,12 @@ var MapView = class {
     this.miniGridImage = scene.add.image(0, 0, grid).setOrigin(0, 0).setVisible(false);
     this.gridStamp = scene.make.graphics({}, false);
     this.mini = scene.add.graphics();
-    this.miniLabel = text(SMALL_FONT_PX).setOrigin(0.5, 0);
+    this.miniLabel = text2(SMALL_FONT_PX).setOrigin(0.5, 0);
     this.full = scene.add.graphics();
-    this.title = text(FONT_PX).setOrigin(0.5, 0);
-    this.legend = text(FONT_PX).setOrigin(0.5, 0);
+    this.title = text2(FONT_PX).setOrigin(0.5, 0);
+    this.legend = text2(FONT_PX).setOrigin(0.5, 0);
     this.names = SECTOR_NAMES.map(
-      (name) => text(SMALL_FONT_PX).setText(name).setOrigin(0.5).setDepth(MAP_DEPTH + 1)
+      (name) => text2(SMALL_FONT_PX).setText(name).setOrigin(0.5).setDepth(MAP_DEPTH + 1)
     );
     const objects = [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend, ...this.names];
     for (const o of [this.miniGridImage, this.mini, this.miniLabel, this.full, this.title, this.legend]) {
@@ -5454,9 +5497,9 @@ function labelStyle(color, resolution) {
   return style;
 }
 function measureLabelFont(scene) {
-  const text = scene.make.text({ style: labelStyle("#ffffff", 1) }, false);
-  labelMetrics = text.getTextMetrics();
-  text.destroy();
+  const text2 = scene.make.text({ style: labelStyle("#ffffff", 1) }, false);
+  labelMetrics = text2.getTextMetrics();
+  text2.destroy();
 }
 function addLabel(scene, x, y, words, color, resolution) {
   return scene.add.text(x, y, words, labelStyle(color, resolution)).setOrigin(0.5, 0);
@@ -5515,12 +5558,12 @@ var ShipView = class {
     layer.add(this.label);
   }
   /** Shows a second line under the name, such as the weapon in its tier's color (#77, decision 11). */
-  setLabelPart(text, color, resolution) {
-    if (this.label === void 0 || this.partLabel?.text === text && this.partLabel.style.color === color) {
+  setLabelPart(text2, color, resolution) {
+    if (this.label === void 0 || this.partLabel?.text === text2 && this.partLabel.style.color === color) {
       return;
     }
     this.partLabel?.destroy();
-    this.partLabel = addLabel(this.scene, this.root.x, this.root.y + LABEL_OFFSET + LABEL_LINE, text, color, resolution);
+    this.partLabel = addLabel(this.scene, this.root.x, this.root.y + LABEL_OFFSET + LABEL_LINE, text2, color, resolution);
     this.layer.add(this.partLabel);
   }
   /** The weapon line under the name, for the E2E tests. */
@@ -6087,9 +6130,9 @@ var AttackReminder = class {
 
 // src/net/noticelog.ts
 var NOTICES_KEPT = 50;
-function logNotice(log, text) {
+function logNotice(log, text2) {
   log.said++;
-  log.recent.push(text);
+  log.recent.push(text2);
   if (log.recent.length > NOTICES_KEPT) {
     log.recent.shift();
   }
@@ -6774,9 +6817,9 @@ var NetPlay = class {
     saveLastSquadron(joined.name);
   }
   /** Shows a notice in the HUD for a few seconds. */
-  say(text) {
-    this.notice = startNotice(text, now());
-    logNotice(this.notices, text);
+  say(text2) {
+    this.notice = startNotice(text2, now());
+    logNotice(this.notices, text2);
   }
   drawEnemies(renderTick, frame) {
     for (const enemy of this.enemies.values()) {
@@ -7950,12 +7993,12 @@ ${kept}
 }
 var REPORT_COPIED = "Debug report copied";
 var REPORT_NOT_COPIED = "Could not copy the debug report";
-async function copyText(text, clipboard) {
+async function copyText(text2, clipboard) {
   if (clipboard === void 0) {
     return false;
   }
   try {
-    await clipboard.writeText(text);
+    await clipboard.writeText(text2);
     return true;
   } catch {
     return false;
@@ -7974,9 +8017,9 @@ function hookTexts(recorder) {
   const proto = Phaser16.GameObjects.Text.prototype;
   const updateText = Reflect.get(proto, "updateText");
   proto.updateText = function() {
-    const text = updateText.call(this);
+    const text2 = updateText.call(this);
     textRecorder?.mark(`text ${String(Math.round(this.width))}x${String(Math.round(this.height))}`);
-    return text;
+    return text2;
   };
 }
 function hookGl(gl, recorder) {
@@ -8045,6 +8088,8 @@ var DOWN_PANEL_PADDING_Y = 8;
 var DOWN_PANEL_Y = 0.8;
 var BLOOM_CHECK_FRAME = 30;
 var KEY_HINT = "F1 help \xB7 F2 settings";
+var VERSION_LABEL_CSS = "#8f84ad";
+var VERSION_LABEL_GAP_PX = 12;
 var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit1", "weapon"],
   ["Digit2", "engine"],
@@ -8122,6 +8167,10 @@ var SandboxScene = class extends Phaser17.Scene {
   vignette;
   hudCamera;
   hud;
+  versionText;
+  versionLabel;
+  /** The key hint alone, never drawn: the HUD's lines are right-aligned, so the hint's own width places the build beside it. */
+  keyHintMeasure;
   bossBar;
   missionArrow;
   /** The crosshair drawn while the mouse is kept in the window (#408). */
@@ -8182,6 +8231,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.introScreen = options.intro;
     this.ready = options.ready;
     this.early = options.early;
+    this.versionText = options.versionLabel;
     this.introScreen.onClose(() => {
       if (this.squadronScreen.open) {
         this.squadronScreen.focusPick();
@@ -8243,6 +8293,8 @@ var SandboxScene = class extends Phaser17.Scene {
       scene: this.scene.key,
       ship: { x: 0, y: 0, angle: 0, thrusting: false },
       shipOnCanvas: { x: 0, y: 0 },
+      versionLabel: void 0,
+      hudText: { x: 0, y: 0, width: 0, height: 0 },
       loadout: this.sim.ship.loadout,
       damage: "fullHealth",
       shield: 0,
@@ -8623,6 +8675,7 @@ var SandboxScene = class extends Phaser17.Scene {
     main.ignore(this.vignette);
     this.hud = this.add.text(8, 8, "", { fontFamily: UI_FONT, fontSize: "12px", color: "#d8f8ff", align: "right" }).setOrigin(1, 1).setShadow(1, 1, "#000000", 0);
     main.ignore(this.hud);
+    this.createVersionLabel();
     this.downPanel = this.add.text(0, 0, "", {
       fontFamily: UI_FONT,
       fontSize: `${String(DOWN_PANEL_FONT_PX)}px`,
@@ -8649,6 +8702,18 @@ var SandboxScene = class extends Phaser17.Scene {
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
+  }
+  /** The build, made once with its final text, for the HUD camera alone (#442). A click on it does nothing. */
+  createVersionLabel() {
+    if (this.versionText === void 0) {
+      return;
+    }
+    const style = { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px` };
+    this.versionLabel = this.add.text(0, 0, this.versionText, { ...style, color: VERSION_LABEL_CSS }).setShadow(1, 1, "#000000", 0);
+    this.cameras.main.ignore(this.versionLabel);
+    if (!this.touchOn) {
+      this.keyHintMeasure = this.make.text({ text: KEY_HINT, style }, false);
+    }
   }
   createInput() {
     const keyboard = this.input.keyboard;
@@ -8875,6 +8940,7 @@ var SandboxScene = class extends Phaser17.Scene {
     for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
       o.setAlpha(alpha);
     }
+    this.versionLabel?.setAlpha(alpha);
   }
   /** Opens the victory screen once the season is won (#156), over the map. */
   openVictory() {
@@ -9237,6 +9303,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
+    this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
+    this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
@@ -9481,10 +9549,10 @@ var SandboxScene = class extends Phaser17.Scene {
       touch: this.touchOn,
       squadron: this.net?.canSwitchSquadron === true
     };
-    const text = downPanelText(state);
+    const text2 = downPanelText(state);
     const hint = downPanelHint(state) ?? "";
-    if (this.downPanel.text !== text || this.downPanelHint.text !== hint) {
-      this.downPanel.setText(text);
+    if (this.downPanel.text !== text2 || this.downPanelHint.text !== hint) {
+      this.downPanel.setText(text2);
       this.downPanelHint.setText(hint);
       this.layoutDownPanel();
     }
@@ -9730,9 +9798,9 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   /** Copies the debug report (#481), for F9 or the settings' button; whether it worked. */
   copyReport() {
-    const text = formatReport(this.stutters.report(this.reportContext(), performance.now()));
-    this.debug.debugReport = text;
-    return copyText(text, navigator.clipboard);
+    const text2 = formatReport(this.stutters.report(this.reportContext(), performance.now()));
+    this.debug.debugReport = text2;
+    return copyText(text2, navigator.clipboard);
   }
   /** The device and the settings, for the debug report (#481, decision 3). */
   reportContext() {
@@ -9773,6 +9841,25 @@ var SandboxScene = class extends Phaser17.Scene {
   layoutHud() {
     const dpr = this.dpr();
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
+    this.layoutVersionLabel();
+  }
+  /**
+   * Puts the build on the key hint's line, left of it, wherever F3's lines
+   * push the hint (#442, decision 5). On touch, with no hint, it sits in the
+   * corner, above any lines the HUD shows there.
+   */
+  layoutVersionLabel() {
+    const label = this.versionLabel;
+    if (label === void 0) {
+      return;
+    }
+    const hud = this.hud;
+    const top = hud.text === "" ? hud.y : hud.y - hud.displayHeight;
+    if (this.keyHintMeasure === void 0) {
+      label.setOrigin(1, 1).setPosition(hud.x, top);
+      return;
+    }
+    label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
   }
   /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
   updateHudView() {
@@ -9845,6 +9932,8 @@ var SandboxScene = class extends Phaser17.Scene {
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
     this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
+    this.debug.versionLabel = this.versionLabel === void 0 ? void 0 : { text: this.versionLabel.text, box: canvasBox(this.versionLabel) };
+    this.debug.hudText = canvasBox(this.hud);
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
@@ -9933,6 +10022,10 @@ function start({ door, intro, token, rules }) {
       door.loaded(font.key);
     })
   ]);
+  let versionLabel2;
+  const version = readVersionLabel().then((label) => {
+    versionLabel2 = label;
+  });
   const early = new EarlySocket(
     Promise.all([door.downloaded, token]).then(([, t]) => t),
     () => new WebSocket(gameSocketUrl(window.location))
@@ -9946,13 +10039,14 @@ function start({ door, intro, token, rules }) {
     loaded: (key) => {
       door.loaded(key);
     },
-    go: Promise.all([assets, token]).then(([, t]) => t),
+    go: Promise.all([assets, version, token]).then(([, , t]) => t),
     game: () => new SandboxScene({
       intro,
       ready: () => {
         door.start();
       },
-      early: () => early.take()
+      early: () => early.take(),
+      versionLabel: versionLabel2
     })
   });
   const game = new Phaser18.Game({
