@@ -96,9 +96,9 @@ test('an old save with the sound off loads the music off too, since it silenced 
 
 test('a saved volume off its steps snaps to the nearest one, within 0 to 100', () => {
   const store = memoryStore();
-  store.setItem('voidmarch.audio', '{"sound": 64, "music": 150}');
+  store.setItem('voidmarch.audio', '{"sound": 62, "music": 150}');
   assert.deepEqual(loadAudioSettings(store), { sound: 60, music: 100 });
-  store.setItem('voidmarch.audio', '{"sound": -10, "music": 87}');
+  store.setItem('voidmarch.audio', '{"sound": -10, "music": 88}');
   assert.deepEqual(loadAudioSettings(store), { sound: 0, music: 90 });
 });
 

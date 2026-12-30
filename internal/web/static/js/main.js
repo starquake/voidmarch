@@ -361,7 +361,7 @@ function loadRank(key) {
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
 var VIEW_HEIGHT = 360;
-var VOLUME_STEP = 10;
+var VOLUME_STEP = 5;
 var ROTATION_SNAP_STEPS = 16;
 var ASTEROID_SEED = 20260927;
 var ASTEROID_COUNT = 60;
