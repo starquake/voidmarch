@@ -20,8 +20,9 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
     'Frame ratethe display\'s own',
     'Resolutionfull',
     'Pixel-perfecton',
-    // The specs keep the mouse free (fixtures.ts).
+    // The specs keep the mouse free and the hints off (fixtures.ts).
     'Mousefree',
+    'Hintsoff',
   ]);
 
   await page.keyboard.down('w');

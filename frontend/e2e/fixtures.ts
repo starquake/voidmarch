@@ -39,6 +39,18 @@ export async function keepMouseFree(target: Page | BrowserContext): Promise<void
 }
 
 /**
+ * Turns the one-time hints (#410) off on every page of target, unless a page
+ * already saved them, so a hint never covers what a spec looks at.
+ */
+export async function quietHints(target: Page | BrowserContext): Promise<void> {
+  await target.addInitScript(() => {
+    if (localStorage.getItem('voidmarch.hints') === null) {
+      localStorage.setItem('voidmarch.hints', JSON.stringify({ on: false, seen: [] }));
+    }
+  });
+}
+
+/**
  * Signs every page of target in as the player with token, past the intro
  * screen (#193). With `ship` controls it also saves ship-relative, unless a
  * page already saved a mode, and with effects `on` it saves them on, unless
@@ -59,6 +71,7 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
     [token, controls, effects] as const,
   );
   await keepMouseFree(target);
+  await quietHints(target);
 }
 
 /**
@@ -110,6 +123,7 @@ export const fresh = base.extend<object, { server: string }>({
   },
   context: async ({ context }, use) => {
     await keepMouseFree(context);
+    await quietHints(context);
     await use(context);
   },
   // macOS keeps other apps out of the installed Firefox's ~/Library/Application

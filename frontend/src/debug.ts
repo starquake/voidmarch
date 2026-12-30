@@ -126,6 +126,9 @@ export interface DebugState {
   crosshair: { x: number; y: number } | undefined;
   /** Whether the intro screen is open (#193). */
   introScreen: boolean;
+  /** The one-time hint showing, as its words (#410), and the hints shown on this page, by id. */
+  hint: string | undefined;
+  hintsShown: string[];
   /** The rows the season-so-far tables show on the join screen and above the down panel, 0 while hidden (#167). */
   standings: { join: number; down: number };
   /** Whether the touch controls are on (#180), and the buttons showing: touch's, or with a mouse the fullscreen switch (#408). */

@@ -5,6 +5,8 @@ import {
   HINT_IDS,
   Hints,
   anyOnScreen,
+  calloutFor,
+  calloutKind,
   hintPlain,
   hintText,
   hullHitPastShield,
@@ -147,6 +149,14 @@ test('off, no hint shows; on again, every hint shows once more', () => {
   assert.deepEqual(saved(), { on: true, seen: [] });
   h.due('map');
   assert.equal(h.step(FRAME_MS, false)?.id, 'map');
+});
+
+test('each slot has its callout, and each callout its slot', () => {
+  assert.deepEqual(
+    (['weapon', 'engine', 'shield'] as const).map((kind) => calloutKind(calloutFor(kind))),
+    ['weapon', 'engine', 'shield'],
+  );
+  assert.equal(calloutKind('map'), undefined);
 });
 
 test('a new part gets its kind\'s callout once the player owns two of that kind', () => {

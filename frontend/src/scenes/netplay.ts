@@ -305,6 +305,10 @@ export class NetPlay {
   private notice: Notice | undefined;
   /** The parts this player owns, at their tiers (#77); the server's word. */
   unlocks: Map<PartId, number> = defaultUnlocks();
+  /** Parts this player came to own, a new part each, until the scene takes them for their callouts (#410). */
+  readonly newParts: PartId[] = [];
+  /** Parts this player took by flying over them (#410). */
+  partsCollected = 0;
   /** The player's name, for their own notices. */
   private name = '';
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
@@ -600,7 +604,7 @@ export class NetPlay {
       const part = fromPart(gain.unlock?.part);
       if (gain.playerId === this.playerId && part !== undefined) {
         const tier = tierOf(gain.unlock?.tier);
-        this.unlocks.set(part, tier);
+        this.gain(part, tier);
         reward = partLabel(part, tier);
       }
     }
@@ -1030,6 +1034,11 @@ export class NetPlay {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
 
+  /** Where the other ships that are down are, as drawn. */
+  get downedShips(): { x: number; y: number }[] {
+    return [...this.remotes.values()].flatMap((r) => (r.drawn !== undefined && r.drawn.damage >= MAX_DAMAGE ? [{ x: r.drawn.x, y: r.drawn.y }] : []));
+  }
+
   /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance(): number {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
@@ -1320,7 +1329,7 @@ export class NetPlay {
         continue;
       }
       const tier = tierOf(gain.unlock?.tier);
-      this.unlocks.set(part, tier);
+      this.gain(part, tier);
       reward = partLabel(part, tier);
       gained = ` · ${reward}`;
     }
@@ -1338,6 +1347,9 @@ export class NetPlay {
     this.pickupDrops.remove((p) => p.id === taken.id);
     this.options.pickups.remove(taken.id);
     this.collecting.delete(taken.id);
+    if (taken.playerId === this.playerId) {
+      this.partsCollected++;
+    }
     const collector =
       taken.playerId === this.playerId ? this.name : (this.remotes.get(taken.playerId)?.name ?? 'a squadmate');
     for (const gain of taken.gains) {
@@ -1346,11 +1358,19 @@ export class NetPlay {
         continue;
       }
       const tier = tierOf(gain.unlock?.tier);
-      this.unlocks.set(part, tier);
+      this.gain(part, tier);
       this.say(`${collector}: ${partLabel(part, tier)}`);
     }
     this.options.pickups.regrade(this.unlocks);
     this.refit();
+  }
+
+  /** Gives this player part at tier, noting a part they didn't own. */
+  private gain(part: PartId, tier: number): void {
+    if (!this.unlocks.has(part)) {
+      this.newParts.push(part);
+    }
+    this.unlocks.set(part, tier);
   }
 
   /** Fits the ship's parts at the tiers this player owns them at. */

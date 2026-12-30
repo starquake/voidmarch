@@ -20,6 +20,11 @@ const CALLOUTS: Readonly<Record<PartKind, { id: HintId; key: string; parts: read
   shield: { id: 'newShield', key: '3', parts: SHIELDS },
 };
 
+/** The callout for a new part of kind. */
+export function calloutFor(kind: PartKind): HintId {
+  return CALLOUTS[kind].id;
+}
+
 /** The slot a callout points at, or undefined for a hint below the ship. */
 export function calloutKind(id: HintId): PartKind | undefined {
   return (Object.keys(CALLOUTS) as PartKind[]).find((kind) => CALLOUTS[kind].id === id);

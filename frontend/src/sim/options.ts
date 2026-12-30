@@ -14,12 +14,14 @@ export interface Options {
   /** A whole-number zoom at full resolution, so every art pixel is the same size there (#475). */
   pixelPerfect: boolean;
   mouseLock: boolean;
+  /** The one-time hints (#410). */
+  hints: boolean;
 }
 
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock', 'hints'];
 
 /** One row of the settings screen: the option, its name and its value, as text, and a volume's percent for its slider (#438). */
 export interface OptionRow {
@@ -65,6 +67,7 @@ export function optionRows(options: Options): OptionRow[] {
     lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
     pixelPerfect: ['Pixel-perfect', onOff(options.pixelPerfect)],
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
+    hints: ['Hints', onOff(options.hints)],
   };
 
   return OPTION_IDS.map((id) => {

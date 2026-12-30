@@ -46,6 +46,8 @@ export interface HudFrame {
   squadron: string;
   /** Your squadron's players by id, in the order they joined it. */
   joined: readonly string[];
+  /** The slot a new part's callout points at (#410), ringed in gold. */
+  callout: SlotKind | undefined;
 }
 
 /**
@@ -250,7 +252,7 @@ export class HudView {
   }
 
   private drawGauge(frame: HudFrame): void {
-    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open]);
+    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open, frame.callout]);
     if (this.gauge === null || key === this.gaugeKey) {
       return;
     }
@@ -260,7 +262,7 @@ export class HudView {
     slots.className = 'hud-slots';
     for (const slot of frame.slots) {
       const box = doc.createElement('div');
-      box.className = slot.kind === this.open ? 'hud-slot open' : 'hud-slot';
+      box.className = ['hud-slot', ...(slot.kind === this.open ? ['open'] : []), ...(slot.kind === frame.callout ? ['callout'] : [])].join(' ');
       box.title = `${slot.name} (${slot.key})`;
       box.dataset.slot = slot.kind;
       box.style.borderColor = slot.kind === this.open ? '' : slot.color;
