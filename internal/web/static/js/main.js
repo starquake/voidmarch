@@ -6608,7 +6608,7 @@ var NetPlay = class {
   newParts = [];
   /** Parts this player took by flying over them (#410). */
   partsCollected = 0;
-  /** Hits the hull took while the shield had a charge, from a side it doesn't cover (#410). */
+  /** Shots and rams the hull took while the shield had a whole charge, from a side it doesn't cover (#410). */
   hullHitsPastShield = 0;
   /** The player's name, for their own notices. */
   name = "";
