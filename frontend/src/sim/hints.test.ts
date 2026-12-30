@@ -15,7 +15,7 @@ import {
   type HintsSaved,
 } from './hints.ts';
 import { defaultUnlocks, type PartId } from './parts.ts';
-import { CALLOUT_MS, HINT_MS } from './tuning.ts';
+import { CALLOUT_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A queue of hints with what it saved last. */
 function hints(saved: HintsSaved<string> = { on: true, seen: [] }): { hints: Hints; saved: () => HintsSaved | undefined } {
@@ -89,11 +89,45 @@ test('while blocked nothing shows, a hint waits for its turn, and one showing pa
   assert.equal(h.step(HINT_MS * 2, true), undefined, 'a banner or a screen holds it back');
   assert.equal(saved(), undefined, 'not seen while it waits');
   assert.equal(h.step(FRAME_MS, false)?.id, 'map');
-  h.step(HINT_MS - FRAME_MS * 2, false);
+  h.step(HINT_MS / 2, false);
   assert.equal(h.step(HINT_MS * 2, true), undefined, 'hidden under a screen');
   assert.equal(h.step(FRAME_MS, false)?.id, 'map', 'back, as its time stood still');
+  h.step(HINT_MS / 2 - FRAME_MS * 2, false);
+  assert.equal(h.shown?.id, 'map', 'just before its time is up');
   h.step(FRAME_MS, false);
   assert.equal(h.shown, undefined);
+});
+
+test('a hint hidden with little time left comes back for HINT_RETURN_MS, not for a frame', () => {
+  const { hints: h } = hints();
+  h.due('map');
+  h.step(FRAME_MS, false);
+  h.step(HINT_MS - FRAME_MS * 2, false);
+  h.step(FRAME_MS, true);
+  for (let ms = FRAME_MS; ms < HINT_RETURN_MS; ms += FRAME_MS) {
+    assert.equal(h.step(FRAME_MS, false)?.id, 'map', `still there ${String(ms)} ms after it came back`);
+  }
+  assert.equal(h.step(FRAME_MS, false), undefined);
+});
+
+test('a moment\'s hint waits only while its moment lasts', () => {
+  const { hints: h, saved } = hints();
+  h.due('pickup');
+  h.step(FRAME_MS, true);
+  assert.equal(h.step(FRAME_MS, false), undefined, 'the part went while a banner showed');
+  h.due('revive');
+  h.step(FRAME_MS, true);
+  h.due('revive');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'revive', 'the downed ship is still on screen');
+
+  h.step(HINT_MS, false);
+  h.due('newWeapon', 'Rockets');
+  h.step(FRAME_MS, false);
+  h.due('frontShield');
+  h.step(FRAME_MS, false);
+  h.step(CALLOUT_MS, false);
+  assert.equal(h.shown, undefined, 'the hit behind the callout is long past');
+  assert.deepEqual(saved()?.seen, ['revive', 'newWeapon'], 'and neither moment counts as seen');
 });
 
 test('doing what a hint says hides it, and doing it first means it never shows', () => {

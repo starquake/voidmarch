@@ -410,6 +410,7 @@ var NEW_VERSION_NOTICE_MS = 2e3;
 var HINT_MS = 8e3;
 var CALLOUT_MS = 1e4;
 var MAP_HINT_AFTER_MS = 2e4;
+var HINT_RETURN_MS = 2e3;
 var HINT_BELOW_SHIP = 46;
 var ATTACK_REMINDER_SECONDS = 60;
 var DEV_SHORT_ATTACK_SECONDS = 45;
@@ -2516,10 +2517,14 @@ function hullHitPastShield(absorbed, chargesBefore) {
 function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
+var MOMENTS = /* @__PURE__ */ new Set(["pickup", "frontShield", "revive"]);
+var showMs = (id) => calloutKind(id) === void 0 ? HINT_MS : CALLOUT_MS;
 var Hints = class {
   enabled;
   seenIds;
   waiting = [];
+  /** The moments due since the last step. */
+  lasting = /* @__PURE__ */ new Set();
   showing;
   visible;
   save;
@@ -2551,10 +2556,13 @@ var Hints = class {
   }
   /** Hint id's moment came: it waits for its turn, unless it was seen. */
   due(id, part = "") {
-    if (!this.enabled || this.seenIds.has(id) || this.pending(id)) {
+    if (!this.enabled || this.seenIds.has(id)) {
       return;
     }
-    this.waiting.push({ id, part });
+    this.lasting.add(id);
+    if (!this.pending(id)) {
+      this.waiting.push({ id, part });
+    }
   }
   /** The player did what hint id says: it goes, and never shows. */
   done(id) {
@@ -2578,9 +2586,17 @@ var Hints = class {
   }
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms, blocked) {
-    if (!blocked && this.showing !== void 0) {
-      this.showing.ms += ms;
-      if (this.showing.ms >= (calloutKind(this.showing.hint.id) === void 0 ? HINT_MS : CALLOUT_MS)) {
+    for (let i = this.waiting.length - 1; i >= 0; i--) {
+      const id = this.waiting[i]?.id;
+      if (id !== void 0 && MOMENTS.has(id) && !this.lasting.has(id)) {
+        this.waiting.splice(i, 1);
+      }
+    }
+    this.lasting.clear();
+    if (this.showing !== void 0) {
+      const limit = showMs(this.showing.hint.id);
+      this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      if (this.showing.ms >= limit) {
         this.showing = void 0;
       }
     }

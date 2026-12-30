@@ -4,7 +4,7 @@
  */
 import { ENGINES, SHIELDS, WEAPONS } from './rules.gen.ts';
 import { ownedParts, partLabel, type PartId, type Unlocks } from './parts.ts';
-import { CALLOUT_MS, HINT_MS } from './tuning.ts';
+import { CALLOUT_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A hint below the ship, or a new part's callout above its slot. */
 export type HintId = 'map' | 'pickup' | 'frontShield' | 'revive' | 'newWeapon' | 'newEngine' | 'newShield';
@@ -93,6 +93,12 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
 
+/** The hints for a moment: they wait for their turn only while the moment lasts. */
+const MOMENTS: ReadonlySet<HintId> = new Set(['pickup', 'frontShield', 'revive']);
+
+/** How long hint id shows. */
+const showMs = (id: HintId): number => (calloutKind(id) === undefined ? HINT_MS : CALLOUT_MS);
+
 /** What the browser keeps: whether hints are on, and the ones seen; read back, an id may be one this version doesn't know. */
 export interface HintsSaved<Id extends string = HintId> {
   on: boolean;
@@ -110,12 +116,16 @@ export interface ShownHint {
  * HINT_MS or a callout's CALLOUT_MS of the time it is not blocked, and is
  * seen from then on. Doing what a hint says, even before it shows, makes it
  * seen too, but a callout only once it is due: before the second part, its
- * slot has nothing to switch to.
+ * slot has nothing to switch to. A hint for a moment (a part on screen, a
+ * hit, a downed ship) waits only while it is due every step: once the part
+ * is gone, it has nothing left to say.
  */
 export class Hints {
   private enabled: boolean;
   private readonly seenIds: Set<HintId>;
   private readonly waiting: ShownHint[] = [];
+  /** The moments due since the last step. */
+  private readonly lasting = new Set<HintId>();
   private showing: { hint: ShownHint; ms: number } | undefined;
   private visible: ShownHint | undefined;
   private readonly save: (saved: HintsSaved) => void;
@@ -153,10 +163,13 @@ export class Hints {
 
   /** Hint id's moment came: it waits for its turn, unless it was seen. */
   due(id: HintId, part = ''): void {
-    if (!this.enabled || this.seenIds.has(id) || this.pending(id)) {
+    if (!this.enabled || this.seenIds.has(id)) {
       return;
     }
-    this.waiting.push({ id, part });
+    this.lasting.add(id);
+    if (!this.pending(id)) {
+      this.waiting.push({ id, part });
+    }
   }
 
   /** The player did what hint id says: it goes, and never shows. */
@@ -182,9 +195,17 @@ export class Hints {
 
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms: number, blocked: boolean): ShownHint | undefined {
-    if (!blocked && this.showing !== undefined) {
-      this.showing.ms += ms;
-      if (this.showing.ms >= (calloutKind(this.showing.hint.id) === undefined ? HINT_MS : CALLOUT_MS)) {
+    for (let i = this.waiting.length - 1; i >= 0; i--) {
+      const id = this.waiting[i]?.id;
+      if (id !== undefined && MOMENTS.has(id) && !this.lasting.has(id)) {
+        this.waiting.splice(i, 1);
+      }
+    }
+    this.lasting.clear();
+    if (this.showing !== undefined) {
+      const limit = showMs(this.showing.hint.id);
+      this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      if (this.showing.ms >= limit) {
         this.showing = undefined;
       }
     }
