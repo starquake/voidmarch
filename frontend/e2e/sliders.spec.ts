@@ -139,9 +139,9 @@ test('closing the settings with the button still held on a slider fires nothing 
   const start = await along(row(page, 'Music').locator('input[type="range"]'), 0.98);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
+  const shots = (await state(page)).shotsFired;
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
-  const shots = (await state(page)).shotsFired;
   await ticksPass(page, 10);
   expect((await state(page)).shotsFired, 'the held button fires nothing').toBe(shots);
   await page.mouse.up();
