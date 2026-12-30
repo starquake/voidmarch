@@ -359,6 +359,7 @@ export class NetPlay {
           });
         },
         left: (playerId) => {
+          this.keepDroppedSquadron(playerId);
           this.remove(playerId);
         },
         full: () => {
@@ -1453,6 +1454,20 @@ export class NetPlay {
         this.say(lostNotice(d.part, this.unlocks.get(d.part) ?? 0));
       }
     }
+  }
+
+  /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
+  private keepDroppedSquadron(playerId: string): void {
+    const squadron = this.remotes.get(playerId)?.squadron;
+    if (squadron === undefined) {
+      return;
+    }
+    for (const d of this.dropped.values()) {
+      if (d.dropped.owner === playerId) {
+        d.dropped.squadron = squadron;
+      }
+    }
+    this.options.pickups.regrade(this.viewer);
   }
 
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */

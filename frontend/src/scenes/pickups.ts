@@ -56,6 +56,9 @@ export class PickupsView {
   private readonly scene: Phaser.Scene;
   private readonly layer: Phaser.GameObjects.Layer;
   private readonly drawn = new Map<number, Drawn>();
+  /** The server tick and tick rate of the last update. */
+  private tick = 0;
+  private tickRate = 1;
 
   constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer) {
     this.scene = scene;
@@ -103,6 +106,8 @@ export class PickupsView {
    * is up, at the server tick, and pulses the dropped parts' glow at nowMs.
    */
   update(tick: number, tickRate: number, nowMs: number): void {
+    this.tick = tick;
+    this.tickRate = tickRate;
     const strength = pulse(nowMs, PICKUP_PULSE_MS);
     for (const [id, d] of this.drawn) {
       if (tick >= d.pickup.goneTick) {
@@ -132,10 +137,12 @@ export class PickupsView {
     return [...this.drawn.values()].map((d) => d.pickup);
   }
 
-  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, and whether it pulses and blinks. */
-  get droppedItems(): { id: number; label: string; pulsing: boolean; blinking: boolean }[] {
+  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, whether it pulses and blinks, and the seconds it has left. */
+  get droppedItems(): { id: number; label: string; pulsing: boolean; blinking: boolean; secondsLeft: number }[] {
     return [...this.drawn.values()].flatMap((d) =>
-      d.label === undefined ? [] : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== undefined, blinking: d.blinking }],
+      d.label === undefined
+        ? []
+        : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== undefined, blinking: d.blinking, secondsLeft: (d.pickup.goneTick - this.tick) / this.tickRate }],
     );
   }
 

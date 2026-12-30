@@ -128,7 +128,7 @@ func TestDownDropSpot(t *testing.T) {
 		{"still and facing down lands above", 0, 0, math.Pi / 2, 100, 200 - DroppedPartSpacing},
 	}
 	for _, tc := range tests {
-		x, y := DownDropSpot(100, 200, tc.vx, tc.vy, tc.angle)
+		x, y := DownDropSpot(100, 200, tc.vx, tc.vy, tc.angle, Frontier{})
 		if math.Abs(x-tc.wantX) > 1e-9 || math.Abs(y-tc.wantY) > 1e-9 {
 			t.Errorf(
 				"%s: DownDropSpot() = (%v, %v), want (%v, %v)",
@@ -139,5 +139,45 @@ func TestDownDropSpot(t *testing.T) {
 				tc.wantY,
 			)
 		}
+	}
+}
+
+func TestDownDropSpot_StaysWhereAShipCanReach(t *testing.T) {
+	t.Parallel()
+
+	// A ship in D3, ring 1, 20 px from D2, ring 2, drifting away from D2:
+	// behind it is D2.
+	d2, _ := ParseSector("D2")
+	d3, _ := ParseSector("D3")
+	in, out := d3.Center(), d2.Center()
+	dx, dy := out.X-in.X, out.Y-in.Y
+	gap := math.Hypot(dx, dy)
+	t2 := 0.5 - 20/gap
+	x, y := in.X+dx*t2, in.Y+dy*t2
+	vx, vy := -dx/gap*40, -dy/gap*40
+
+	if gx, gy := DownDropSpot(x, y, vx, vy, 0, Frontier{OpenRings: 1}); gx != x || gy != y {
+		t.Errorf(
+			"DownDropSpot() = (%v, %v) with D2 closed, want the ship's own (%v, %v)",
+			gx,
+			gy,
+			x,
+			y,
+		)
+	}
+	if gx, gy := DownDropSpot(x, y, vx, vy, 0, Frontier{}); gx == x && gy == y {
+		t.Error("DownDropSpot() = the ship's own spot with D2 open, want behind it")
+	}
+
+	// A ship at the world's edge, drifting in.
+	ex, ey := WorldApothem-10, 0.0
+	if gx, gy := DownDropSpot(ex, ey, -40, 0, 0, Frontier{}); gx != ex || gy != ey {
+		t.Errorf(
+			"DownDropSpot() = (%v, %v) past the world's edge, want the ship's own (%v, %v)",
+			gx,
+			gy,
+			ex,
+			ey,
+		)
 	}
 }

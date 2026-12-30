@@ -33,12 +33,18 @@ func (u Unlocks) Lower(part Part) bool {
 
 // DownDropSpot is where the part a ship at (x, y) drops lands: behind it,
 // against its velocity (vx, vy), which a downed ship drifts on, or against
-// its facing angle when it is still.
-func DownDropSpot(x, y, vx, vy, angle float64) (spotX, spotY float64) {
+// its facing angle when it is still. A spot no ship can reach, in a sector
+// f keeps closed or past the world's edge, gives the ship's own.
+func DownDropSpot(x, y, vx, vy, angle float64, f Frontier) (spotX, spotY float64) {
 	away := math.Atan2(-vy, -vx)
 	if math.Hypot(vx, vy) < 1 {
 		away = angle + math.Pi
 	}
+	spotX, spotY = x+DroppedPartSpacing*math.Cos(away), y+DroppedPartSpacing*math.Sin(away)
+	s, ok := SectorAt(spotX, spotY)
+	if !ok || !f.Open(s) || WorldReach(spotX, spotY) > WorldApothem-PickupReach {
+		return x, y
+	}
 
-	return x + DroppedPartSpacing*math.Cos(away), y + DroppedPartSpacing*math.Sin(away)
+	return spotX, spotY
 }

@@ -36,7 +36,7 @@ func (h *Hub) dropOnDown(id string, m *member, state *pb.ShipState) {
 	h.queueUnlockSave(id, part, m.unlocks[part])
 	x, y := sim.DownDropSpot(
 		float64(state.GetX()), float64(state.GetY()),
-		float64(state.GetVx()), float64(state.GetVy()), float64(state.GetAngle()),
+		float64(state.GetVx()), float64(state.GetVy()), float64(state.GetAngle()), h.frontier,
 	)
 	h.nextPickup++
 	p := &pickup{

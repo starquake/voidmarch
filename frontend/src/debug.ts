@@ -57,7 +57,7 @@ export interface DebugState {
   unlocks: Record<string, number>;
   pickups: { id: number; part: string; x: number; y: number; owner: string }[];
   /** The parts ships dropped, as drawn: the owner's name under each, and whether it pulses and blinks; and how many marks the maps were last given (#413). */
-  droppedParts: { id: number; label: string; pulsing: boolean; blinking: boolean }[];
+  droppedParts: { id: number; label: string; pulsing: boolean; blinking: boolean; secondsLeft: number }[];
   droppedOnMap: number;
   shotsFired: number;
   /** The fixed ticks the local sim has run: the game's own clock, for timing a rule (#383). */

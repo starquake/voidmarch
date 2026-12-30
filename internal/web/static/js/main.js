@@ -6743,6 +6743,7 @@ var NetPlay = class {
           });
         },
         left: (playerId) => {
+          this.keepDroppedSquadron(playerId);
           this.remove(playerId);
         },
         full: () => {
@@ -7733,6 +7734,19 @@ var NetPlay = class {
       }
     }
   }
+  /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
+  keepDroppedSquadron(playerId) {
+    const squadron = this.remotes.get(playerId)?.squadron;
+    if (squadron === void 0) {
+      return;
+    }
+    for (const d of this.dropped.values()) {
+      if (d.dropped.owner === playerId) {
+        d.dropped.squadron = squadron;
+      }
+    }
+    this.options.pickups.regrade(this.viewer);
+  }
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
   canSave(by) {
     return canSave(by, this.playerId ?? "", this.squadron, this.remotes.get(by.owner)?.squadron);
@@ -7850,6 +7864,9 @@ var PickupsView = class {
   scene;
   layer;
   drawn = /* @__PURE__ */ new Map();
+  /** The server tick and tick rate of the last update. */
+  tick = 0;
+  tickRate = 1;
   constructor(scene, layer) {
     this.scene = scene;
     this.layer = layer;
@@ -7891,6 +7908,8 @@ var PickupsView = class {
    * is up, at the server tick, and pulses the dropped parts' glow at nowMs.
    */
   update(tick, tickRate, nowMs) {
+    this.tick = tick;
+    this.tickRate = tickRate;
     const strength = pulse(nowMs, PICKUP_PULSE_MS);
     for (const [id, d] of this.drawn) {
       if (tick >= d.pickup.goneTick) {
@@ -7915,10 +7934,10 @@ var PickupsView = class {
   get items() {
     return [...this.drawn.values()].map((d) => d.pickup);
   }
-  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, and whether it pulses and blinks. */
+  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, whether it pulses and blinks, and the seconds it has left. */
   get droppedItems() {
     return [...this.drawn.values()].flatMap(
-      (d) => d.label === void 0 ? [] : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== void 0, blinking: d.blinking }]
+      (d) => d.label === void 0 ? [] : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== void 0, blinking: d.blinking, secondsLeft: (d.pickup.goneTick - this.tick) / this.tickRate }]
     );
   }
   grade(drawn, viewer) {
