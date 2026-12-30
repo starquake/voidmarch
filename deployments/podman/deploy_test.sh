@@ -458,6 +458,8 @@ for how in FAKE_FREE_KB=1024 DF_FAIL=1; do
   case "$how" in
     DF_FAIL=*) grep -q '^error: could not read the free space of [^:]*; nothing was changed' "$home/out" || fail "$how: the error does not say so: $(cat "$home/out")" ;;
   esac
+  # Read under the lock, so two new previews never both pass on the same room.
+  [[ "$(grep '^flock\|^df' "$home/calls")" == $'flock -w 900 9\ndf -Pk '"$home" ]] || fail "$how: the free space was not read once, after the lock: $(grep '^flock\|^df' "$home/calls")"
   ! grep -q '^podman\|^systemctl' "$home/calls" || fail "$how: a refused preview ran: $(grep '^podman\|^systemctl' "$home/calls")"
   [[ ! -e "$home/data" && ! -e "$home/.config" ]] || fail "$how: a refused preview made ~/data or ~/.config"
   [[ ! -e "$home/voidmarch-deploy/run1" ]] || fail "$how: a refused preview left its upload"
