@@ -133,7 +133,7 @@ test('a moment\'s hint cut short by a block, its moment over, can come again', (
   const { hints: h, saved } = hints();
   h.due('frontShield');
   assert.equal(h.step(FRAME_MS, false)?.id, 'frontShield');
-  h.step(FRAME_MS, true);
+  for (let ms = 0; ms <= HINT_RETURN_MS; ms += FRAME_MS) h.step(FRAME_MS, true);
   assert.equal(h.step(FRAME_MS, false), undefined, 'its moment ended under the block');
   assert.deepEqual(saved()?.seen, [], 'barely seen, so not used up');
   h.due('frontShield');
