@@ -107,7 +107,7 @@ test('the settings\' Copy debug report button copies it and says so itself, on a
   expect((await state(page)).hud.toasts).not.toContain('Debug report copied');
 
   await page.keyboard.press('Enter');
-  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound90%');
+  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound95%');
   expect(await copiedReports(page), 'Enter changed the row, and copied nothing').toHaveLength(1);
   await expect(button, 'then its own words again').toHaveText('Copy debug report', { timeout: NOTICE_MS + 5000 });
 

@@ -51,7 +51,7 @@ async function expectPlaced(page: Page): Promise<Shown> {
   return { text: box.text, scene: box.scene };
 }
 
-/** The screens a key opens and closes, and the window width at which one of their buttons lies under the banner. */
+/** The screens a key opens and closes, and the window width at which one of their controls, a button or a slider (#438), lies under the banner. */
 const SCREENS: readonly { name: string; key: string; open: keyof DebugState; over: string; buttonAt?: number }[] = [
   { name: 'the settings', key: 'F2', open: 'settingsScreen', over: 'form#settings-form', buttonAt: 640 },
   { name: 'the intro', key: 'F1', open: 'introScreen', over: 'form#intro-form' },
@@ -94,7 +94,7 @@ for (const viewport of [
           const { under, reached } = await clickThroughAnnouncement(page);
           expect(under).not.toBe('div#announcement');
           if (screen.buttonAt === viewport.width) {
-            expect(under).toMatch(/^button/);
+            expect(under).toMatch(/^(button|input)/);
           }
           expect(reached).toBe(under);
           await hideAnnouncement(page);

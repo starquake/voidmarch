@@ -26,7 +26,7 @@ import { LAYER_FPS, LAYER_FRAMES, keys, pickupFile, weaponTiming } from '../spri
 import type { LayerLayout } from '../layers.ts';
 import { drawLayer } from './starlayer.ts';
 import { moveCrosshair, rescalePoint, type InputSnapshot, type ScreenPoint } from '../sim/input.ts';
-import { changeOption, optionRows, stepOption, type OptionId, type Options } from '../sim/options.ts';
+import { changeOption, optionRows, slideOption, stepOption, type OptionId, type Options } from '../sim/options.ts';
 import { SettingsScreen, type RowChange } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
@@ -1177,7 +1177,7 @@ export class SandboxScene extends Phaser.Scene {
   /** Another tab took the game over: every other screen, map and list closes under the one that says so. */
   private showElsewhere(): void {
     this.introScreen.hide();
-    this.settingsScreen.hide();
+    this.closeSettings();
     this.victoryScreen.hide();
     this.maps.close();
     this.hudView.close();
@@ -1202,7 +1202,7 @@ export class SandboxScene extends Phaser.Scene {
 
       return;
     }
-    this.settingsScreen.hide();
+    this.closeSettings();
     this.victoryScreen.hide();
     this.maps.close();
     this.hudView.close();
@@ -1309,11 +1309,19 @@ export class SandboxScene extends Phaser.Scene {
     this.settingsScreen.show(optionRows(this.options()));
   }
 
+  /** Closes the settings screen, and stops firing: a press on a slider also reaches the game, and may still be held (#438). */
+  private closeSettings(): void {
+    if (this.settingsScreen.open) {
+      this.dropFire();
+    }
+    this.settingsScreen.hide();
+  }
+
   /** A key while the settings screen is open: F2 or Esc closes it, the arrows and Enter are its own, and the rest wait. */
   private settingsKey(event: KeyboardEvent): void {
     if (event.code === 'Escape' || event.code === 'F2') {
       event.preventDefault();
-      this.settingsScreen.hide();
+      this.closeSettings();
     } else {
       this.settingsScreen.key(event);
     }
@@ -1334,9 +1342,9 @@ export class SandboxScene extends Phaser.Scene {
     };
   }
 
-  /** Changes one option to its next value, or an arrow's way, applies it at once and remembers it (#145). */
+  /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
   private setOption(id: OptionId, how: RowChange): void {
-    const next = how === 0 ? changeOption(this.options(), id) : stepOption(this.options(), id, how);
+    const next = how === 0 ? changeOption(this.options(), id) : typeof how === 'number' ? stepOption(this.options(), id, how) : slideOption(this.options(), id, how.volume);
     switch (id) {
       case 'sound':
         this.audio.setSoundVolume(next.sound);
@@ -1629,7 +1637,7 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     if (this.settingsScreen.open) {
-      this.settingsScreen.hide();
+      this.closeSettings();
 
       return;
     }

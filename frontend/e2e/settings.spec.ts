@@ -50,8 +50,8 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
 });
 
 test('Sound and Music step through their volumes, each alone, and are remembered (#437)', async ({ page }) => {
-  // Twenty-odd steps and a reload: longer than one flight, on CI's software WebGL.
-  test.setTimeout(60_000);
+  // Fifty-odd steps and a reload: longer than one flight, on CI's software WebGL.
+  test.setTimeout(90_000);
   const row = (label: string) => page.locator('#settings-rows .settings-row', { hasText: label });
   const audio = async () => (await state(page)).audio;
   await page.locator('#game canvas').click();
@@ -61,18 +61,19 @@ test('Sound and Music step through their volumes, each alone, and are remembered
 
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  for (let percent = 90; percent > 0; percent -= 10) {
-    await row('Music').click();
+  await page.keyboard.press('ArrowDown');
+  for (let percent = 95; percent > 0; percent -= 5) {
+    await page.keyboard.press('Enter');
     await expect(row('Music')).toHaveText(`Music${String(percent)}%`);
-    if (percent === 90 || percent === 10) {
+    if (percent === 95 || percent === 5) {
       await expect.poll(async () => (await audio()).musicVolume, { message: `music at ${String(percent)}%` }).toBeCloseTo((0.3 * percent) / 100);
     }
   }
-  await row('Music').click();
+  await page.keyboard.press('Enter');
   await expect(row('Music')).toHaveText('Musicoff');
   await expect.poll(async () => (await audio()).playingMusic, { message: 'off stops the music' }).toBeNull();
   expect((await audio()).engineVolume, 'Music leaves the sound alone').toBeGreaterThan(0);
-  await row('Music').click();
+  await page.keyboard.press('Space');
   await expect(row('Music')).toHaveText('Music100%');
   await expect.poll(async () => (await audio()).musicVolume, { message: 'the music comes back' }).toBeCloseTo(0.3);
 
@@ -80,21 +81,21 @@ test('Sound and Music step through their volumes, each alone, and are remembered
   await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Sound100%');
   await page.keyboard.press('ArrowRight');
   await expect(row('Sound')).toHaveText('Sound100%');
-  for (const value of ['90%', '80%', '70%', '60%', '50%', '40%', '30%', '20%', '10%', 'off', 'off']) {
+  for (let percent = 95; percent >= -5; percent -= 5) {
     await page.keyboard.press('ArrowLeft');
-    await expect(row('Sound')).toHaveText(`Sound${value}`);
+    await expect(row('Sound')).toHaveText(percent > 0 ? `Sound${String(percent)}%` : 'Soundoff');
   }
   await expect.poll(async () => (await audio()).engineVolume, { message: 'Sound off silences the engine' }).toBe(0);
   expect((await audio()).playingMusic, 'Sound leaves the music alone').toMatch(/^music-/);
   expect((await audio()).musicVolume).toBeCloseTo(0.3);
-  for (const value of ['10%', '20%', '30%', '40%', '50%']) {
+  for (let percent = 5; percent <= 50; percent += 5) {
     await page.keyboard.press('ArrowRight');
-    await expect(row('Sound')).toHaveText(`Sound${value}`);
+    await expect(row('Sound')).toHaveText(`Sound${String(percent)}%`);
   }
   await expect.poll(async () => (await audio()).engineVolume, { message: 'the engine comes back' }).toBeGreaterThan(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
-  await expect(row('Music')).toHaveText('Music90%');
+  await expect(row('Music')).toHaveText('Music95%');
 
   const fire = async (): Promise<void> => {
     const shots = (await state(page)).shotsFired;
@@ -114,7 +115,7 @@ test('Sound and Music step through their volumes, each alone, and are remembered
 
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     await page.keyboard.press('ArrowLeft');
   }
   await expect(row('Sound')).toHaveText('Soundoff');
@@ -127,10 +128,10 @@ test('Sound and Music step through their volumes, each alone, and are remembered
 
   await page.reload();
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-  expect(await audio()).toMatchObject({ sound: 0, music: 90 });
+  expect(await audio()).toMatchObject({ sound: 0, music: 95 });
   await page.keyboard.press('F2');
   await expect(page.locator('#settings-rows .settings-row').first()).toHaveText('Soundoff');
-  await expect(row('Music')).toHaveText('Music90%');
+  await expect(row('Music')).toHaveText('Music95%');
 });
 
 test('the old option keys switch nothing', async ({ page }) => {
