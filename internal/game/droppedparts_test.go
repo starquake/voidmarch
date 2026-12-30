@@ -235,6 +235,68 @@ func TestDroppedParts_TheOwnerOrASquadmateBringsItBack(t *testing.T) {
 	}
 }
 
+func TestDroppedParts_BroughtBackRisesFromTheTierTheOwnerHasThen(t *testing.T) {
+	t.Parallel()
+
+	zapper := sim.Part(sim.WeaponZapper)
+	for _, tc := range []struct {
+		name       string
+		start, end sim.Tier
+	}{
+		{"a tier gained meanwhile stays", sim.TierMega, sim.TierHyper},
+		{"Hyper stays Hyper", sim.TierHyper, sim.TierHyper},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			hub, tick := testHub(t, WithEnemyAt(0, 200), WithDropChance(1))
+			owned := sim.DefaultUnlocks()
+			owned[zapper] = tc.start
+			a, _ := joinWith(t, hub, "a", owned)
+			// b can raise only the zapper, so b's kill drops one.
+			nearlyAll := hyperEverything()
+			nearlyAll[zapper] = sim.TierPlain
+			b, _ := joinWith(t, hub, "b", nearlyAll)
+			squadron := chooseAndWait(t, a, "").GetName()
+			chooseAndWait(t, b, squadron)
+
+			// a goes down far from the enemy, a tier lower.
+			goDown(a, 0, -1500)
+			dropped := droppedSince(t, b, tick)
+			if len(dropped) != 1 {
+				t.Fatalf("b was told of %d dropped parts, want 1", len(dropped))
+			}
+
+			// Meanwhile b collects a kill's zapper, which raises a's too.
+			b.Send(state(0, 180))
+			kill := killEnemy(t, b)
+			if got := partOf(kill.GetPart()); got != zapper {
+				t.Fatalf("the kill dropped %q, want the zapper", got)
+			}
+			b.Send(collect(kill.GetId()))
+			if got := gainOf(nextPickupTaken(t, a), "a"); got != tc.start {
+				t.Errorf("a's zapper after the kill's = %v, want %v", got.Name(), tc.start.Name())
+			}
+
+			b.Send(collect(dropped[0].GetId()))
+			if got := gainOf(nextPickupTaken(t, a), "a"); got != tc.end {
+				t.Errorf("a's zapper brought back = %v, want %v", got.Name(), tc.end.Name())
+			}
+		})
+	}
+}
+
+// gainOf is the tier taken gives player, -1 for none.
+func gainOf(taken *pb.PickupTaken, player string) sim.Tier {
+	for _, g := range taken.GetGains() {
+		if g.GetPlayerId() == player {
+			return sim.Tier(g.GetUnlock().GetTier())
+		}
+	}
+
+	return -1
+}
+
 func TestDroppedParts_TheOwnersSquadronNowCounts(t *testing.T) {
 	t.Parallel()
 
