@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 import { collectAPart, state } from './hunt.ts';
-import { MAP_HINT_AFTER_MS } from '../src/sim/tuning.ts';
+import { HINT_BELOW_SHIP, MAP_HINT_AFTER_MS } from '../src/sim/tuning.ts';
 
 /** What the browser saved about the hints (#410), the seen ones sorted. */
 const savedHints = (page: Page): Promise<{ on: boolean; seen: string[] } | null> =>
@@ -11,6 +11,9 @@ const savedHints = (page: Page): Promise<{ on: boolean; seen: string[] } | null>
 
     return saved === null ? null : { on: saved.on, seen: [...saved.seen].sort() };
   });
+
+/** How far the hint may sit from where it belongs below the ship, in CSS pixels: the camera eases after the ship. */
+const BELOW_SHIP_SLACK = 12;
 
 /** Respawns a ship that went down, which holds the hints back, and returns the state. */
 async function upAgain(page: Page): Promise<Awaited<ReturnType<typeof state>>> {
@@ -41,19 +44,29 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   // Earlier tests on this server leave parts and downed ships about: only the map's hint is left to show.
   await hintsOn(page, ['pickup', 'frontShield', 'revive']);
   const hint = page.locator('#hud-hints .hud-hint:not([hidden])');
-  const viewport = page.viewportSize();
+  const canvas = await page.locator('#game canvas').boundingBox();
+  const canvasPx = await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game canvas')?.width ?? 0);
+  expect(canvas).not.toBeNull();
+  const cssPerCanvasPx = (canvas?.width ?? 0) / canvasPx;
   // The join's mission banner holds it back for a while too, and so does another banner while it shows.
   await expect
     .poll(
       async () => {
         const s = await state(page);
         const box = (await hint.count()) === 1 ? await hint.boundingBox() : null;
+        if (s.hint !== 'Press M for the map of all sectors' || box === null || canvas === null) {
+          return 'no hint';
+        }
+        const ship = { x: canvas.x + s.shipOnCanvas.x * cssPerCanvasPx, y: canvas.y + s.shipOnCanvas.y * cssPerCanvasPx };
+        const below = HINT_BELOW_SHIP * s.zoom * cssPerCanvasPx;
+        const across = Math.abs(box.x + box.width / 2 - ship.x);
+        const down = box.y - ship.y;
 
-        return s.hint === 'Press M for the map of all sectors' && box !== null && viewport !== null && box.y > viewport.height / 2;
+        return across <= BELOW_SHIP_SLACK && Math.abs(down - below) <= BELOW_SHIP_SLACK ? 'below the ship' : `${String(Math.round(down))} px down, ${String(Math.round(across))} px across`;
       },
-      { message: 'the map hint shows below the ship, in the middle', timeout: MAP_HINT_AFTER_MS + 25_000 },
+      { message: 'the map hint shows just below the ship', timeout: MAP_HINT_AFTER_MS + 25_000 },
     )
-    .toBe(true);
+    .toBe('below the ship');
   await expect(hint.locator('kbd')).toHaveText('M');
 
   await page.keyboard.press('m');
