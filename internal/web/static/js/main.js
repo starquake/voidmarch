@@ -8921,6 +8921,8 @@ var SandboxScene = class extends Phaser17.Scene {
     const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
     if (net?.status === "online") {
       this.hintMoments(net, blocked, deltaMs);
+    } else if (net !== void 0) {
+      this.hintHullHits = net.hullHitsPastShield;
     }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
@@ -9096,6 +9098,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const events = this.sim.advance(deltaMs / 1e3, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
     this.refreshDebug();
   }
   createProjectiles() {

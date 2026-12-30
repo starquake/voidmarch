@@ -639,6 +639,8 @@ export class SandboxScene extends Phaser.Scene {
       (this.touchOn && this.portrait.matches);
     if (net?.status === 'online') {
       this.hintMoments(net, blocked, deltaMs);
+    } else if (net !== undefined) {
+      this.hintHullHits = net.hullHitsPastShield;
     }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
@@ -838,6 +840,8 @@ export class SandboxScene extends Phaser.Scene {
     const events = this.sim.advance(deltaMs / 1000, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    // Only a hit seen in play brings the front shield hint.
+    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
     this.refreshDebug();
   }
 
