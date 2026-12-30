@@ -369,12 +369,16 @@ version needs its old database: deploy it only after the copy is back.
    top. The next deploy installs its own unit again. On test, a unit left by
    test's old pull request slot (#482) has a `Volume=` line that reads
    `%h/data/preview`; the second `sed` points it back at `%h/data/voidmarch`,
-   so the old version starts on the copy. Elsewhere it changes nothing.
+   so the old version starts on the copy. Elsewhere it changes nothing. The
+   third `sed` removes the `RELEASE_TAG` of the version that was deployed
+   (#442), so the game doesn't show the newer tag: it shows `v` and the old
+   image's `VERSION` instead.
 
    ```bash
    digest=<the 64 characters after the time in the copy's name>
    sed -i "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$digest|" ~/.config/containers/systemd/voidmarch.container
    sed -i 's|^Volume=%h/data/preview:|Volume=%h/data/voidmarch:|' ~/.config/containers/systemd/voidmarch.container
+   sed -i '/^Environment=RELEASE_TAG=/d' ~/.config/containers/systemd/voidmarch.container
    systemctl --user daemon-reload
    systemctl --user start voidmarch
    curl -fsS http://127.0.0.1:<port>/healthz
