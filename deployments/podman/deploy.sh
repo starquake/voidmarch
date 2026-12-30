@@ -28,7 +28,9 @@
 # database, ~/data/pr-<n>. At most MAX_PREVIEWS run: a new one first removes
 # the one deployed longest ago. A preview that fails its health check is not
 # stopped: its unit stays installed, restarting, and counts toward that
-# limit until its next deploy or its removal.
+# limit until its next deploy or its removal. A new preview is refused, with
+# nothing changed, when the disk of ~/data has less than PREVIEW_MIN_FREE_KB
+# free; a redeploy is not checked.
 # POSIX sh: the login shell is the server's.
 set -eu
 set -f
@@ -43,6 +45,8 @@ KEEP_VERSIONS=5
 COPY_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-*'
 QUADLET="${QUADLET:-/usr/libexec/podman/quadlet}"
 MAX_PREVIEWS=10
+# 5 GiB: previews share the disk with production, its copies and its next image.
+PREVIEW_MIN_FREE_KB=5242880
 
 die() {
   echo "error: $*" >&2
@@ -127,6 +131,21 @@ make_room() {
     esac
     remove_preview "$oldest"
   done
+}
+
+# check_free_space refuses a new preview when the disk of ~/data (of the
+# home before the first preview made it) has too little free.
+check_free_space() {
+  where="$DATA"
+  [ -d "$where" ] || where="$HOME"
+  df -Pk "$where" > "$tmp/df" || die "could not read the free space of $where; nothing was changed"
+  free_kb="$(awk 'NR == 2 { print $4 }' "$tmp/df")"
+  case "$free_kb" in
+    "" | *[!0-9]*) die "could not read the free space of $where: '$free_kb'; nothing was changed" ;;
+  esac
+  if [ "$free_kb" -lt "$PREVIEW_MIN_FREE_KB" ]; then
+    die "only $((free_kb / 1024)) MiB free on the disk of $where, and a new preview needs $((PREVIEW_MIN_FREE_KB / 1024)) MiB; nothing was changed"
+  fi
 }
 
 # finish runs however deploy.sh ends. A game it stopped whose new version
@@ -283,6 +302,10 @@ port="$(sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8080$/\1/p' "$tmp/units/$
 if ! QUADLET_UNIT_DIRS="$tmp/units" "$QUADLET" -dryrun -user > "$tmp/quadlet.out" 2>&1; then
   cat "$tmp/quadlet.out" >&2
   die "this server's Quadlet rejects the unit; nothing was changed"
+fi
+
+if [ "$DEPLOY_ENV" = preview ] && [ ! -e "$UNITS/$installed" ]; then
+  check_free_space
 fi
 
 # Public on GHCR: pulled without a login. Already here (a redeploy): no pull.

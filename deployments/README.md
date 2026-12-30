@@ -96,6 +96,7 @@ The server gives them in `/version`, beside `version` and `commit`.
    `voidmarch-<env>`, so a key or secret mixed up between environments
    changes nothing. It takes `~/.deploy.lock`, fills the digest into
    the unit and has the server's own Quadlet check it (`quadlet -dryrun`).
+   A new preview also needs 5 GiB free on the disk (Previews, below).
    Then it pulls the image (public on GHCR, no login). Anything failing so
    far leaves the running game as it was.
 4. It stops the game and copies `~/data/voidmarch` to
@@ -157,6 +158,14 @@ The jobs:
 - At most 10 previews run. A new one first removes the one deployed longest
   ago (each unit carries a `# Deployed at` line). A redeploy makes no room.
   Its PR keeps its link; its next push deploys it again.
+- A new preview needs at least 5 GiB free on the disk of `~/data`
+  (`PREVIEW_MIN_FREE_KB` in `deploy.sh`), since production uses the same
+  disk. With less, `deploy.sh` refuses it before it changes anything, and
+  the deploy fails with an `error:` line. It doesn't remove an old preview
+  to make room first. A redeploy isn't checked: its preview already has its
+  space. To deploy the refused one, free some space, for example by closing
+  a PR whose preview is no longer needed, then make the PR a draft and ready
+  again (below).
 - To deploy a preview again without a push (one removed to make room, or
   one waiting for its test, which isn't pushed to): make the PR a draft and
   ready again, `gh pr ready <n> --undo && gh pr ready <n>`. Its head stays

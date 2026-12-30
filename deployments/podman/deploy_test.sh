@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy_test.sh: runs deploy.sh in a temporary home against stub podman,
-# systemctl, curl, flock, Quadlet, date and cp, and checks what it installs,
+# systemctl, curl, flock, Quadlet, date, cp and df, and checks what it installs,
 # runs and copies.
 set -uo pipefail
 
@@ -99,6 +99,13 @@ if [ "\$1" = -un ]; then
   exit 0
 fi
 exec "$(command -v id)" "\$@"
+STUB
+  # The disk has FAKE_FREE_KB KiB free, plenty unless set.
+  cat > "$home/bin/df" <<'STUB'
+#!/bin/sh
+echo "df $*" >> "$HOME/calls"
+echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+echo "/dev/vda1 104857600 1048576 ${FAKE_FREE_KB-103809024} 2% /"
 STUB
   cat > "$home/bin/quadlet" <<'STUB'
 #!/bin/sh
@@ -406,6 +413,59 @@ sed -i.bak '/^# Deployed at /d' "$(preview_unit 534)" && rm "$(preview_unit 534)
 upload preview run110
 deploy preview run110 PR_NUMBER=110 LC_ALL=en_US.UTF-8 FAKE_NOW=20261202T000000Z || fail "preview #110 in en_US: $(cat "$home/out")"
 [[ "$(previews)" == "100 101 102 103 104 105 106 107 108 110" ]] || fail "in en_US: previews = '$(previews)', want #534 gone"
+rm -rf "$home"
+
+# A new preview needs PREVIEW_MIN_FREE_KB (5 GiB) free on the disk of ~/data,
+# or of the home before the first preview: with less, it is refused before
+# anything changes. A redeploy is not checked.
+min_kb=5242880
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=534 FAKE_FREE_KB="$min_kb" || fail "a new preview with exactly enough room: $(cat "$home/out")"
+grep -qx "df -Pk $home" "$home/calls" || fail "the first preview did not read the free space of the home: $(grep '^df' "$home/calls")"
+[[ -e "$(preview_unit 534)" ]] || fail "a new preview with exactly enough room was not installed"
+rm "$home/calls"
+upload preview run2
+deploy preview run2 PR_NUMBER=534 FAKE_FREE_KB=0 || fail "a redeploy on a full disk: $(cat "$home/out")"
+upload preview run3
+if deploy preview run3 PR_NUMBER=535 FAKE_FREE_KB="$((min_kb - 1))"; then
+  fail "a new preview deployed with too little room"
+fi
+grep -qx "df -Pk $home/data" "$home/calls" || fail "a new preview did not read the free space of ~/data: $(grep '^df' "$home/calls")"
+grep -q '^error: only 5119 MiB free .* needs 5120 MiB' "$home/out" || fail "a refused preview does not say why: $(cat "$home/out")"
+[[ "$(previews)" == 534 && ! -e "$home/data/pr-535" ]] || fail "a refused preview left a unit or a data folder: '$(previews)'"
+rm -rf "$home"
+for free in "" x 12a; do
+  setup
+  upload preview run1
+  if deploy preview run1 PR_NUMBER=534 FAKE_FREE_KB="$free"; then
+    fail "a new preview deployed when the free space read '$free'"
+  fi
+  grep -q '^error: could not read the free space' "$home/out" || fail "free space '$free': the error does not say so: $(cat "$home/out")"
+  rm -rf "$home"
+done
+# A refusal leaves no trace: no pull, no unit, no folder, no upload.
+setup
+upload preview run1
+if deploy preview run1 PR_NUMBER=534 FAKE_FREE_KB=1024; then
+  fail "a new preview deployed with 1 MiB free"
+fi
+! grep -q '^podman\|^systemctl' "$home/calls" || fail "a refused preview ran: $(grep '^podman\|^systemctl' "$home/calls")"
+[[ ! -e "$home/data" && ! -e "$home/.config" ]] || fail "a refused preview made ~/data or ~/.config"
+[[ ! -e "$home/voidmarch-deploy/run1" ]] || fail "a refused preview left its upload"
+[[ -z "$(find "$home" -maxdepth 1 -name '.deploy.*' ! -name .deploy.lock)" ]] || fail "a refused preview left its own folder"
+rm -rf "$home"
+# With 10 previews, a refused one removes none of them to make room.
+setup
+for n in 100 101 102 103 104 105 106 107 108 109; do
+  upload preview "run$n"
+  deploy preview "run$n" PR_NUMBER="$n" FAKE_NOW="20261201T000${n}Z" || fail "preview #$n: $(cat "$home/out")"
+done
+upload preview run110
+if deploy preview run110 PR_NUMBER=110 FAKE_FREE_KB=0; then
+  fail "an 11th preview deployed on a full disk"
+fi
+[[ "$(previews)" == "100 101 102 103 104 105 106 107 108 109" ]] || fail "a refused 11th preview made room: '$(previews)'"
 rm -rf "$home"
 
 # Removing a preview: its unit, database and image go; the others stay. It
