@@ -102,19 +102,26 @@ test('Sound and Music have sliders: a drag changes the volume as it moves, the a
   await expect.poll(async () => (await audio()).engineVolume, { message: 'Sound off silences the engine' }).toBe(0);
   expect((await audio()).musicVolume, 'Sound leaves the music alone').toBeCloseTo((0.3 * (dropped + 5)) / 100);
   // These keys scroll the screen, and Chromium can send a mouse press soon after to the page itself: none follows them.
-  await page.keyboard.press('ArrowDown');
-  for (const key of ['End', 'PageUp']) {
-    await page.keyboard.press(key);
-  }
-  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText(`Music${String(dropped + 5)}%`);
-  await expect(row(page, 'Sound'), 'a slider no longer picked takes no keys').toHaveText('Soundoff');
+  await expect(soundSlider, 'the pressed slider has the focus as the screen closes').toBeFocused();
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
   for (const key of ['End', 'ArrowRight', 'PageUp']) {
     await page.keyboard.press(key);
   }
   await ticksPass(page, 2);
-  expect((await audio()).sound, 'a closed screen\'s slider takes no keys').toBe(0);
+  expect((await audio()).sound, 'the pressed slider takes no keys once the screen closes').toBe(0);
+
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await soundSlider.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#settings-rows .settings-row.selected'), 'Tab onto a slider picks its row').toHaveText(`Music${String(dropped + 5)}%`);
+  await page.keyboard.press('ArrowDown');
+  for (const key of ['End', 'PageUp']) {
+    await page.keyboard.press(key);
+  }
+  await expect(page.locator('#settings-rows .settings-row.selected')).toHaveText('Controlsship-relative');
+  await expect(music, 'a slider no longer picked takes no keys').toHaveText(`Music${String(dropped + 5)}%`);
 
   await page.reload();
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
