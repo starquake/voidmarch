@@ -46,6 +46,8 @@ export interface MapState {
   attack: string | undefined;
   you: Point;
   squadmates: readonly (Point & { color: number })[];
+  /** The parts ships dropped that this player can bring back, in the tier's color (#413). */
+  dropped: readonly (Point & { color: number })[];
 }
 
 export interface DrawnSector {
@@ -64,6 +66,7 @@ export interface DrawnMap {
   battlecruisers: Point[];
   you: Point;
   squadmates: (Point & { color: number })[];
+  dropped: (Point & { color: number })[];
 }
 
 /** The layout that fits the whole grid width pixels wide, centered on (x, y). */
@@ -139,6 +142,7 @@ export function drawnMap(state: MapState, layout: MapLayout, flash: boolean): Dr
     battlecruisers,
     you: toScreen(layout, state.you),
     squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color })),
+    dropped: state.dropped.map((d) => ({ ...toScreen(layout, d), color: d.color })),
   };
 }
 
@@ -172,13 +176,13 @@ export function missionsLine(missions: readonly MapMission[]): string {
 }
 
 /** The full map's legend, then how to pick a mission. */
-export function mapLegend(missions: readonly MapMission[], dreadnought = false, battlecruiser = false): string[] {
+export function mapLegend(missions: readonly MapMission[], dreadnought = false, battlecruiser = false, dropped = false): string[] {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `■ ${m.squadron}${m.own ? ' (you)' : ''}: ${m.sector}`);
   const bosses = ['▲ Frigate', ...(battlecruiser ? ['▲ Battlecruiser'] : []), ...(dreadnought ? ['▲ Dreadnought'] : [])];
 
   return [
-    [...sent, ...bosses, '● you', '● squadmate'].join('     '),
+    [...sent, ...bosses, '● you', '● squadmate', ...(dropped ? ['◆ dropped part'] : [])].join('     '),
     own === undefined ? '' : `Click an uncleared sector to send ${own.squadron} there.`,
   ];
 }

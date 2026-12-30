@@ -120,8 +120,14 @@ func TestDroppedParts_GoingDownDropsAPartOneTierLower(t *testing.T) {
 			d.GetOwnerId(), d.GetOwnerName(), d.GetOwnerColor(), welcome.GetColor(),
 		)
 	}
-	if d.GetX() != 300 || d.GetY() != 400 {
-		t.Errorf("dropped at (%v, %v), want where a went down, (300, 400)", d.GetX(), d.GetY())
+	// a faces right, and lands its part behind it.
+	if want := float32(300 - sim.DroppedPartSpacing); d.GetX() != want || d.GetY() != 400 {
+		t.Errorf(
+			"dropped at (%v, %v), want behind where a went down, (%v, 400)",
+			d.GetX(),
+			d.GetY(),
+			want,
+		)
 	}
 	lifetime := uint32(sim.DroppedPartLifetime * TickRate)
 	if got := d.GetGoneTick() - d.GetTick(); got != lifetime {
@@ -321,5 +327,48 @@ func TestDroppedParts_GoBackWhenTheHubStops(t *testing.T) {
 	want := []string{"a zapper Mega", "a zapper Super", "b zapper Mega", "b zapper Super"}
 	if !slices.Equal(got, want) {
 		t.Errorf("saved %v, want %v: both parts back when the hub stops", got, want)
+	}
+}
+
+func TestDroppedParts_ADevelopmentServerRaisesTheFittedWeapon(t *testing.T) {
+	t.Parallel()
+
+	raise := &pb.ClientMessage{
+		Kind: &pb.ClientMessage_DevRaiseWeapon{DevRaiseWeapon: &pb.DevRaiseWeapon{}},
+	}
+	saves := make(unlockSaves, 8)
+	dev, _ := testHub(t, WithDevelopment(), WithSaveUnlock(saves.save))
+	u := sim.DefaultUnlocks()
+	u[sim.Part(sim.WeaponZapper)] = sim.TierHyper
+	a, _ := joinWith(t, dev, "a", u)
+	a.Send(raise) // no ship yet: nothing
+	a.Send(state(0, 400))
+	a.Send(raise)
+	taken := nextPickupTaken(t, a)
+	gains := taken.GetGains()
+	if taken.GetId() != 0 || len(gains) != 1 ||
+		partOf(gains[0].GetUnlock().GetPart()) != sim.Part(sim.WeaponAutoCannon) ||
+		gains[0].GetUnlock().GetTier() != uint32(sim.TierSuper) {
+		t.Errorf("taken = %v, want pickup 0 raising a's auto cannon to Super", taken)
+	}
+	if got, want := saves.next(t), "a autoCannon Super"; got != want {
+		t.Errorf("saved %q, want %q", got, want)
+	}
+	// A weapon at Hyper goes no higher.
+	a.Send(zapperShip(0, 400, 0))
+	a.Send(raise)
+	select {
+	case got := <-saves:
+		t.Errorf("saved %q for a Hyper weapon, want nothing", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	prod, tick := testHub(t)
+	b, _ := joinWith(t, prod, "b", sim.DefaultUnlocks())
+	b.Send(state(0, 400))
+	b.Send(raise)
+	goDown(b, 0, 400)
+	if got := droppedSince(t, b, tick); len(got) != 0 {
+		t.Errorf("a production server raised the weapon: going down dropped %v", got)
 	}
 }

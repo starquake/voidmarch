@@ -437,6 +437,12 @@ test('a development season win is asked for', () => {
   assert.equal(socket.messages().at(-1)?.kind.case, 'devSeasonWon');
 });
 
+test('a development weapon raise is asked for (#413)', () => {
+  const { conn, socket } = welcomed();
+  conn.sendDevRaiseWeapon();
+  assert.equal(socket.messages().at(-1)?.kind.case, 'devRaiseWeapon');
+});
+
 test('a development raid is asked for', () => {
   const { conn, socket } = welcomed();
   conn.sendDevStartRaid();

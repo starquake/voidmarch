@@ -34,11 +34,15 @@ func (h *Hub) dropOnDown(id string, m *member, state *pb.ShipState) {
 	tier := m.unlocks[part]
 	m.unlocks.Lower(part)
 	h.queueUnlockSave(id, part, m.unlocks[part])
+	x, y := sim.DownDropSpot(
+		float64(state.GetX()), float64(state.GetY()),
+		float64(state.GetVx()), float64(state.GetVy()), float64(state.GetAngle()),
+	)
 	h.nextPickup++
 	p := &pickup{
 		part:     part,
-		x:        float64(state.GetX()),
-		y:        float64(state.GetY()),
+		x:        x,
+		y:        y,
 		tick:     h.tick,
 		goneTick: h.tick + droppedPartTicks,
 		dropped: &droppedBy{
@@ -148,4 +152,29 @@ func (h *Hub) queueUnlockSave(player string, part sim.Part, tier sim.Tier) {
 	if h.saveUnlock != nil {
 		h.saves <- func() { h.saveUnlock(player, part, tier) }
 	}
+}
+
+// devRaiseWeapon raises the weapon player's ship has fitted one tier, on a
+// development server only, and tells them, as a pickup with id 0 (#413).
+func (h *Hub) devRaiseWeapon(player string) {
+	m := h.members[player]
+	if !h.development || m == nil || m.state == nil {
+		return
+	}
+	part := sim.Part(simLoadout(m.state.GetLoadout()).Weapon)
+	if m.unlocks.Lacks(part) || !m.unlocks.Grant(part) {
+		return
+	}
+	tier := m.unlocks[part]
+	h.queueUnlockSave(player, part, tier)
+	h.send(
+		player,
+		&pb.ServerMessage{Kind: &pb.ServerMessage_PickupTaken{PickupTaken: &pb.PickupTaken{
+			PlayerId: player,
+			Gains: []*pb.PickupGain{{
+				PlayerId: player,
+				Unlock:   &pb.Unlock{Part: pbPart(part), Tier: wireTier(tier)},
+			}},
+		}}},
+	)
 }

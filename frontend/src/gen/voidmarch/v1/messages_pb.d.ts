@@ -391,6 +391,12 @@ export declare type ClientMessage = Message<"voidmarch.v1.ClientMessage"> & {
      */
     value: RespawnBeside;
     case: "respawnBeside";
+  } | {
+    /**
+     * @generated from field: voidmarch.v1.DevRaiseWeapon dev_raise_weapon = 17;
+     */
+    value: DevRaiseWeapon;
+    case: "devRaiseWeapon";
   } | { case: undefined; value?: undefined };
 };
 
@@ -415,6 +421,23 @@ export declare type RespawnBeside = Message<"voidmarch.v1.RespawnBeside"> & {
  * Use `create(RespawnBesideSchema)` to create a new message.
  */
 export declare const RespawnBesideSchema: GenMessage<RespawnBeside>;
+
+/**
+ * DevRaiseWeapon raises the weapon this player's ship has fitted one tier,
+ * on a development server only, for trying a part dropped as the ship goes
+ * down and for E2E (#413). The new tier comes back as a PickupTaken with id
+ * 0.
+ *
+ * @generated from message voidmarch.v1.DevRaiseWeapon
+ */
+export declare type DevRaiseWeapon = Message<"voidmarch.v1.DevRaiseWeapon"> & {
+};
+
+/**
+ * Describes the message voidmarch.v1.DevRaiseWeapon.
+ * Use `create(DevRaiseWeaponSchema)` to create a new message.
+ */
+export declare const DevRaiseWeaponSchema: GenMessage<DevRaiseWeapon>;
 
 /**
  * DevStartRaid sends a Dreadnought raiding the hostile sector this player is

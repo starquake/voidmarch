@@ -160,6 +160,7 @@ message ClientMessage {
     DevSeasonWon dev_season_won = 13;
     DevStartRaid dev_start_raid = 14;
     RespawnBeside respawn_beside = 16;
+    DevRaiseWeapon dev_raise_weapon = 17;
   }
   // Was companion: clients flew their own companions until #51.
   reserved 6;
@@ -177,6 +178,12 @@ message ClientMessage {
 // uses one of their respawn charges (#433). The server ignores it with none
 // left.
 message RespawnBeside {}
+
+// DevRaiseWeapon raises the weapon this player's ship has fitted one tier,
+// on a development server only, for trying a part dropped as the ship goes
+// down and for E2E (#413). The new tier comes back as a PickupTaken with id
+// 0.
+message DevRaiseWeapon {}
 
 // DevStartRaid sends a Dreadnought raiding the hostile sector this player is
 // in at once, on a development server only, for trying raids (#223).

@@ -1,6 +1,7 @@
 package sim_test
 
 import (
+	"math"
 	"testing"
 
 	. "github.com/starquake/voidmarch/internal/sim"
@@ -109,6 +110,34 @@ func TestUnlocks_Lower(t *testing.T) {
 		}
 		if !tc.owned && !u.Lacks(Part(WeaponZapper)) {
 			t.Errorf("%s: Lower() unlocked a part the player didn't own", tc.name)
+		}
+	}
+}
+
+func TestDownDropSpot(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		vx, vy, angle float64
+		wantX, wantY  float64
+	}{
+		{"drifting right lands left", 50, 0, 0, 100 - DroppedPartSpacing, 200},
+		{"drifting down lands above", 0, 30, math.Pi, 100, 200 - DroppedPartSpacing},
+		{"still and facing right lands left", 0, 0, 0, 100 - DroppedPartSpacing, 200},
+		{"still and facing down lands above", 0, 0, math.Pi / 2, 100, 200 - DroppedPartSpacing},
+	}
+	for _, tc := range tests {
+		x, y := DownDropSpot(100, 200, tc.vx, tc.vy, tc.angle)
+		if math.Abs(x-tc.wantX) > 1e-9 || math.Abs(y-tc.wantY) > 1e-9 {
+			t.Errorf(
+				"%s: DownDropSpot() = (%v, %v), want (%v, %v)",
+				tc.name,
+				x,
+				y,
+				tc.wantX,
+				tc.wantY,
+			)
 		}
 	}
 }

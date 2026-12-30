@@ -53,9 +53,12 @@ export interface DebugState {
   ownShards: number;
   /** Camera shakes so far, one per frame a boss falls near the ship (#355). */
   shakes: number;
-  /** The parts this player owns, at their tiers, and the pickups on the ground (#77). */
+  /** The parts this player owns, at their tiers, and the pickups on the ground (#77), with the owner of a part a ship dropped, '' for none (#413). */
   unlocks: Record<string, number>;
-  pickups: { id: number; part: string; x: number; y: number }[];
+  pickups: { id: number; part: string; x: number; y: number; owner: string }[];
+  /** The parts ships dropped, as drawn: the owner's name under each, and whether it pulses and blinks; and how many marks the maps were last given (#413). */
+  droppedParts: { id: number; label: string; pulsing: boolean; blinking: boolean }[];
+  droppedOnMap: number;
   shotsFired: number;
   /** The fixed ticks the local sim has run: the game's own clock, for timing a rule (#383). */
   simTicks: number;

@@ -46,6 +46,7 @@ const state = (over: Partial<MapState> = {}): MapState => ({
   attack: undefined,
   you: { x: 0, y: 0 },
   squadmates: [],
+  dropped: [],
   ...over,
 });
 
@@ -96,6 +97,14 @@ test('a Battlecruiser gets its own marker and a line in the legend (#94)', () =>
   assert.equal(drawn.frigates.length + drawn.dreadnoughts.length, 0);
   assert.match(mapLegend(state().missions, true, true)[0] ?? '', /▲ Frigate {5}▲ Battlecruiser {5}▲ Dreadnought/);
   assert.doesNotMatch(mapLegend(state().missions, true)[0] ?? '', /Battlecruiser/);
+});
+
+test('a dropped part gets a mark where it lies, in its tier\'s color, and a line in the legend (#413)', () => {
+  const layout = layoutForWidth(0, 0, 170);
+  const drawn = drawnMap(state({ dropped: [{ x: 300, y: -200, color: 0xff00ff }] }), layout, false);
+  assert.deepEqual(drawn.dropped, [{ x: 300 * layout.scale, y: -200 * layout.scale, color: 0xff00ff }]);
+  assert.match(mapLegend(state().missions, false, false, true)[0] ?? '', /◆ dropped part/);
+  assert.doesNotMatch(mapLegend(state().missions)[0] ?? '', /dropped/);
 });
 
 test('a closed sector is gray, whatever its state', () => {

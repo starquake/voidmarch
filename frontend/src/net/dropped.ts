@@ -1,0 +1,74 @@
+/** Parts a ship dropped as it went down (#413): whose they are, who can bring them back, and what players read about them. */
+import { PART_NAMES, partLabel, type PartId } from '../sim/parts.ts';
+import { TIER_NAMES } from '../sim/rules.gen.ts';
+
+import type { PickupDropped } from '../gen/voidmarch/v1/messages_pb.js';
+
+/** The ship a dropped part came from: its owner as they were then, and the tier the part goes back to. */
+export interface DroppedBy {
+  owner: string;
+  name: string;
+  color: number;
+  squadron: string;
+  tier: number;
+}
+
+/** Who dropped a pickup, or undefined for a part a kill left. */
+export function droppedBy(d: Pick<PickupDropped, 'ownerId' | 'ownerName' | 'ownerColor' | 'ownerSquadron' | 'tier'>): DroppedBy | undefined {
+  return d.ownerId === '' ? undefined : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
+}
+
+/**
+ * Whether player me, in squadron, can bring the part back: it is theirs, or
+ * a squadmate's. ownerSquadron is the owner's squadron now, undefined when
+ * they left, which counts the one they had.
+ */
+export function canSave(d: DroppedBy, me: string, squadron: string, ownerSquadron: string | undefined): boolean {
+  return d.owner === me || (squadron !== '' && (ownerSquadron ?? d.squadron) === squadron);
+}
+
+/** "1 minute", "2 minutes" or "45 seconds". */
+function duration(seconds: number): string {
+  if (seconds % 60 !== 0) {
+    return `${String(seconds)} seconds`;
+  }
+  const minutes = seconds / 60;
+
+  return minutes === 1 ? '1 minute' : `${String(minutes)} minutes`;
+}
+
+/** What the owner reads as their ship drops the part, at the tier it goes back to. */
+export function droppedNotice(part: PartId, tier: number, seconds: number): string {
+  return `You dropped your ${partLabel(part, tier)}. Get it back within ${duration(seconds)}`;
+}
+
+/** Who brought the part back to whom; undefined for this player. */
+export function savedNotice(part: PartId, tier: number, collector: string | undefined, owner: string | undefined): string {
+  const who = collector ?? 'You';
+  const whose = owner === undefined ? 'your' : `${owner}'s`;
+
+  return `${who} got ${whose} ${partLabel(part, tier)} back`;
+}
+
+/** What the owner reads when the time is up, with the tier the part has now. */
+export function lostNotice(part: PartId, tier: number): string {
+  const name = TIER_NAMES[tier] ?? '';
+
+  return `Your ${PART_NAMES[part]} is now ${name === '' ? 'plain' : name}`;
+}
+
+/** A pulse's strength at ms, from 0 to 1 halfway through each period and back. */
+export function pulse(ms: number, periodMs: number): number {
+  return (1 - Math.cos((2 * Math.PI * ms) / periodMs)) / 2;
+}
+
+/** color (0xRRGGBB) moved toward white by share, from 0 to 1. */
+export function towardWhite(color: number, share: number): number {
+  const channel = (shift: number): number => {
+    const c = (color >> shift) & 0xff;
+
+    return Math.round(c + (0xff - c) * share) << shift;
+  };
+
+  return channel(16) | channel(8) | channel(0);
+}

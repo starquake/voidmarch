@@ -71,8 +71,14 @@ export const REPAIR_LINE_WIDTH = 1;
 
 /** A tier's color, from #77's mockup: none for plain, then Super blue, Mega violet, Hyper gold. */
 export const TIER_COLORS: readonly (number | undefined)[] = [undefined, 0x5ad1ff, 0xc77dff, 0xffc93c];
-/** When a pickup starts blinking before it's gone, in seconds after it dropped. */
-export const PICKUP_BLINK_AFTER = 20;
+/** How long before it's gone a pickup starts blinking, in seconds. */
+export const PICKUP_BLINK_BEFORE = 10;
+/** How far under a dropped part its owner's name sits (#413). */
+export const PICKUP_LABEL_OFFSET = 20;
+/** A dropped part's glow pulses once a period (#413): to this many times its strength, and this share of the way to white. */
+export const PICKUP_PULSE_MS = 1000;
+export const PICKUP_PULSE_STRENGTH = 3;
+export const PICKUP_PULSE_WHITEN = 0.6;
 /** A pickup's tier glow: its strength and quality, as Phaser's glow filter takes them. */
 export const PICKUP_GLOW_STRENGTH = 6;
 export const PICKUP_GLOW_QUALITY = 12;

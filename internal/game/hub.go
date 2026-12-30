@@ -534,7 +534,7 @@ func (h *Hub) handleMessage(in inbound) {
 	case *pb.ClientMessage_PickMission:
 		h.pickMission(m, kind.PickMission.GetSector())
 	case *pb.ClientMessage_DevStartAttack, *pb.ClientMessage_DevSeasonWon,
-		*pb.ClientMessage_DevStartRaid:
+		*pb.ClientMessage_DevStartRaid, *pb.ClientMessage_DevRaiseWeapon:
 		h.handleDevMessage(in.session.Player.ID, in.msg)
 	case *pb.ClientMessage_Shot:
 		shot := &pb.ServerMessage{Kind: &pb.ServerMessage_Shot{Shot: &pb.RemoteShot{
@@ -559,6 +559,8 @@ func (h *Hub) handleDevMessage(player string, msg *pb.ClientMessage) {
 		h.devSeasonWon(player)
 	case *pb.ClientMessage_DevStartRaid:
 		h.devStartRaid(player)
+	case *pb.ClientMessage_DevRaiseWeapon:
+		h.devRaiseWeapon(player)
 	default:
 	}
 }
