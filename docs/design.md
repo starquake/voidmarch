@@ -102,7 +102,7 @@ Decided in #6 (@starquake: "Should we consider upgrades. Doesn't it feel boring 
 As built (#77):
 
 - **Drops:** a Scout drops a part 10% of the time, a Fighter 30%, and a boss always (#7). The part is one a player behind their squadron can use, else one a nearby player lacks, else one a nearby player can raise; nobody within 800 px able to use anything means no drop. A player below their squadmates' average level (a point per part owned and per tier) doubles the chance while nearby: catch-up drops.
-- **Pickups** drift where the enemy fell, appearing with its explosion on the delayed timeline (#232), the Pickups Pack's icon glowing in the tier it would give you (plain parts don't glow, and one you have at Hyper is drawn faint). A pickup starts blinking after 20 s and is gone at 30 s.
+- **Pickups** drift where the enemy fell, appearing with its explosion on the delayed timeline (#232), the Pickups Pack's icon glowing in the tier it would give you (plain parts don't glow, and one you have at Hyper is drawn faint). A pickup blinks in its last 10 s and is gone at 30 s.
 - **Collecting:** a client reports flying over a pickup (the trust model), and the hub grants the part to the collector's whole squadron, wherever they are: each unlocks it or raises its tier. A pickup nobody in the squadron can use stays for someone who can. The HUD says who collected what ("Sanne: Mega Zapper").
 - **Unlocks** are saved in the database (`unlocks`, #76) and sent in `Welcome`. Parts are fitted anywhere, with 1/2/3 or the gauge's drop-ups (§8, #191).
 
@@ -162,18 +162,19 @@ As built (#48), in `internal/sim/bump.go`: ships and enemies don't overlap.
 - A downed ship won't bump once going down exists (#47).
 - Friendly ships only push each other, never ram (#68, widened in #112): no shield charge or hull step on either side. Only rams between a friendly ship and an enemy hurt. @starquake: "companions keep bumping into eachother, maybe we should just remove that damage."
 
-## 5. Going down (death without setbacks)
+## 5. Going down (a small setback)
 
 - At 0 health the ship is **downed**: it stays as the "very damaged" sprite, drifting slowly, unable to shoot.
 - **Revive:** a teammate hovering near the downed ship for N seconds (tunable, ~3s) revives it at 1 health step.
 - **Respawn:** a downed player can choose to respawn at the home planet, or next to a living friend, after a short delay.
-- **Nothing is lost.** No currency, no parts, no tier. The only cost is time.
+- **You drop a part, and may lose a tier** (#413, which replaced "Nothing is lost"; @starquake: "Als je down gaat drop je een item. Binnen 1 minuut moet je die dan oppakken.", that is: you drop an item and must pick it up within a minute). No currency and no whole part is ever lost.
 
 As built (#47), in `internal/sim/revive.go`, run in the browser; the server runs only its `RescueStep`, for derelicts:
 
 - **Down** at 3 hull hits: the ship keeps the very-damaged hull, loses its shield and drifts. It can't thrust or fire, and it isn't hit, bumped or targeted: bullets pass it and enemies ignore it. It doesn't heal on its own.
 - **Revive:** a friendly ship that is up within 100 px (center to center, about a ship and a half between hulls; 60 until #66) fills the revive bar in 5 s, a squadmate in 3 s; with nobody near, the bar drains back at the friend rate, so a helper has to stay (@starquake: "Isn't it too easy right now?"). The ship comes back one hull step up ("damaged"), with its shield recharging as usual. Everyone sees `DOWN` under a downed ship, and under it a gold bar filling with the revive progress once there is some (`ShipState.revive`, #66).
 - **Respawn:** 3 s after going down, the downed player gets a panel: **H** respawns at home, **J** beside the nearest squadmate that is up, both with a whole hull and a full shield. **J needs a respawn charge and uses one** (#433): the panel reads "[J] respawn beside Mira (2 left)", and with none left J moves to a gray line under it that says a rescue earns one; the touch button turns gray the same way and does nothing. The client sends `RespawnBeside`, and the server, which keeps the count, takes one off; with none left it ignores it. Waiting for a revive stays possible. The panel also lists **C**, switch squadron, from the moment the ship goes down: switching squadrons is for the downed only (#45); on touch a Squadron button sits beside the respawn buttons. A move leaves the ship down and the respawn delay running, and J then picks a squadmate in the new squadron. J puts the ship 40 px beside the squadmate (`sim.RespawnSpacing`).
+- **A dropped part** (#413): as a ship goes down, it drops one of its three fitted parts that the player owns above plain, picked by chance (`sim.DownDrop`). Three plain parts drop nothing, so a new player loses nothing. The part is one tier lower at once, saved as such, and lies for 60 s (`sim.DroppedPartLifetime`) 60 px behind where the ship went down, against the way it drifts, so the part and the ship don't cover each other (`sim.DownDropSpot`). The owner, or anyone in their squadron, flies over it to bring it back: it goes up a tier again, from the tier the owner has then. Nobody else can take it, and they see it faint. Not brought back in time, the tier stays lost. While a part of theirs still lies there, going down again drops nothing. If the owner leaves the game, the minute runs on, and their squadmates (of the squadron they left) can still bring it back. A server that stops gives every part still lying there back to its owner. The part looks like a pickup, with the owner's name under it in their color; for whoever can bring it back its glow pulses once a second, in the tier it goes back to, and both maps mark it with a diamond. The owner reads "You dropped your Mega Zapper. Get it back within 1 minute"; the owner and their squadmates read "Mira got Sanne's Mega Zapper back"; and when the time is up, the owner reads "Your Zapper is now Super". On a development server, I raises the fitted weapon a tier, to try it.
 
 ## 6. Enemies
 
