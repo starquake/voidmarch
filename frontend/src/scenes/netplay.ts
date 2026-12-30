@@ -36,6 +36,7 @@ import {
 import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } from '../settings.ts';
 import type { StutterRecorder } from '../stutters.ts';
 import type { SeasonResult } from '../victory.ts';
+import { hullHitPastShield } from '../sim/hints.ts';
 import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { SeasonKills } from '../net/kills.ts';
@@ -309,6 +310,8 @@ export class NetPlay {
   readonly newParts: PartId[] = [];
   /** Parts this player took by flying over them (#410). */
   partsCollected = 0;
+  /** Hits the hull took while the shield had a charge, from a side it doesn't cover (#410). */
+  hullHitsPastShield = 0;
   /** The player's name, for their own notices. */
   private name = '';
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
@@ -1115,7 +1118,10 @@ export class NetPlay {
     for (const { projectile: p, ship: target, from } of sim.shipScan(stepSeconds, ships)) {
       if (target.id === -1) {
         this.hitsTaken++;
-        sim.takeHit(from, p.kind);
+        const charges = sim.ship.shield;
+        if (hullHitPastShield(sim.takeHit(from, p.kind), charges)) {
+          this.hullHitsPastShield++;
+        }
         frame.hitsOnMe.push({ x: p.x, y: p.y });
       } else {
         frame.enemyHits.push({ x: p.x, y: p.y });
@@ -1155,8 +1161,13 @@ export class NetPlay {
         rammed.push(id);
       }
     }
-    for (const { index } of sim.bump(bodies)) {
+    let charges = sim.ship.shield;
+    for (const { index, absorbed } of sim.bump(bodies)) {
       this.rams++;
+      if (hullHitPastShield(absorbed, charges)) {
+        this.hullHitsPastShield++;
+      }
+      charges -= absorbed ? 1 : 0;
       frame.hitsOnMe.push({ x: sim.ship.x, y: sim.ship.y });
       const enemyId = rammed[index];
       if (enemyId !== undefined) {

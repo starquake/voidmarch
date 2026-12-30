@@ -79,9 +79,13 @@ export function newPartCallout(part: PartId, unlocks: Unlocks): { id: HintId; pa
   return undefined;
 }
 
-/** Whether the hull took a hit while the shield still had charges: the shot came from outside the shield. */
-export function hullHitPastShield(damageBefore: number, damage: number, charges: number): boolean {
-  return damage > damageBefore && charges > 0;
+/**
+ * Whether a hit the shield didn't absorb, as the sim says, came while the
+ * shield had a whole charge (#410): then it came from a side the shield
+ * doesn't cover. Below one charge the sim lets every hit through.
+ */
+export function hullHitPastShield(absorbed: boolean, chargesBefore: number): boolean {
+  return !absorbed && chargesBefore >= 1;
 }
 
 /** Whether any of points lies in view. */

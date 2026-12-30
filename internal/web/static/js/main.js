@@ -2510,8 +2510,8 @@ function newPartCallout(part, unlocks) {
   }
   return void 0;
 }
-function hullHitPastShield(damageBefore, damage, charges) {
-  return damage > damageBefore && charges > 0;
+function hullHitPastShield(absorbed, chargesBefore) {
+  return !absorbed && chargesBefore >= 1;
 }
 function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
@@ -6583,6 +6583,8 @@ var NetPlay = class {
   newParts = [];
   /** Parts this player took by flying over them (#410). */
   partsCollected = 0;
+  /** Hits the hull took while the shield had a charge, from a side it doesn't cover (#410). */
+  hullHitsPastShield = 0;
   /** The player's name, for their own notices. */
   name = "";
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
@@ -7306,7 +7308,10 @@ var NetPlay = class {
     for (const { projectile: p, ship: target, from } of sim.shipScan(stepSeconds, ships)) {
       if (target.id === -1) {
         this.hitsTaken++;
-        sim.takeHit(from, p.kind);
+        const charges = sim.ship.shield;
+        if (hullHitPastShield(sim.takeHit(from, p.kind), charges)) {
+          this.hullHitsPastShield++;
+        }
         frame.hitsOnMe.push({ x: p.x, y: p.y });
       } else {
         frame.enemyHits.push({ x: p.x, y: p.y });
@@ -7342,8 +7347,13 @@ var NetPlay = class {
         rammed.push(id);
       }
     }
-    for (const { index } of sim.bump(bodies)) {
+    let charges = sim.ship.shield;
+    for (const { index, absorbed } of sim.bump(bodies)) {
       this.rams++;
+      if (hullHitPastShield(absorbed, charges)) {
+        this.hullHitsPastShield++;
+      }
+      charges -= absorbed ? 1 : 0;
       frame.hitsOnMe.push({ x: sim.ship.x, y: sim.ship.y });
       const enemyId = rammed[index];
       if (enemyId !== void 0) {
@@ -8610,10 +8620,10 @@ var SandboxScene = class extends Phaser17.Scene {
   hintView;
   /** The slot the callout showing points at. */
   calloutSlot;
-  /** Time played online, for the map's hint, and what the hints saw last frame: the hull's damage and the parts collected. */
+  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
   playMs = 0;
-  hintDamage = 0;
   hintCollected = 0;
+  hintHullHits = 0;
   constructor(options) {
     super("sandbox");
     this.introScreen = options.intro;
@@ -8912,10 +8922,10 @@ var SandboxScene = class extends Phaser17.Scene {
       this.hintCollected = net.partsCollected;
       this.hints.done("pickup");
     }
-    if (hullHitPastShield(this.hintDamage, ship.damage, ship.shield)) {
+    if (net.hullHitsPastShield !== this.hintHullHits) {
+      this.hintHullHits = net.hullHitsPastShield;
       this.hints.due("frontShield");
     }
-    this.hintDamage = ship.damage;
     const downed = net.downedShips;
     if (anyOnScreen(downed, view)) {
       this.hints.due("revive");

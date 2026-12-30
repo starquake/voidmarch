@@ -34,7 +34,7 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
-import { Hints, anyOnScreen, calloutFor, calloutKind, hullHitPastShield, newPartCallout } from '../sim/hints.ts';
+import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
 import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
@@ -344,10 +344,10 @@ export class SandboxScene extends Phaser.Scene {
   private hintView!: HintView;
   /** The slot the callout showing points at. */
   private calloutSlot: SlotKind | undefined;
-  /** Time played online, for the map's hint, and what the hints saw last frame: the hull's damage and the parts collected. */
+  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
   private playMs = 0;
-  private hintDamage = 0;
   private hintCollected = 0;
+  private hintHullHits = 0;
 
   constructor(options: SandboxOptions) {
     super('sandbox');
@@ -664,10 +664,10 @@ export class SandboxScene extends Phaser.Scene {
       this.hintCollected = net.partsCollected;
       this.hints.done('pickup');
     }
-    if (hullHitPastShield(this.hintDamage, ship.damage, ship.shield)) {
+    if (net.hullHitsPastShield !== this.hintHullHits) {
+      this.hintHullHits = net.hullHitsPastShield;
       this.hints.due('frontShield');
     }
-    this.hintDamage = ship.damage;
     const downed = net.downedShips;
     if (anyOnScreen(downed, view)) {
       this.hints.due('revive');

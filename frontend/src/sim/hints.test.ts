@@ -171,11 +171,12 @@ test('a new part gets its kind\'s callout once the player owns two of that kind'
   assert.equal(newPartCallout('zapper', alone), undefined, 'one weapon has nothing to switch to');
 });
 
-test('the hull is hit past the shield when it takes damage while charges are left', () => {
-  assert.equal(hullHitPastShield(0, 1, 2), true, 'a shot from behind');
-  assert.equal(hullHitPastShield(0, 1, 0), false, 'the shield was down');
-  assert.equal(hullHitPastShield(1, 1, 2), false, 'no damage');
-  assert.equal(hullHitPastShield(2, 0, 3), false, 'a respawn mends it');
+test('the hull is hit past the shield when the shield had a whole charge and didn\'t absorb it', () => {
+  assert.equal(hullHitPastShield(false, 2), true, 'a shot from behind');
+  assert.equal(hullHitPastShield(false, 1), true, 'one charge left still covers the front');
+  assert.equal(hullHitPastShield(false, 0.5), false, 'half a charge stops nothing, so a shot from the front hits the hull too');
+  assert.equal(hullHitPastShield(false, 0), false, 'the shield was down');
+  assert.equal(hullHitPastShield(true, 2), false, 'the shield took it');
 });
 
 test('a point is on screen inside the view', () => {
