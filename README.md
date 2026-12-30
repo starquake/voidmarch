@@ -72,9 +72,10 @@ default), and whether the
 mouse is kept in the window. Every screen shows the same 640x360 part of the
 world, centered, and more around it where the screen has room. Pick a row
 with the up and down arrows and change it with Enter, Space, left or right, or
-click it. A click, a tap, Enter or Space turns
-a volume down 10% (100%, 90% and so on to 10%, then off, then 100% again);
-right turns it up and left turns it down, stopping at 100% and at off.
+click it. Sound and Music each have a slider to drag, in steps of 5%; a
+click beside the slider only picks the row. Enter or Space turns a volume
+down 5% (100%, 95% and so on to 5%, then off, then 100% again); right turns
+it up and left turns it down, stopping at 100% and at off.
 Sound sets the volume of the sound effects and the engine, and Music the
 volume of the music; each leaves the other alone.
 The ship holds still while it's open, and every choice is remembered in the
