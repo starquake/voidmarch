@@ -115,6 +115,8 @@ type Config struct {
 	// TrustedProxyCIDRs are the reverse proxies whose X-Forwarded-For names
 	// the client's address. Empty, the default, trusts nobody's.
 	TrustedProxyCIDRs []*net.IPNet
+	// Deploy says where a deployed server runs (#442).
+	Deploy Deploy
 }
 
 // Parse reads the configuration through getenv, applying defaults for unset
@@ -127,7 +129,7 @@ func Parse(getenv func(string) string) (*Config, error) {
 	}
 
 	if val := getenv("APP_ENV"); val != "" {
-		if val != AppEnvironmentDevelopment && val != AppEnvironmentProduction {
+		if !slices.Contains([]string{AppEnvironmentDevelopment, AppEnvironmentProduction}, val) {
 			return nil, fmt.Errorf(invalidValue, ErrInvalidAppEnv, val)
 		}
 		c.AppEnvironment = val
@@ -178,6 +180,10 @@ func Parse(getenv func(string) string) (*Config, error) {
 	c.TrustedProxyCIDRs, err = request.ParseTrustedProxyCIDRs(getenv("TRUSTED_PROXY_IPS"))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidTrustedProxyIPs, err)
+	}
+
+	if c.Deploy, err = parseDeploy(getenv); err != nil {
+		return nil, err
 	}
 
 	dbPath, err := parseDBPath(getenv("DB_PATH"))

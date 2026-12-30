@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/starquake/voidmarch/internal/config"
 	. "github.com/starquake/voidmarch/internal/health"
 )
 
@@ -41,25 +42,66 @@ func TestHandleVersion(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil)
-	HandleVersion(slog.New(slog.DiscardHandler), "development").ServeHTTP(w, req)
+	HandleVersion(slog.New(slog.DiscardHandler), "development", config.Deploy{}).ServeHTTP(w, req)
 
-	var body struct {
-		Env     string `json:"env"`
-		Version string `json:"version"`
-		Commit  string `json:"commit"`
-	}
+	var body map[string]any
 	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
 		t.Fatalf("decoding body: %v", err)
 	}
 
-	if got, want := body.Env, "development"; got != want {
-		t.Errorf("env = %q, want %q", got, want)
+	if got, want := body["env"], "development"; got != want {
+		t.Errorf("env = %v, want %q", got, want)
 	}
-	if got := body.Version; got == "" {
+	if got, ok := body["version"].(string); !ok || got == "" {
 		t.Error("version is empty")
 	}
-	if got := body.Commit; got == "" {
+	if got, ok := body["commit"].(string); !ok || got == "" {
 		t.Error("commit is empty")
+	}
+	for _, key := range []string{"deployEnv", "prNumber", "releaseTag"} {
+		if got, ok := body[key]; ok {
+			t.Errorf("%s = %v, want it left out on a server that wasn't deployed", key, got)
+		}
+	}
+}
+
+func TestHandleVersion_Deploy(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		deploy config.Deploy
+		want   string
+	}{
+		{
+			name:   "staging",
+			deploy: config.Deploy{Env: config.DeployEnvStaging, ReleaseTag: "v1.2.0-rc.1"},
+			want:   `"deployEnv":"staging","releaseTag":"v1.2.0-rc.1"`,
+		},
+		{
+			name:   "preview",
+			deploy: config.Deploy{Env: config.DeployEnvPreview, PRNumber: 578},
+			want:   `"deployEnv":"preview","prNumber":578`,
+		},
+		{
+			name:   "test",
+			deploy: config.Deploy{Env: config.DeployEnvTest},
+			want:   `"deployEnv":"test"}`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil)
+			HandleVersion(slog.New(slog.DiscardHandler), "production", tc.deploy).ServeHTTP(w, req)
+
+			if got, want := w.Body.String(), tc.want; !strings.Contains(got, want) {
+				t.Errorf("body = %q, should contain %q", got, want)
+			}
+		})
 	}
 }
 
@@ -74,7 +116,7 @@ func TestHandlers_EncodeError(t *testing.T) {
 		{name: "healthz", handler: HandleHealthz, want: "error encoding health response"},
 		{
 			name:    "version",
-			handler: func(l *slog.Logger) http.Handler { return HandleVersion(l, "production") },
+			handler: func(l *slog.Logger) http.Handler { return HandleVersion(l, "production", config.Deploy{}) },
 			want:    "error encoding version response",
 		},
 	}
