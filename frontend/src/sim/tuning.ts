@@ -115,6 +115,12 @@ export const MISSION_BANNER_ALPHA = 0.6;
 export const MISSION_BANNER_BORDER_PX = 1;
 /** How long a new version's banner shows before the page reloads (#462). */
 export const NEW_VERSION_NOTICE_MS = 2000;
+/** The one-time hints (#410): how long a hint and a new part's callout show, and how long into play the map's hint comes. */
+export const HINT_MS = 8000;
+export const CALLOUT_MS = 10_000;
+export const MAP_HINT_AFTER_MS = 20_000;
+/** The hint's top edge below the screen's middle, where the ship is, in world pixels (#410, decision 11). */
+export const HINT_BELOW_SHIP = 46;
 /** An attack's time left, in seconds, when its warning shows once more (#272). */
 export const ATTACK_REMINDER_SECONDS = 60;
 /** How long Shift+K's attack lasts on a development server: short enough to watch a sector fall (#411). */

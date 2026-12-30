@@ -42,6 +42,7 @@ export const SHIP_RADIUS = 12;
 export const MAX_DAMAGE = 3;
 export const RESPAWN_DELAY = 3;
 export const MAX_RESPAWN_CHARGES = 3;
+export const REVIVE_RADIUS = 100;
 export const WEAPON_SWAP_SECONDS = 0.5;
 export const HOME_SPAWN_Y = 160;
 export const RESPAWN_SPACING = 40;

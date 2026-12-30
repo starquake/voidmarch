@@ -1,3 +1,4 @@
+import type { HintsSaved } from './sim/hints.ts';
 import { CONTROL_MODES, type ControlMode } from './sim/input.ts';
 import { snapVolume } from './sim/options.ts';
 
@@ -324,5 +325,35 @@ export function saveBloomBroken(store: Store | undefined = browserStorage()): vo
     store?.setItem(BLOOM_BROKEN_KEY, '1');
   } catch {
     // Without storage the check runs again next time, after a moment of black.
+  }
+}
+
+const HINTS_KEY = 'voidmarch.hints';
+
+/** Whether the one-time hints are on, and the ones this browser saw (#410); on, with none seen, when nothing is saved. */
+export function loadHints(store: Store | undefined = browserStorage()): HintsSaved<string> {
+  try {
+    const parsed: unknown = JSON.parse(store?.getItem(HINTS_KEY) ?? 'null');
+    if (typeof parsed !== 'object' || parsed === null) {
+      return { on: true, seen: [] };
+    }
+    const saved = parsed as Partial<Record<keyof HintsSaved, unknown>>;
+    const seen: unknown[] = Array.isArray(saved.seen) ? saved.seen : [];
+
+    return {
+      on: typeof saved.on === 'boolean' ? saved.on : true,
+      seen: seen.filter((id): id is string => typeof id === 'string'),
+    };
+  } catch {
+    return { on: true, seen: [] };
+  }
+}
+
+/** Remembers the hints' switch and the ones seen in this browser; a denied write is ignored. */
+export function saveHints(hints: HintsSaved, store: Store | undefined = browserStorage()): void {
+  try {
+    store?.setItem(HINTS_KEY, JSON.stringify(hints));
+  } catch {
+    // Private windows can refuse storage; the hints then show again next visit.
   }
 }

@@ -1,0 +1,200 @@
+/**
+ * The one-time hints (#410): which hint shows now, from the moments that
+ * came, what the player did and what this browser saw before.
+ */
+import { ENGINES, SHIELDS, WEAPONS } from './rules.gen.ts';
+import { ownedParts, partLabel, type PartId, type Unlocks } from './parts.ts';
+import { CALLOUT_MS, HINT_MS } from './tuning.ts';
+
+/** A hint below the ship, or a new part's callout above its slot. */
+export type HintId = 'map' | 'pickup' | 'frontShield' | 'revive' | 'newWeapon' | 'newEngine' | 'newShield';
+
+export const HINT_IDS: readonly HintId[] = ['map', 'pickup', 'frontShield', 'revive', 'newWeapon', 'newEngine', 'newShield'];
+
+/** A gauge slot's kind, which a callout points at. */
+export type PartKind = 'weapon' | 'engine' | 'shield';
+
+const CALLOUTS: Readonly<Record<PartKind, { id: HintId; key: string; parts: readonly PartId[] }>> = {
+  weapon: { id: 'newWeapon', key: '1', parts: WEAPONS },
+  engine: { id: 'newEngine', key: '2', parts: ENGINES },
+  shield: { id: 'newShield', key: '3', parts: SHIELDS },
+};
+
+/** The slot a callout points at, or undefined for a hint below the ship. */
+export function calloutKind(id: HintId): PartKind | undefined {
+  return (Object.keys(CALLOUTS) as PartKind[]).find((kind) => CALLOUTS[kind].id === id);
+}
+
+/** A piece of a hint's line: words, or a key drawn as a key cap. */
+export type HintPiece = string | { key: string };
+
+/** What a hint says: a callout's title, and its line. */
+export interface HintText {
+  title: string | undefined;
+  line: readonly HintPiece[];
+}
+
+const LINES: Readonly<Record<'map' | 'pickup' | 'frontShield' | 'revive', { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
+  map: { keys: ['Press ', { key: 'M' }, ' for the map of all sectors'], touch: ['Tap the small map to open the big one'] },
+  pickup: { keys: ['Fly over a part to take it'], touch: ['Fly over a part to take it'] },
+  frontShield: { keys: ['Your front shield stops shots from where you aim'], touch: ['Your front shield stops shots from where you aim'] },
+  revive: { keys: ['Stay close to a downed friend to revive them'], touch: ['Stay close to a downed friend to revive them'] },
+};
+
+/** What hint id says, on a touch screen or with keys; part names a callout's new part. */
+export function hintText(id: HintId, touch: boolean, part = ''): HintText {
+  const kind = calloutKind(id);
+  if (kind === undefined) {
+    const lines = LINES[id as keyof typeof LINES];
+
+    return { title: undefined, line: touch ? lines.touch : lines.keys };
+  }
+
+  return {
+    title: `New ${kind}: ${part}`,
+    line: touch ? ['Tap here to switch.'] : ['Press ', { key: CALLOUTS[kind].key }, ' or click here to switch.'],
+  };
+}
+
+/** A hint's words as plain text, the title on a line of its own. */
+export function hintPlain(text: HintText): string {
+  const line = text.line.map((piece) => (typeof piece === 'string' ? piece : piece.key)).join('');
+
+  return text.title === undefined ? line : `${text.title}\n${line}`;
+}
+
+/** The callout a newly owned part gets: its kind's, once the player owns two of that kind, else undefined. */
+export function newPartCallout(part: PartId, unlocks: Unlocks): { id: HintId; part: string } | undefined {
+  for (const { id, parts } of Object.values(CALLOUTS)) {
+    if (parts.includes(part)) {
+      return ownedParts(parts, unlocks).length >= 2 ? { id, part: partLabel(part, unlocks.get(part) ?? 0) } : undefined;
+    }
+  }
+
+  return undefined;
+}
+
+/** Whether the hull took a hit while the shield still had charges: the shot came from outside the shield. */
+export function hullHitPastShield(damageBefore: number, damage: number, charges: number): boolean {
+  return damage > damageBefore && charges > 0;
+}
+
+/** Whether any of points lies in view. */
+export function anyOnScreen(points: readonly { x: number; y: number }[], view: { x: number; y: number; width: number; height: number }): boolean {
+  return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
+}
+
+/** What the browser keeps: whether hints are on, and the ones seen; read back, an id may be one this version doesn't know. */
+export interface HintsSaved<Id extends string = HintId> {
+  on: boolean;
+  seen: readonly Id[];
+}
+
+/** The hint showing, and its callout's part name. */
+export interface ShownHint {
+  id: HintId;
+  part: string;
+}
+
+/**
+ * The hints waiting and the one showing (#410). One shows at a time, for
+ * HINT_MS or a callout's CALLOUT_MS of the time it is not blocked, and is
+ * seen from then on. Doing what a hint says, even before it shows, makes it
+ * seen too, but a callout only once it is due: before the second part, its
+ * slot has nothing to switch to.
+ */
+export class Hints {
+  private enabled: boolean;
+  private readonly seenIds: Set<HintId>;
+  private readonly waiting: ShownHint[] = [];
+  private showing: { hint: ShownHint; ms: number } | undefined;
+  private visible: ShownHint | undefined;
+  private readonly save: (saved: HintsSaved) => void;
+
+  constructor(saved: HintsSaved<string>, save: (saved: HintsSaved) => void) {
+    this.enabled = saved.on;
+    this.seenIds = new Set(HINT_IDS.filter((id) => saved.seen.includes(id)));
+    this.save = save;
+  }
+
+  get on(): boolean {
+    return this.enabled;
+  }
+
+  get seen(): readonly HintId[] {
+    return [...this.seenIds];
+  }
+
+  /** The hint the last step showed, or undefined. */
+  get shown(): ShownHint | undefined {
+    return this.visible;
+  }
+
+  /** Turns the hints off, or on again, which forgets every hint seen. */
+  setOn(on: boolean): void {
+    this.enabled = on;
+    this.waiting.length = 0;
+    this.showing = undefined;
+    this.visible = undefined;
+    if (on) {
+      this.seenIds.clear();
+    }
+    this.persist();
+  }
+
+  /** Hint id's moment came: it waits for its turn, unless it was seen. */
+  due(id: HintId, part = ''): void {
+    if (!this.enabled || this.seenIds.has(id) || this.pending(id)) {
+      return;
+    }
+    this.waiting.push({ id, part });
+  }
+
+  /** The player did what hint id says: it goes, and never shows. */
+  done(id: HintId): void {
+    const pending = this.pending(id);
+    if (calloutKind(id) !== undefined && !pending) {
+      return;
+    }
+    if (this.seenIds.has(id) && !pending) {
+      return;
+    }
+    const at = this.waiting.findIndex((h) => h.id === id);
+    if (at >= 0) {
+      this.waiting.splice(at, 1);
+    }
+    if (this.showing?.hint.id === id) {
+      this.showing = undefined;
+      this.visible = undefined;
+    }
+    this.seenIds.add(id);
+    this.persist();
+  }
+
+  /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
+  step(ms: number, blocked: boolean): ShownHint | undefined {
+    if (!blocked && this.showing !== undefined) {
+      this.showing.ms += ms;
+      if (this.showing.ms >= (calloutKind(this.showing.hint.id) === undefined ? HINT_MS : CALLOUT_MS)) {
+        this.showing = undefined;
+      }
+    }
+    const next = this.showing === undefined && !blocked ? this.waiting.shift() : undefined;
+    if (next !== undefined) {
+      this.showing = { hint: next, ms: 0 };
+      this.seenIds.add(next.id);
+      this.persist();
+    }
+    this.visible = blocked ? undefined : this.showing?.hint;
+
+    return this.visible;
+  }
+
+  private pending(id: HintId): boolean {
+    return this.showing?.hint.id === id || this.waiting.some((h) => h.id === id);
+  }
+
+  private persist(): void {
+    this.save({ on: this.enabled, seen: [...this.seenIds] });
+  }
+}
