@@ -4005,7 +4005,7 @@ func (x *Frontier) GetOpened() []string {
 }
 
 // PickupDropped is a part a kill left behind, collectable until gone_tick
-// (#77).
+// (#77), or a part a ship dropped as it went down (#413).
 type PickupDropped struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -4013,8 +4013,19 @@ type PickupDropped struct {
 	X     float32                `protobuf:"fixed32,3,opt,name=x,proto3" json:"x,omitempty"`
 	Y     float32                `protobuf:"fixed32,4,opt,name=y,proto3" json:"y,omitempty"`
 	// The tick it dropped at and the tick it's gone at.
-	Tick          uint32 `protobuf:"varint,5,opt,name=tick,proto3" json:"tick,omitempty"`
-	GoneTick      uint32 `protobuf:"varint,6,opt,name=gone_tick,json=goneTick,proto3" json:"gone_tick,omitempty"`
+	Tick     uint32 `protobuf:"varint,5,opt,name=tick,proto3" json:"tick,omitempty"`
+	GoneTick uint32 `protobuf:"varint,6,opt,name=gone_tick,json=goneTick,proto3" json:"gone_tick,omitempty"`
+	// The player whose ship dropped it, empty for a part a kill left. Only
+	// they and their squadmates can take it, and it goes back to them: until
+	// then, their part is one tier below tier. The owner's name and color
+	// are here for a player who has left.
+	OwnerId    string `protobuf:"bytes,7,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName  string `protobuf:"bytes,8,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
+	OwnerColor uint32 `protobuf:"varint,9,opt,name=owner_color,json=ownerColor,proto3" json:"owner_color,omitempty"`
+	// The owner's squadron when this was sent.
+	OwnerSquadron string `protobuf:"bytes,10,opt,name=owner_squadron,json=ownerSquadron,proto3" json:"owner_squadron,omitempty"`
+	// The tier the part goes back to.
+	Tier          uint32 `protobuf:"varint,11,opt,name=tier,proto3" json:"tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4091,8 +4102,43 @@ func (x *PickupDropped) GetGoneTick() uint32 {
 	return 0
 }
 
+func (x *PickupDropped) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *PickupDropped) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
+func (x *PickupDropped) GetOwnerColor() uint32 {
+	if x != nil {
+		return x.OwnerColor
+	}
+	return 0
+}
+
+func (x *PickupDropped) GetOwnerSquadron() string {
+	if x != nil {
+		return x.OwnerSquadron
+	}
+	return ""
+}
+
+func (x *PickupDropped) GetTier() uint32 {
+	if x != nil {
+		return x.Tier
+	}
+	return 0
+}
+
 // PickupTaken is a pickup collected: gone from the world, and a part gained
-// by the collector's squadmates.
+// by the collector's squadmates, or for a part a ship dropped, by its owner.
 type PickupTaken struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -4790,14 +4836,22 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\bFrontier\x12\x1d\n" +
 	"\n" +
 	"open_rings\x18\x01 \x01(\rR\topenRings\x12\x16\n" +
-	"\x06opened\x18\x02 \x03(\tR\x06opened\"\x94\x01\n" +
+	"\x06opened\x18\x02 \x03(\tR\x06opened\"\xaa\x02\n" +
 	"\rPickupDropped\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12&\n" +
 	"\x04part\x18\x02 \x01(\v2\x12.voidmarch.v1.PartR\x04part\x12\f\n" +
 	"\x01x\x18\x03 \x01(\x02R\x01x\x12\f\n" +
 	"\x01y\x18\x04 \x01(\x02R\x01y\x12\x12\n" +
 	"\x04tick\x18\x05 \x01(\rR\x04tick\x12\x1b\n" +
-	"\tgone_tick\x18\x06 \x01(\rR\bgoneTick\"j\n" +
+	"\tgone_tick\x18\x06 \x01(\rR\bgoneTick\x12\x19\n" +
+	"\bowner_id\x18\a \x01(\tR\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\b \x01(\tR\townerName\x12\x1f\n" +
+	"\vowner_color\x18\t \x01(\rR\n" +
+	"ownerColor\x12%\n" +
+	"\x0eowner_squadron\x18\n" +
+	" \x01(\tR\rownerSquadron\x12\x12\n" +
+	"\x04tier\x18\v \x01(\rR\x04tier\"j\n" +
 	"\vPickupTaken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x1b\n" +
 	"\tplayer_id\x18\x02 \x01(\tR\bplayerId\x12.\n" +

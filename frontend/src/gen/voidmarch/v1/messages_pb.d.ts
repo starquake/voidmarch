@@ -1783,7 +1783,7 @@ export declare const FrontierSchema: GenMessage<Frontier>;
 
 /**
  * PickupDropped is a part a kill left behind, collectable until gone_tick
- * (#77).
+ * (#77), or a part a ship dropped as it went down (#413).
  *
  * @generated from message voidmarch.v1.PickupDropped
  */
@@ -1819,6 +1819,40 @@ export declare type PickupDropped = Message<"voidmarch.v1.PickupDropped"> & {
    * @generated from field: uint32 gone_tick = 6;
    */
   goneTick: number;
+
+  /**
+   * The player whose ship dropped it, empty for a part a kill left. Only
+   * they and their squadmates can take it, and it goes back to them: until
+   * then, their part is one tier below tier. The owner's name and color
+   * are here for a player who has left.
+   *
+   * @generated from field: string owner_id = 7;
+   */
+  ownerId: string;
+
+  /**
+   * @generated from field: string owner_name = 8;
+   */
+  ownerName: string;
+
+  /**
+   * @generated from field: uint32 owner_color = 9;
+   */
+  ownerColor: number;
+
+  /**
+   * The owner's squadron when this was sent.
+   *
+   * @generated from field: string owner_squadron = 10;
+   */
+  ownerSquadron: string;
+
+  /**
+   * The tier the part goes back to.
+   *
+   * @generated from field: uint32 tier = 11;
+   */
+  tier: number;
 };
 
 /**
@@ -1829,7 +1863,7 @@ export declare const PickupDroppedSchema: GenMessage<PickupDropped>;
 
 /**
  * PickupTaken is a pickup collected: gone from the world, and a part gained
- * by the collector's squadmates.
+ * by the collector's squadmates, or for a part a ship dropped, by its owner.
  *
  * @generated from message voidmarch.v1.PickupTaken
  */

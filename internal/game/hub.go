@@ -383,6 +383,7 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 	defer func() {
 		h.saveChangedStats()
 		h.saveAwakeDreadnoughts()
+		h.giveBackDropped()
 		for id := range h.members {
 			h.remove(id)
 		}
@@ -511,6 +512,7 @@ func (h *Hub) handleMessage(in inbound) {
 	case *pb.ClientMessage_State:
 		if m.state != nil && !downed(m.state) && downed(kind.State) {
 			h.countStat(in.session.Player.ID, func(s *players.Stats) { s.Deaths++ })
+			h.dropOnDown(in.session.Player.ID, m, kind.State)
 		}
 		m.state = kind.State
 		h.saveFittedLoadout(in.session.Player.ID, m)
@@ -634,6 +636,7 @@ func (h *Hub) drop(id, reason string) {
 	}
 	h.logger.Info("player left", slog.String("playerId", id), slog.String("reason", reason))
 	h.saveStatsOf(id)
+	h.keepDroppedSquadron(id, m)
 	h.leaveSquadron(id, m)
 	// Gone before anyone is told: telling a slow player drops them too,
 	// and they tell this one (pinned by TestHub_TwoSlowPlayersAreBothDropped).
