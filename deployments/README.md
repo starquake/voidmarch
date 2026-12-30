@@ -164,7 +164,8 @@ The jobs:
   the deploy fails with an `error:` line. It doesn't remove an old preview
   to make room first. A redeploy isn't checked: its preview already has its
   space. To deploy the refused one, first look at what uses the disk:
-  `df -h`, then `du -sh` on the users' homes. Free space there; closing a PR
+  `df -h`, then, as your own user, `sudo du -sh /home/voidmarch-*`, since
+  each home is closed to other users. Free space there; closing a PR
   whose preview is no longer needed frees only a little. Then make the PR a
   draft and ready again (below).
 - To deploy a preview again without a push (one removed to make room, or
