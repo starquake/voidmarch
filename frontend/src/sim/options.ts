@@ -21,11 +21,12 @@ export type OptionId = keyof Options;
 /** The options in the screen's order. */
 export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock'];
 
-/** One row of the settings screen: the option, its name and its value, as text. */
+/** One row of the settings screen: the option, its name and its value, as text, and a volume's percent for its slider (#438). */
 export interface OptionRow {
   id: OptionId;
   label: string;
   value: string;
+  volume?: number;
 }
 
 const onOff = (on: boolean): string => (on ? 'on' : 'off');
@@ -66,7 +67,11 @@ export function optionRows(options: Options): OptionRow[] {
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
   };
 
-  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
+  return OPTION_IDS.map((id) => {
+    const row = { id, label: values[id][0], value: values[id][1] };
+
+    return isVolume(id) ? { ...row, volume: options[id] } : row;
+  });
 }
 
 /** Options with id changed to its next value: a volume steps down, and from off back to 100%. */
@@ -86,6 +91,11 @@ export function changeOption(options: Options, id: OptionId): Options {
 /** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, and the rest change as a click does. */
 export function stepOption(options: Options, id: OptionId, direction: -1 | 1): Options {
   return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+}
+
+/** Options with the volume id set to the step nearest volume, as the slider sets it (#438); any other option stays. */
+export function slideOption(options: Options, id: OptionId, volume: number): Options {
+  return isVolume(id) ? { ...options, [id]: snapVolume(volume) } : options;
 }
 
 /** The selected row after moving by step, wrapping round the rows. */

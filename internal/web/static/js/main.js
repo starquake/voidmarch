@@ -1563,7 +1563,10 @@ function optionRows(options) {
     pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
     mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
   };
-  return OPTION_IDS.map((id) => ({ id, label: values[id][0], value: values[id][1] }));
+  return OPTION_IDS.map((id) => {
+    const row = { id, label: values[id][0], value: values[id][1] };
+    return isVolume(id) ? { ...row, volume: options[id] } : row;
+  });
 }
 function changeOption(options, id) {
   if (isVolume(id)) {
@@ -1577,6 +1580,9 @@ function changeOption(options, id) {
 }
 function stepOption(options, id, direction) {
   return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+}
+function slideOption(options, id, volume) {
+  return isVolume(id) ? { ...options, [id]: snapVolume(volume) } : options;
 }
 function moveSelection(selected, step, rows) {
   return rows === 0 ? 0 : ((selected + step) % rows + rows) % rows;
@@ -1790,15 +1796,36 @@ var SettingsScreen = class {
       event.preventDefault();
     });
     this.list?.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
+      if (!(event.target instanceof HTMLInputElement)) {
+        event.preventDefault();
+      }
     });
     this.list?.addEventListener("click", (event) => {
-      const button = event.target instanceof Element ? event.target.closest("[data-row]") : null;
-      const index = Number(button?.dataset.row);
+      const index = rowIndex(event.target);
       const row = this.rows[index];
-      if (row !== void 0) {
-        this.selected = index;
+      if (row === void 0) {
+        return;
+      }
+      this.selected = index;
+      if (row.volume === void 0) {
         this.change(row, 0);
+      } else {
+        this.update(this.rows);
+      }
+    });
+    this.list?.addEventListener("input", (event) => {
+      const index = rowIndex(event.target);
+      const row = this.rows[index];
+      if (row !== void 0 && event.target instanceof HTMLInputElement) {
+        this.selected = index;
+        this.change(row, { volume: event.target.valueAsNumber });
+      }
+    });
+    this.list?.addEventListener("focusin", (event) => {
+      const index = rowIndex(event.target);
+      if (this.rows[index] !== void 0 && index !== this.selected) {
+        this.selected = index;
+        this.update(this.rows);
       }
     });
   }
@@ -1813,29 +1840,23 @@ var SettingsScreen = class {
       this.form.hidden = false;
     }
   }
-  /** Shows the rows' current values. */
+  /** Shows the rows' current values, changing the rows in place so a drag on a slider goes on. */
   update(rows) {
     this.rows = rows;
-    const doc = this.list?.ownerDocument;
-    if (doc === void 0) {
+    const list = this.list;
+    if (list === null) {
       return;
     }
-    this.list?.replaceChildren(
-      ...rows.map((row, i) => {
-        const button = doc.createElement("button");
-        button.type = "button";
-        button.className = i === this.selected ? "settings-row selected" : "settings-row";
-        button.dataset.row = String(i);
-        const label = doc.createElement("span");
-        label.textContent = row.label;
-        const value = doc.createElement("span");
-        value.className = "value";
-        value.textContent = row.value;
-        button.append(label, value);
-        return button;
-      })
-    );
-    this.list?.children[this.selected]?.scrollIntoView({ block: "nearest" });
+    if (!sameRows(list, rows)) {
+      list.replaceChildren(...rows.map((row, i) => makeRow(list.ownerDocument, row, i)));
+    }
+    rows.forEach((row, i) => {
+      const element = list.children[i];
+      if (element !== void 0) {
+        showRow(element, row, i === this.selected);
+      }
+    });
+    list.children[this.selected]?.scrollIntoView({ block: "nearest" });
   }
   hide() {
     if (this.form !== null) {
@@ -1889,6 +1910,55 @@ var SettingsScreen = class {
     }
   }
 };
+function rowIndex(target) {
+  const row = target instanceof Element ? target.closest("[data-row]") : null;
+  return Number(row?.dataset.row);
+}
+function sameRows(list, rows) {
+  return list.children.length === rows.length && rows.every((row, i) => list.children[i]?.getAttribute("data-id") === row.id);
+}
+function makeRow(doc, row, index) {
+  const element = doc.createElement(row.volume === void 0 ? "button" : "div");
+  if (element instanceof HTMLButtonElement) {
+    element.type = "button";
+  }
+  element.className = row.volume === void 0 ? "settings-row" : "settings-row volume";
+  element.dataset.row = String(index);
+  element.dataset.id = row.id;
+  const label = doc.createElement("span");
+  label.className = "label";
+  label.textContent = row.label;
+  const value = doc.createElement("span");
+  value.className = "value";
+  if (row.volume === void 0) {
+    element.append(label, value);
+    return element;
+  }
+  const slider = doc.createElement("input");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = "100";
+  slider.step = String(VOLUME_STEP);
+  slider.setAttribute("aria-label", row.label);
+  element.append(label, slider, value);
+  return element;
+}
+function showRow(element, row, selected) {
+  element.classList.toggle("selected", selected);
+  const value = element.querySelector(".value");
+  if (value !== null && value.textContent !== row.value) {
+    value.textContent = row.value;
+  }
+  const slider = element.querySelector("input");
+  if (slider === null || row.volume === void 0) {
+    return;
+  }
+  if (slider.valueAsNumber !== row.volume) {
+    slider.value = String(row.volume);
+  }
+  slider.setAttribute("aria-valuetext", row.value);
+  slider.style.setProperty("--fill", `${String(row.volume)}%`);
+}
 
 // src/elsewherescreen.ts
 var ElsewhereScreen = class {
@@ -9128,9 +9198,9 @@ var SandboxScene = class extends Phaser17.Scene {
       mouseLock: this.displaySettings.pointerLock
     };
   }
-  /** Changes one option to its next value, or an arrow's way, applies it at once and remembers it (#145). */
+  /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
   setOption(id, how) {
-    const next = how === 0 ? changeOption(this.options(), id) : stepOption(this.options(), id, how);
+    const next = how === 0 ? changeOption(this.options(), id) : typeof how === "number" ? stepOption(this.options(), id, how) : slideOption(this.options(), id, how.volume);
     switch (id) {
       case "sound":
         this.audio.setSoundVolume(next.sound);

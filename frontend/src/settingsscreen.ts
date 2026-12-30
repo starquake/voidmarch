@@ -1,11 +1,12 @@
 import { moveSelection, type OptionRow } from './sim/options.ts';
-import { NOTICE_MS } from './sim/tuning.ts';
+import { NOTICE_MS, VOLUME_STEP } from './sim/tuning.ts';
 
 /**
  * How a row was changed: 0 for a click, Enter or Space, -1 for the left
- * arrow and 1 for the right one, which step a volume down and up (#437).
+ * arrow and 1 for the right one, which step a volume down and up (#437),
+ * or a volume's slider moved to a percent (#438).
  */
-export type RowChange = -1 | 0 | 1;
+export type RowChange = -1 | 0 | 1 | { volume: number };
 
 /** The Copy debug report button's words, and what it says for a while after a click instead of a toast, which the screen can cover (#481). */
 export const REPORT_BUTTON = 'Copy debug report';
@@ -14,8 +15,8 @@ export const REPORT_BUTTON_NOT_COPIED = 'Could not copy';
 
 /**
  * The settings screen (#145): F2 opens it over the running game (#408), and each
- * row changes an option, by a click or by the arrow keys and Enter. Its last
- * button copies the debug report (#481).
+ * row changes an option, by a click or by the arrow keys and Enter. Sound and
+ * Music also have a slider (#438). Its last button copies the debug report (#481).
  */
 export class SettingsScreen {
   private readonly form: HTMLFormElement | null;
@@ -40,17 +41,40 @@ export class SettingsScreen {
     this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
     });
-    // Keeps focus off the rows, so Enter and Space reach key() alone instead of clicking the focused row too.
+    // Keeps focus off the rows, so Enter and Space reach key() alone instead of clicking the focused row too; a slider needs the press to drag.
     this.list?.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
+      if (!(event.target instanceof HTMLInputElement)) {
+        event.preventDefault();
+      }
     });
     this.list?.addEventListener('click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-row]') : null;
-      const index = Number(button?.dataset.row);
+      const index = rowIndex(event.target);
       const row = this.rows[index];
-      if (row !== undefined) {
-        this.selected = index;
+      if (row === undefined) {
+        return;
+      }
+      this.selected = index;
+      // A click beside a slider, or the end of a drag, only picks the row.
+      if (row.volume === undefined) {
         this.change(row, 0);
+      } else {
+        this.update(this.rows);
+      }
+    });
+    this.list?.addEventListener('input', (event) => {
+      const index = rowIndex(event.target);
+      const row = this.rows[index];
+      if (row !== undefined && event.target instanceof HTMLInputElement) {
+        this.selected = index;
+        this.change(row, { volume: event.target.valueAsNumber });
+      }
+    });
+    // Pressing a slider, or tabbing to one, picks its row, so the arrows move the slider in focus.
+    this.list?.addEventListener('focusin', (event) => {
+      const index = rowIndex(event.target);
+      if (this.rows[index] !== undefined && index !== this.selected) {
+        this.selected = index;
+        this.update(this.rows);
       }
     });
   }
@@ -68,31 +92,24 @@ export class SettingsScreen {
     }
   }
 
-  /** Shows the rows' current values. */
+  /** Shows the rows' current values, changing the rows in place so a drag on a slider goes on. */
   update(rows: readonly OptionRow[]): void {
     this.rows = rows;
-    const doc = this.list?.ownerDocument;
-    if (doc === undefined) {
+    const list = this.list;
+    if (list === null) {
       return;
     }
-    this.list?.replaceChildren(
-      ...rows.map((row, i) => {
-        const button = doc.createElement('button');
-        button.type = 'button';
-        button.className = i === this.selected ? 'settings-row selected' : 'settings-row';
-        button.dataset.row = String(i);
-        const label = doc.createElement('span');
-        label.textContent = row.label;
-        const value = doc.createElement('span');
-        value.className = 'value';
-        value.textContent = row.value;
-        button.append(label, value);
-
-        return button;
-      }),
-    );
+    if (!sameRows(list, rows)) {
+      list.replaceChildren(...rows.map((row, i) => makeRow(list.ownerDocument, row, i)));
+    }
+    rows.forEach((row, i) => {
+      const element = list.children[i];
+      if (element !== undefined) {
+        showRow(element, row, i === this.selected);
+      }
+    });
     // In a short window the screen scrolls (#221): the arrows bring the picked row into view.
-    this.list?.children[this.selected]?.scrollIntoView({ block: 'nearest' });
+    list.children[this.selected]?.scrollIntoView({ block: 'nearest' });
   }
 
   hide(): void {
@@ -151,4 +168,68 @@ export class SettingsScreen {
         return false;
     }
   }
+}
+
+/** The index of the row target is in, or NaN outside the rows. */
+function rowIndex(target: EventTarget | null): number {
+  const row = target instanceof Element ? target.closest<HTMLElement>('[data-row]') : null;
+
+  return Number(row?.dataset.row);
+}
+
+/** Whether the list already holds a row for each of rows, in order. */
+function sameRows(list: HTMLElement, rows: readonly OptionRow[]): boolean {
+  return list.children.length === rows.length && rows.every((row, i) => list.children[i]?.getAttribute('data-id') === row.id);
+}
+
+/**
+ * A row for the list: a button, or for a volume a slider between its name and
+ * its value, in a div that looks the same, since a slider can't be inside a button.
+ */
+function makeRow(doc: Document, row: OptionRow, index: number): HTMLElement {
+  const element = doc.createElement(row.volume === undefined ? 'button' : 'div');
+  if (element instanceof HTMLButtonElement) {
+    element.type = 'button';
+  }
+  element.className = row.volume === undefined ? 'settings-row' : 'settings-row volume';
+  element.dataset.row = String(index);
+  element.dataset.id = row.id;
+  const label = doc.createElement('span');
+  label.className = 'label';
+  label.textContent = row.label;
+  const value = doc.createElement('span');
+  value.className = 'value';
+  if (row.volume === undefined) {
+    element.append(label, value);
+
+    return element;
+  }
+  const slider = doc.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '100';
+  slider.step = String(VOLUME_STEP);
+  slider.setAttribute('aria-label', row.label);
+  element.append(label, slider, value);
+
+  return element;
+}
+
+/** Shows row's value and whether it is picked on its element, leaving a slider alone when it already shows the volume. */
+function showRow(element: Element, row: OptionRow, selected: boolean): void {
+  element.classList.toggle('selected', selected);
+  const value = element.querySelector('.value');
+  if (value !== null && value.textContent !== row.value) {
+    value.textContent = row.value;
+  }
+  const slider = element.querySelector('input');
+  if (slider === null || row.volume === undefined) {
+    return;
+  }
+  if (slider.valueAsNumber !== row.volume) {
+    slider.value = String(row.volume);
+  }
+  slider.setAttribute('aria-valuetext', row.value);
+  // Chromium and Safari fill the track up to the thumb from this; Firefox has its own part for it.
+  slider.style.setProperty('--fill', `${String(row.volume)}%`);
 }

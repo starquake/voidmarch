@@ -270,6 +270,80 @@ body {
   color: #fff08a;
 }
 
+/* The Sound and Music rows (#438): a div, since a slider can't be inside a button, that looks like the button rows. */
+.name-screen .settings-row.volume {
+  box-sizing: border-box;
+  align-items: center;
+  cursor: pointer;
+}
+
+.name-screen .settings-row.volume:hover {
+  outline: 2px solid #fff08a;
+  outline-offset: 1px;
+}
+
+.settings-row.volume .label {
+  flex: none;
+  width: 4.25rem;
+}
+
+.settings-row.volume .value {
+  flex: none;
+  min-width: 2.75rem;
+  text-align: right;
+}
+
+.name-screen .settings-row input[type="range"] {
+  --slider: #8fd8ff;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.name-screen .settings-row.selected input[type="range"] {
+  --slider: #fff08a;
+}
+
+/* Chromium and Safari; a browser drops a whole rule with a part it doesn't know, so Firefox's are apart. */
+.settings-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--slider) var(--fill, 0%), #3a2f55 var(--fill, 0%));
+}
+
+.settings-row input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 0;
+  background: var(--slider);
+}
+
+.settings-row input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: #3a2f55;
+}
+
+.settings-row input[type="range"]::-moz-range-progress {
+  height: 4px;
+  background: var(--slider);
+}
+
+.settings-row input[type="range"]::-moz-range-thumb {
+  width: 10px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--slider);
+}
+
 /* A row per player of the season, so it scrolls where it doesn't fit, like the join screen (#221). */
 .name-screen.victory-screen {
   /* Its padding is outside the width and height: 1rem clear all around. */

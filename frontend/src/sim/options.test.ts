@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changeOption, moveSelection, OPTION_IDS, optionRows, snapVolume, stepOption, type OptionId, type Options } from './options.ts';
+import { changeOption, moveSelection, OPTION_IDS, optionRows, slideOption, snapVolume, stepOption, type OptionId, type Options } from './options.ts';
 
 const OPTIONS: Options = {
   sound: 100,
@@ -108,6 +108,29 @@ test('a volume snaps to the nearest step within 0 to 100', () => {
 test('every volume saved in steps of 10% keeps its value (#438)', () => {
   const tens = Array.from({ length: 11 }, (_, i) => 10 * i);
   assert.deepEqual(tens.map(snapVolume), tens);
+});
+
+test('the volume rows carry their percent for the slider, and the others none (#438)', () => {
+  const rows = optionRows({ ...OPTIONS, sound: 0, music: 35 });
+  assert.deepEqual(
+    rows.map((row) => row.volume),
+    [0, 35, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+  );
+  assert.equal(rows[0]?.value, 'off');
+  assert.ok(rows.slice(2).every((row) => !('volume' in row)), 'no volume key on the other rows');
+});
+
+test('the slider sets a volume to its nearest step, and leaves the other options alone (#438)', () => {
+  for (const id of VOLUMES) {
+    const slid = slideOption(OPTIONS, id, 42);
+    assert.equal(slid[id], 40, id);
+    assert.deepEqual({ ...slid, [id]: OPTIONS[id] }, OPTIONS, `only ${id} changes`);
+    assert.equal(slideOption(OPTIONS, id, 0)[id], 0, `${id} slides to off`);
+    assert.equal(slideOption(OPTIONS, id, 120)[id], 100, `${id} stops at 100%`);
+  }
+  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option))) {
+    assert.deepEqual(slideOption(OPTIONS, id, 50), OPTIONS, id);
+  }
 });
 
 test('the selection wraps round the rows', () => {

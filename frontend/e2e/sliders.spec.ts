@@ -1,0 +1,113 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from './fixtures.ts';
+import { state } from './hunt.ts';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+});
+
+const row = (page: Page, label: string): Locator => page.locator('#settings-rows .settings-row', { hasText: label });
+
+/** The percent a volume row shows, 0 for off. */
+async function shown(page: Page, label: string): Promise<number> {
+  const text = (await row(page, label).textContent()) ?? '';
+  const percent = /(\d+)%$/.exec(text)?.[1];
+
+  return percent === undefined ? 0 : Number(percent);
+}
+
+/** Where on a slider's track fraction (0 to 1) of the way along is, and its middle height. */
+async function along(slider: Locator, fraction: number): Promise<{ x: number; y: number }> {
+  const box = await slider.boundingBox();
+  if (box === null) {
+    throw new Error('the slider is not shown');
+  }
+
+  return { x: box.x + box.width * fraction, y: box.y + box.height / 2 };
+}
+
+test('Sound and Music have sliders: a drag changes the volume as it moves, the arrows step 5%, and it is remembered (#438)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const audio = async () => (await state(page)).audio;
+  await page.locator('#game canvas').click();
+  await expect.poll(async () => (await audio()).playingMusic, { message: 'music starts' }).toMatch(/^music-/);
+  await expect.poll(async () => (await audio()).musicVolume).toBeCloseTo(0.3);
+  await expect.poll(async () => (await audio()).engineVolume, { message: 'the engine hums' }).toBeGreaterThan(0);
+
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  const music = row(page, 'Music');
+  const musicSlider = music.locator('input[type="range"]');
+  await expect(musicSlider).toHaveValue('100');
+  const musicBox = await music.boundingBox();
+  const controlsBox = await row(page, 'Controls').boundingBox();
+  expect(musicBox?.width, 'a volume row is as wide as a button row').toBeCloseTo(controlsBox?.width ?? 0, 0);
+  expect(musicBox?.height, 'and as tall').toBeCloseTo(controlsBox?.height ?? 0, 0);
+
+  await music.locator('.label').click();
+  await expect(page.locator('#settings-rows .settings-row.selected'), 'a click beside the slider picks the row').toHaveText('Music100%');
+  await expect(music, 'and changes nothing').toHaveText('Music100%');
+
+  const start = await along(musicSlider, 0.98);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  const middle = await along(musicSlider, 0.5);
+  await page.mouse.move(middle.x, middle.y, { steps: 8 });
+  await expect.poll(async () => await shown(page, 'Music'), { message: 'the row follows the drag' }).toBeLessThan(70);
+  const half = await shown(page, 'Music');
+  expect(half, 'about halfway').toBeGreaterThan(30);
+  expect(half % 5, 'in steps of 5%').toBe(0);
+  await expect.poll(async () => (await audio()).musicVolume, { message: 'the music follows the drag before the button is let go' }).toBeCloseTo((0.3 * half) / 100);
+
+  const left = await along(musicSlider, -0.2);
+  await page.mouse.move(left.x, left.y, { steps: 8 });
+  await expect(music, 'past the left end is off').toHaveText('Musicoff');
+  await expect.poll(async () => (await audio()).playingMusic, { message: 'off stops the music' }).toBeNull();
+  const right = await along(musicSlider, 1.2);
+  await page.mouse.move(right.x, right.y, { steps: 8 });
+  await expect(music, 'past the right end is 100%').toHaveText('Music100%');
+  await expect.poll(async () => (await audio()).playingMusic, { message: 'the music comes back' }).toMatch(/^music-/);
+  await expect.poll(async () => (await audio()).musicVolume).toBeCloseTo(0.3);
+  const third = await along(musicSlider, 0.3);
+  await page.mouse.move(third.x, third.y, { steps: 8 });
+  await expect.poll(async () => await shown(page, 'Music')).toBeLessThan(45);
+  await page.mouse.up();
+  const dropped = await shown(page, 'Music');
+  expect(dropped).toBeGreaterThan(15);
+  await expect(music, 'letting go keeps the volume').toHaveText(`Music${String(dropped)}%`);
+  await expect(page.locator('#settings-rows .settings-row.selected'), 'the dragged row is picked').toHaveText(`Music${String(dropped)}%`);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(music, 'one arrow after a drag is one step').toHaveText(`Music${String(dropped - 5)}%`);
+  await expect(musicSlider).toHaveValue(String(dropped - 5));
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(music).toHaveText(`Music${String(dropped + 5)}%`);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#settings-rows .settings-row.selected'), 'down picks the next row').toHaveText('Controlsship-relative');
+  await expect(music, 'and leaves the volume').toHaveText(`Music${String(dropped + 5)}%`);
+  await expect(musicSlider).toHaveValue(String(dropped + 5));
+
+  const soundSlider = row(page, 'Sound').locator('input[type="range"]');
+  const soundStart = await along(soundSlider, 0.98);
+  await page.mouse.move(soundStart.x, soundStart.y);
+  await page.mouse.down();
+  await expect(page.locator('#settings-rows .settings-row.selected'), 'pressing a slider picks its row').toHaveText(/^Sound/);
+  const soundLeft = await along(soundSlider, -0.2);
+  await page.mouse.move(soundLeft.x, soundLeft.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(row(page, 'Sound')).toHaveText('Soundoff');
+  await expect.poll(async () => (await audio()).engineVolume, { message: 'Sound off silences the engine' }).toBe(0);
+  expect((await audio()).musicVolume, 'Sound leaves the music alone').toBeCloseTo((0.3 * (dropped + 5)) / 100);
+
+  await page.reload();
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  expect(await audio()).toMatchObject({ sound: 0, music: dropped + 5 });
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  await expect(row(page, 'Sound').locator('input[type="range"]')).toHaveValue('0');
+  await expect(musicSlider).toHaveValue(String(dropped + 5));
+  await expect(music).toHaveText(`Music${String(dropped + 5)}%`);
+});
