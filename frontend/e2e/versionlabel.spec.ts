@@ -66,3 +66,25 @@ test('when /version fails the game plays without the label (#442, decision 6)', 
   await online(page);
   expect((await state(page)).versionLabel).toBeUndefined();
 });
+
+test('on a phone the build keeps clear of the rounded corner, in the safe area (#442)', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can set a safe area, through its DevTools protocol');
+  // An iPhone 17 held sideways, as safearea.spec.ts has it (#516).
+  const insets = { top: 0, right: 62, bottom: 20, left: 62 };
+  await page.setViewportSize({ width: 874, height: 402 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await page.route('**/version', (route) => route.fulfill({ json: PREVIEW }));
+  await online(page, '/?touch=1');
+
+  const s = await state(page);
+  const toCanvas = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#game canvas');
+
+    return canvas === null ? 0 : canvas.width / window.innerWidth;
+  });
+  expect(toCanvas).toBeGreaterThan(0);
+  const box = s.versionLabel?.box;
+  expect(box === undefined ? undefined : right(box)).toBeCloseTo(right(s.hudText) - insets.right * toCanvas, 0);
+  expect(box === undefined ? undefined : box.y + box.height).toBeCloseTo(s.hudText.y + s.hudText.height - insets.bottom * toCanvas, 0);
+});

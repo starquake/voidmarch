@@ -8140,8 +8140,9 @@ var SandboxScene = class extends Phaser17.Scene {
   touchButtonRects = [];
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   switchPressed = false;
-  /** The notch's safe area, read on resize (#180). */
+  /** The notch's safe area, read on resize (#180): on the left for the touch controls, and in the bottom right corner for the build (#442). */
   insets = { insetLeft: 0 };
+  safeCorner = { right: 0, bottom: 0 };
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -9289,7 +9290,9 @@ var SandboxScene = class extends Phaser17.Scene {
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
-      this.insets = this.safeInsets();
+      const area = this.safeArea();
+      this.insets = { insetLeft: area.left };
+      this.safeCorner = { right: area.right, bottom: area.bottom };
     }
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== void 0) {
@@ -9372,15 +9375,16 @@ var SandboxScene = class extends Phaser17.Scene {
       victory?.removeEventListener("click", closeVictory);
     });
   }
-  /** The notch's safe area on the left, in canvas pixels, from the page's safe-area probe. */
-  safeInsets() {
+  /** The notch's safe area, in canvas pixels, from the page's safe-area probe. */
+  safeArea() {
     const probe = document.querySelector("#safe-area");
     if (probe === null) {
-      return { insetLeft: 0 };
+      return { left: 0, right: 0, bottom: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
-    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0 };
+    const px2 = (css) => parseFloat(css) * toCanvas || 0;
+    return { left: px2(style.paddingLeft), right: px2(style.paddingRight), bottom: px2(style.paddingBottom) };
   }
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
   touchStart(id, p) {
@@ -9846,7 +9850,7 @@ var SandboxScene = class extends Phaser17.Scene {
   /**
    * Puts the build on the key hint's line, left of it, wherever F3's lines
    * push the hint (#442, decision 5). On touch, with no hint, it sits in the
-   * corner, above any lines the HUD shows there.
+   * corner, inside a phone's safe area, and above any lines the HUD shows there.
    */
   layoutVersionLabel() {
     const label = this.versionLabel;
@@ -9856,7 +9860,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const hud = this.hud;
     const top = hud.text === "" ? hud.y : hud.y - hud.displayHeight;
     if (this.keyHintMeasure === void 0) {
-      label.setOrigin(1, 1).setPosition(hud.x, top);
+      label.setOrigin(1, 1).setPosition(hud.x - this.safeCorner.right, Math.min(top, hud.y - this.safeCorner.bottom));
       return;
     }
     label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
