@@ -73,9 +73,9 @@ test('Sound and Music have sliders: a drag changes the volume as it moves, the a
   const third = await along(musicSlider, 0.3);
   await page.mouse.move(third.x, third.y, { steps: 8 });
   await expect.poll(async () => await shown(page, 'Music')).toBeLessThan(45);
-  await page.mouse.up();
   const dropped = await shown(page, 'Music');
   expect(dropped).toBeGreaterThan(15);
+  await page.mouse.up();
   await expect(music, 'letting go keeps the volume').toHaveText(`Music${String(dropped)}%`);
   await expect(page.locator('#settings-rows .settings-row.selected'), 'the dragged row is picked').toHaveText(`Music${String(dropped)}%`);
 
