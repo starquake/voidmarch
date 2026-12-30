@@ -103,7 +103,15 @@ test('Sound and Music have sliders: a drag changes the volume as it moves, the a
   expect((await audio()).musicVolume, 'Sound leaves the music alone').toBeCloseTo((0.3 * (dropped + 5)) / 100);
   // These keys scroll the screen, and Chromium can send a mouse press soon after to the page itself: none follows them.
   await expect(soundSlider, 'the pressed slider has the focus as the screen closes').toBeFocused();
-  await page.keyboard.press('Escape');
+  // The browser drops the focus from a hidden element only at its next redraw, so the check reads it in the same task as the Escape.
+  const focusedAfterEscape = await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+
+    const active = document.activeElement;
+
+    return active !== null && active.closest('#settings-rows') !== null;
+  });
+  expect(focusedAfterEscape, 'closing the screen takes the focus off the slider').toBe(false);
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
   for (const key of ['End', 'ArrowRight', 'PageUp']) {
     await page.keyboard.press(key);
