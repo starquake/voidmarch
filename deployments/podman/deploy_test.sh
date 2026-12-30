@@ -100,11 +100,13 @@ if [ "\$1" = -un ]; then
 fi
 exec "$(command -v id)" "\$@"
 STUB
-  # The disk has FAKE_FREE_KB KiB free, plenty unless set.
+  # The disk has FAKE_FREE_KB KiB free, plenty unless set; set empty, df
+  # prints only its header.
   cat > "$home/bin/df" <<'STUB'
 #!/bin/sh
 echo "df $*" >> "$HOME/calls"
 echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+[ "${FAKE_FREE_KB-x}" != "" ] || exit 0
 echo "/dev/vda1 104857600 1048576 ${FAKE_FREE_KB-103809024} 2% /"
 STUB
   cat > "$home/bin/quadlet" <<'STUB'
@@ -441,7 +443,7 @@ for free in "" x 12a; do
   if deploy preview run1 PR_NUMBER=534 FAKE_FREE_KB="$free"; then
     fail "a new preview deployed when the free space read '$free'"
   fi
-  grep -q '^error: could not read the free space' "$home/out" || fail "free space '$free': the error does not say so: $(cat "$home/out")"
+  grep -q "^error: could not read the free space of .*: '$free'" "$home/out" || fail "free space '$free': the error does not say so: $(cat "$home/out")"
   rm -rf "$home"
 done
 # A refusal leaves no trace: no pull, no unit, no folder, no upload.
