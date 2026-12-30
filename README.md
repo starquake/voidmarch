@@ -313,6 +313,9 @@ Each environment is one step more stable than the one before:
 | `LAG_MS` | `0` | Hold every WebSocket message this many milliseconds, both ways, to try the game on a slow link: `200` adds 400 ms to a round trip. At most `2000`. Development only. |
 | `LAG_JITTER_MS` | `0` | Hold each message up to this many milliseconds more, at random. Messages keep their order. At most `2000`. Development only. |
 | `TRUSTED_PROXY_IPS` | (none) | Comma-separated CIDRs of reverse proxies in front of the server, such as `10.0.0.0/8`. The limit then counts the address in their `X-Forwarded-For`, not the proxy's. |
+| `DEPLOY_ENV` | (none) | Where a deployed server runs: `production`, `staging`, `test`, `development` or `preview`. `deploy.sh` sets it; the game shows the build in the bottom right from it (#442). |
+| `PR_NUMBER` | (none) | The pull request a preview runs, shown as `pr-<n>` beside the commit. |
+| `RELEASE_TAG` | (none) | The tag staging or production was deployed from, `vX.Y.Z` or `vX.Y.Z-rc.N`, shown as the version. |
 
 ## Development
 
