@@ -640,4 +640,7 @@ const (
 	PickupLifetime = 30
 	// PickupReach is how close a ship's center comes to collect a pickup.
 	PickupReach = 24
+	// DroppedPartLifetime is how long a part a ship dropped as it went down
+	// waits for its owner or a squadmate, in seconds (#413).
+	DroppedPartLifetime = 60
 )

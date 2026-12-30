@@ -1,0 +1,114 @@
+package sim_test
+
+import (
+	"testing"
+
+	. "github.com/starquake/voidmarch/internal/sim"
+)
+
+func TestDownDrop_OnlyAPartAbovePlain(t *testing.T) {
+	t.Parallel()
+
+	l := DefaultLoadout()
+	u := DefaultUnlocks()
+	if part, ok := DownDrop(l, u, 1); ok {
+		t.Errorf("DownDrop() = %q with three plain parts, want nothing", part)
+	}
+	u[Part(l.Engine)] = TierMega
+	for seed := range uint32(50) {
+		part, ok := DownDrop(l, u, seed)
+		if !ok || part != Part(l.Engine) {
+			t.Fatalf(
+				"seed %d: DownDrop() = %q, %t, want the only fitted part above plain, %q",
+				seed,
+				part,
+				ok,
+				l.Engine,
+			)
+		}
+	}
+}
+
+func TestDownDrop_AnyFittedPartAbovePlain(t *testing.T) {
+	t.Parallel()
+
+	l := DefaultLoadout()
+	u := DefaultUnlocks()
+	for _, p := range []Part{Part(l.Weapon), Part(l.Engine), Part(l.Shield)} {
+		u[p] = TierSuper
+	}
+	// A part owned above plain but not fitted never drops.
+	u[Part(WeaponZapper)] = TierHyper
+	seen := map[Part]bool{}
+	for seed := range uint32(200) {
+		part, ok := DownDrop(l, u, seed)
+		if !ok {
+			t.Fatalf("seed %d dropped nothing with three parts above plain", seed)
+		}
+		seen[part] = true
+	}
+	want := map[Part]bool{Part(l.Weapon): true, Part(l.Engine): true, Part(l.Shield): true}
+	if len(seen) != len(want) {
+		t.Errorf("DownDrop() dropped %v over 200 seeds, want each of %v", seen, want)
+	}
+	for p := range seen {
+		if !want[p] {
+			t.Errorf("DownDrop() dropped %q, which isn't fitted", p)
+		}
+	}
+	// The same seed drops the same part.
+	first, _ := DownDrop(l, u, 7)
+	if again, _ := DownDrop(l, u, 7); again != first {
+		t.Errorf("seed 7 dropped %q, then %q", first, again)
+	}
+}
+
+func TestDownDrop_SkipsAPartNotOwned(t *testing.T) {
+	t.Parallel()
+
+	// A development server fits any part: one the player doesn't own has no
+	// tier to lose, whatever tier the ship reports for it.
+	l := DefaultLoadout()
+	l.Weapon, l.WeaponTier = WeaponZapper, TierHyper
+	u := DefaultUnlocks()
+	if part, ok := DownDrop(l, u, 1); ok {
+		t.Errorf("DownDrop() = %q for a fitted part the player doesn't own, want nothing", part)
+	}
+}
+
+func TestUnlocks_Lower(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		tier    Tier
+		owned   bool
+		want    Tier
+		lowered bool
+	}{
+		{"Hyper", TierHyper, true, TierMega, true},
+		{"Super", TierSuper, true, TierPlain, true},
+		{"plain", TierPlain, true, TierPlain, false},
+		{"not owned", TierPlain, false, TierPlain, false},
+	}
+	for _, tc := range tests {
+		u := Unlocks{}
+		if tc.owned {
+			u[Part(WeaponZapper)] = tc.tier
+		}
+		lowered := u.Lower(Part(WeaponZapper))
+		if lowered != tc.lowered || u[Part(WeaponZapper)] != tc.want {
+			t.Errorf(
+				"%s: Lower() = %t, tier %d; want %t, tier %d",
+				tc.name,
+				lowered,
+				u[Part(WeaponZapper)],
+				tc.lowered,
+				tc.want,
+			)
+		}
+		if !tc.owned && !u.Lacks(Part(WeaponZapper)) {
+			t.Errorf("%s: Lower() unlocked a part the player didn't own", tc.name)
+		}
+	}
+}
