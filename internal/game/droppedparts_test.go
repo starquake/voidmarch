@@ -388,12 +388,21 @@ func TestDroppedParts_ADevelopmentServerRaisesTheFittedWeapon(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 
-	prod, tick := testHub(t)
+	prodSaves := make(unlockSaves, 8)
+	prod, tick := testHub(t, WithSaveUnlock(prodSaves.save))
 	b, _ := joinWith(t, prod, "b", sim.DefaultUnlocks())
 	b.Send(state(0, 400))
 	b.Send(raise)
-	goDown(b, 0, 400)
+	// Down with the auto cannon still fitted: a raised one would drop.
+	b.Send(&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{
+		X: 0, Y: 400, Damage: sim.MaxDamage,
+	}}})
 	if got := droppedSince(t, b, tick); len(got) != 0 {
 		t.Errorf("a production server raised the weapon: going down dropped %v", got)
+	}
+	select {
+	case got := <-prodSaves:
+		t.Errorf("a production server saved %q, want nothing", got)
+	case <-time.After(100 * time.Millisecond):
 	}
 }
