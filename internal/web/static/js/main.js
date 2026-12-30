@@ -8534,6 +8534,8 @@ var SandboxScene = class extends Phaser17.Scene {
   standingsJoin = new StandingsPanel("#standings-join");
   standingsDown = new StandingsPanel("#standings-down");
   standingsHeld = false;
+  /** A phone held upright, where the page shows only the rotate notice. */
+  portrait = window.matchMedia("(orientation: portrait)");
   /** Twin-stick touch controls on a tablet (#180). */
   touchOn = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   touch = new TouchControls();
@@ -8901,12 +8903,13 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen, the down panel or a part
-   * list, which a callout would cover.
+   * hint to show, never with a banner, a screen, the down panel, the
+   * standings Tab shows, the rotate notice or a part list, which a callout
+   * would cover.
    */
   updateHints(deltaMs) {
     const net = this.net;
-    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0;
+    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
     if (net?.status === "online") {
       this.hintMoments(net, blocked, deltaMs);
     }

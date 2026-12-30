@@ -242,6 +242,8 @@ export class SandboxScene extends Phaser.Scene {
   private readonly standingsJoin = new StandingsPanel('#standings-join');
   private readonly standingsDown = new StandingsPanel('#standings-down');
   private standingsHeld = false;
+  /** A phone held upright, where the page shows only the rotate notice. */
+  private readonly portrait = window.matchMedia('(orientation: portrait)');
   /** Twin-stick touch controls on a tablet (#180). */
   private readonly touchOn = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   private readonly touch = new TouchControls();
@@ -619,8 +621,9 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen, the down panel or a part
-   * list, which a callout would cover.
+   * hint to show, never with a banner, a screen, the down panel, the
+   * standings Tab shows, the rotate notice or a part list, which a callout
+   * would cover.
    */
   private updateHints(deltaMs: number): void {
     const net = this.net;
@@ -631,7 +634,9 @@ export class SandboxScene extends Phaser.Scene {
       this.sim.downed ||
       this.announcementUntil !== undefined ||
       this.newVersion ||
-      this.hudView.dropOpen !== undefined;
+      this.hudView.dropOpen !== undefined ||
+      this.standingsHeld ||
+      (this.touchOn && this.portrait.matches);
     if (net?.status === 'online') {
       this.hintMoments(net, blocked, deltaMs);
     }
