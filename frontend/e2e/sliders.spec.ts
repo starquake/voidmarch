@@ -147,14 +147,28 @@ test('closing the settings with the button still held on a slider fires nothing 
   await page.mouse.up();
 });
 
-test('on touch a slider is a taller target, and its row keeps the height of the others (#438)', async ({ page }) => {
+test('on touch a slider fills its row\'s height, and stays inside its row (#438)', async ({ page }) => {
   await page.goto('/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  const slider = await row(page, 'Music').locator('input[type="range"]').boundingBox();
-  const music = await row(page, 'Music').boundingBox();
-  const controls = await row(page, 'Controls').boundingBox();
-  expect(slider?.height, 'a finger-sized target, 2.5rem').toBeGreaterThan(39);
-  expect(music?.height, 'the row is as tall as a button row').toBeCloseTo(controls?.height ?? 0, 0);
+  const box = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    if (found === null) {
+      throw new Error('not shown');
+    }
+
+    return found;
+  };
+  const controls = await box(row(page, 'Controls'));
+  for (const label of ['Sound', 'Music']) {
+    const own = await box(row(page, label));
+    const slider = await box(row(page, label).locator('input[type="range"]'));
+    expect(own.height, `${label}'s row is as tall as a button row`).toBeCloseTo(controls.height, 0);
+    expect(slider.height, `${label}'s slider is as tall as its row inside the border`).toBeCloseTo(own.height - 2, 0);
+    expect(slider.y, `${label}'s slider starts inside its row`).toBeGreaterThanOrEqual(own.y);
+    expect(slider.y + slider.height, `${label}'s slider ends inside its row`).toBeLessThanOrEqual(own.y + own.height);
+  }
+  const music = await box(row(page, 'Music').locator('input[type="range"]'));
+  expect(music.y + music.height, 'the Music slider ends above the Controls row').toBeLessThanOrEqual(controls.y);
 });
