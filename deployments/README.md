@@ -69,7 +69,18 @@ the container `voidmarch` as systemd's `voidmarch.service`:
   at boot without a login.
 
 Nothing in it is secret, so there is no env file: every setting is in the
-unit.
+unit. `deploy.sh` adds the lines that say where the server runs to its
+`[Container]` section, so the game can show which build runs in the bottom
+right (#442). The container files stay the same:
+
+- `DEPLOY_ENV`: `production`, `staging`, `test`, `development` or `preview`.
+- `PR_NUMBER`: a preview's pull request.
+- `RELEASE_TAG`: the tag staging or production was deployed from,
+  `vX.Y.Z-rc.N` or `vX.Y.Z`. `deploy.yml` passes it from the image tag. A
+  manual production run deploys `:latest`, which names no tag, so it has
+  none, and the game shows `v` and the `VERSION` of the image.
+
+The server gives them in `/version`, beside `version` and `commit`.
 
 ## A deploy, step by step
 
