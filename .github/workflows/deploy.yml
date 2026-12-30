@@ -80,6 +80,8 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           DEPLOY_ENV: staging
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.digest.outputs.digest }}
+          # The game shows it as its version (#442).
+          RELEASE_TAG: v${{ steps.tag.outputs.tag }}
         run: |
           upload="$RUNNER_TEMP/upload"
           mkdir -p "$upload"
@@ -154,6 +156,8 @@ jobs:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           DEPLOY_ENV: production
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.digest.outputs.digest }}
+          # The game shows it as its version (#442); :latest names no tag.
+          RELEASE_TAG: ${{ steps.tag.outputs.tag != 'latest' && format('v{0}', steps.tag.outputs.tag) || '' }}
         run: |
           upload="$RUNNER_TEMP/upload"
           mkdir -p "$upload"

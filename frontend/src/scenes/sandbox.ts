@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { BackgroundTicker, workerTimer } from '../background.ts';
-import { publishDebugState, type DebugState } from '../debug.ts';
+import { canvasBox, publishDebugState, type DebugState } from '../debug.ts';
 import { FrameTimes, GpuTimer } from '../frametimes.ts';
 import { wireFormatFrom } from '../net/codec.ts';
 import type { SocketLike } from '../net/connection.ts';
@@ -78,6 +78,8 @@ import {
   UI_FONT,
   DEV_SHORT_ATTACK_SECONDS,
   NOTICE_MS,
+  VERSION_LABEL_CSS,
+  VERSION_LABEL_GAP_PX,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -190,6 +192,8 @@ export interface SandboxOptions {
   ready: () => void;
   /** The socket the page opened while the game got ready, if any (#560). */
   early: () => SocketLike | undefined;
+  /** The build the bottom right names, read from /version while the game loaded; undefined for none (#442). */
+  versionLabel: string | undefined;
 }
 
 /** The single-player sandbox: fly, aim and shoot around the home planet. */
@@ -238,8 +242,9 @@ export class SandboxScene extends Phaser.Scene {
   private touchButtonRects: ButtonRect[] = [];
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   private switchPressed = false;
-  /** The notch's safe area, read on resize (#180). */
+  /** The notch's safe area, read on resize (#180): on the left for the touch controls, and in the bottom right corner for the build (#442). */
   private insets = { insetLeft: 0 };
+  private safeCorner = { right: 0, bottom: 0 };
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -265,6 +270,10 @@ export class SandboxScene extends Phaser.Scene {
   private vignette!: Phaser.GameObjects.Image;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private hud!: Phaser.GameObjects.Text;
+  private readonly versionText: string | undefined;
+  private versionLabel: Phaser.GameObjects.Text | undefined;
+  /** The key hint alone, never drawn: the HUD's lines are right-aligned, so the hint's own width places the build beside it. */
+  private keyHintMeasure: Phaser.GameObjects.Text | undefined;
   private bossBar!: BossBarView;
   private missionArrow!: Phaser.GameObjects.Graphics;
   /** The crosshair drawn while the mouse is kept in the window (#408). */
@@ -326,6 +335,7 @@ export class SandboxScene extends Phaser.Scene {
     this.introScreen = options.intro;
     this.ready = options.ready;
     this.early = options.early;
+    this.versionText = options.versionLabel;
     this.introScreen.onClose(() => {
       // On a first visit the join screen waited behind it; Enter joins again.
       if (this.squadronScreen.open) {
@@ -391,6 +401,8 @@ export class SandboxScene extends Phaser.Scene {
       scene: this.scene.key,
       ship: { x: 0, y: 0, angle: 0, thrusting: false },
       shipOnCanvas: { x: 0, y: 0 },
+      versionLabel: undefined,
+      hudText: { x: 0, y: 0, width: 0, height: 0 },
       loadout: this.sim.ship.loadout,
       damage: 'fullHealth',
       shield: 0,
@@ -804,6 +816,7 @@ export class SandboxScene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setShadow(1, 1, '#000000', 0);
     main.ignore(this.hud);
+    this.createVersionLabel();
     this.downPanel = this.add
       .text(0, 0, '', {
         fontFamily: UI_FONT,
@@ -844,6 +857,19 @@ export class SandboxScene extends Phaser.Scene {
     this.maps = new MapView(this, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
+  }
+
+  /** The build, made once with its final text, for the HUD camera alone (#442). A click on it does nothing. */
+  private createVersionLabel(): void {
+    if (this.versionText === undefined) {
+      return;
+    }
+    const style = { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px` };
+    this.versionLabel = this.add.text(0, 0, this.versionText, { ...style, color: VERSION_LABEL_CSS }).setShadow(1, 1, '#000000', 0);
+    this.cameras.main.ignore(this.versionLabel);
+    if (!this.touchOn) {
+      this.keyHintMeasure = this.make.text({ text: KEY_HINT, style }, false);
+    }
   }
 
   private createInput(): void {
@@ -1091,6 +1117,7 @@ export class SandboxScene extends Phaser.Scene {
     for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
       o.setAlpha(alpha);
     }
+    this.versionLabel?.setAlpha(alpha);
   }
 
   /** Opens the victory screen once the season is won (#156), over the map. */
@@ -1488,7 +1515,9 @@ export class SandboxScene extends Phaser.Scene {
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     if (this.touchOn) {
-      this.insets = this.safeInsets();
+      const area = this.safeArea();
+      this.insets = { insetLeft: area.left };
+      this.safeCorner = { right: area.right, bottom: area.bottom };
     }
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== undefined) {
@@ -1502,6 +1531,8 @@ export class SandboxScene extends Phaser.Scene {
     this.vignette.setDisplaySize(width, height);
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
+    this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
+    this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
@@ -1573,16 +1604,17 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** The notch's safe area on the left, in canvas pixels, from the page's safe-area probe. */
-  private safeInsets(): { insetLeft: number } {
+  /** The notch's safe area, in canvas pixels, from the page's safe-area probe. */
+  private safeArea(): { left: number; right: number; bottom: number } {
     const probe = document.querySelector('#safe-area');
     if (probe === null) {
-      return { insetLeft: 0 };
+      return { left: 0, right: 0, bottom: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
+    const px = (css: string): number => parseFloat(css) * toCanvas || 0;
 
-    return { insetLeft: parseFloat(style.paddingLeft) * toCanvas || 0 };
+    return { left: px(style.paddingLeft), right: px(style.paddingRight), bottom: px(style.paddingBottom) };
   }
 
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
@@ -2099,6 +2131,27 @@ export class SandboxScene extends Phaser.Scene {
   private layoutHud(): void {
     const dpr = this.dpr();
     this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
+    this.layoutVersionLabel();
+  }
+
+  /**
+   * Puts the build on the key hint's line, left of it, wherever F3's lines
+   * push the hint (#442, decision 5). On touch, with no hint, it sits in the
+   * corner, inside a phone's safe area, and above any lines the HUD shows there.
+   */
+  private layoutVersionLabel(): void {
+    const label = this.versionLabel;
+    if (label === undefined) {
+      return;
+    }
+    const hud = this.hud;
+    const top = hud.text === '' ? hud.y : hud.y - hud.displayHeight;
+    if (this.keyHintMeasure === undefined) {
+      label.setOrigin(1, 1).setPosition(hud.x - this.safeCorner.right, Math.min(top, hud.y - this.safeCorner.bottom));
+
+      return;
+    }
+    label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
   }
 
   /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */
@@ -2173,6 +2226,8 @@ export class SandboxScene extends Phaser.Scene {
     const { worldView, zoom } = this.cameras.main;
     this.debug.zoom = zoom;
     this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
+    this.debug.versionLabel = this.versionLabel === undefined ? undefined : { text: this.versionLabel.text, box: canvasBox(this.versionLabel) };
+    this.debug.hudText = canvasBox(this.hud);
     this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };

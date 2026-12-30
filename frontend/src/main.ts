@@ -6,6 +6,7 @@ import type { IntroScreen } from './introscreen.ts';
 import { orDownload } from './net/download.ts';
 import { EarlySocket, gameSocketUrl } from './net/early.ts';
 import { versioned } from './net/static.ts';
+import { readVersionLabel } from './net/versionlabel.ts';
 import { FONTS } from './preload.ts';
 import { BootScene } from './scenes/boot.ts';
 import { SandboxScene } from './scenes/sandbox.ts';
@@ -47,6 +48,11 @@ export function start({ door, intro, token, rules }: Handover): void {
       door.loaded(font.key);
     }),
   ]);
+  // The build the bottom right names (#442), made at boot like every other text; without it the game plays on.
+  let versionLabel: string | undefined;
+  const version = readVersionLabel().then((label) => {
+    versionLabel = label;
+  });
   // The handshake overlaps the game's last work; waiting for the name keeps a first visit's socket from idling (#560).
   const early = new EarlySocket(
     Promise.all([door.downloaded, token]).then(([, t]) => t),
@@ -61,7 +67,7 @@ export function start({ door, intro, token, rules }: Handover): void {
     loaded: (key) => {
       door.loaded(key);
     },
-    go: Promise.all([assets, token]).then(([, t]) => t),
+    go: Promise.all([assets, version, token]).then(([, , t]) => t),
     game: () =>
       new SandboxScene({
         intro,
@@ -69,6 +75,7 @@ export function start({ door, intro, token, rules }: Handover): void {
           door.start();
         },
         early: () => early.take(),
+        versionLabel,
       }),
   });
   const game = new Phaser.Game({

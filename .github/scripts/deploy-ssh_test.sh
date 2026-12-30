@@ -34,21 +34,28 @@ run() {
 }
 
 run || fail "a preview's deploy: $(cat "$work/out")"
-want="DEPLOY_ENV='preview' DEPLOY_DIR='voidmarch-deploy/run1' IMAGE='$image' PR_NUMBER='534' DEPLOY_ACTION='deploy' sh \"\$HOME/voidmarch-deploy/run1/deploy.sh\""
+want="DEPLOY_ENV='preview' DEPLOY_DIR='voidmarch-deploy/run1' IMAGE='$image' PR_NUMBER='534' RELEASE_TAG='' DEPLOY_ACTION='deploy' sh \"\$HOME/voidmarch-deploy/run1/deploy.sh\""
 [[ "$(tail -n 1 "$work/calls")" == "$want" ]] || fail "a preview's deploy runs '$(tail -n 1 "$work/calls")', want '$want'"
 
 run IMAGE= DEPLOY_ACTION=remove || fail "a preview's removal: $(cat "$work/out")"
-want="DEPLOY_ENV='preview' DEPLOY_DIR='voidmarch-deploy/run1' IMAGE='' PR_NUMBER='534' DEPLOY_ACTION='remove' sh \"\$HOME/voidmarch-deploy/run1/deploy.sh\""
+want="DEPLOY_ENV='preview' DEPLOY_DIR='voidmarch-deploy/run1' IMAGE='' PR_NUMBER='534' RELEASE_TAG='' DEPLOY_ACTION='remove' sh \"\$HOME/voidmarch-deploy/run1/deploy.sh\""
 [[ "$(tail -n 1 "$work/calls")" == "$want" ]] || fail "a preview's removal runs '$(tail -n 1 "$work/calls")', want '$want'"
 
 run DEPLOY_ENV=production PR_NUMBER= || fail "production: $(cat "$work/out")"
 grep -q "DEPLOY_ENV='production'.*PR_NUMBER=''.*DEPLOY_ACTION='deploy'" "$work/calls" || fail "production runs '$(tail -n 1 "$work/calls")'"
 
+# The tag staging or production shows as its version (#442).
+for tag in v1.2.0 v1.2.0-rc.1; do
+  run DEPLOY_ENV=production PR_NUMBER= RELEASE_TAG="$tag" || fail "production with $tag: $(cat "$work/out")"
+  grep -q "PR_NUMBER='' RELEASE_TAG='$tag' DEPLOY_ACTION='deploy'" "$work/calls" || fail "production with $tag runs '$(tail -n 1 "$work/calls")'"
+done
+
 # Each value goes into the server's command line: anything else is refused
 # before ssh runs.
 for bad in "PR_NUMBER=99" "PR_NUMBER=10000" "PR_NUMBER=0534" "PR_NUMBER=534'; true '" "PR_NUMBER=534 " \
   "IMAGE=" "IMAGE=ghcr.io/starquake/voidmarch:pr-534" "DEPLOY_ACTION=delete" "DEPLOY_ACTION=remove" \
-  "DEPLOY_ENV=pre'view" "SSH_HOST=-oProxyCommand=true" "DEPLOY_ID=a;b"; do
+  "DEPLOY_ENV=pre'view" "SSH_HOST=-oProxyCommand=true" "DEPLOY_ID=a;b" \
+  "RELEASE_TAG=1.2.0" "RELEASE_TAG=v1.2" "RELEASE_TAG=v1.2.0-beta" "RELEASE_TAG=v1.2.0'; true '" $'RELEASE_TAG=v1.2.0\nUser=root'; do
   if run "$bad"; then
     fail "deploy-ssh.sh accepted $bad"
   fi

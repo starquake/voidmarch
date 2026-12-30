@@ -9,7 +9,7 @@
 #                                 deploy key (in authorized_keys with restrict:
 #                                 commands work, no terminal, no forwarding)
 #   SSH_PORT                      22 unless set
-#   DEPLOY_ENV, IMAGE, PR_NUMBER, DEPLOY_ACTION
+#   DEPLOY_ENV, IMAGE, PR_NUMBER, DEPLOY_ACTION, RELEASE_TAG
 #                                 passed on to deploy.sh (see there); a
 #                                 preview's removal needs no IMAGE
 #   DEPLOY_ID                     the folder's name; GitHub's run id, attempt
@@ -46,6 +46,7 @@ else
   [[ -z "${IMAGE:-}" ]] || die "IMAGE is set for a removal"
 fi
 [[ "${PR_NUMBER:-}" =~ ^([1-9][0-9]{2,3})?$ ]] || die "PR_NUMBER is not a number from 100 to 9999"
+[[ "${RELEASE_TAG:-}" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?)?$ ]] || die "RELEASE_TAG is not vX.Y.Z or vX.Y.Z-rc.N"
 
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/deploy-ssh.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -69,5 +70,5 @@ COPYFILE_DISABLE=1 tar -cf - --no-xattrs -C "$dir" . |
 # The server's login shell runs it, and its exit status is this one's.
 # shellcheck disable=SC2029 # the values are checked above and meant to be filled in here
 ssh "${ssh_opts[@]}" "$target" \
-  "DEPLOY_ENV='$DEPLOY_ENV' DEPLOY_DIR='$deploy_dir' IMAGE='${IMAGE:-}' PR_NUMBER='${PR_NUMBER:-}' DEPLOY_ACTION='$action' sh \"\$HOME/$deploy_dir/deploy.sh\"" \
+  "DEPLOY_ENV='$DEPLOY_ENV' DEPLOY_DIR='$deploy_dir' IMAGE='${IMAGE:-}' PR_NUMBER='${PR_NUMBER:-}' RELEASE_TAG='${RELEASE_TAG:-}' DEPLOY_ACTION='$action' sh \"\$HOME/$deploy_dir/deploy.sh\"" \
   < /dev/null

@@ -69,7 +69,18 @@ the container `voidmarch` as systemd's `voidmarch.service`:
   at boot without a login.
 
 Nothing in it is secret, so there is no env file: every setting is in the
-unit.
+unit. `deploy.sh` adds the lines that say where the server runs to its
+`[Container]` section, so the game can show which build runs in the bottom
+right (#442). The container files stay the same:
+
+- `DEPLOY_ENV`: `production`, `staging`, `test`, `development` or `preview`.
+- `PR_NUMBER`: a preview's pull request.
+- `RELEASE_TAG`: the tag staging or production was deployed from,
+  `vX.Y.Z-rc.N` or `vX.Y.Z`. `deploy.yml` passes it from the image tag. A
+  manual production run deploys `:latest`, which names no tag, so it has
+  none, and the game shows `v` and the `VERSION` of the image.
+
+The server gives them in `/version`, beside `version` and `commit`.
 
 ## A deploy, step by step
 
@@ -358,12 +369,16 @@ version needs its old database: deploy it only after the copy is back.
    top. The next deploy installs its own unit again. On test, a unit left by
    test's old pull request slot (#482) has a `Volume=` line that reads
    `%h/data/preview`; the second `sed` points it back at `%h/data/voidmarch`,
-   so the old version starts on the copy. Elsewhere it changes nothing.
+   so the old version starts on the copy. Elsewhere it changes nothing. The
+   third `sed` removes the `RELEASE_TAG` of the version that was deployed
+   (#442), so the game doesn't show the newer tag: it shows `v` and the old
+   image's `VERSION` instead.
 
    ```bash
    digest=<the 64 characters after the time in the copy's name>
    sed -i "s|^Image=.*|Image=ghcr.io/starquake/voidmarch@sha256:$digest|" ~/.config/containers/systemd/voidmarch.container
    sed -i 's|^Volume=%h/data/preview:|Volume=%h/data/voidmarch:|' ~/.config/containers/systemd/voidmarch.container
+   sed -i '/^Environment=RELEASE_TAG=/d' ~/.config/containers/systemd/voidmarch.container
    systemctl --user daemon-reload
    systemctl --user start voidmarch
    curl -fsS http://127.0.0.1:<port>/healthz
