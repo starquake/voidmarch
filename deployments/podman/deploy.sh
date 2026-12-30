@@ -7,6 +7,8 @@
 #   DEPLOY_DIR     that folder, under the home: voidmarch-deploy/<id>
 #   IMAGE          the image pinned to its digest: ghcr.io/...@sha256:...
 #   PR_NUMBER      the pull request, 100 to 9999, for preview
+#   RELEASE_TAG    the tag staging or production deploys, vX.Y.Z or
+#                  vX.Y.Z-rc.N, or empty
 #   DEPLOY_ACTION  deploy, or remove (a preview only; needs no IMAGE or unit)
 #
 # It checks the unit with the server's own Quadlet, pulls the image, stops the
@@ -226,6 +228,14 @@ if [ "$action" = deploy ]; then
     *[!a-z0-9./_-]*) die "IMAGE holds an unexpected character: '$IMAGE'" ;;
   esac
   [ -f "$SRC/$unit" ] || die "$SRC/$unit is missing"
+  case "${RELEASE_TAG:-}" in
+    "") ;;
+    *[!v0-9.rc-]*) die "RELEASE_TAG is not vX.Y.Z or vX.Y.Z-rc.N: '$RELEASE_TAG'" ;;
+    *)
+      printf '%s\n' "$RELEASE_TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?' ||
+        die "RELEASE_TAG is not vX.Y.Z or vX.Y.Z-rc.N: '$RELEASE_TAG'"
+      ;;
+  esac
 fi
 
 : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
@@ -254,6 +264,16 @@ if [ "$DEPLOY_ENV" = preview ]; then
 else
   sed "s|^Image=@IMAGE@\$|Image=$IMAGE|" "$SRC/$unit" > "$tmp/units/$installed"
 fi
+# The server shows where it runs as its version (#442).
+grep -qx '\[Container\]' "$tmp/units/$installed" || die "no [Container] section in $unit"
+awk -v env="$DEPLOY_ENV" -v pr="${PR_NUMBER:-}" -v tag="${RELEASE_TAG:-}" '
+  { print }
+  $0 == "[Container]" {
+    print "Environment=DEPLOY_ENV=" env
+    if (env == "preview") print "Environment=PR_NUMBER=" pr
+    if (tag != "") print "Environment=RELEASE_TAG=" tag
+  }' "$tmp/units/$installed" > "$tmp/deployed.container"
+mv -f "$tmp/deployed.container" "$tmp/units/$installed"
 if grep -q '@[A-Z_]*@' "$tmp/units/$installed"; then
   die "$unit has a value deploy.sh does not fill in"
 fi

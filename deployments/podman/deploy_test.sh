@@ -256,6 +256,47 @@ deploy preview run3 PR_NUMBER=534 || fail "preview #534 again: $(cat "$home/out"
 [[ -z "$(copies)" ]] || fail "a preview made a copy of its database: $(copies)"
 rm -rf "$home"
 
+# Each unit tells its server where it runs, in its [Container] section, for
+# the version the game shows (#442).
+# section FILE LINE: the section of FILE that holds LINE, once for each time.
+section() {
+  awk -v want="$2" '/^\[.*\]$/ { s = $0 } $0 == want { print s }' "$1"
+}
+setup
+upload staging run1
+deploy staging run1 RELEASE_TAG=v1.2.0-rc.1 || fail "staging with a tag: $(cat "$home/out")"
+for line in Environment=DEPLOY_ENV=staging Environment=RELEASE_TAG=v1.2.0-rc.1; do
+  [[ "$(section "$(unit)" "$line")" == "[Container]" ]] || fail "staging's unit has '$(section "$(unit)" "$line")' for $line, want it once in [Container]"
+done
+if grep -q '^Environment=PR_NUMBER=' "$(unit)"; then
+  fail "staging's unit has a PR_NUMBER"
+fi
+rm -rf "$home"
+setup
+upload test run1
+deploy test run1 PR_NUMBER= || fail "test: $(cat "$home/out")"
+[[ "$(section "$(unit)" Environment=DEPLOY_ENV=test)" == "[Container]" ]] || fail "test's unit has no DEPLOY_ENV=test in [Container]"
+if grep -q '^Environment=\(PR_NUMBER\|RELEASE_TAG\)=' "$(unit)"; then
+  fail "test's unit has a PR_NUMBER or a RELEASE_TAG: $(grep '^Environment=' "$(unit)")"
+fi
+rm -rf "$home"
+setup
+upload preview run1
+deploy preview run1 PR_NUMBER=578 || fail "preview #578: $(cat "$home/out")"
+for line in Environment=DEPLOY_ENV=preview Environment=PR_NUMBER=578; do
+  [[ "$(section "$(preview_unit 578)" "$line")" == "[Container]" ]] || fail "preview #578's unit has no $line in [Container]"
+done
+rm -rf "$home"
+for tag in 1.2.0 v1.2 v1.2.0-beta 'v1.2.0;true' 'v1.2.0 ' $'v1.2.0\nUser=root'; do
+  setup
+  upload production run1
+  if deploy production run1 RELEASE_TAG="$tag"; then
+    fail "production deployed with RELEASE_TAG '$tag'"
+  fi
+  [[ ! -e "$(unit)" && ! -e "$home/calls" ]] || fail "RELEASE_TAG '$tag': deploy.sh went on: $(cat "$home/calls" 2> /dev/null)"
+  rm -rf "$home"
+done
+
 # A preview's redeploy with a new image removes the one it ran before, once
 # the new one is healthy. Podman refuses one still in use (the stub's
 # "image" calls all fail), which the deploy doesn't mind.
