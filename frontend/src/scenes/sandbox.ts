@@ -1177,7 +1177,7 @@ export class SandboxScene extends Phaser.Scene {
   /** Another tab took the game over: every other screen, map and list closes under the one that says so. */
   private showElsewhere(): void {
     this.introScreen.hide();
-    this.settingsScreen.hide();
+    this.closeSettings();
     this.victoryScreen.hide();
     this.maps.close();
     this.hudView.close();
@@ -1202,7 +1202,7 @@ export class SandboxScene extends Phaser.Scene {
 
       return;
     }
-    this.settingsScreen.hide();
+    this.closeSettings();
     this.victoryScreen.hide();
     this.maps.close();
     this.hudView.close();
@@ -1309,11 +1309,19 @@ export class SandboxScene extends Phaser.Scene {
     this.settingsScreen.show(optionRows(this.options()));
   }
 
+  /** Closes the settings screen, and stops firing: a press on a slider also reaches the game, and may still be held (#438). */
+  private closeSettings(): void {
+    if (this.settingsScreen.open) {
+      this.dropFire();
+    }
+    this.settingsScreen.hide();
+  }
+
   /** A key while the settings screen is open: F2 or Esc closes it, the arrows and Enter are its own, and the rest wait. */
   private settingsKey(event: KeyboardEvent): void {
     if (event.code === 'Escape' || event.code === 'F2') {
       event.preventDefault();
-      this.settingsScreen.hide();
+      this.closeSettings();
     } else {
       this.settingsScreen.key(event);
     }
@@ -1629,7 +1637,7 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     if (this.settingsScreen.open) {
-      this.settingsScreen.hide();
+      this.closeSettings();
 
       return;
     }

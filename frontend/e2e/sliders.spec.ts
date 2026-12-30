@@ -132,3 +132,17 @@ test('Sound and Music have sliders: a drag changes the volume as it moves, the a
   await expect(musicSlider).toHaveValue(String(dropped + 5));
   await expect(music).toHaveText(`Music${String(dropped + 5)}%`);
 });
+
+test('closing the settings with the button still held on a slider fires nothing (#438)', async ({ page }) => {
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  const start = await along(row(page, 'Music').locator('input[type="range"]'), 0.98);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
+  const shots = (await state(page)).shotsFired;
+  await ticksPass(page, 10);
+  expect((await state(page)).shotsFired, 'the held button fires nothing').toBe(shots);
+  await page.mouse.up();
+});
