@@ -114,7 +114,8 @@ export interface ShownHint {
 /**
  * The hints waiting and the one showing (#410). One shows at a time, for
  * HINT_MS or a callout's CALLOUT_MS of the time it is not blocked, and is
- * seen from then on. Doing what a hint says, even before it shows, makes it
+ * seen from then on, unless a block cut it short before HINT_RETURN_MS and
+ * its moment ended. Doing what a hint says, even before it shows, makes it
  * seen too, but a callout only once it is due: before the second part, its
  * slot has nothing to switch to. A hint for a moment (a part on screen, a
  * hit, a downed ship) waits only while it is due every step: once the part
