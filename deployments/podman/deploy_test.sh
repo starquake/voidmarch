@@ -101,10 +101,11 @@ fi
 exec "$(command -v id)" "\$@"
 STUB
   # The disk has FAKE_FREE_KB KiB free, plenty unless set; set empty, df
-  # prints only its header.
+  # prints only its header. DF_FAIL makes df fail.
   cat > "$home/bin/df" <<'STUB'
 #!/bin/sh
 echo "df $*" >> "$HOME/calls"
+[ -z "${DF_FAIL:-}" ] || exit 1
 echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
 [ "${FAKE_FREE_KB-x}" != "" ] || exit 0
 echo "/dev/vda1 104857600 1048576 ${FAKE_FREE_KB-103809024} 2% /"
@@ -446,17 +447,23 @@ for free in "" x 12a; do
   grep -q "^error: could not read the free space of .*: '$free'" "$home/out" || fail "free space '$free': the error does not say so: $(cat "$home/out")"
   rm -rf "$home"
 done
-# A refusal leaves no trace: no pull, no unit, no folder, no upload.
-setup
-upload preview run1
-if deploy preview run1 PR_NUMBER=534 FAKE_FREE_KB=1024; then
-  fail "a new preview deployed with 1 MiB free"
-fi
-! grep -q '^podman\|^systemctl' "$home/calls" || fail "a refused preview ran: $(grep '^podman\|^systemctl' "$home/calls")"
-[[ ! -e "$home/data" && ! -e "$home/.config" ]] || fail "a refused preview made ~/data or ~/.config"
-[[ ! -e "$home/voidmarch-deploy/run1" ]] || fail "a refused preview left its upload"
-[[ -z "$(find "$home" -maxdepth 1 -name '.deploy.*' ! -name .deploy.lock)" ]] || fail "a refused preview left its own folder"
-rm -rf "$home"
+# A refusal leaves no trace: no pull, no unit, no folder, no upload. Also
+# when df fails.
+for how in FAKE_FREE_KB=1024 DF_FAIL=1; do
+  setup
+  upload preview run1
+  if deploy preview run1 PR_NUMBER=534 "$how"; then
+    fail "$how: a new preview deployed"
+  fi
+  case "$how" in
+    DF_FAIL=*) grep -q '^error: could not read the free space of [^:]*; nothing was changed' "$home/out" || fail "$how: the error does not say so: $(cat "$home/out")" ;;
+  esac
+  ! grep -q '^podman\|^systemctl' "$home/calls" || fail "$how: a refused preview ran: $(grep '^podman\|^systemctl' "$home/calls")"
+  [[ ! -e "$home/data" && ! -e "$home/.config" ]] || fail "$how: a refused preview made ~/data or ~/.config"
+  [[ ! -e "$home/voidmarch-deploy/run1" ]] || fail "$how: a refused preview left its upload"
+  [[ -z "$(find "$home" -maxdepth 1 -name '.deploy.*' ! -name .deploy.lock)" ]] || fail "$how: a refused preview left its own folder"
+  rm -rf "$home"
+done
 # With 10 previews, a refused one removes none of them to make room.
 setup
 for n in 100 101 102 103 104 105 106 107 108 109; do
