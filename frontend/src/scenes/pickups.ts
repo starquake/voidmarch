@@ -137,12 +137,12 @@ export class PickupsView {
     return [...this.drawn.values()].map((d) => d.pickup);
   }
 
-  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, whether it pulses and blinks, and the seconds it has left. */
-  get droppedItems(): { id: number; label: string; pulsing: boolean; blinking: boolean; secondsLeft: number }[] {
-    return [...this.drawn.values()].flatMap((d) =>
-      d.label === undefined
+  /** The dropped parts on the ground as drawn, for the E2E tests: whose, the name under each, whether it pulses and blinks, and the seconds it has left. */
+  get droppedItems(): { id: number; owner: string; label: string; pulsing: boolean; blinking: boolean; secondsLeft: number }[] {
+    return [...this.drawn.values()].flatMap(({ pickup, label, pulsing, blinking }) =>
+      pickup.dropped === undefined || label === undefined
         ? []
-        : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== undefined, blinking: d.blinking, secondsLeft: (d.pickup.goneTick - this.tick) / this.tickRate }],
+        : [{ id: pickup.id, owner: pickup.dropped.owner, label: label.text, pulsing: pulsing !== undefined, blinking, secondsLeft: (pickup.goneTick - this.tick) / this.tickRate }],
     );
   }
 

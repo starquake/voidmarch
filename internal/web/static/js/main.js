@@ -7934,10 +7934,10 @@ var PickupsView = class {
   get items() {
     return [...this.drawn.values()].map((d) => d.pickup);
   }
-  /** The dropped parts on the ground as drawn, for the E2E tests: the name under each, whether it pulses and blinks, and the seconds it has left. */
+  /** The dropped parts on the ground as drawn, for the E2E tests: whose, the name under each, whether it pulses and blinks, and the seconds it has left. */
   get droppedItems() {
     return [...this.drawn.values()].flatMap(
-      (d) => d.label === void 0 ? [] : [{ id: d.pickup.id, label: d.label.text, pulsing: d.pulsing !== void 0, blinking: d.blinking, secondsLeft: (d.pickup.goneTick - this.tick) / this.tickRate }]
+      ({ pickup, label, pulsing, blinking }) => pickup.dropped === void 0 || label === void 0 ? [] : [{ id: pickup.id, owner: pickup.dropped.owner, label: label.text, pulsing: pulsing !== void 0, blinking, secondsLeft: (pickup.goneTick - this.tick) / this.tickRate }]
     );
   }
   grade(drawn, viewer) {
