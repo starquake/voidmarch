@@ -34,6 +34,20 @@ echo "systemctl $*" >> "$HOME/calls"
 if [ "$2" = stop ] && [ -n "${STOP_FAIL:-}" ]; then
   exit 5
 fi
+if [ "$2" = restart ] && [ -n "${RESTART_FAIL:-}" ]; then
+  exit 1
+fi
+# RELOAD_FAIL=once fails a run's first daemon-reload, RELOAD_FAIL=always
+# each one. RELOAD_SIGNAL sends deploy.sh that signal during the first one.
+if [ "$2" = daemon-reload ]; then
+  first="$HOME/.reloaded-${DEPLOY_DIR##*/}"
+  if [ ! -e "$first" ]; then
+    touch "$first"
+    [ -z "${RELOAD_SIGNAL:-}" ] || kill -"$RELOAD_SIGNAL" "$PPID"
+    [ -z "${RELOAD_FAIL:-}" ] || exit 1
+  fi
+  [ "${RELOAD_FAIL:-}" != always ] || exit 1
+fi
 if [ "$2" = is-active ]; then
   echo "${SYSTEMCTL_STATE-active}"
   [ "${SYSTEMCTL_STATE-active}" = active ]
@@ -41,6 +55,8 @@ fi
 STUB
   # FAKE_NOW sets the clock. A copy logs the image the installed unit holds at
   # that moment. CP_FAIL makes it fail after it wrote, like a full disk.
+  # CP_SIGNAL sends deploy.sh that signal while it copies, as a cancel or a
+  # lost connection would.
   cat > "$home/bin/date" <<STUB
 #!/bin/sh
 [ -z "\${FAKE_NOW:-}" ] || { echo "\$FAKE_NOW"; exit 0; }
@@ -49,6 +65,7 @@ STUB
   cat > "$home/bin/cp" <<STUB
 #!/bin/sh
 echo "cp unit=\$(sed -n 's/^Image=//p' "\$HOME/.config/containers/systemd/voidmarch.container" 2> /dev/null)" >> "\$HOME/calls"
+[ -z "\${CP_SIGNAL:-}" ] || kill -"\$CP_SIGNAL" "\$PPID"
 if [ -n "\${CP_FAIL:-}" ]; then
   "$real_cp" "\$@"
   exit 1
@@ -56,10 +73,11 @@ fi
 exec "$real_cp" "\$@"
 STUB
   # The image is never here yet, so deploy.sh pulls it. unshare runs its
-  # command as it is.
+  # command as it is. PULL_SIGNAL sends deploy.sh that signal while it pulls.
   cat > "$home/bin/podman" <<'STUB'
 #!/bin/sh
 echo "podman $*" >> "$HOME/calls"
+[ "$1" != pull ] || [ -z "${PULL_SIGNAL:-}" ] || kill -"$PULL_SIGNAL" "$PPID"
 if [ "$1" = unshare ]; then
   shift
   exec "$@"
@@ -102,13 +120,19 @@ upload_script() {
   cp "$here/deploy.sh" "$home/voidmarch-deploy/$1/"
 }
 
-# deploy ENV ID [VAR=value...]: runs the uploaded deploy.sh.
+# deploy ENV ID [VAR=value...]: runs the uploaded deploy.sh with sh, or with
+# the shell DEPLOY_SH names (DEPLOY_SH=dash, as on Debian and Ubuntu).
 deploy() {
   local env="$1" id="$2"
   shift 2
   env HOME="$home" PATH="$home/bin:$PATH" XDG_RUNTIME_DIR="$home" QUADLET="$home/bin/quadlet" \
     HEALTH_SLEEP=0 DEPLOY_ENV="$env" DEPLOY_DIR="voidmarch-deploy/$id" IMAGE="$image" "$@" \
-    sh "$home/voidmarch-deploy/$id/deploy.sh" > "$home/out" 2>&1
+    "${DEPLOY_SH:-sh}" "$home/voidmarch-deploy/$id/deploy.sh" > "$home/out" 2>&1
+}
+
+# hex N: a digest made of the number N.
+hex() {
+  printf '%064d' "$1"
 }
 
 unit() {
@@ -493,26 +517,46 @@ deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, no unit: $
 [[ "$(copies)" == 20261217T120000Z-unknown ]] || fail "without a unit: copies = '$(copies)', want 20261217T120000Z-unknown"
 rm -rf "$home"
 
-# The 5 newest copies are kept; nothing else in ~/data/backups is touched.
+# The newest copy of each digest is kept, for the 5 digests with the newest
+# copies. Failed deploys of one version never push out the copy from the
+# version before it. Nothing else in ~/data/backups is touched.
 setup
 upload production run1
 deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
 database
-for t in 20250101T000000Z 20250201T000000Z 20250301T000000Z 20250401T000000Z 20250501T000000Z 20250601T000000Z; do
+mkdir -p "$home/data/backups/20250101T000000Z-$(hex 2)"
+for t in 20250201T000000Z 20250301T000000Z 20250401T000000Z 20250501T000000Z 20250601T000000Z; do
   mkdir -p "$home/data/backups/$t-$old_hex"
 done
 mkdir -p "$home/data/backups/by-hand"
 touch "$home/data/backups/20240101T000000Z-file"
 upload production run2
 deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, prune: $(cat "$home/out")"
-want="20250301T000000Z-$old_hex
-20250401T000000Z-$old_hex
-20250501T000000Z-$old_hex
-20250601T000000Z-$old_hex
+want="20250101T000000Z-$(hex 2)
 20261217T120000Z-$old_hex"
-[[ "$(copies)" == "$want" ]] || fail "after the prune: copies = '$(copies)', want the 5 newest"
+[[ "$(copies)" == "$want" ]] || fail "after the prune of one digest: copies = '$(copies)', want the newest of each digest"
 [[ -d "$home/data/backups/by-hand" ]] || fail "the prune removed a folder not named like a copy"
 [[ -f "$home/data/backups/20240101T000000Z-file" ]] || fail "the prune removed a file"
+rm -rf "$home"
+
+# A sixth digest pushes out the one whose newest copy is oldest; unknown
+# counts as a digest of its own.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+for copy in "20250101T000000Z-$(hex 2)" "20250201T000000Z-$(hex 3)" "20250301T000000Z-$(hex 4)" \
+  "20250401T000000Z-$(hex 5)" "20250415T000000Z-$(hex 6)" "20250501T000000Z-$(hex 6)" 20250601T000000Z-unknown; do
+  mkdir -p "$home/data/backups/$copy"
+done
+upload production run2
+deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, six digests: $(cat "$home/out")"
+want="20250301T000000Z-$(hex 4)
+20250401T000000Z-$(hex 5)
+20250501T000000Z-$(hex 6)
+20250601T000000Z-unknown
+20261217T120000Z-$old_hex"
+[[ "$(copies)" == "$want" ]] || fail "after the prune of six digests: copies = '$(copies)', want the 5 newest digests, one copy each"
 rm -rf "$home"
 
 # A failed copy stops the deploy before the unit changes, and the old version
@@ -538,6 +582,181 @@ fi
 if [[ -n "$(ls -A "$home/data/backups" 2> /dev/null)" ]]; then
   fail "a failed copy left something in ~/data/backups: $(ls -A "$home/data/backups")"
 fi
+rm -rf "$home"
+
+# A deploy that ends after the stop and before the new version starts (a
+# cancel or a lost connection) starts the old version again. PIPE has a test
+# of its own below: GitHub's runner starts the test with it ignored.
+for sig in HUP INT TERM; do
+  setup
+  upload production run1
+  deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+  database
+  rm "$home/calls"
+  upload production run2
+  if deploy production run2 CP_SIGNAL="$sig"; then
+    fail "$sig: deploy.sh went on after the signal"
+  fi
+  grep -qx "Image=$old_image" "$(unit)" || fail "$sig: the unit changed"
+  if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
+    fail "$sig: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
+  fi
+  grep -q "started again" "$home/out" || fail "$sig: the deploy does not say the game started again: $(cat "$home/out")"
+  [[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "$sig: the upload was left behind"
+  [[ -z "$(find "$home" -maxdepth 1 -type d -name '.deploy.*')" ]] || fail "$sig: the deploy's own folder was left behind"
+  rm -rf "$home"
+done
+
+# A lost connection: with no terminal, deploy.sh finds out when it next
+# writes, to a pipe that nobody reads any more: through SIGPIPE, or through
+# the write's error where SIGPIPE is ignored. Its first write comes after the
+# copy. The game starts again all the same.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+mkfifo "$home/gone"
+# The pipe's only reader closes before deploy.sh starts.
+# shellcheck disable=SC2094 # both ends of the pipe, on purpose
+exec 3<> "$home/gone" 4> "$home/gone" 3<&-
+if env HOME="$home" PATH="$home/bin:$PATH" XDG_RUNTIME_DIR="$home" QUADLET="$home/bin/quadlet" \
+  HEALTH_SLEEP=0 DEPLOY_ENV=production DEPLOY_DIR=voidmarch-deploy/run2 IMAGE="$image" \
+  "${DEPLOY_SH:-sh}" "$home/voidmarch-deploy/run2/deploy.sh" >&4 2>&4; then
+  fail "a lost connection: deploy.sh went on"
+fi
+exec 4>&-
+grep -qx "Image=$old_image" "$(unit)" || fail "a lost connection: the unit changed"
+if [[ "$(grep ^systemctl "$home/calls")" != $'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user start voidmarch.service' ]]; then
+  fail "a lost connection: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, start"
+fi
+[[ -n "$(copies)" ]] || fail "a lost connection: the copy was not kept"
+[[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a lost connection: the upload was left behind"
+rm -rf "$home"
+
+# A failure or a signal after the copy, before the restart, starts it again
+# too, with the old unit put back first, so the old version runs. A game that
+# was not running stays stopped, with its old unit back too, so a reboot
+# never starts a version that was never checked.
+reload_start=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user daemon-reload'
+for case in "active RELOAD_FAIL=once" "inactive RELOAD_FAIL=once" "active RELOAD_SIGNAL=TERM" "active RELOAD_FAIL=always"; do
+  state="${case%% *}"
+  how="${case#* }"
+  setup
+  upload production run1
+  deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+  database
+  rm "$home/calls"
+  upload production run2
+  if deploy production run2 "$how" SYSTEMCTL_STATE="$state"; then
+    fail "'$case': deploy.sh went on"
+  fi
+  case "$case" in
+    inactive*) want=$'systemctl --user is-active voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user daemon-reload' ;;
+    *always) want="$reload_start" ;;
+    *) want="$reload_start"$'\nsystemctl --user start voidmarch.service' ;;
+  esac
+  [[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "'$case': systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
+  [[ -n "$(copies)" ]] || fail "'$case': the copy was not kept"
+  grep -qx "Image=$old_image" "$(unit)" || fail "'$case': the old unit was not put back: $(grep '^Image=' "$(unit)")"
+  # shellcheck disable=SC2012 # ls -l only for the mode
+  [[ "$(ls -l "$(unit)" | cut -c1-10)" == -rw-r--r-- ]] || fail "'$case': the old unit was put back without its mode"
+  case "$case" in
+    *always)
+      grep -q "did not start again" "$home/out" || fail "'$case': the deploy does not say the game stayed stopped: $(cat "$home/out")"
+      grep -q "the old unit could not be put back or loaded" "$home/out" || fail "'$case': the deploy does not say the old unit was not loaded: $(cat "$home/out")"
+      ;;
+    active*) grep -q "started again on its old version" "$home/out" || fail "'$case': the deploy does not say the game started again: $(cat "$home/out")" ;;
+  esac
+  rm -rf "$home"
+done
+
+# With no unit installed before (one removed by hand), the new one is taken
+# out again before the game starts.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+rm "$(unit)"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 RELOAD_FAIL=once; then
+  fail "no old unit: deploy.sh went on after daemon-reload failed"
+fi
+[[ ! -e "$(unit)" ]] || fail "no old unit: the new unit was left installed: $(grep '^Image=' "$(unit)")"
+[[ "$(grep ^systemctl "$home/calls")" == "$reload_start"$'\nsystemctl --user start voidmarch.service' ]] ||
+  fail "no old unit: systemctl calls = '$(grep ^systemctl "$home/calls")', want is-active, stop, daemon-reload twice, start"
+rm -rf "$home"
+
+# A signal before the stop ends the deploy with the game as it was: nothing
+# is stopped or started.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 PULL_SIGNAL=TERM; then
+  fail "a signal before the stop: deploy.sh went on"
+fi
+! grep -q '^systemctl' "$home/calls" || fail "a signal before the stop: systemctl ran: $(grep ^systemctl "$home/calls")"
+grep -qx "Image=$old_image" "$(unit)" || fail "a signal before the stop: the unit changed"
+[[ -z "$(copies)" ]] || fail "a signal before the stop: a copy was made: $(copies)"
+[[ ! -e "$home/voidmarch-deploy/run2" ]] || fail "a signal before the stop: the upload was left behind"
+rm -rf "$home"
+
+# A preview's deploy that ends early never starts voidmarch.service, and
+# keeps its unit.
+for how in PULL_SIGNAL=TERM RELOAD_SIGNAL=TERM RELOAD_FAIL=once; do
+  setup
+  upload preview run1
+  deploy preview run1 PR_NUMBER=534 IMAGE="$old_image" || fail "preview #534: $(cat "$home/out")"
+  rm "$home/calls"
+  upload preview run2
+  if deploy preview run2 PR_NUMBER=534 "$how"; then
+    fail "preview, $how: deploy.sh went on"
+  fi
+  ! grep -q '^systemctl --user start\|voidmarch\.service' "$home/calls" || fail "preview, $how: started or touched voidmarch.service: $(grep ^systemctl "$home/calls")"
+  # Its unit stays, the new one once it is in place: a preview keeps a
+  # failing unit installed.
+  [[ -e "$(preview_unit 534)" ]] || fail "preview, $how: its unit was removed"
+  case "$how" in
+    RELOAD_*) grep -qx "Image=$image" "$(preview_unit 534)" || fail "preview, $how: its new unit was not kept: $(grep '^Image=' "$(preview_unit 534)")" ;;
+  esac
+  rm -rf "$home"
+done
+
+# A failed restart starts nothing and keeps the new unit: the restart has
+# happened, so what follows is the new version's.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 RESTART_FAIL=1; then
+  fail "deploy.sh went on after the restart failed"
+fi
+want=$'systemctl --user is-active voidmarch.service\nsystemctl --user stop voidmarch.service\nsystemctl --user daemon-reload\nsystemctl --user restart voidmarch.service'
+[[ "$(grep ^systemctl "$home/calls")" == "$want" ]] || fail "a failed restart: systemctl calls = '$(grep ^systemctl "$home/calls")', want '$want'"
+grep -qx "Image=$image" "$(unit)" || fail "a failed restart took the new unit away"
+rm -rf "$home"
+
+# Once the new version is restarted, a failed health check starts nothing.
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+rm "$home/calls"
+upload production run2
+if deploy production run2 CURL_FAIL=1 HEALTH_TRIES=2; then
+  fail "a server that never got healthy deployed"
+fi
+if grep -q '^systemctl --user start' "$home/calls"; then
+  fail "a failed health check started the old version: $(grep ^systemctl "$home/calls")"
+fi
+grep -qx "Image=$image" "$(unit)" || fail "a failed health check took the new unit away"
 rm -rf "$home"
 
 # A version failing its migration restarts over and over (activating): it is

@@ -12,8 +12,9 @@ on:
         description: Environment to deploy to
         required: true
         type: choice
+        # Not production: a click that keeps the default never deploys it.
+        default: development
         options:
-          - staging
           - production
           - development
           - test
@@ -31,8 +32,9 @@ env:
   PREVIEW_DOMAIN: voidmarch.bananajuice.net
 
 jobs:
-  # CI green on a vX.Y.Z-rc.N tag deploys that release candidate; a manual run
-  # deploys the release candidate tag it runs on.
+  # CI green on a vX.Y.Z-rc.N tag deploys that release candidate. There is no
+  # manual run: the staging environment allows only main, which has no release
+  # candidate to deploy. Re-running the tag's Deploy run deploys it again.
   deploy-staging:
     if: >-
       (github.event_name == 'workflow_run' &&
@@ -41,8 +43,7 @@ jobs:
           github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         startsWith(github.event.workflow_run.head_branch, 'v') &&
-        contains(github.event.workflow_run.head_branch, '-rc.')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+        contains(github.event.workflow_run.head_branch, '-rc.'))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -56,11 +57,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
       - name: Image tag
         id: tag
         env:
-          REF: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
+          REF: ${{ github.event.workflow_run.head_branch }}
         run: .github/scripts/image-tag.sh staging "$REF" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -69,8 +70,9 @@ jobs:
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.tag }}
         run: .github/scripts/verify-image.sh "$IMAGE_REF" >> "$GITHUB_OUTPUT"
-      # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
-      # and runs deploy.sh there (deployments/README.md).
+      # deploy-ssh.sh sends the tag's deploy.sh and unit, from the checkout
+      # above, to the environment's user and runs deploy.sh there
+      # (deployments/README.md).
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -142,8 +144,9 @@ jobs:
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.tag }}
         run: .github/scripts/verify-image.sh "$IMAGE_REF" >> "$GITHUB_OUTPUT"
-      # deploy-ssh.sh sends main's deploy.sh and unit to the environment's user
-      # and runs deploy.sh there (deployments/README.md).
+      # deploy-ssh.sh sends the checked-out commit's deploy.sh and unit (the
+      # tag's, or main's for a manual run) to the environment's user and runs
+      # deploy.sh there (deployments/README.md).
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}

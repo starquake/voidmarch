@@ -23,7 +23,15 @@ Each environment is one step more stable than the one before (the README's
 Versions section). Production, staging and the `:edge` of development and test deploy only
 an image that `ci.yml` signed on `main` (cosign, checked in
 `.github/scripts/verify-image.sh`). A tag doesn't rebuild: CI's `promote` job
-gives the image main built for that commit the version's tags. A PR builds its
+gives the image main built for that commit the version's tags
+(`.github/scripts/promote.sh`). `latest` and the short tag (`1.0`) only move
+forward, and a tag that doesn't match `VERSION` fails there. This holds only
+for tags made after #583: a tag's CI runs the `ci.yml` of the tag's own
+commit, so `v1.0.0` and `v1.1.0` still have the old `promote`. Never run CI
+again on them, or `latest` can move back. In the same way, a re-run of an
+old tag's Deploy run uses that tag's own `deploy.sh`, so starting the game
+again after a deploy that ends early, and keeping a copy for each version,
+cover only tags made after #583. A PR builds its
 own image for its preview, unsigned. The previews' user runs code nobody
 reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
 all previews together. Development's and test's have the same caps.
@@ -36,7 +44,7 @@ In each user's home (0700):
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
-| `~/data/backups/`                                  | the database as it was before each of the last 5 deploys, named `<UTC time>-<digest>`    |
+| `~/data/backups/`                                  | the database as it was before a deploy, named `<UTC time>-<digest>`: the newest copy of each of the 5 newest digests |
 | `~/.config/containers/systemd/voidmarch-pr-<n>.container` | preview only: PR `<n>`'s unit, from `deployments/podman/preview.container`      |
 | `~/data/pr-<n>/`                                   | preview only: PR `<n>`'s database                                                        |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
@@ -69,9 +77,10 @@ unit.
    build, checks CI's signature on it.
 2. `.github/scripts/deploy-ssh.sh` logs in as the environment's user with its
    `SSH_KEY` and sends `deployments/podman/deploy.sh` and the environment's
-   unit, from `main`'s checkout, into `~/voidmarch-deploy/<id>`. The deploy
-   keys are in `authorized_keys` with `restrict`: commands only, no terminal
-   or forwarding. The user has no sudo.
+   unit, from the checked-out commit, into `~/voidmarch-deploy/<id>`: the
+   tag's for staging and for a production run that a tag starts, `main`'s
+   otherwise. The deploy keys are in `authorized_keys` with `restrict`:
+   commands only, no terminal or forwarding. The user has no sudo.
 3. `deploy.sh` runs there. It refuses to run as any user but
    `voidmarch-<env>`, so a key or secret mixed up between environments
    changes nothing. It takes `~/.deploy.lock`, fills the digest into
@@ -82,19 +91,26 @@ unit.
    `~/data/backups/<UTC time>-<digest>/`. The digest is the one of the image
    that ran on the database until now, or `unknown` when the installed unit
    doesn't say (on test, a PR's unit from test's old slot ran on its own
-   database, #482). It keeps
-   the 5 newest copies and deletes older ones. It doesn't copy a preview's
-   database, or an empty or missing folder. If the copy fails, the old version
-   starts again (if it was running) and the deploy stops there. If
+   database, #482). It keeps the newest copy of each digest, for the 5
+   digests with the newest copies, and deletes the rest. So a few failed
+   deploys of one version never push out the copy from the version before
+   it. It doesn't copy a preview's database, or an empty or missing folder.
+   If the copy fails, the deploy stops there. If
    `systemctl --user is-active` gives no clear answer, the deploy stops
    before it stops the game: the database may be in use.
 5. It makes the data folder, installs the unit, runs
    `systemctl --user daemon-reload`, restarts `voidmarch.service` and waits up
-   to three minutes for `http://127.0.0.1:<port>/healthz`. If installing the
-   unit or `daemon-reload` fails, the game stays stopped until the next deploy
-   or a start by hand. Once the server is healthy, a preview's redeploy
-   removes the image it ran before.
+   to three minutes for `http://127.0.0.1:<port>/healthz`. Once the server is
+   healthy, a preview's redeploy removes the image it ran before.
 6. Back on the runner, the job checks `SERVER_URL/healthz` through Caddy.
+
+If the deploy ends before the restart, it puts the old unit back if the new
+one is already in place. So a reboot never starts a version that wasn't
+checked, and the next deploy names its copy right. If the deploy stopped the
+game, the old version starts again. If putting the old unit back fails, the
+game stays stopped. That covers a step that fails, a run that is cancelled
+and a lost connection. A preview's new unit stays. A
+server that doesn't get healthy after the restart stays as it is.
 
 `make test-scripts` runs `deploy.sh` against stubs (`deploy_test.sh`).
 
@@ -214,10 +230,13 @@ is in this repository, and the event runs `main`'s copy of `deploy.yml`.
 
 ### Redeploy
 
-Actions, Deploy, Run workflow, then pick an environment. Staging deploys the
-release candidate tag picked under "Use workflow from" (a branch fails);
-production deploys the newest release, `:latest`; development and test deploy
-`main`'s `:edge` (any other branch fails). A preview has no manual run: a
+Actions, Deploy, Run workflow, then pick an environment. Production deploys
+the newest release, `:latest`; development and test deploy `main`'s `:edge`
+(any other branch fails). Staging is not offered: the `staging` environment
+allows only `main`, which has no release candidate to deploy. To
+deploy a release candidate again, re-run its tag's Deploy run (Actions,
+Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs). GitHub re-runs
+a run only within 30 days of it. A preview has no manual run: a
 push to its PR deploys it again, and so does making it a draft and ready
 again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
@@ -326,8 +345,10 @@ version needs its old database: deploy it only after the copy is back.
      (Actions, Deploy, the run for that `vX.Y.Z` tag, Re-run all jobs). GitHub
      re-runs a run only within 30 days of it. Run workflow deploys `:latest`,
      the newest release, so it can't go back.
-   - staging: Actions, Deploy, Run workflow, staging, with the old release
-     candidate's tag under "Use workflow from".
+   - staging: re-run the old release candidate's Deploy run (Actions,
+     Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs), within 30
+     days of it. Run workflow doesn't offer staging, since the `staging`
+     environment allows only `main`.
    - development and test: they deploy only `main`'s `:edge`. Revert the change
      on `main`, or wipe the database (below).
 

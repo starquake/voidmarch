@@ -26,7 +26,11 @@ separate agents read the risky changes since the last release once more
 (#553). This is a step in the release ticket's plan, before its release
 candidate step.
 
-1. **Choose the commit.** It is the commit on `main` that will be tagged,
+1. **Choose the commit.** First, before the first reading, a pull request
+   sets `VERSION` to the release's number (`1.1.0`, never with `-rc.N`).
+   Then the commit that is read is the one that gets tagged. `promote` in
+   `ci.yml` fails on a tag that doesn't match `VERSION` (#583).
+   The commit is the one on `main` that will be tagged,
    and `main`'s CI passed on it: the tag retags the image that CI built for
    that commit, and `ci.yml` cancels CI on an earlier `main` commit once a
    newer one lands, so that commit may have no image. Use its full sha from

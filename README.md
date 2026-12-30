@@ -35,8 +35,12 @@ day, as the host likes. To start the next one, stop the server and reset its
 database: the frontier, the bosses, and everyone's parts, loadouts, stats and
 respawn charges. Players keep their names.
 
+Use the same image tag your server runs in place of `<version>`, such as
+`1.1.0` or `edge`. A newer image can upgrade the database first, and `edge`
+can be newer than your server's after a `docker pull`.
+
 ```bash
-docker run --rm -v voidmarch-data:/data ghcr.io/starquake/voidmarch:edge -new-season
+docker run --rm -v voidmarch-data:/data ghcr.io/starquake/voidmarch:<version> -new-season
 ```
 
 From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
