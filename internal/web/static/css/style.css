@@ -310,6 +310,12 @@ body {
   --slider: #fff08a;
 }
 
+/* A finger gets a taller target than the drawn track; the margins keep the row's height. */
+body.touch .name-screen .settings-row input[type="range"] {
+  height: 2.5rem;
+  margin: -0.75rem 0;
+}
+
 /* Chromium and Safari; a browser drops a whole rule with a part it doesn't know, so Firefox's are apart. */
 .settings-row input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;

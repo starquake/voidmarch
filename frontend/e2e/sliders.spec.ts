@@ -146,3 +146,15 @@ test('closing the settings with the button still held on a slider fires nothing 
   expect((await state(page)).shotsFired, 'the held button fires nothing').toBe(shots);
   await page.mouse.up();
 });
+
+test('on touch a slider is a taller target, and its row keeps the height of the others (#438)', async ({ page }) => {
+  await page.goto('/?touch=1');
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  const slider = await row(page, 'Music').locator('input[type="range"]').boundingBox();
+  const music = await row(page, 'Music').boundingBox();
+  const controls = await row(page, 'Controls').boundingBox();
+  expect(slider?.height, 'a finger-sized target, 2.5rem').toBeGreaterThan(39);
+  expect(music?.height, 'the row is as tall as a button row').toBeCloseTo(controls?.height ?? 0, 0);
+});
