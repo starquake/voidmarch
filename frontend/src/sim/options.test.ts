@@ -51,7 +51,7 @@ test('changing an option turns it to its next value, and back', () => {
   }
 });
 
-test('a click steps a volume down to off, then back to 100% (#437)', () => {
+test('Enter or Space steps a volume down to off, then back to 100% (#437)', () => {
   for (const id of VOLUMES) {
     const seen: string[] = [];
     let options = OPTIONS;

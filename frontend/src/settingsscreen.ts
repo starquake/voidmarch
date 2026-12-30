@@ -43,7 +43,9 @@ export class SettingsScreen {
     });
     // Keeps focus off the rows, so Enter and Space reach key() alone instead of clicking the focused row too; a slider needs the press to drag.
     this.list?.addEventListener('pointerdown', (event) => {
-      if (!(event.target instanceof HTMLInputElement)) {
+      if (event.target instanceof HTMLInputElement) {
+        this.pick(rowIndex(event.target));
+      } else {
         event.preventDefault();
       }
     });
@@ -69,14 +71,18 @@ export class SettingsScreen {
         this.change(row, { volume: event.target.valueAsNumber });
       }
     });
-    // Pressing a slider, or tabbing to one, picks its row, so the arrows move the slider in focus.
+    // Tabbing to a slider picks its row too, so the arrows move the slider in focus.
     this.list?.addEventListener('focusin', (event) => {
-      const index = rowIndex(event.target);
-      if (this.rows[index] !== undefined && index !== this.selected) {
-        this.selected = index;
-        this.update(this.rows);
-      }
+      this.pick(rowIndex(event.target));
     });
+  }
+
+  /** Picks the row at index, if there is one and it isn't picked yet. */
+  private pick(index: number): void {
+    if (this.rows[index] !== undefined && index !== this.selected) {
+      this.selected = index;
+      this.update(this.rows);
+    }
   }
 
   get open(): boolean {
@@ -108,11 +114,20 @@ export class SettingsScreen {
         showRow(element, row, i === this.selected);
       }
     });
+    // A slider keeps the focus after a press, and would take keys such as Home and End for a row no longer picked.
+    const focused = list.ownerDocument.activeElement;
+    if (focused instanceof HTMLInputElement && list.contains(focused) && rowIndex(focused) !== this.selected) {
+      focused.blur();
+    }
     // In a short window the screen scrolls (#221): the arrows bring the picked row into view.
     list.children[this.selected]?.scrollIntoView({ block: 'nearest' });
   }
 
   hide(): void {
+    const focused = this.form?.ownerDocument.activeElement;
+    if (focused instanceof HTMLElement && this.form?.contains(focused) === true) {
+      focused.blur();
+    }
     if (this.form !== null) {
       this.form.hidden = true;
     }

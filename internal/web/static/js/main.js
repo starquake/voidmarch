@@ -1796,7 +1796,9 @@ var SettingsScreen = class {
       event.preventDefault();
     });
     this.list?.addEventListener("pointerdown", (event) => {
-      if (!(event.target instanceof HTMLInputElement)) {
+      if (event.target instanceof HTMLInputElement) {
+        this.pick(rowIndex(event.target));
+      } else {
         event.preventDefault();
       }
     });
@@ -1822,12 +1824,15 @@ var SettingsScreen = class {
       }
     });
     this.list?.addEventListener("focusin", (event) => {
-      const index = rowIndex(event.target);
-      if (this.rows[index] !== void 0 && index !== this.selected) {
-        this.selected = index;
-        this.update(this.rows);
-      }
+      this.pick(rowIndex(event.target));
     });
+  }
+  /** Picks the row at index, if there is one and it isn't picked yet. */
+  pick(index) {
+    if (this.rows[index] !== void 0 && index !== this.selected) {
+      this.selected = index;
+      this.update(this.rows);
+    }
   }
   get open() {
     return this.form !== null && !this.form.hidden;
@@ -1856,9 +1861,17 @@ var SettingsScreen = class {
         showRow(element, row, i === this.selected);
       }
     });
+    const focused = list.ownerDocument.activeElement;
+    if (focused instanceof HTMLInputElement && list.contains(focused) && rowIndex(focused) !== this.selected) {
+      focused.blur();
+    }
     list.children[this.selected]?.scrollIntoView({ block: "nearest" });
   }
   hide() {
+    const focused = this.form?.ownerDocument.activeElement;
+    if (focused instanceof HTMLElement && this.form?.contains(focused) === true) {
+      focused.blur();
+    }
     if (this.form !== null) {
       this.form.hidden = true;
     }
