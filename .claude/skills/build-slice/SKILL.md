@@ -21,7 +21,7 @@ description: >
 You execute an authorised plan from a ticket, task by task, on one PR.
 Precondition: the build is authorised. The maintainer moved the card to
 `Build`, or gave a `go` / `approved` comment at `Your sign-off`. A mockup
-has no boxes, but an old tick in its "Build it like this" box still counts
+has no boxes, but an old tick in an old mockup's "Build it like this" box still counts
 (#608). Every ticket
 that is ready to build waits in `Your sign-off` for that go (a flaky test's ticket to `Build`, #551): a plan whose
 design calls were all clear, a bug or tweak that needs no plan, a chore

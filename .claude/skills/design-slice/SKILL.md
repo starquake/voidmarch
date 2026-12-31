@@ -20,7 +20,7 @@ you have one recommended answer for is decided by you and recorded in
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
 #450; except a flaky test's ticket, see Step 1), and so does a mockup (any looks-driven change). Past
 either gate, only the maintainer's OK (the card dragged on, or a `go` /
-`approved` comment) moves it. A mockup has no boxes, but an old tick in its
+`approved` comment) moves it. A mockup has no boxes, but an old tick in an old mockup's
 "Build it like this" box still counts (#608).
 
 Move the card at each pause with `.claude/scripts/board.sh state <n> "<state>"`.
