@@ -16,6 +16,13 @@ declare global {
   }
 }
 
+/** A ring of sky round the ship at zoom 2, in canvas pixels, clear of its hull and shield and inside the glow's reach, and the least the glow lights it (about 1.4 as measured). */
+const GLOW_RING_FROM = 48;
+const GLOW_RING_TO = 60;
+const GLOW_RING_GAIN = 1.2;
+/** How far from its start the ship flies first, in world units: a ship's length and the ring clear of it. */
+const GLOW_AWAY = 250;
+
 const online = async (page: Page): Promise<void> => {
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -234,6 +241,71 @@ test.describe('the picture and the mapping', () => {
   });
 });
 
+test.describe('the glow', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  /** The mean linear light of the screenshot's green between two distances from a point. */
+  async function ringLight(page: Page, center: { x: number; y: number }, from: number, to: number): Promise<number> {
+    const shot = (await page.screenshot()).toString('base64');
+
+    return page.evaluate(
+      async ([png, at, near, far]) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        context?.drawImage(bitmap, 0, 0);
+        const side = Math.ceil(far) * 2;
+        const data = context?.getImageData(Math.round(at.x) - side / 2, Math.round(at.y) - side / 2, side, side).data ?? new Uint8ClampedArray();
+        let sum = 0;
+        let count = 0;
+        for (let y = 0; y < side; y++) {
+          for (let x = 0; x < side; x++) {
+            const distance = Math.hypot(x - side / 2, y - side / 2);
+            if (distance >= near && distance < far) {
+              sum += ((data[(y * side + x) * 4 + 1] ?? 0) / 255) ** 2.2;
+              count++;
+            }
+          }
+        }
+
+        return sum / Math.max(1, count);
+      },
+      [shot, center, from, to] as const,
+    );
+  }
+
+  test('lights the dark sky beside the ship, which the plain picture leaves dark (#600)', async ({ page }) => {
+    // Without effects, so only the look's own glow can light the sky.
+    await page.goto('/?effects=0');
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+    test.skip(!(await state(page)).webgl, 'no WebGL, so no glow');
+    // The ship turns to the mouse, and its shield with it: pointing up, both stay inside the ring. The mouse stays close, since the camera leans toward it.
+    await page.mouse.move(640, 330);
+    await expect.poll(async () => Math.abs((await state(page)).ship.angle + Math.PI / 2), 'the ship points up').toBeLessThan(0.05);
+    // Away from where every ship starts: a ship an earlier test left there would show through the ring.
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await state(page)).ship.x, 'the ship flies right').toBeGreaterThan(GLOW_AWAY);
+    await page.keyboard.up('d');
+    // The ship coasts to a stop and the camera eases after it, so its place on the screen is read once it rests.
+    let ship = (await state(page)).shipOnCanvas;
+    await expect
+      .poll(async () => {
+        const before = ship;
+        ship = (await state(page)).shipOnCanvas;
+
+        return Math.hypot(ship.x - before.x, ship.y - before.y);
+      }, { message: 'the ship rests on the screen', intervals: [500] })
+      .toBeLessThan(0.01);
+    const plain = await ringLight(page, ship, GLOW_RING_FROM, GLOW_RING_TO);
+    await pickLook(page, 'scanlines');
+    expect((await state(page)).strongLook).toBe(true);
+    await expect.poll(() => ringLight(page, ship, GLOW_RING_FROM, GLOW_RING_TO), 'the ring round the ship is lit').toBeGreaterThan(plain * GLOW_RING_GAIN);
+  });
+});
+
 test.describe('a filter that drew black', () => {
   test.use({ look: 'crt' });
 
@@ -247,6 +319,16 @@ test.describe('a filter that drew black', () => {
       window.blackReads = 0;
       for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
         const methods = gl as unknown as Record<string, (...args: unknown[]) => unknown>;
+        for (const name of ['createProgram', 'createFramebuffer', 'createTexture']) {
+          const make = methods[name];
+          if (make !== undefined) {
+            methods[name] = function (this: unknown, ...args: unknown[]): unknown {
+              window.programsMade = (window.programsMade ?? 0) + 1;
+
+              return make.apply(this, args);
+            };
+          }
+        }
         const original = methods.readPixels;
         if (original === undefined) {
           continue;
@@ -273,9 +355,12 @@ test.describe('a filter that drew black', () => {
     // The check reads nine places: the first read after the click comes back black, the next is the real screen.
     await page.keyboard.press('F2');
     await expect(screenRow(page)).toHaveText('Retro lookoff');
-    await page.evaluate(() => {
+    const made = await page.evaluate(() => {
       window.blackReads = 9;
+
+      return window.programsMade;
     });
+    expect(made, 'the page counts what it makes').toBeGreaterThan(0);
     await screenRow(page).click();
     await expect(screenRow(page), 'a click tries the look from before').toHaveText('Retro lookCRT');
     expect(await broken(), 'and forgets the mark').toBeNull();
@@ -291,6 +376,7 @@ test.describe('a filter that drew black', () => {
     await expect(screenRow(page), 'the check passes it').toHaveText('Retro lookCRT');
     expect(await broken()).toBeNull();
     expect((await state(page)).look).toBe('crt');
+    expect(await page.evaluate(() => window.programsMade), 'the boot drew the marked filter too, so trying it again built nothing (#471)').toBe(made);
   });
 });
 

@@ -194,95 +194,98 @@ test("a squadmate's card goes when they leave (#526)", async ({ page, browser, b
   await expect(cardOf(page, name)).toHaveCount(0);
 });
 
-test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, baseURL, browserName }) => {
-  test.setTimeout(150_000);
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 667, height: 375 }, hasTouch: true });
-  await signIn(context, await registerPlayer(context.request, 'Phone'));
-  const page = await context.newPage();
-  // A home bar lifts the gauge (#549): only Chromium can set a safe area, through its DevTools protocol.
-  const homeBar = browserName === 'chromium';
-  const mates: Other[] = [];
-  try {
-    await page.goto('/?touch=1');
-    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-    const squadron = await intoSquadron(page, undefined);
-    const suffix = String(Date.now() % 100000).padStart(5, '0');
-    // The longest name there is, 16 characters (decision 11).
-    for (const name of [`Captain Nau${suffix}`, `Bo${suffix}`, `Cy${suffix}`]) {
-      mates.push(await other(browser, baseURL ?? '', name, squadron));
-    }
-    await expect(page.locator('#hud-cards .hud-card')).toHaveCount(3);
-    const down = mates[1];
-    if (down !== undefined) {
-      down.vitals.current = { damage: 3, shield: 0, revive: 0.4 };
-    }
-    await expect(page.locator('#hud-cards .hud-card.down')).toHaveCount(1);
-    // A world event's alert makes the panel a row taller (#102), as here,
-    // unless an event on this worker's server already gave it one.
-    await page.locator('#hud-panel').evaluate((panel) => {
-      if (panel.querySelector('.alert') !== null) {
-        return;
+// With the CRT look the glass lowers the panel and lifts the gauge (#600).
+for (const look of ['off', 'crt'] as const) {
+  test(`on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge, with the look ${look} (#526)`, async ({ browser, baseURL, browserName }) => {
+    test.setTimeout(150_000);
+    const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 667, height: 375 }, hasTouch: true });
+    await signIn(context, await registerPlayer(context.request, 'Phone'), 'ship', 'on', look);
+    const page = await context.newPage();
+    // A home bar lifts the gauge (#549): only Chromium can set a safe area, through its DevTools protocol.
+    const homeBar = browserName === 'chromium';
+    const mates: Other[] = [];
+    try {
+      await page.goto('/?touch=1');
+      await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      const squadron = await intoSquadron(page, undefined);
+      const suffix = String(Date.now() % 100000).padStart(5, '0');
+      // The longest name there is, 16 characters (decision 11).
+      for (const name of [`Captain Nau${suffix}`, `Bo${suffix}`, `Cy${suffix}`]) {
+        mates.push(await other(browser, baseURL ?? '', name, squadron));
       }
-      const label = document.createElement('span');
-      label.className = 'k';
-      label.textContent = 'Alert';
-      const value = document.createElement('span');
-      value.className = 'alert';
-      // The longest alert line: an attack that began with nobody on lasts an hour.
-      value.textContent = 'E4 under attack · 59:59 to save it';
-      panel.append(label, value);
-    });
-    // An iPhone SE, a common Android phone, and an iPhone 12 mini with its home bar, held sideways.
-    for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, ...(homeBar ? [{ width: 812, height: 375 }] : [])]) {
-      if (viewport.width === 812) {
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 50, bottom: 21, left: 50 } });
-        await expect(page.locator('#safe-area'), 'the page sees the home bar').toHaveCSS('padding-bottom', '21px');
+      await expect(page.locator('#hud-cards .hud-card')).toHaveCount(3);
+      const down = mates[1];
+      if (down !== undefined) {
+        down.vitals.current = { damage: 3, shield: 0, revive: 0.4 };
       }
-      await page.setViewportSize(viewport);
-      const size = `${String(viewport.width)}x${String(viewport.height)}`;
-      await expect(page.locator('#hud-panel .k')).toHaveCount(4);
-      const [panel, first, last, gauge] = await Promise.all([
-        page.locator('#hud-panel').boundingBox(),
-        page.locator('#hud-cards .hud-card').first().boundingBox(),
-        page.locator('#hud-cards .hud-card').last().boundingBox(),
-        page.locator('#hud-gauge').boundingBox(),
-      ]);
-      // Where each part of the panel and the cards is, to show what grew when this fails.
-      const layout = await page.locator('.hud-top').evaluate((top) =>
-        [...top.querySelectorAll('#hud-panel > span, .hud-card, .hud-card > *, .hud-card .blocks > *')]
-          .map((el) => {
-            const box = el.getBoundingClientRect();
+      await expect(page.locator('#hud-cards .hud-card.down')).toHaveCount(1);
+      // A world event's alert makes the panel a row taller (#102), as here,
+      // unless an event on this worker's server already gave it one.
+      await page.locator('#hud-panel').evaluate((panel) => {
+        if (panel.querySelector('.alert') !== null) {
+          return;
+        }
+        const label = document.createElement('span');
+        label.className = 'k';
+        label.textContent = 'Alert';
+        const value = document.createElement('span');
+        value.className = 'alert';
+        // The longest alert line: an attack that began with nobody on lasts an hour.
+        value.textContent = 'E4 under attack · 59:59 to save it';
+        panel.append(label, value);
+      });
+      // An iPhone SE, a common Android phone, and an iPhone 12 mini with its home bar, held sideways.
+      for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, ...(homeBar ? [{ width: 812, height: 375 }] : [])]) {
+        if (viewport.width === 812) {
+          const cdp = await context.newCDPSession(page);
+          await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 50, bottom: 21, left: 50 } });
+          await expect(page.locator('#safe-area'), 'the page sees the home bar').toHaveCSS('padding-bottom', '21px');
+        }
+        await page.setViewportSize(viewport);
+        const size = `${String(viewport.width)}x${String(viewport.height)}`;
+        await expect(page.locator('#hud-panel .k')).toHaveCount(4);
+        const [panel, first, last, gauge] = await Promise.all([
+          page.locator('#hud-panel').boundingBox(),
+          page.locator('#hud-cards .hud-card').first().boundingBox(),
+          page.locator('#hud-cards .hud-card').last().boundingBox(),
+          page.locator('#hud-gauge').boundingBox(),
+        ]);
+        // Where each part of the panel and the cards is, to show what grew when this fails.
+        const layout = await page.locator('.hud-top').evaluate((top) =>
+          [...top.querySelectorAll('#hud-panel > span, .hud-card, .hud-card > *, .hud-card .blocks > *')]
+            .map((el) => {
+              const box = el.getBoundingClientRect();
 
-            return `${el.className || el.tagName} "${el.textContent.slice(0, 20)}" ${String(box.top)}+${String(box.height)}`;
-          })
-          .join('\n'),
-      );
-      expect(first?.y ?? 0, `${size}: under the panel\n${layout}`).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0));
-      expect((last?.y ?? 0) + (last?.height ?? 0), `${size}: above the gauge\n${layout}`).toBeLessThanOrEqual(gauge?.y ?? 0);
-      const cut = await page
-        .locator('#hud-cards .hud-card .name')
-        .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
-      expect(cut, size).toEqual([]);
-      const spilled = await page.locator('#hud-cards .hud-card').evaluateAll((cards) =>
-        cards.flatMap((card) => {
-          const box = card.getBoundingClientRect();
-
-          return [...card.querySelectorAll('.name, .pip, .down-label, .revive')]
-            .filter((el) => {
-              const r = el.getBoundingClientRect();
-
-              return r.top < box.top || r.bottom > box.bottom || r.right > box.right;
+              return `${el.className || el.tagName} "${el.textContent.slice(0, 20)}" ${String(box.top)}+${String(box.height)}`;
             })
-            .map((el) => `${card.querySelector('.name')?.textContent ?? ''} ${el.className}`);
-        }),
-      );
-      expect(spilled, `${size}: everything on a card is inside it`).toEqual([]);
+            .join('\n'),
+        );
+        expect(first?.y ?? 0, `${size}: under the panel\n${layout}`).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0));
+        expect((last?.y ?? 0) + (last?.height ?? 0), `${size}: above the gauge\n${layout}`).toBeLessThanOrEqual(gauge?.y ?? 0);
+        const cut = await page
+          .locator('#hud-cards .hud-card .name')
+          .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+        expect(cut, size).toEqual([]);
+        const spilled = await page.locator('#hud-cards .hud-card').evaluateAll((cards) =>
+          cards.flatMap((card) => {
+            const box = card.getBoundingClientRect();
+
+            return [...card.querySelectorAll('.name, .pip, .down-label, .revive')]
+              .filter((el) => {
+                const r = el.getBoundingClientRect();
+
+                return r.top < box.top || r.bottom > box.bottom || r.right > box.right;
+              })
+              .map((el) => `${card.querySelector('.name')?.textContent ?? ''} ${el.className}`);
+          }),
+        );
+        expect(spilled, `${size}: everything on a card is inside it`).toEqual([]);
+      }
+    } finally {
+      for (const mate of mates) {
+        await mate.close();
+      }
+      await context.close();
     }
-  } finally {
-    for (const mate of mates) {
-      await mate.close();
-    }
-    await context.close();
-  }
-});
+  });
+}

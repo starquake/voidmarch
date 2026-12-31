@@ -170,7 +170,6 @@ const PANEL_TOP_PX = 96;
 const PANEL_GAP_PX = 12;
 /** The gauge's margin in CSS pixels, as `.hud-gauge` has it in style.css. */
 const GAUGE_MARGIN_PX = 12;
-/** The safe area of a screen without a notch. */
 /** The "You're down" panel (#47): its text size, padding and height on screen, in CSS pixels and a fraction of the height. */
 const DOWN_PANEL_FONT_PX = 14;
 const DOWN_PANEL_PADDING_X = 12;
@@ -542,12 +541,12 @@ export class SandboxScene extends Phaser.Scene {
    * Ends the loading strip, and says hello to the server (#560), once the
    * GPU has drawn the first frame (#471): it builds the shaders of all that
    * is on screen from the start, so play doesn't. The bloom draws in it even
-   * with Effects off, and the screen's filter with the look off, so turning
-   * them on builds nothing.
+   * with Effects off, and the screen's filter with the look off or marked
+   * broken, so turning them on, or trying a broken one again, builds nothing.
    */
   private readyAfterFirstFrame(): void {
     // The last filter draws to the screen and the others to a texture, so each order of them draws once: both, the bloom alone, the CRT alone.
-    const ways = this.crt === undefined || this.crtBroken ? [[true, false]] : [[true, true], [true, false], [false, true]];
+    const ways = this.crt === undefined ? [[true, false]] : [[true, true], [true, false], [false, true]];
     const draw = (way: number): void => {
       const [bloom, crt] = ways[way] ?? [];
       if (bloom === undefined || crt === undefined) {
@@ -1857,6 +1856,11 @@ export class SandboxScene extends Phaser.Scene {
     };
   }
 
+  /** How far the top left buttons sit in and down: the safe area and, on a curved screen, the glass's shift. */
+  private buttonInsets(): { insetLeft: number; insetTop: number } {
+    return { insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top };
+  }
+
   /** Lays out and draws the touch buttons and sticks, or with a mouse the fullscreen switch while the mouse is free (#408); none over a screen or the full map. */
   private drawTouch(): void {
     if (this.touchView === undefined) {
@@ -1865,7 +1869,7 @@ export class SandboxScene extends Phaser.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.buttonInsets() });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       // A hand over the switch, as over the page's buttons; the page's CSS gives the crosshair elsewhere.
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === undefined ? '' : 'pointer';
@@ -1887,7 +1891,7 @@ export class SandboxScene extends Phaser.Scene {
           charges: this.net?.respawnCharges ?? 0,
           squadron: this.net?.canSwitchSquadron === true,
           fullscreen: fullscreenState(),
-          insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top,
+          ...this.buttonInsets(),
         });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }

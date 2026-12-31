@@ -191,7 +191,6 @@ export class GlowCrt extends Crt {
     this.halvings = Array.from({ length: CRT_GLOW_HALVINGS }, (_, i) => (i === 0 ? new Resample(camera, 0.5, CRT_GLOW_THRESHOLD, true) : new Resample(camera, 0.5)));
     this.blur = new Phaser.Filters.Blur(camera, 0, CRT_GLOW_BLUR, CRT_GLOW_BLUR, 1, 0xffffff, CRT_GLOW_STEPS);
   }
-
 }
 
 /** Draws the screen filter. */

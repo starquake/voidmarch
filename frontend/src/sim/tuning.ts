@@ -280,6 +280,7 @@ export const CRT_BEND_ZONE = 16 / 9;
  * until they join, as a tube's beam does. The mask swings the same way.
  */
 export const CRT_LINE_DEPTH = 0.45;
+export const CRT_MASK_DEPTH = 0.05;
 /** The share of that depth left where a scanline can't be one row of art pixels, so stars don't twinkle as the camera scrolls. */
 export const CRT_LINE_DEPTH_OFF_GRID = 0.3;
 /**
@@ -302,7 +303,6 @@ export const CRT_GLOW_THRESHOLD = 0.6;
 export const CRT_GLOW_BLUR = 1;
 export const CRT_GLOW_STEPS = 4;
 export const CRT_GLOW_AMOUNT = 0.7;
-export const CRT_MASK_DEPTH = 0.05;
 /** The mask's stripes repeat every this many CSS pixels. */
 export const CRT_MASK_PX = 3;
 /** How much darker the glass is at its edge's middle, the width of the shadow the bezel casts on it, in the glass's units, and how dark that shadow is at the bezel. */

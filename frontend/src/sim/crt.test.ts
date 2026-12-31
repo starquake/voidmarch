@@ -250,7 +250,7 @@ function strongMean(light: number, zoom: number): number {
   return sum / (period * 3);
 }
 
-test('the strong look\'s dim lines keep the same share of light in their darkest row at every zoom (#600, decision 12)', () => {
+test('the strong look\'s dim lines keep the same share of light in their darkest row at every whole zoom from 2 (#600, decision 12)', () => {
   for (const zoom of [2, 3, 4, 5, 6]) {
     const rows = Array.from({ length: zoom }, (_, row) => 1 + strongLineDepth(zoom) * Math.cos((2 * Math.PI * row) / zoom));
     assert.ok(Math.abs(Math.min(...rows) - CRT_STRONG_GAP) < 1e-9, `zoom ${String(zoom)}: the gap keeps ${String(CRT_STRONG_GAP)} of the light`);

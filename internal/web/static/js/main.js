@@ -505,6 +505,7 @@ var CRT_BEZEL = 0.026;
 var CRT_CORNER = 0.07;
 var CRT_BEND_ZONE = 16 / 9;
 var CRT_LINE_DEPTH = 0.45;
+var CRT_MASK_DEPTH = 0.05;
 var CRT_LINE_DEPTH_OFF_GRID = 0.3;
 var CRT_STRONG_GAP = 0.35;
 var CRT_STRONG_FLOOR = 0.25;
@@ -513,7 +514,6 @@ var CRT_GLOW_THRESHOLD = 0.6;
 var CRT_GLOW_BLUR = 1;
 var CRT_GLOW_STEPS = 4;
 var CRT_GLOW_AMOUNT = 0.7;
-var CRT_MASK_DEPTH = 0.05;
 var CRT_MASK_PX = 3;
 var CRT_EDGE_DARK = 0.04;
 var CRT_SHADOW = 0.02;
@@ -8938,11 +8938,11 @@ var SandboxScene = class extends Phaser18.Scene {
    * Ends the loading strip, and says hello to the server (#560), once the
    * GPU has drawn the first frame (#471): it builds the shaders of all that
    * is on screen from the start, so play doesn't. The bloom draws in it even
-   * with Effects off, and the screen's filter with the look off, so turning
-   * them on builds nothing.
+   * with Effects off, and the screen's filter with the look off or marked
+   * broken, so turning them on, or trying a broken one again, builds nothing.
    */
   readyAfterFirstFrame() {
-    const ways = this.crt === void 0 || this.crtBroken ? [[true, false]] : [[true, true], [true, false], [false, true]];
+    const ways = this.crt === void 0 ? [[true, false]] : [[true, true], [true, false], [false, true]];
     const draw = (way) => {
       const [bloom, crt] = ways[way] ?? [];
       if (bloom === void 0 || crt === void 0) {
@@ -10101,6 +10101,10 @@ var SandboxScene = class extends Phaser18.Scene {
       fire: this.touch.firing
     };
   }
+  /** How far the top left buttons sit in and down: the safe area and, on a curved screen, the glass's shift. */
+  buttonInsets() {
+    return { insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top };
+  }
   /** Lays out and draws the touch buttons and sticks, or with a mouse the fullscreen switch while the mouse is free (#408); none over a screen or the full map. */
   drawTouch() {
     if (this.touchView === void 0) {
@@ -10109,7 +10113,7 @@ var SandboxScene = class extends Phaser18.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.buttonInsets() });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === void 0 ? "" : "pointer";
       if (this.game.canvas.style.cursor !== cursor) {
@@ -10127,8 +10131,7 @@ var SandboxScene = class extends Phaser18.Scene {
       charges: this.net?.respawnCharges ?? 0,
       squadron: this.net?.canSwitchSquadron === true,
       fullscreen: fullscreenState(),
-      insetLeft: this.insets.left + this.glassShift.left,
-      insetTop: this.glassShift.top
+      ...this.buttonInsets()
     });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
