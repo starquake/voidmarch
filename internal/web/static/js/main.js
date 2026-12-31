@@ -8834,10 +8834,10 @@ var StutterRecorder = class {
   isLong(ms, averageMs) {
     return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
   }
-  /** Notes that Auto took step at now, when the game ran at fps on a display that shows displayFps (#601). */
-  autoStep(step, fps, displayFps, now2) {
+  /** Notes that Auto took a step at now, with the frame rate, the display's rate and the game's own work that led to it (#601). */
+  autoStep(why, now2) {
     if (this.started) {
-      this.add({ kind: "autoQuality", at: tenth(now2), step, fps: tenth(fps), displayFps: tenth(displayFps) });
+      this.add({ kind: "autoQuality", at: tenth(now2), step: why.step, fps: tenth(why.fps), displayFps: tenth(why.displayFps), cpuMs: tenth(why.cpuMs) });
     }
   }
   /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
@@ -9322,7 +9322,7 @@ var SandboxScene = class extends Phaser17.Scene {
       resolution: "auto",
       autoLow: false,
       autoSteps: { resolution: false, effects: false },
-      autoQuality: { fps: void 0, displayFps: 0, full: false, pending: false },
+      autoQuality: { fps: void 0, displayFps: 0, cpuMs: void 0, full: false, pending: false },
       pixelPerfect: true,
       gpuMs: void 0,
       weaponFrame: 0,
@@ -10429,7 +10429,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (step === void 0) {
       return;
     }
-    this.stutters.autoStep(step, this.autoQuality.fps ?? 0, displayFps, now2);
+    this.stutters.autoStep({ step, fps: this.autoQuality.fps ?? 0, displayFps, cpuMs: this.autoQuality.cpuMs ?? 0 }, now2);
     this.autoQuality.reset();
     if (step === "resolution") {
       this.autoQuality.wait();
@@ -11135,7 +11135,13 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.resolution = this.displaySettings.resolution;
     this.debug.autoLow = this.drawn === "autoLow" && this.autoLowShown();
     this.debug.autoSteps = this.autoSteps;
-    this.debug.autoQuality = { fps: this.autoQuality.fps, displayFps: this.displayRate.fps, full: this.autoQuality.full, pending: this.autoQuality.waiting };
+    this.debug.autoQuality = {
+      fps: this.autoQuality.fps,
+      displayFps: this.displayRate.fps,
+      cpuMs: this.autoQuality.cpuMs,
+      full: this.autoQuality.full,
+      pending: this.autoQuality.waiting
+    };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };

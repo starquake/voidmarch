@@ -76,6 +76,8 @@ export interface AutoQualityStep {
   step: AutoStep;
   fps: number;
   displayFps: number;
+  /** The median of the game's own work a frame, in ms. */
+  cpuMs: number;
 }
 
 export type StutterEvent = LongFrame | LateSnapshot | SlowScript | AutoQualityStep;
@@ -330,10 +332,10 @@ export class StutterRecorder {
     return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
   }
 
-  /** Notes that Auto took step at now, when the game ran at fps on a display that shows displayFps (#601). */
-  autoStep(step: AutoStep, fps: number, displayFps: number, now: number): void {
+  /** Notes that Auto took a step at now, with the frame rate, the display's rate and the game's own work that led to it (#601). */
+  autoStep(why: Omit<AutoQualityStep, 'kind' | 'at'>, now: number): void {
     if (this.started) {
-      this.add({ kind: 'autoQuality', at: tenth(now), step, fps: tenth(fps), displayFps: tenth(displayFps) });
+      this.add({ kind: 'autoQuality', at: tenth(now), step: why.step, fps: tenth(why.fps), displayFps: tenth(why.displayFps), cpuMs: tenth(why.cpuMs) });
     }
   }
 

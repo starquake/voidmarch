@@ -85,8 +85,12 @@ export interface DebugState {
   resolution: ResolutionSetting;
   autoLow: boolean;
   autoSteps: AutoSteps;
-  /** The frame rate Auto judges, what the display shows by itself, whether 15 seconds of play are in, and whether a lower resolution waits for a calm moment (#601). */
-  autoQuality: { fps: number | undefined; displayFps: number; full: boolean; pending: boolean };
+  /**
+   * The frame rate Auto judges, what the display shows by itself, the median
+   * of the game's own work a frame in ms, whether 15 seconds of play are in,
+   * and whether a lower resolution waits for a calm moment (#601).
+   */
+  autoQuality: { fps: number | undefined; displayFps: number; cpuMs: number | undefined; full: boolean; pending: boolean };
   /** Whether the zoom is a whole number (#475). */
   pixelPerfect: boolean;
   weaponFrame: number;

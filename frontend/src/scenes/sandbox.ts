@@ -500,7 +500,7 @@ export class SandboxScene extends Phaser.Scene {
       resolution: 'auto',
       autoLow: false,
       autoSteps: { resolution: false, effects: false },
-      autoQuality: { fps: undefined, displayFps: 0, full: false, pending: false },
+      autoQuality: { fps: undefined, displayFps: 0, cpuMs: undefined, full: false, pending: false },
       pixelPerfect: true,
       gpuMs: undefined,
       weaponFrame: 0,
@@ -1748,7 +1748,7 @@ export class SandboxScene extends Phaser.Scene {
     if (step === undefined) {
       return;
     }
-    this.stutters.autoStep(step, this.autoQuality.fps ?? 0, displayFps, now);
+    this.stutters.autoStep({ step, fps: this.autoQuality.fps ?? 0, displayFps, cpuMs: this.autoQuality.cpuMs ?? 0 }, now);
     this.autoQuality.reset();
     if (step === 'resolution') {
       this.autoQuality.wait();
@@ -2533,7 +2533,13 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.resolution = this.displaySettings.resolution;
     this.debug.autoLow = this.drawn === 'autoLow' && this.autoLowShown();
     this.debug.autoSteps = this.autoSteps;
-    this.debug.autoQuality = { fps: this.autoQuality.fps, displayFps: this.displayRate.fps, full: this.autoQuality.full, pending: this.autoQuality.waiting };
+    this.debug.autoQuality = {
+      fps: this.autoQuality.fps,
+      displayFps: this.displayRate.fps,
+      cpuMs: this.autoQuality.cpuMs,
+      full: this.autoQuality.full,
+      pending: this.autoQuality.waiting,
+    };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
