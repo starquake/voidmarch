@@ -75,9 +75,9 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
 }
 
 /**
- * A second registered player, online, in browser: a browser of their own
- * from `ownBrowser()` (#625). The viewport is small, since two pages render
- * WebGL in software at once in CI (#22).
+ * A second registered player, online, in the given browser: a browser of
+ * their own from `ownBrowser()` (#625). The viewport is small, since two
+ * pages render WebGL in software at once in CI (#22).
  */
 export async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
@@ -168,28 +168,35 @@ export const test = fresh.extend<{ token: string; controls: Controls; effects: E
   // player's browser does (#625).
   ownBrowser: async ({ playwright, browserName, launchOptions }, use) => {
     const launched: { browser: Browser; home: FirefoxHome | undefined }[] = [];
-    try {
-      await use(async () => {
-        const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
-        const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
-        try {
-          const browser = await playwright[browserName].launch(options);
-          launched.push({ browser, home });
+    await use(async () => {
+      const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
+      const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
+      try {
+        const browser = await playwright[browserName].launch(options);
+        launched.push({ browser, home });
 
-          return browser;
-        } catch (err) {
-          home?.release();
-          throw err;
-        }
-      });
-    } finally {
-      for (const { browser, home } of launched) {
-        try {
-          await browser.close();
-        } finally {
-          home?.release();
-        }
+        return browser;
+      } catch (err) {
+        home?.release();
+        throw err;
       }
+    });
+    const errors: unknown[] = [];
+    for (const { browser, home } of launched) {
+      try {
+        // Contexts first: Playwright saves a context's trace when it closes, not when its browser does.
+        for (const context of browser.contexts()) {
+          await context.close().catch((err: unknown) => errors.push(err));
+        }
+        await browser.close();
+      } catch (err) {
+        errors.push(err);
+      } finally {
+        home?.release();
+      }
+    }
+    if (errors.length > 0) {
+      throw errors[0];
     }
   },
   token: [

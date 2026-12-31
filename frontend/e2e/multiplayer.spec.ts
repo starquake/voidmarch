@@ -16,7 +16,7 @@ const state = (page: Page): Promise<DebugState> =>
   });
 
 /**
- * A registered player in browser, online. Two pages render
+ * A registered player in the given browser, online. Two pages render
  * WebGL in software at once in CI, so each gets a small viewport, a quarter of
  * the pixels. Otherwise a slow runner drops to a few fps, and the sim, which
  * catches up at most a few ticks a frame, runs in slow motion (#22).
