@@ -43,6 +43,15 @@ words are quoted as they were.
   out but keep focus on what we were working on".
 - **Rules live in the repository, not in Claude's memory** (`CLAUDE.md`).
   #527, @starquake: "Things kept in memory should be saved to the repo".
+- **The board session tells the Assistant session what is new, and a script
+  lists what waits** (`work-the-board/waiting.md`, #613). On 2026-12-31,
+  @starquake approved #602 in a review on GitHub. The board session then
+  rebased it in its own checkout, and GitHub showed nothing of that. When
+  @starquake said in chat that it works, the Assistant session didn't read
+  the reviews, and started the same rebase. `merge-pr` already said to read
+  the reviews first, but the rule was missed, so now a script does the
+  reading. @starquake: "Mmm so maybe the board loop should inform you of
+  what happens?", and to the proposal: "File it".
 
 ## Pull requests and reviews
 
