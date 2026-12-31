@@ -261,6 +261,8 @@ test.describe('on a 1x screen between two whole zooms', () => {
   test.use({ viewport: { width: 800, height: 450 }, deviceScaleFactor: 1 });
 
   test('Pixel-perfect switches the zoom at once, and is remembered (#475)', async ({ page }) => {
+    // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+    test.setTimeout(60_000);
     await page.goto('/');
     await online(page);
     expect((await shownAt(page, { low: false, pixelPerfect: true })).zoom).toBe(1);

@@ -9,6 +9,8 @@ const online = async (page: Page): Promise<void> => {
 };
 
 fresh('a first visit shows the intro after the name screen, and Play closes it for good', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Newcomer');
   await page.getByRole('button', { name: 'Play', exact: true }).click();

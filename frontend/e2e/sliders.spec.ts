@@ -3,10 +3,11 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { state, ticksPass } from './hunt.ts';
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-});
+/** Loads the game at path and waits until it is online, which comes after the boot's slow first frame (#471). */
+async function play(page: Page, path = '/'): Promise<void> {
+  await page.goto(path);
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+}
 
 const row = (page: Page, label: string): Locator => page.locator('#settings-rows .settings-row', { hasText: label });
 
@@ -30,6 +31,7 @@ async function along(slider: Locator, fraction: number): Promise<{ x: number; y:
 
 test('Sound and Music have sliders: a drag changes the volume as it moves, the arrows step 5%, and it is remembered (#438)', async ({ page }) => {
   test.setTimeout(60_000);
+  await play(page);
   const audio = async () => (await state(page)).audio;
   await page.locator('#game canvas').click();
   await expect.poll(async () => (await audio()).playingMusic, { message: 'music starts' }).toMatch(/^music-/);
@@ -142,6 +144,7 @@ test('Sound and Music have sliders: a drag changes the volume as it moves, the a
 });
 
 test('closing the settings with the button still held on a slider fires nothing (#438)', async ({ page }) => {
+  await play(page);
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   const start = await along(row(page, 'Music').locator('input[type="range"]'), 0.98);
@@ -156,8 +159,7 @@ test('closing the settings with the button still held on a slider fires nothing 
 });
 
 test('on touch a slider fills its row\'s height, and stays inside its row (#438)', async ({ page }) => {
-  await page.goto('/?touch=1');
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await play(page, '/?touch=1');
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   const box = async (locator: Locator) => {

@@ -212,7 +212,8 @@ test("a returning player sees the strip alone, reading Loading game until the ga
   expect(await page.evaluate(() => window.voidmarch?.ready ?? false), 'the game waits for its files').toBe(false);
 
   release();
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   await online(page);
 });
 
@@ -272,7 +273,8 @@ test('the rules download once, starting when the code is in (decision 10)', asyn
   await expect.poll(() => mainRequests, 'and the game code is held').toBe(2);
 
   releaseImport();
-  await expect(page.locator('#loading-strip')).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(page.locator('#loading-strip')).toBeHidden({ timeout: 0 });
   await online(page);
   expect(rules, 'the game runs the bytes the entry module downloaded').toHaveLength(1);
 });

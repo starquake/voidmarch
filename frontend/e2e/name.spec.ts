@@ -1,6 +1,8 @@
 import { expect, fresh as test } from './fixtures.ts';
 
 test('the first visit asks for a name, then plays online', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
   await page.goto('/');
   const form = page.locator('#name-form');
   await expect(form).toBeVisible();
@@ -14,7 +16,8 @@ test('the first visit asks for a name, then plays online', async ({ page }) => {
 
   await page.getByLabel('Pick a name').fill('Joost');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(form).toBeHidden();
+  // The game boots behind the form and keeps the page busy (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(form).toBeHidden({ timeout: 0 });
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 
   // The token is kept: a reload goes straight into the game.

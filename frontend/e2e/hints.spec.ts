@@ -35,13 +35,15 @@ async function hintsOn(page: Page, seen: string[] = []): Promise<void> {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 }
 
-test.beforeEach(async ({ page }) => {
+/** Loads the game and waits until it is online. */
+async function play(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-});
+}
 
 test('the map hint comes into play below the ship, goes when the map opens, and the Hints row brings it back (#410)', async ({ page }) => {
   test.setTimeout(90_000);
+  await play(page);
   // Earlier tests on this server leave parts and downed ships about: only the map's hint is left to show.
   await hintsOn(page, ['pickup', 'frontShield', 'revive']);
   const hint = page.locator('#hud-hints .hud-hint:not([hidden])');
@@ -95,6 +97,7 @@ const SLOT_KEYS: Readonly<Record<string, string>> = { weapon: '1', engine: '2', 
 // The E2E server sets DROP_CHANCE=1, so every kill drops a part (#77).
 test('a new part gets a callout above its slot, and a click on it opens the slot\'s list (#410)', async ({ page }) => {
   test.setTimeout(420_000);
+  await play(page);
   // The hunt can take hits and meet downed ships: only the part's hints are left to show.
   await hintsOn(page, ['map', 'frontShield', 'revive']);
   await collectAPart(page, Object.keys((await state(page)).unlocks).length);
@@ -129,6 +132,7 @@ test('a new part gets a callout above its slot, and a click on it opens the slot
 });
 
 test('a callout offers a click only while the mouse is free, with both lines made at boot (#410)', async ({ page }) => {
+  await play(page);
   const line = (kind: string, input: string) => page.locator(`#hud-hints .hud-callout[data-callout="${kind}"] .line[data-input="${input}"]`);
   const shows = async (input: string, other: string): Promise<void> => {
     for (const kind of Object.keys(SLOT_KEYS)) {
@@ -150,11 +154,11 @@ test('a callout offers a click only while the mouse is free, with both lines mad
 });
 
 test('a game that starts with the mouse kept in the window, the players\' default, shows the callout without the click (#410)', async ({ page }) => {
-  await page.evaluate(() => {
+  // Saved before the game boots, so it boots once.
+  await page.addInitScript(() => {
     localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true }));
   });
-  await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  await play(page);
   for (const [kind, key] of Object.entries(SLOT_KEYS)) {
     const callout = page.locator(`#hud-hints .hud-callout[data-callout="${kind}"]`);
     await expect(callout.locator('.line:not([hidden])')).toHaveText(`Press ${key} to switch.`);

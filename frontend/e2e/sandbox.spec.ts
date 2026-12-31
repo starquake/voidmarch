@@ -45,6 +45,8 @@ test.describe('with the game\'s own default controls', () => {
   });
 
   test('the settings switch to ship-relative, and the choice survives a reload', async ({ page }) => {
+    // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+    test.setTimeout(60_000);
     await changeOption(page, 'Controls');
     await expect.poll(async () => (await state(page)).controlMode).toBe('ship');
 
@@ -57,7 +59,7 @@ test.describe('with the game\'s own default controls', () => {
     await page.keyboard.up('w');
 
     await page.reload();
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     expect((await state(page)).controlMode).toBe('ship');
   });
 });
@@ -234,13 +236,15 @@ test('music starts after the first input', async ({ page }) => {
 });
 
 test('the settings cap the frame rate and lower the resolution, and both are remembered', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
   expect(await state(page)).toMatchObject({ fpsCap: false, cssPixels: false });
   await changeOption(page, 'Frame rate');
   await changeOption(page, 'Resolution');
   await expect.poll(async () => await state(page)).toMatchObject({ fpsCap: true, cssPixels: true });
 
   await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   expect(await state(page)).toMatchObject({ fpsCap: true, cssPixels: true });
 });
 
