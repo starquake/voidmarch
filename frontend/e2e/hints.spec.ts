@@ -148,3 +148,16 @@ test('a callout offers a click only while the mouse is free, with both lines mad
   await changeOption(page, 'Mouse');
   await shows('mouseFree', 'mouseKept');
 });
+
+test('a game that starts with the mouse kept in the window, the players\' default, shows the callout without the click (#410)', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: true }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  for (const [kind, key] of Object.entries(SLOT_KEYS)) {
+    const callout = page.locator(`#hud-hints .hud-callout[data-callout="${kind}"]`);
+    await expect(callout.locator('.line:not([hidden])')).toHaveText(`Press ${key} to switch.`);
+    await expect(callout.locator('.line[data-input="mouseFree"]')).toHaveAttribute('hidden', '');
+  }
+});
