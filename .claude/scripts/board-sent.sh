@@ -2,8 +2,13 @@
 # board-sent.sh: the list of what the board session told the Assistant
 # session, so nothing is sent twice (#613).
 #
-#   board.sh waiting --keys | board-sent.sh new   print the lines whose key was not sent yet
-#   board-sent.sh add < LINES                       record the keys of LINES as sent
+#   board-sent.sh new < LINES   print the lines whose key was not sent yet
+#   board-sent.sh add < LINES   record the keys of LINES as sent
+#
+# Never pipe `board.sh waiting` into it: a failed read would look like
+# nothing new. Save the list first, and go on only when that succeeded:
+#
+#   board.sh waiting --keys > waiting && board-sent.sh new < waiting > news
 #
 # A line is KEY<TAB>TEXT, as `board.sh waiting --keys` prints it. Its key
 # changes with a new commit or a new comment, which makes the item new again.
