@@ -10401,6 +10401,10 @@ var SandboxScene = class extends Phaser17.Scene {
   drawsInSoftware() {
     return this.softwareRenderer && !this.pretendingSlow;
   }
+  /** Whether the game draws without WebGL, unless `?slow` pretends a graphics card, as on CI's Firefox. */
+  drawsOnCanvas() {
+    return this.rendererLabel === CANVAS_RENDERER && !this.pretendingSlow;
+  }
   /** The rate `?slow` pretends the game runs at, on a development server only (#601). */
   slowFps() {
     return this.net?.development === true ? this.askedSlowFps : void 0;
@@ -10429,7 +10433,7 @@ var SandboxScene = class extends Phaser17.Scene {
       steps: this.autoSteps,
       lowerResolution: this.hasLowerResolution(),
       softwareRenderer: this.drawsInSoftware(),
-      canvasRenderer: this.rendererLabel === CANVAS_RENDERER
+      canvasRenderer: this.drawsOnCanvas()
     });
     if (this.autoQuality.waiting) {
       if (!can.resolution) {
