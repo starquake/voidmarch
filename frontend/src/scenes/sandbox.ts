@@ -97,7 +97,6 @@ import {
   goldArrowSector,
   missionArrow,
   missionArrowLabel,
-  missionBanner,
   ringTint,
   sectorCorners,
   sectorLine,
@@ -620,7 +619,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     const mission = net.mission;
     if (mission !== undefined && mission !== this.announcedMission) {
-      net.banners.push(missionBanner(mission, mission === net.attackSector));
+      net.banners.push(net.missionNews(mission));
     }
     this.announcedMission = mission;
     if (this.announcementUntil !== undefined && time <= this.announcementUntil) {

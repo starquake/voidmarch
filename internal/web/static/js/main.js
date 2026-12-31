@@ -4894,9 +4894,20 @@ var EventAnnouncer = class {
   }
   /** An event that ended; returns its end banner if this page told of it, and always for a sector lost, which changes the map (#606). */
   ended(event, won) {
-    const told = this.announced?.startsWith(`${eventPlace(event)}@`) === true;
     const lost = event.kind === WorldEventKind.ATTACK && !won;
-    return told || lost ? eventEndBanner(event, won) : void 0;
+    return this.toldOf(event) || lost ? eventEndBanner(event, won) : void 0;
+  }
+  /** Counts event as told: the news of a mission to defend it named it (#606). */
+  told(event) {
+    this.announced = eventKey(event);
+  }
+  /** Whether the last minute of event is news here: once the wait is over, or once this page told of it (#606). */
+  mayRemind(event) {
+    return !this.holding || event !== void 0 && this.toldOf(event);
+  }
+  /** Whether this page told of event, whose end may have moved since. */
+  toldOf(event) {
+    return this.announced?.startsWith(`${eventPlace(event)}@`) === true;
   }
   announce(event) {
     if (event === void 0) {
@@ -7162,6 +7173,18 @@ var NetPlay = class {
       this.banners.push(banner);
     }
   }
+  /**
+   * The news of mission, the squadron's new one. A mission to defend the
+   * attack running tells of it, so its end and its last minute are news
+   * here even during the wait after the join (#606, decision 13).
+   */
+  missionNews(mission) {
+    const defend = mission === this.attackSector;
+    if (defend && this.worldEvent !== void 0) {
+      this.eventAnnouncer.told(this.worldEvent);
+    }
+    return missionBanner(mission, defend);
+  }
   /** The player's squadron's mission (#101), undefined without one. */
   get mission() {
     const mission = this.squadronInfo?.mission;
@@ -7410,7 +7433,7 @@ var NetPlay = class {
     if (serverTick === void 0 || renderTick === void 0) {
       return frame;
     }
-    const reminder = this.eventAnnouncer.holding ? void 0 : this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
+    const reminder = this.eventAnnouncer.mayRemind(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : void 0;
     if (reminder !== void 0) {
       this.banners.push(reminder);
     }
@@ -9378,7 +9401,7 @@ var SandboxScene = class extends Phaser17.Scene {
     }
     const mission = net.mission;
     if (mission !== void 0 && mission !== this.announcedMission) {
-      net.banners.push(missionBanner(mission, mission === net.attackSector));
+      net.banners.push(net.missionNews(mission));
     }
     this.announcedMission = mission;
     if (this.announcementUntil !== void 0 && time <= this.announcementUntil) {
