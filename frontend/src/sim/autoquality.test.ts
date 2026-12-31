@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, framesPerSecond, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
+import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, calmMoment, frameCounts, framesPerSecond, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
 
 const BOTH: AutoCandidates = { resolution: true, effects: true };
 const EFFECTS: AutoCandidates = { resolution: false, effects: true };
@@ -89,6 +89,7 @@ const ON_AUTO: AutoSettings = {
   steps: { resolution: false, effects: false },
   lowerResolution: true,
   softwareRenderer: false,
+  canvasRenderer: false,
 };
 
 test('Auto may turn down both settings on Auto, each once', () => {
@@ -116,6 +117,30 @@ test('nothing is turned down where WebGL draws without a graphics card (#601, de
   assert.deepEqual(autoCandidates({ ...ON_AUTO, softwareRenderer: true }), NONE);
 });
 
+test('nothing is turned down without WebGL, as without a graphics card', () => {
+  assert.deepEqual(autoCandidates({ ...ON_AUTO, canvasRenderer: true }), NONE);
+});
+
+test('only play counts: not a hidden tab, a window without focus, or a screen over the game (#601, decision 9)', () => {
+  const playing = { hidden: false, focused: true, screen: '' };
+  assert.equal(frameCounts(playing), true);
+  assert.equal(frameCounts({ ...playing, screen: 'down' }), true, 'the ship down is still play');
+  assert.equal(frameCounts({ ...playing, hidden: true }), false);
+  assert.equal(frameCounts({ ...playing, focused: false }), false);
+  for (const screen of ['settings', 'map', 'intro', 'victory', 'squadrons', 'elsewhere']) {
+    assert.equal(frameCounts({ ...playing, screen }), false, screen);
+  }
+});
+
+test('a calm moment has a screen open, the ship down, or no enemy within 640 (#601, decision 12)', () => {
+  assert.equal(calmMoment('', 641), true);
+  assert.equal(calmMoment('', 640), false);
+  assert.equal(calmMoment('', 100), false);
+  assert.equal(calmMoment('settings', 100), true);
+  assert.equal(calmMoment('down', 100), true);
+  assert.equal(calmMoment('', Infinity), true, 'no enemy near');
+});
+
 /** Feeds tracker frames of ms from start for seconds, with counts, and returns when they ended. */
 function play(tracker: AutoQuality, start: number, seconds: number, ms: number, counts = true): number {
   let now = start;
@@ -129,12 +154,23 @@ function play(tracker: AutoQuality, start: number, seconds: number, ms: number, 
 
 test('the first 10 seconds of play don\'t count, then 15 seconds are judged (#601, decision 9)', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   let now = play(tracker, 0, 10, 25);
   assert.equal(tracker.full, false, 'the first 10 seconds');
   assert.equal(tracker.check(now, 60, BOTH), undefined);
   now = play(tracker, now, 14.9, 25);
   assert.equal(tracker.check(now, 60, BOTH), undefined, 'not 15 seconds yet');
+  now = play(tracker, now, 0.2, 25);
+  assert.equal(tracker.check(now, 60, BOTH), 'resolution');
+});
+
+test('the first 10 seconds start with the first frame that counts, after the intro (#601, decision 9)', () => {
+  const tracker = new AutoQuality();
+  tracker.start();
+  let now = play(tracker, 0, 30, 25, false);
+  now = play(tracker, now, 10, 25);
+  now = play(tracker, now, 14.9, 25);
+  assert.equal(tracker.check(now, 60, BOTH), undefined, 'not 15 seconds of play yet');
   now = play(tracker, now, 0.2, 25);
   assert.equal(tracker.check(now, 60, BOTH), 'resolution');
 });
@@ -148,7 +184,7 @@ test('nothing counts before play starts', () => {
 
 test('a hidden tab and the frame that spans its gap don\'t count (#601, decision 9)', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   let now = play(tracker, 0, 10, 16.7);
   now = play(tracker, now, 8, 16.7);
   // Hidden: the browser draws nothing; the worker steps the game.
@@ -163,7 +199,7 @@ test('a hidden tab and the frame that spans its gap don\'t count (#601, decision
 
 test('a frame of over a second is a hitch even when it counts', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   let now = play(tracker, 0, 10, 16.7);
   now += 16_000;
   tracker.frame(16_000, 16_000, now, true);
@@ -174,37 +210,75 @@ test('a frame of over a second is a hitch even when it counts', () => {
 
 test('the time after a resize doesn\'t count, and what counted before stays (#601, decision 9)', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   let now = play(tracker, 0, 10, 25);
-  now = play(tracker, now, 10, 25);
+  now = play(tracker, now, 14, 25);
   tracker.pause(now, 2000);
   now = play(tracker, now, 2, 25);
   assert.equal(tracker.full, false, 'the 2 seconds after it');
-  now = play(tracker, now, 5.1, 25);
+  now = play(tracker, now, 1.1, 25);
+  assert.equal(tracker.check(now, 60, BOTH), 'resolution');
+});
+
+test('Auto doesn\'t judge in a pause', () => {
+  const tracker = new AutoQuality();
+  tracker.start();
+  const now = play(tracker, 0, 25.1, 25);
+  tracker.pause(now, 2000);
+  assert.equal(tracker.check(now + 1500, 60, BOTH), undefined);
+  assert.equal(tracker.check(now + 2000, 60, BOTH), 'resolution');
+});
+
+test('the frame after a moment that doesn\'t count spans part of it, so it doesn\'t count either', () => {
+  const tracker = new AutoQuality();
+  tracker.start();
+  let now = play(tracker, 0, 10, 25);
+  now = play(tracker, now, 14.5, 25);
+  now = play(tracker, now, 0.3, 25, false);
+  now += 800;
+  tracker.frame(800, LAPTOP_CPU_MS, now, true);
+  assert.equal(tracker.full, false);
+});
+
+test('a change to the settings Auto works on drops a waiting step and needs 15 new seconds (#601, decision 4)', () => {
+  const tracker = new AutoQuality();
+  tracker.start();
+  let now = play(tracker, 0, 25.1, 25);
+  assert.equal(tracker.check(now, 60, BOTH), 'resolution');
+  tracker.reset();
+  tracker.wait();
+  assert.equal(tracker.waiting, true, 'the lower resolution waits for a calm moment');
+  tracker.reset();
+  assert.equal(tracker.waiting, false, 'the player picked a value meanwhile');
+  now = play(tracker, now, 14.9, 25);
+  assert.equal(tracker.check(now, 60, BOTH), undefined, 'the frames before the change are gone');
+  now = play(tracker, now, 0.2, 25);
   assert.equal(tracker.check(now, 60, BOTH), 'resolution');
 });
 
 test('Auto judges at most once a second, and a step needs 15 new seconds (#601, decision 5)', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   let now = play(tracker, 0, 25.1, 25);
   assert.equal(tracker.check(now, 60, BOTH), 'resolution');
   now = play(tracker, now, 0.5, 25);
   assert.equal(tracker.check(now, 60, EFFECTS), undefined, 'within a second');
-  tracker.taken();
+  tracker.reset();
   now = play(tracker, now, 14.9, 25);
   assert.equal(tracker.check(now, 60, EFFECTS), undefined, 'within 15 seconds of the step');
   now = play(tracker, now, 0.2, 25);
   assert.equal(tracker.check(now, 60, EFFECTS), 'effects');
   assert.ok(Math.abs((tracker.fps ?? 0) - 40) < 0.1);
+  assert.equal(tracker.cpuMs, LAPTOP_CPU_MS, 'the median of the game\'s own work');
 });
 
 test('with nothing left to turn down, Auto doesn\'t judge', () => {
   const tracker = new AutoQuality();
-  tracker.start(0);
+  tracker.start();
   const now = play(tracker, 0, 26, 25);
   assert.equal(tracker.check(now, 60, NONE), undefined);
   assert.equal(new AutoQuality().fps, undefined);
+  assert.equal(new AutoQuality().cpuMs, undefined);
 });
 
 /** Feeds rate frames at the intervals of pattern from start for seconds, and returns when they ended. */

@@ -1,4 +1,5 @@
 import {
+  AUTO_CALM_DISTANCE,
   AUTO_CHECK_MS,
   AUTO_CPU_SHARE,
   AUTO_HITCH_MS,
@@ -39,15 +40,18 @@ export interface AutoSettings {
   lowerResolution: boolean;
   /** Whether WebGL draws without a graphics card (#234). */
   softwareRenderer: boolean;
+  /** Whether the game draws without WebGL. */
+  canvasRenderer: boolean;
 }
 
 /**
  * What Auto may still turn down (#601): only a setting on Auto (decision
  * 4), the resolution only above 1080p (decision 5), each once, and nothing
- * where WebGL draws without a graphics card (decision 16).
+ * where WebGL draws without a graphics card (decision 16) or there is no
+ * WebGL, for the same reason.
  */
 export function autoCandidates(settings: AutoSettings): AutoCandidates {
-  if (settings.softwareRenderer) {
+  if (settings.softwareRenderer || settings.canvasRenderer) {
     return { resolution: false, effects: false };
   }
 
@@ -55,6 +59,23 @@ export function autoCandidates(settings: AutoSettings): AutoCandidates {
     resolution: settings.resolution === undefined && settings.lowerResolution && !settings.steps.resolution,
     effects: settings.effects === undefined && settings.effectsOn && !settings.steps.effects,
   };
+}
+
+/** What Auto needs to know of the page at a frame: the screen open, as the scene names it, or '' in play. */
+export interface PageMoment {
+  hidden: boolean;
+  focused: boolean;
+  screen: string;
+}
+
+/** Whether a frame counts as play (#601, decision 9): a visible tab with focus, and no screen over the game but the down panel. */
+export function frameCounts(moment: PageMoment): boolean {
+  return !moment.hidden && moment.focused && (moment.screen === '' || moment.screen === 'down');
+}
+
+/** Whether the lower resolution may come now, at the cost of a long frame (#601, decision 12): a screen open, the ship down, or no enemy within 640. */
+export function calmMoment(screen: string, enemyDistance: number): boolean {
+  return screen !== '' || enemyDistance > AUTO_CALM_DISTANCE;
 }
 
 /** One frame of play: the real time since the frame before, and the game's own work in it, both in ms. */
@@ -87,7 +108,7 @@ export function framesPerSecond(frames: readonly PlayFrame[]): number {
 }
 
 /** The median of the game's own work a frame, in ms. */
-function medianCpu(frames: readonly PlayFrame[]): number {
+export function medianCpu(frames: readonly PlayFrame[]): number {
   const sorted = frames.map((f) => f.cpuMs).sort((a, b) => a - b);
 
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
@@ -124,9 +145,12 @@ export function autoStep(frames: readonly PlayFrame[], displayFps: number, can: 
 export class AutoQuality {
   private readonly frames: PlayFrame[] = [];
   private totalMs = 0;
+  private started = false;
+  private playing = false;
   private quietUntil = Infinity;
   private skipNext = true;
   private checkedAt = -Infinity;
+  private lowWaiting = false;
 
   /** Whether the window holds 15 seconds of play. */
   get full(): boolean {
@@ -138,9 +162,19 @@ export class AutoQuality {
     return this.frames.length === 0 ? undefined : framesPerSecond(this.frames);
   }
 
-  /** Play starts at now: nothing counts for the first 10 seconds. */
-  start(now: number): void {
-    this.quietUntil = now + AUTO_WARMUP_MS;
+  /** The median of the game's own work a frame in the window, in ms, or undefined while it is empty. */
+  get cpuMs(): number | undefined {
+    return this.frames.length === 0 ? undefined : medianCpu(this.frames);
+  }
+
+  /** Whether the lower resolution waits for a calm moment (decision 12). */
+  get waiting(): boolean {
+    return this.lowWaiting;
+  }
+
+  /** The game is up: its first 10 seconds of play start with the first frame that counts. */
+  start(): void {
+    this.started = true;
     this.clear();
   }
 
@@ -156,6 +190,10 @@ export class AutoQuality {
    * second is a hitch, never a frame rate, so it is left out.
    */
   frame(ms: number, cpuMs: number, now: number, counts: boolean): void {
+    if (counts && this.started && !this.playing) {
+      this.playing = true;
+      this.quietUntil = now + AUTO_WARMUP_MS;
+    }
     if (!counts || now < this.quietUntil) {
       this.skipNext = true;
 
@@ -176,9 +214,9 @@ export class AutoQuality {
     }
   }
 
-  /** The step to take now, at most once a second and only with a full window, or undefined. */
+  /** The step to take now, at most once a second, only with a full window and outside a pause, or undefined. */
   check(now: number, displayFps: number, can: AutoCandidates): AutoStep | undefined {
-    if (!this.full || now - this.checkedAt < AUTO_CHECK_MS || (!can.resolution && !can.effects)) {
+    if (!this.full || now < this.quietUntil || now - this.checkedAt < AUTO_CHECK_MS || (!can.resolution && !can.effects)) {
       return undefined;
     }
     this.checkedAt = now;
@@ -186,8 +224,18 @@ export class AutoQuality {
     return autoStep(this.frames, displayFps, can);
   }
 
-  /** A step was taken: the next one needs 15 new seconds of play. */
-  taken(): void {
+  /** Auto chose the lower resolution, which waits for a calm moment. */
+  wait(): void {
+    this.lowWaiting = true;
+  }
+
+  /**
+   * A setting Auto works on changed, by Auto or the player: the frames so
+   * far are of the old one, so the next step needs 15 new seconds, and a
+   * step still waiting is dropped, since the player's pick wins (decision 4).
+   */
+  reset(): void {
+    this.lowWaiting = false;
     this.clear();
   }
 

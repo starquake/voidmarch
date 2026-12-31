@@ -4476,13 +4476,19 @@ function worldReach(x, y) {
 
 // src/sim/autoquality.ts
 function autoCandidates(settings) {
-  if (settings.softwareRenderer) {
+  if (settings.softwareRenderer || settings.canvasRenderer) {
     return { resolution: false, effects: false };
   }
   return {
     resolution: settings.resolution === void 0 && settings.lowerResolution && !settings.steps.resolution,
     effects: settings.effects === void 0 && settings.effectsOn && !settings.steps.effects
   };
+}
+function frameCounts(moment) {
+  return !moment.hidden && moment.focused && (moment.screen === "" || moment.screen === "down");
+}
+function calmMoment(screen, enemyDistance) {
+  return screen !== "" || enemyDistance > AUTO_CALM_DISTANCE;
 }
 function autoNotice(step, touch) {
   const where = touch ? "the settings" : "the settings (F2)";
@@ -4516,9 +4522,12 @@ function autoStep(frames, displayFps, can) {
 var AutoQuality = class {
   frames = [];
   totalMs = 0;
+  started = false;
+  playing = false;
   quietUntil = Infinity;
   skipNext = true;
   checkedAt = -Infinity;
+  lowWaiting = false;
   /** Whether the window holds 15 seconds of play. */
   get full() {
     return this.totalMs >= AUTO_WINDOW_MS;
@@ -4527,9 +4536,17 @@ var AutoQuality = class {
   get fps() {
     return this.frames.length === 0 ? void 0 : framesPerSecond(this.frames);
   }
-  /** Play starts at now: nothing counts for the first 10 seconds. */
-  start(now2) {
-    this.quietUntil = now2 + AUTO_WARMUP_MS;
+  /** The median of the game's own work a frame in the window, in ms, or undefined while it is empty. */
+  get cpuMs() {
+    return this.frames.length === 0 ? void 0 : medianCpu(this.frames);
+  }
+  /** Whether the lower resolution waits for a calm moment (decision 12). */
+  get waiting() {
+    return this.lowWaiting;
+  }
+  /** The game is up: its first 10 seconds of play start with the first frame that counts. */
+  start() {
+    this.started = true;
     this.clear();
   }
   /** Nothing counts until ms after now, such as after a resize; what counted before stays. */
@@ -4543,6 +4560,10 @@ var AutoQuality = class {
    * second is a hitch, never a frame rate, so it is left out.
    */
   frame(ms, cpuMs, now2, counts) {
+    if (counts && this.started && !this.playing) {
+      this.playing = true;
+      this.quietUntil = now2 + AUTO_WARMUP_MS;
+    }
     if (!counts || now2 < this.quietUntil) {
       this.skipNext = true;
       return;
@@ -4560,16 +4581,25 @@ var AutoQuality = class {
       first = this.frames[0];
     }
   }
-  /** The step to take now, at most once a second and only with a full window, or undefined. */
+  /** The step to take now, at most once a second, only with a full window and outside a pause, or undefined. */
   check(now2, displayFps, can) {
-    if (!this.full || now2 - this.checkedAt < AUTO_CHECK_MS || !can.resolution && !can.effects) {
+    if (!this.full || now2 < this.quietUntil || now2 - this.checkedAt < AUTO_CHECK_MS || !can.resolution && !can.effects) {
       return void 0;
     }
     this.checkedAt = now2;
     return autoStep(this.frames, displayFps, can);
   }
-  /** A step was taken: the next one needs 15 new seconds of play. */
-  taken() {
+  /** Auto chose the lower resolution, which waits for a calm moment. */
+  wait() {
+    this.lowWaiting = true;
+  }
+  /**
+   * A setting Auto works on changed, by Auto or the player: the frames so
+   * far are of the old one, so the next step needs 15 new seconds, and a
+   * step still waiting is dropped, since the player's pick wins (decision 4).
+   */
+  reset() {
+    this.lowWaiting = false;
     this.clear();
   }
   clear() {
@@ -8984,6 +9014,7 @@ function hookStutters(scene, recorder) {
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
+var CANVAS_RENDERER = "canvas";
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
@@ -9122,7 +9153,7 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Whether WebGL draws in software, where effects start off (#234). */
   softwareRenderer = false;
   /** The graphics card, as WebGL names it, or `canvas` without WebGL: Auto's steps hold for one card (#601, decision 11). */
-  rendererLabel = "canvas";
+  rendererLabel = CANVAS_RENDERER;
   /** The steps Auto took in this browser (#601). */
   autoSteps = { resolution: false, effects: false };
   /** The resolution the canvas draws at, for the window fit in main.ts; undefined until the scene is made. */
@@ -9131,7 +9162,6 @@ var SandboxScene = class extends Phaser17.Scene {
   autoQuality = new AutoQuality();
   displayRate;
   /** A lower resolution Auto decided on, waiting for a calm moment (#601, decision 12). */
-  autoLowPending = false;
   /** When Phaser's step started, and the game's own work in the last frame, in ms (#601, decision 8). */
   stepStartedAt = 0;
   cpuMs = 0;
@@ -9222,7 +9252,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.rendererLabel = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas";
+    this.rendererLabel = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
     this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
     const slow = Number(asked.get("slow"));
@@ -9292,7 +9322,7 @@ var SandboxScene = class extends Phaser17.Scene {
       resolution: "auto",
       autoLow: false,
       autoSteps: { resolution: false, effects: false },
-      autoQuality: { fps: void 0, displayFps: 0, pending: false },
+      autoQuality: { fps: void 0, displayFps: 0, full: false, pending: false },
       pixelPerfect: true,
       gpuMs: void 0,
       weaponFrame: 0,
@@ -9383,7 +9413,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.ready();
       this.net?.start();
       this.stutters.start(performance.now());
-      this.autoQuality.start(performance.now());
+      this.autoQuality.start();
     });
   }
   update(time, deltaMs) {
@@ -9645,6 +9675,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.burstExpired(events);
     this.net?.update(events);
     this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
+    this.autoQuality.frame(deltaMs, 0, performance.now(), false);
     this.refreshDebug();
   }
   createProjectiles() {
@@ -10205,6 +10236,7 @@ var SandboxScene = class extends Phaser17.Scene {
         if (next.effects.picked === void 0) {
           this.forgetAutoStep("effects");
         }
+        this.autoQuality.reset();
         this.setEffects(this.effectsShown());
         break;
       case "fpsCap":
@@ -10218,6 +10250,7 @@ var SandboxScene = class extends Phaser17.Scene {
         if (next.resolution.picked === void 0) {
           this.forgetAutoStep("resolution");
         }
+        this.autoQuality.reset();
         this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
         window.dispatchEvent(new Event("resize"));
         break;
@@ -10369,9 +10402,9 @@ var SandboxScene = class extends Phaser17.Scene {
       this.setEffects(this.effectsShown());
     }
     const screen = this.openScreen();
-    const counts = !document.hidden && document.hasFocus() && (screen === "" || screen === "down");
+    const counts = frameCounts({ hidden: document.hidden, focused: document.hasFocus(), screen });
     this.autoQuality.frame(slow === void 0 ? ms : Math.max(ms, 1e3 / slow), slow === void 0 ? this.cpuMs : 0, now2, counts);
-    if (!this.autoLowPending && !this.autoQuality.full) {
+    if (!this.autoQuality.waiting && !this.autoQuality.full) {
       return;
     }
     const can = autoCandidates({
@@ -10380,11 +10413,13 @@ var SandboxScene = class extends Phaser17.Scene {
       effectsOn: this.effects,
       steps: this.autoSteps,
       lowerResolution: this.hasLowerResolution(),
-      softwareRenderer: this.drawsInSoftware()
+      softwareRenderer: this.drawsInSoftware(),
+      canvasRenderer: this.rendererLabel === CANVAS_RENDERER
     });
-    if (this.autoLowPending) {
-      this.autoLowPending = can.resolution;
-      if (can.resolution && (screen !== "" || (this.net?.enemyDistance(this.sim.ship.x, this.sim.ship.y) ?? Infinity) > AUTO_CALM_DISTANCE)) {
+    if (this.autoQuality.waiting) {
+      if (!can.resolution) {
+        this.autoQuality.reset();
+      } else if (calmMoment(screen, this.net?.enemyDistance(this.sim.ship.x, this.sim.ship.y) ?? Infinity)) {
         this.takeAutoStep("resolution", now2);
       }
       return;
@@ -10395,9 +10430,9 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     this.stutters.autoStep(step, this.autoQuality.fps ?? 0, displayFps, now2);
-    this.autoQuality.taken();
+    this.autoQuality.reset();
     if (step === "resolution") {
-      this.autoLowPending = true;
+      this.autoQuality.wait();
     } else {
       this.takeAutoStep(step, now2);
     }
@@ -10407,14 +10442,13 @@ var SandboxScene = class extends Phaser17.Scene {
     this.autoSteps = { ...this.autoSteps, [step]: true };
     saveAutoStep(step, Date.now(), this.rendererLabel);
     if (step === "resolution") {
-      this.autoLowPending = false;
       this.stutters.mark("auto resolution");
       this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
       window.dispatchEvent(new Event("resize"));
     } else {
       this.setEffects(this.effectsShown());
     }
-    this.autoQuality.taken();
+    this.autoQuality.reset();
     this.autoQuality.pause(now2, 0);
     this.net?.say(autoNotice(step, this.touchOn));
     if (this.settingsScreen.open) {
@@ -10990,7 +11024,7 @@ var SandboxScene = class extends Phaser17.Scene {
       dpr: window.devicePixelRatio,
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
-      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas",
+      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
       resolution: optionRows(this.options()).find((row) => row.id === "resolution")?.value ?? "",
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
@@ -11101,7 +11135,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.resolution = this.displaySettings.resolution;
     this.debug.autoLow = this.drawn === "autoLow" && this.autoLowShown();
     this.debug.autoSteps = this.autoSteps;
-    this.debug.autoQuality = { fps: this.autoQuality.fps, displayFps: this.displayRate.fps, pending: this.autoLowPending };
+    this.debug.autoQuality = { fps: this.autoQuality.fps, displayFps: this.displayRate.fps, full: this.autoQuality.full, pending: this.autoQuality.waiting };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
