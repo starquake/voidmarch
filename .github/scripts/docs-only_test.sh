@@ -52,10 +52,15 @@ expect false pull_request docsy/a.md
 expect false pull_request .claudex/a.md
 # git quotes an unusual name; it runs everything rather than guess.
 expect false pull_request '"docs/caf\303\251.md"'
-# An empty list, or one with a blank line in it, runs everything.
+# A blank line, alone or among docs, runs everything.
 expect false pull_request ""
 expect false pull_request
 expect false pull_request docs/design.md ""
+# So does an empty list: no line at all.
+if [[ "$(bash "$script" pull_request < /dev/null 2> /dev/null)" != docs_only=false ]]; then
+  echo "FAIL: pull_request changing no file at all: want docs_only=false" >&2
+  failed=1
+fi
 # Only a pull request, a push and the local gate may skip: the daily run, a run
 # started by hand and anything unknown run everything.
 expect false schedule docs/design.md
