@@ -1,6 +1,6 @@
 import { test as base, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
-import { claimFirefoxHome } from './firefox.ts';
+import { claimFirefoxHome, type FirefoxHome } from './firefox.ts';
 import { RUN_DIR, startServer } from './server.ts';
 
 export { expect } from '@playwright/test';
@@ -75,8 +75,9 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
 }
 
 /**
- * A second registered player in their own browser context, online. The
- * viewport is small, since two pages render WebGL in software at once in CI (#22).
+ * A second registered player, online, in browser: a browser of their own
+ * from `ownBrowser()` (#625). The viewport is small, since two pages render
+ * WebGL in software at once in CI (#22).
  */
 export async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
@@ -157,26 +158,38 @@ export const fresh = base.extend<object, { server: string }>({
  * Every page starts as a registered player, so the game skips the name screen;
  * a spec testing the name screen uses `fresh`. A spec testing the game's own
  * control or effects default sets `controls` or `effects` to `game`.
- * `otherBrowser` is a browser of its own for a second player (#625).
+ * Every other player gets a browser of their own from `ownBrowser()` (#625).
  */
-export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects; otherBrowser: Browser }>({
+export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects; ownBrowser: () => Promise<Browser> }>({
   controls: ['ship', { option: true }],
   effects: ['on', { option: true }],
-  // Pages in one browser share its GPU process: a second page's boot can stall
-  // the first page's main thread past the server's 10 s silence, as no real
+  // Pages in one browser share its GPU process: one player's boot can stall
+  // another's main thread past the server's 10 s silence, as no real
   // player's browser does (#625).
-  otherBrowser: async ({ playwright, browserName, launchOptions }, use) => {
-    const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
-    const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
+  ownBrowser: async ({ playwright, browserName, launchOptions }, use) => {
+    const launched: { browser: Browser; home: FirefoxHome | undefined }[] = [];
     try {
-      const browser = await playwright[browserName].launch(options);
-      try {
-        await use(browser);
-      } finally {
-        await browser.close();
-      }
+      await use(async () => {
+        const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
+        const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
+        try {
+          const browser = await playwright[browserName].launch(options);
+          launched.push({ browser, home });
+
+          return browser;
+        } catch (err) {
+          home?.release();
+          throw err;
+        }
+      });
     } finally {
-      home?.release();
+      for (const { browser, home } of launched) {
+        try {
+          await browser.close();
+        } finally {
+          home?.release();
+        }
+      }
     }
   },
   token: [

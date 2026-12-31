@@ -81,7 +81,7 @@ async function clear(page: Page, sector: string): Promise<'cleared' | 'down'> {
 }
 
 // The e2e map gives E4 a garrison of 2. The short attack at the end takes E4 back, with that garrison.
-test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page, browser, baseURL }) => {
+test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page, ownBrowser, baseURL }) => {
   // Clearing can take a few tries, and the attack at the end runs 45 s.
   test.setTimeout(330_000);
   const sector = 'E4';
@@ -118,7 +118,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
 
   await test.step('an attack nobody fights takes it back, and a joiner sees its banner (#411); a squadron sent to defend it keeps the mission (#409)', async () => {
     // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
-    const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+    const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
     await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
     const joiner = await context.newPage();
     try {

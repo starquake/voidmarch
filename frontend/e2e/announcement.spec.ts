@@ -104,13 +104,13 @@ for (const viewport of [
       }
     });
 
-    test('an announcement shows over the join screen, and a click goes through it (#272)', async ({ page, browser, baseURL }) => {
+    test('an announcement shows over the join screen, and a click goes through it (#272)', async ({ page, ownBrowser, baseURL }) => {
       // Two pages in one test, each as large as the viewport; the default 30 s is tight on a slow runner (#22).
       test.setTimeout(60_000);
       await page.goto('/');
       await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
       // A second player meets the join screen, the first page's squadron having room; no announcement reaches it there, as the E2E map has `noEvents`.
-      const context = await browser.newContext({ baseURL: baseURL ?? '', viewport });
+      const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport });
       await signIn(context, await registerPlayer(context.request, 'Joiner'));
       const joiner = await context.newPage();
       await joiner.goto('/');

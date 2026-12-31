@@ -32,7 +32,7 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
   await expect(intro).toBeHidden();
 });
 
-test('on a first visit with a squadron to join, the join screen waits hidden behind the intro', async ({ page, browser, baseURL }) => {
+test('on a first visit with a squadron to join, the join screen waits hidden behind the intro', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(60_000);
   await page.goto('/');
   await online(page);
@@ -40,7 +40,7 @@ test('on a first visit with a squadron to join, the join screen waits hidden beh
   const squadron = (await state(page)).squadron;
 
   // A small viewport, since two pages render WebGL in software at once in CI (#22).
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+  const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
   await keepMouseFree(context);
   await quietHints(context);
   try {

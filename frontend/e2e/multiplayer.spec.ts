@@ -16,7 +16,7 @@ const state = (page: Page): Promise<DebugState> =>
   });
 
 /**
- * A registered player in their own browser context, online. Two pages render
+ * A registered player in browser, online. Two pages render
  * WebGL in software at once in CI, so each gets a small viewport, a quarter of
  * the pixels. Otherwise a slow runner drops to a few fps, and the sim, which
  * catches up at most a few ticks a frame, runs in slow motion (#22).
@@ -34,12 +34,12 @@ async function player(browser: Browser, baseURL: string, name: string, query = '
 
 const VIEWPORT = { width: 480, height: 270 };
 
-test('two players see each other fly and shoot', async ({ browser, baseURL }) => {
+test('two players see each other fly and shoot', async ({ browser, ownBrowser, baseURL }) => {
   // Two browsers in one test; the default 30 s is tight on a slow runner.
   test.setTimeout(90_000);
   const suffix = String(Date.now() % 100000);
   const sanne = await player(browser, baseURL ?? '', `Sanne${suffix}`, '?wire=json');
-  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`);
+  const mo = await player(await ownBrowser(), baseURL ?? '', `Mo${suffix}`);
   // Close both when done: an open page keeps rendering WebGL through later specs (#22).
   try {
     // Mo sees Sanne by name, in a color.
@@ -115,13 +115,13 @@ const watchGap = (page: Page, other: string): Promise<void> =>
 const closestGap = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as GapWatch).closestGap);
 
-test('two ships flown into each other bump apart', async ({ browser, baseURL }) => {
+test('two ships flown into each other bump apart', async ({ browser, ownBrowser, baseURL }) => {
   test.setTimeout(90_000);
   const suffix = String(Date.now() % 100000);
   const sanneName = `Sanne${suffix}`;
   const sanne = await player(browser, baseURL ?? '', sanneName);
   // Ship-relative, so Mo flies along the line he aims along.
-  const mo = await player(browser, baseURL ?? '', `Mo${suffix}`);
+  const mo = await player(await ownBrowser(), baseURL ?? '', `Mo${suffix}`);
   // Each page pushes its own ship out of the other as it draws her, a few
   // ticks in the past, so Mo's page is where he touches her (#505).
   const toHer = async (): Promise<{ dx: number; dy: number; distance: number } | undefined> => {

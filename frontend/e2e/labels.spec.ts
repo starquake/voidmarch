@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-test('play draws each new label once, and measures no font: the boot did (#575)', async ({ page, browser, baseURL }) => {
+test('play draws each new label once, and measures no font: the boot did (#575)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     const handlers: HandlerTexts[] = [];
@@ -133,7 +133,7 @@ test('play draws each new label once, and measures no font: the boot did (#575)'
 
   // Another player's ship comes with a name and a weapon line.
   const name = `Labels${String(Date.now() % 100000)}`;
-  const other = await otherPlayer(browser, baseURL ?? '', name);
+  const other = await otherPlayer(await ownBrowser(), baseURL ?? '', name);
   try {
     await expect.poll(async () => (await state(page)).net.others.some((o) => o.name === name)).toBe(true);
     await expect
