@@ -383,6 +383,7 @@ func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 	defer func() {
 		h.saveChangedStats()
 		h.saveAwakeDreadnoughts()
+		h.giveBackDropped()
 		for id := range h.members {
 			h.remove(id)
 		}
@@ -511,6 +512,7 @@ func (h *Hub) handleMessage(in inbound) {
 	case *pb.ClientMessage_State:
 		if m.state != nil && !downed(m.state) && downed(kind.State) {
 			h.countStat(in.session.Player.ID, func(s *players.Stats) { s.Deaths++ })
+			h.dropOnDown(in.session.Player.ID, m, kind.State)
 		}
 		m.state = kind.State
 		h.saveFittedLoadout(in.session.Player.ID, m)
@@ -532,7 +534,7 @@ func (h *Hub) handleMessage(in inbound) {
 	case *pb.ClientMessage_PickMission:
 		h.pickMission(m, kind.PickMission.GetSector())
 	case *pb.ClientMessage_DevStartAttack, *pb.ClientMessage_DevSeasonWon,
-		*pb.ClientMessage_DevStartRaid:
+		*pb.ClientMessage_DevStartRaid, *pb.ClientMessage_DevRaiseWeapon:
 		h.handleDevMessage(in.session.Player.ID, in.msg)
 	case *pb.ClientMessage_Shot:
 		shot := &pb.ServerMessage{Kind: &pb.ServerMessage_Shot{Shot: &pb.RemoteShot{
@@ -557,6 +559,8 @@ func (h *Hub) handleDevMessage(player string, msg *pb.ClientMessage) {
 		h.devSeasonWon(player)
 	case *pb.ClientMessage_DevStartRaid:
 		h.devStartRaid(player)
+	case *pb.ClientMessage_DevRaiseWeapon:
+		h.devRaiseWeapon(player)
 	default:
 	}
 }
@@ -634,6 +638,7 @@ func (h *Hub) drop(id, reason string) {
 	}
 	h.logger.Info("player left", slog.String("playerId", id), slog.String("reason", reason))
 	h.saveStatsOf(id)
+	h.keepDroppedSquadron(id, m)
 	h.leaveSquadron(id, m)
 	// Gone before anyone is told: telling a slow player drops them too,
 	// and they tell this one (pinned by TestHub_TwoSlowPlayersAreBothDropped).

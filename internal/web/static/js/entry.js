@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 385273,
+  "/static/js/main.js": 395342,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -338,6 +338,16 @@ var GRID_RINGS = 3;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
 var MAX_RESPAWN_CHARGES = 3;
+var DROPPED_PART_LIFETIME = 60;
+
+// src/sim/duration.ts
+function duration(seconds) {
+  if (seconds % 60 !== 0) {
+    return `${String(seconds)} seconds`;
+  }
+  const minutes = seconds / 60;
+  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
+}
 
 // src/sim/tuning.ts
 var UI_FONT_NAME = "Exo 2";
@@ -485,7 +495,7 @@ function extras(touch) {
     [
       blue("Going down:"),
       plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them.`
+        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them. If a part on your ship has a raised tier, one drops and goes down a tier: you or a squadmate have ${duration(DROPPED_PART_LIFETIME)} to fetch it back.`
       )
     ],
     [blue("Squadrons"), plain(" are up to 4 players.")],

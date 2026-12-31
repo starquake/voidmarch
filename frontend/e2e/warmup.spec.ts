@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
-import { aimAt, collectNearest, shootOneDown, state, ticksPass } from './hunt.ts';
+import { aimAt, collectNearest, killDrops, shootOneDown, state, ticksPass } from './hunt.ts';
 import { changeOption } from './settings.ts';
 
 /** What the page made for the GPU: shader programs, textures, and text measured on a canvas, counted from the start. */
@@ -204,7 +204,7 @@ test.describe("with the game's own default effects", () => {
       .poll(async () => {
         const now = await state(page);
 
-        return now.pickups.length > 0 || Object.keys(now.unlocks).length > owned;
+        return killDrops(now).length > 0 || Object.keys(now.unlocks).length > owned;
       })
       .toBe(true);
     const dropped = await counted(page);

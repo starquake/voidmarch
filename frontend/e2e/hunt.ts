@@ -162,6 +162,9 @@ export async function shootOneDown(page: Page): Promise<void> {
   }
 }
 
+/** The pickups kills left: a part a ship dropped as it went down is its owner's (#413). */
+export const killDrops = (s: DebugState): DebugState['pickups'] => s.pickups.filter((p) => p.owner === '');
+
 /**
  * Flies at the nearest pickup until this player owns more than owned parts,
  * and reports whether they do; false when the ship goes down first. It keeps
@@ -174,7 +177,7 @@ export async function collectNearest(page: Page, owned: number): Promise<boolean
     .poll(
       async () => {
         const s = await state(page);
-        const target = s.pickups.reduce<(typeof s.pickups)[number] | undefined>(
+        const target = killDrops(s).reduce<(typeof s.pickups)[number] | undefined>(
           (best, p) =>
             best === undefined || Math.hypot(p.x - s.ship.x, p.y - s.ship.y) < Math.hypot(best.x - s.ship.x, best.y - s.ship.y)
               ? p
@@ -210,7 +213,7 @@ export async function collectAPart(page: Page, owned: number): Promise<void> {
         async () => {
           const s = await state(page);
 
-          return s.pickups.length > 0 || Object.keys(s.unlocks).length > owned;
+          return killDrops(s).length > 0 || Object.keys(s.unlocks).length > owned;
         },
         { message: 'a part drops, or is collected already' },
       )

@@ -257,6 +257,13 @@ export class Connection {
     }
   }
 
+  /** Raises the fitted weapon a tier; a development server only (#413). */
+  sendDevRaiseWeapon(): void {
+    if (this.welcomed) {
+      this.send(create(ClientMessageSchema, { kind: { case: 'devRaiseWeapon', value: {} } }));
+    }
+  }
+
   /** Asks for the season's result as if it were won now; a development server only (#156). */
   sendDevSeasonWon(): void {
     if (this.welcomed) {

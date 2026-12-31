@@ -49,6 +49,8 @@ const FRIGATE_MIN_PX = 4;
 const YOU_SHARE_OF_FRIGATE = 0.45;
 const YOU_MIN_PX = 2;
 const SQUADMATE_SHARE_OF_YOU = 0.8;
+/** A dropped part's diamond, big enough to show around a ship's dot on it (#413). */
+const DROPPED_SHARE_OF_YOU = 1.8;
 /** How high above a sector's center its name sits, as a share of its radius. */
 const NAME_LIFT_SHARE = 0.55;
 /** The Dreadnought's marker against a Frigate's (#124), and a Battlecruiser's, between them (#94). */
@@ -184,7 +186,7 @@ export class MapView {
     this.drawNames(drawn);
     this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0).join('\n')).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0).join('\n')).setPosition(this.fullLayout.x, legendY);
   }
 
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
@@ -252,7 +254,7 @@ export class MapView {
     }
   }
 
-  /** The Frigates, the Battlecruisers, the Dreadnought, your squadmates and you, over a map's hexagons. */
+  /** The Frigates, the Battlecruisers, the Dreadnought, dropped parts, your squadmates and you, over a map's hexagons. */
   private drawMarkers(g: Phaser.GameObjects.Graphics, drawn: DrawnMap, layout: MapLayout): void {
     const scale = this.dpr;
     const marker = Math.max(FRIGATE_MIN_PX * scale, SECTOR_RADIUS * layout.scale * FRIGATE_SHARE);
@@ -269,6 +271,12 @@ export class MapView {
       g.fillTriangle(d.x, d.y - big, d.x - big, d.y + big, d.x + big, d.y + big);
     }
     const dot = Math.max(YOU_MIN_PX * scale, marker * YOU_SHARE_OF_FRIGATE);
+    const diamond = dot * DROPPED_SHARE_OF_YOU;
+    for (const d of drawn.dropped) {
+      g.fillStyle(d.color, 1);
+      g.fillTriangle(d.x - diamond, d.y, d.x, d.y - diamond, d.x + diamond, d.y);
+      g.fillTriangle(d.x - diamond, d.y, d.x, d.y + diamond, d.x + diamond, d.y);
+    }
     for (const s of drawn.squadmates) {
       g.fillStyle(s.color, 1).fillCircle(s.x, s.y, dot * SQUADMATE_SHARE_OF_YOU);
     }

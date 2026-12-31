@@ -160,6 +160,7 @@ message ClientMessage {
     DevSeasonWon dev_season_won = 13;
     DevStartRaid dev_start_raid = 14;
     RespawnBeside respawn_beside = 16;
+    DevRaiseWeapon dev_raise_weapon = 17;
   }
   // Was companion: clients flew their own companions until #51.
   reserved 6;
@@ -177,6 +178,12 @@ message ClientMessage {
 // uses one of their respawn charges (#433). The server ignores it with none
 // left.
 message RespawnBeside {}
+
+// DevRaiseWeapon raises the weapon this player's ship has fitted one tier,
+// on a development server only, for trying a part dropped as the ship goes
+// down and for E2E (#413). The new tier comes back as a PickupTaken with id
+// 0.
+message DevRaiseWeapon {}
 
 // DevStartRaid sends a Dreadnought raiding the hostile sector this player is
 // in at once, on a development server only, for trying raids (#223).
@@ -592,7 +599,7 @@ message Frontier {
 }
 
 // PickupDropped is a part a kill left behind, collectable until gone_tick
-// (#77).
+// (#77), or a part a ship dropped as it went down (#413).
 message PickupDropped {
   uint32 id = 1;
   Part part = 2;
@@ -601,10 +608,21 @@ message PickupDropped {
   // The tick it dropped at and the tick it's gone at.
   uint32 tick = 5;
   uint32 gone_tick = 6;
+  // The player whose ship dropped it, empty for a part a kill left. Only
+  // they and their squadmates can take it, and it goes back to them: until
+  // then, their part is one tier below tier. The owner's name and color
+  // are here for a player who has left.
+  string owner_id = 7;
+  string owner_name = 8;
+  uint32 owner_color = 9;
+  // The owner's squadron when this was sent.
+  string owner_squadron = 10;
+  // The tier the part goes back to.
+  uint32 tier = 11;
 }
 
 // PickupTaken is a pickup collected: gone from the world, and a part gained
-// by the collector's squadmates.
+// by the collector's squadmates, or for a part a ship dropped, by its owner.
 message PickupTaken {
   uint32 id = 1;
   // Who flew over it.

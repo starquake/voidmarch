@@ -440,6 +440,8 @@ export class SandboxScene extends Phaser.Scene {
       shakes: 0,
       unlocks: {},
       pickups: [],
+      droppedParts: [],
+      droppedOnMap: 0,
       shotsFired: 0,
       simTicks: 0,
       zoom: 1,
@@ -664,7 +666,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.maps.open) {
       this.hints.done('map');
     }
-    if (anyOnScreen(this.pickups.items, view)) {
+    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
       this.hints.due('pickup');
     }
     if (net.partsCollected !== this.hintCollected) {
@@ -1227,6 +1229,7 @@ export class SandboxScene extends Phaser.Scene {
       const net = this.net;
       const state = net?.status === 'online' ? net.mapState(this.sim.ship) : undefined;
       this.maps.draw(state, net?.mapName ?? '', now);
+      this.debug.droppedOnMap = state?.dropped.length ?? 0;
     }
     const alpha = this.maps.open ? 0 : 1;
     for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
@@ -1590,6 +1593,9 @@ export class SandboxScene extends Phaser.Scene {
         break;
       case 'KeyU':
         this.net?.devStartRaid();
+        break;
+      case 'KeyI':
+        this.net?.devRaiseWeapon();
         break;
       case 'F3':
         this.showFps = !this.showFps;
@@ -2357,7 +2363,8 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
     this.debug.projectiles = projectiles.activeCount;
     this.debug.unlocks = Object.fromEntries(this.net?.unlocks ?? []);
-    this.debug.pickups = this.pickups.items.map(({ id, part, x, y }) => ({ id, part, x, y }));
+    this.debug.pickups = this.pickups.items.map(({ id, part, x, y, dropped }) => ({ id, part, x, y, owner: dropped?.owner ?? '' }));
+    this.debug.droppedParts = this.pickups.droppedItems;
     this.debug.ownShards = projectiles.items.filter((p) => p.active && p.faction === 'own' && p.kind === 'shard').length;
     this.debug.shotsFired = this.shotsFired;
     this.debug.simTicks = this.sim.ticks;

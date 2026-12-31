@@ -147,7 +147,9 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   a kill rolls `sim.DropFor` and sends `PickupDropped`; a client reports
   flying over it with `Collect`, and the hub grants the part to the
   collector's squadron (`PickupTaken`) and saves the unlocks. The E2E server
-  sets `DROP_CHANCE=1` (development only) so every kill drops a part.
+  sets `DROP_CHANCE=1` (development only) so every kill drops a part. A ship
+  going down drops one of its own, a tier lower until its owner's squadron
+  brings it back (`internal/game/droppedparts.go`, #413).
 - **Bosses sit where the game map puts them** (`internal/world`, embedded JSON
   chosen with `MAP`; `e2e.json` for E2E, with the Frigate near home, the
   Battlecruiser in C4 and the Kla'ed Dreadnought awake from the start, #124).

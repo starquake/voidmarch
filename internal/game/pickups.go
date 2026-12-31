@@ -16,11 +16,14 @@ const pickupTicks = sim.PickupLifetime * TickRate
 // for it.
 const saveQueue = 256
 
-// pickup is a part a kill left behind, until someone collects it (#77).
+// pickup is a part a kill left behind, until someone collects it (#77), or
+// one a ship dropped as it went down (#413).
 type pickup struct {
 	part           sim.Part
 	x, y           float64
 	tick, goneTick uint32
+	// dropped is the ship that dropped it, nil for a part a kill left.
+	dropped *droppedBy
 }
 
 // WithDropChance makes every kill drop a part at chance instead of its
@@ -96,7 +99,7 @@ func (h *Hub) dropPickup(e *enemy) {
 	p := &pickup{part: part, x: e.x, y: e.y, tick: h.tick, goneTick: h.tick + pickupTicks}
 	h.pickups[h.nextPickup] = p
 	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_PickupDropped{
-		PickupDropped: pickupMessage(h.nextPickup, p),
+		PickupDropped: h.pickupMessage(h.nextPickup, p),
 	}}, "")
 }
 
@@ -136,6 +139,11 @@ func (h *Hub) collect(id string, m *member, pickupID uint32) {
 	if !ok {
 		return
 	}
+	if p.dropped != nil {
+		h.bringBack(id, m, pickupID, p)
+
+		return
+	}
 	var gains []*pb.PickupGain
 	for _, who := range append([]string{id}, h.squadmates(id, m)...) {
 		unlocks := h.members[who].unlocks
@@ -167,6 +175,7 @@ func (h *Hub) collect(id string, m *member, pickupID uint32) {
 }
 
 // expirePickups forgets the pickups whose time is up; clients know the tick.
+// A dropped part's tier stays lost: it was lowered when the ship went down.
 func (h *Hub) expirePickups() {
 	for id, p := range h.pickups {
 		if h.tick >= p.goneTick {
@@ -179,14 +188,14 @@ func (h *Hub) expirePickups() {
 func (h *Hub) pickupMessages() []*pb.PickupDropped {
 	out := make([]*pb.PickupDropped, 0, len(h.pickups))
 	for _, id := range slices.Sorted(maps.Keys(h.pickups)) {
-		out = append(out, pickupMessage(id, h.pickups[id]))
+		out = append(out, h.pickupMessage(id, h.pickups[id]))
 	}
 
 	return out
 }
 
-func pickupMessage(id uint32, p *pickup) *pb.PickupDropped {
-	return &pb.PickupDropped{
+func (h *Hub) pickupMessage(id uint32, p *pickup) *pb.PickupDropped {
+	msg := &pb.PickupDropped{
 		Id:       id,
 		Part:     pbPart(p.part),
 		X:        float32(p.x),
@@ -194,6 +203,13 @@ func pickupMessage(id uint32, p *pickup) *pb.PickupDropped {
 		Tick:     p.tick,
 		GoneTick: p.goneTick,
 	}
+	if d := p.dropped; d != nil {
+		msg.OwnerId, msg.OwnerName, msg.OwnerColor = d.owner, d.name, d.color
+		msg.OwnerSquadron = h.ownerSquadron(d)
+		msg.Tier = wireTier(d.tier)
+	}
+
+	return msg
 }
 
 // pbUnlocks are unlocks on the wire, in sim.Parts order.

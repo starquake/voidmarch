@@ -382,7 +382,11 @@ var REPAIR_LINE_COLOR = 6217822;
 var REPAIR_LINE_ALPHA = 0.35;
 var REPAIR_LINE_WIDTH = 1;
 var TIER_COLORS = [void 0, 5951999, 13073919, 16763196];
-var PICKUP_BLINK_AFTER = 20;
+var PICKUP_BLINK_BEFORE = 10;
+var PICKUP_LABEL_OFFSET = 20;
+var PICKUP_PULSE_MS = 1e3;
+var PICKUP_PULSE_STRENGTH = 3;
+var PICKUP_PULSE_WHITEN = 0.6;
 var PICKUP_GLOW_STRENGTH = 6;
 var PICKUP_GLOW_QUALITY = 12;
 var PICKUP_GLOW_DISTANCE = 6;
@@ -1436,10 +1440,10 @@ import { fromBinary, fromJsonString, toBinary, toJsonString } from "./vendor/pro
 
 // src/gen/voidmarch/v1/messages_pb.js
 import { enumDesc, fileDesc, messageDesc, tsEnum } from "./vendor/protobuf-codegenv2.js";
-var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoMBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCSgQIBxAIUgljb21wYW5pb24iaQoDSGl0EhAKCGVuZW15X2lkGAEgASgNEg8KB3Nob3RfaWQYAiABKA0SDgoGZGFtYWdlGAMgASgNEg0KBXNoYXJkGAUgASgNEg8KB2dvZXNfb24YBiABKAhKBAgEEAVSCWNvbXBhbmlvbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIv0ECg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASNwoPY2hvb3NlX3NxdWFkcm9uGAggASgLMhwudm9pZG1hcmNoLnYxLkNob29zZVNxdWFkcm9uSAASKAoHY29sbGVjdBgKIAEoCzIVLnZvaWRtYXJjaC52MS5Db2xsZWN0SAASMQoMcGlja19taXNzaW9uGAsgASgLMhkudm9pZG1hcmNoLnYxLlBpY2tNaXNzaW9uSAASOAoQZGV2X3N0YXJ0X2F0dGFjaxgMIAEoCzIcLnZvaWRtYXJjaC52MS5EZXZTdGFydEF0dGFja0gAEjQKDmRldl9zZWFzb25fd29uGA0gASgLMhoudm9pZG1hcmNoLnYxLkRldlNlYXNvbldvbkgAEjQKDmRldl9zdGFydF9yYWlkGA4gASgLMhoudm9pZG1hcmNoLnYxLkRldlN0YXJ0UmFpZEgAEjUKDnJlc3Bhd25fYmVzaWRlGBAgASgLMhsudm9pZG1hcmNoLnYxLlJlc3Bhd25CZXNpZGVIAEIGCgRraW5kSgQIBhAHSgQICRAKSgQIBRAGSgQIBxAISgQIDxAQUgljb21wYW5pb25SDnNxdWFkcm9uX29yZGVyUgZzdW1tb25SB2Rpc21pc3NSDHJlc3Bhd25faG9tZSIPCg1SZXNwYXduQmVzaWRlIg4KDERldlN0YXJ0UmFpZCIxCg5EZXZTdGFydEF0dGFjaxIOCgZzZWN0b3IYASABKAkSDwoHc2Vjb25kcxgCIAEoDSIOCgxEZXZTZWFzb25Xb24iHQoLUGlja01pc3Npb24SDgoGc2VjdG9yGAEgASgJIhUKB0NvbGxlY3QSCgoCaWQYASABKA0ikQUKB1dlbGNvbWUSEQoJcGxheWVyX2lkGAEgASgJEg0KBWNvbG9yGAIgASgNEg8KB3NwYXduX3gYAyABKAISDwoHc3Bhd25feRgEIAEoAhIMCgR0aWNrGAUgASgNEhEKCXRpY2tfcmF0ZRgGIAEoDRIMCgRuYW1lGAkgASgJEioKCXNxdWFkcm9ucxgLIAEoCzIXLnZvaWRtYXJjaC52MS5TcXVhZHJvbnMSEAoIc3F1YWRyb24YDCABKAkSJQoHdW5sb2NrcxgNIAMoCzIULnZvaWRtYXJjaC52MS5VbmxvY2sSLAoHcGlja3VwcxgOIAMoCzIbLnZvaWRtYXJjaC52MS5QaWNrdXBEcm9wcGVkEiYKB2xvYWRvdXQYDyABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dBITCgtkZXZlbG9wbWVudBgQIAEoCBIXCg9jbGVhcmVkX3NlY3RvcnMYESADKAkSLQoLd29ybGRfZXZlbnQYEiABKAsyGC52b2lkbWFyY2gudjEuV29ybGRFdmVudBIQCghtYXBfbmFtZRgTIAEoCRIoCghmcm9udGllchgUIAEoCzIWLnZvaWRtYXJjaC52MS5Gcm9udGllchIrCgpzZWFzb25fd29uGBUgASgLMhcudm9pZG1hcmNoLnYxLlNlYXNvbldvbhIqCglzdGFuZGluZ3MYFiABKAsyFy52b2lkbWFyY2gudjEuU3RhbmRpbmdzEhcKD3Jlc3Bhd25fY2hhcmdlcxgXIAEoDRINCgVidWlsZBgYIAEoCUoECAgQCUoECAcQCEoECAoQC1IPc3VtbW9uX2FueXdoZXJlUg9jb21wYW5pb25fbGltaXRSCmNvbXBhbmlvbnMiRwoJU3RhbmRpbmdzEioKB3BsYXllcnMYASADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMSDgoGc2Vhc29uGAIgASgDImkKCVNlYXNvbldvbhIOCgZzZWFzb24YASABKAMSDwoHc2Vjb25kcxgCIAEoBBIqCgdwbGF5ZXJzGAMgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg8KB3NlY3RvcnMYBCABKA0iowEKC1BsYXllclN0YXRzEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWtpbGxzGAMgASgNEg0KBXNob3RzGAUgASgNEgwKBGhpdHMYBiABKA0SDgoGZGVhdGhzGAcgASgNEg8KB3Jlc2N1ZXMYCCABKA0SDwoHc2VjdG9ycxgJIAEoDUoECAQQBVIPY29tcGFuaW9uX2tpbGxzIkMKDlNxdWFkcm9uTWVtYmVyEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJSgQIAxAEUgpjb21wYW5pb25zImgKDFNxdWFkcm9uSW5mbxIMCgRuYW1lGAEgASgJEi0KB21lbWJlcnMYAiADKAsyHC52b2lkbWFyY2gudjEuU3F1YWRyb25NZW1iZXISDwoHbWlzc2lvbhgEIAEoCUoECAMQBFIEbW9kZSJbCglTcXVhZHJvbnMSLQoJc3F1YWRyb25zGAEgAygLMhoudm9pZG1hcmNoLnYxLlNxdWFkcm9uSW5mbxIRCgluZXh0X25hbWUYAiABKAlKBAgDEARSBmhhbmdhciJNCg5TcXVhZHJvbkpvaW5lZBIMCgRuYW1lGAEgASgJSgQIAhADSgQIAxAESgQIBBAFSgQIBRAGUgRtb2RlUgl0b29rX292ZXJSAXhSAXkiIQoPU3F1YWRyb25SZWZ1c2VkEg4KBnJlYXNvbhgBIAEoCSLBAQoIU25hcHNob3QSDAoEdGljaxgBIAEoDRIuCglkZXJlbGljdHMYBCADKAsyGy52b2lkbWFyY2gudjEuRGVyZWxpY3RTdGF0ZRImCgVzZWF0cxgFIAMoCzIXLnZvaWRtYXJjaC52MS5TZWF0U3RhdGUSMQoOZW5lbXlfc3RhdHVzZXMYBiADKAsyGS52b2lkbWFyY2gudjEuRW5lbXlTdGF0dXNKBAgCEANKBAgDEARSB3BsYXllcnNSB2VuZW1pZXMihgEKClBsYXllckluZm8SEQoJcGxheWVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFY29sb3IYAyABKA0SEAoIc3F1YWRyb24YBSABKAkSJgoHbG9hZG91dBgGIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0SgQIBBAFUghvd25lcl9pZCLBAQoJU2VhdFN0YXRlEgwKBHNlYXQYASABKA0SJgoEaW5mbxgCIAEoCzIYLnZvaWRtYXJjaC52MS5QbGF5ZXJJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERIKCgJ2eBgFIAEoERIKCgJ2eRgGIAEoERINCgVhbmdsZRgHIAEoERIRCgl0aHJ1c3RpbmcYCCABKAgSDgoGZGFtYWdlGAkgASgNEg4KBnNoaWVsZBgKIAEoAhIOCgZyZXZpdmUYCyABKAIibwoJRW5lbXlJbmZvEiUKBGtpbmQYASABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEg4KBm1heF9ocBgDIAEoAiLFAQoLRW5lbXlTdGF0dXMSEAoIZW5lbXlfaWQYASABKA0SJQoEaW5mbxgCIAEoCzIXLnZvaWRtYXJjaC52MS5FbmVteUluZm8SCQoBeBgDIAEoERIJCgF5GAQgASgREg0KBWFuZ2xlGAUgASgREgoKAnZ4GAYgASgREgoKAnZ5GAcgASgREgoKAmhwGAggASgCEg4KBnNoaWVsZBgJIAEoAhIRCglyZXBhaXJpbmcYCiABKA0SEQoJbGVhdmVzX2F0GAsgASgCInoKDURlcmVsaWN0U3RhdGUSEwoLZGVyZWxpY3RfaWQYASABKA0SCQoBeBgCIAEoAhIJCgF5GAMgASgCEg0KBWFuZ2xlGAQgASgCEg4KBnJlc2N1ZRgFIAEoAhIRCglnb25lX3RpY2sYBiABKA0SDAoEaGVsZBgHIAEoCCLHAQoKRW5lbXlGaXJlZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIMCgR0aWNrGAMgASgNEgwKBHNlZWQYBCABKA0SCQoBeBgFIAEoAhIJCgF5GAYgASgCEg0KBWFuZ2xlGAcgASgCEhIKCndhcm5fdGlja3MYCCABKA0SKwoHZmFjdGlvbhgJIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24igwEKDkVuZW15RGVzdHJveWVkEhAKCGVuZW15X2lkGAEgASgNEiUKBGtpbmQYAiABKA4yFy52b2lkbWFyY2gudjEuRW5lbXlLaW5kEhQKDGJ5X3BsYXllcl9pZBgDIAEoCRIMCgR0aWNrGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAiJMCglTaG90RW5kZWQSEQoJcGxheWVyX2lkGAEgASgJEg8KB3Nob3RfaWQYAiABKA0SDAoEdGljaxgDIAEoDRINCgVzaGFyZBgEIAEoDSJUCgpSZW1vdGVTaG90EhEKCXBsYXllcl9pZBgBIAEoCRIMCgR0aWNrGAIgASgNEiUKBHNob3QYAyABKAsyFy52b2lkbWFyY2gudjEuU2hvdEZpcmVkIh8KClBsYXllckxlZnQSEQoJcGxheWVyX2lkGAEgASgJIgYKBEZ1bGwiNgoFQmF0Y2gSLQoIbWVzc2FnZXMYASADKAsyGy52b2lkbWFyY2gudjEuU2VydmVyTWVzc2FnZSK8CgoNU2VydmVyTWVzc2FnZRIoCgd3ZWxjb21lGAEgASgLMhUudm9pZG1hcmNoLnYxLldlbGNvbWVIABIqCghzbmFwc2hvdBgCIAEoCzIWLnZvaWRtYXJjaC52MS5TbmFwc2hvdEgAEigKBHNob3QYAyABKAsyGC52b2lkbWFyY2gudjEuUmVtb3RlU2hvdEgAEigKBGxlZnQYBCABKAsyGC52b2lkbWFyY2gudjEuUGxheWVyTGVmdEgAEiIKBGZ1bGwYBSABKAsyEi52b2lkbWFyY2gudjEuRnVsbEgAEi8KC2VuZW15X2ZpcmVkGAYgASgLMhgudm9pZG1hcmNoLnYxLkVuZW15RmlyZWRIABI3Cg9lbmVteV9kZXN0cm95ZWQYByABKAsyHC52b2lkbWFyY2gudjEuRW5lbXlEZXN0cm95ZWRIABItCgpzaG90X2VuZGVkGAggASgLMhcudm9pZG1hcmNoLnYxLlNob3RFbmRlZEgAEiwKCXNxdWFkcm9ucxgMIAEoCzIXLnZvaWRtYXJjaC52MS5TcXVhZHJvbnNIABI3Cg9zcXVhZHJvbl9qb2luZWQYDSABKAsyHC52b2lkbWFyY2gudjEuU3F1YWRyb25Kb2luZWRIABI5ChBzcXVhZHJvbl9yZWZ1c2VkGA4gASgLMh0udm9pZG1hcmNoLnYxLlNxdWFkcm9uUmVmdXNlZEgAEjUKDnBpY2t1cF9kcm9wcGVkGBAgASgLMhsudm9pZG1hcmNoLnYxLlBpY2t1cERyb3BwZWRIABIxCgxwaWNrdXBfdGFrZW4YESABKAsyGS52b2lkbWFyY2gudjEuUGlja3VwVGFrZW5IABI5ChBkZXJlbGljdF9yZXNjdWVkGBIgASgLMh0udm9pZG1hcmNoLnYxLkRlcmVsaWN0UmVzY3VlZEgAEjUKDnNlY3Rvcl9jbGVhcmVkGBMgASgLMhsudm9pZG1hcmNoLnYxLlNlY3RvckNsZWFyZWRIABIzCg1ldmVudF9zdGFydGVkGBQgASgLMhoudm9pZG1hcmNoLnYxLkV2ZW50U3RhcnRlZEgAEi8KC2V2ZW50X2VuZGVkGBUgASgLMhgudm9pZG1hcmNoLnYxLkV2ZW50RW5kZWRIABIqCghmcm9udGllchgWIAEoCzIWLnZvaWRtYXJjaC52MS5Gcm9udGllckgAEisKCWJvc3NfZmVsbBgXIAEoCzIWLnZvaWRtYXJjaC52MS5Cb3NzRmVsbEgAEi0KCnNlYXNvbl93b24YGCABKAsyFy52b2lkbWFyY2gudjEuU2Vhc29uV29uSAASLAoJc3RhbmRpbmdzGBkgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5nc0gAEi8KC3JhaWRfd2FybmVkGBogASgLMhgudm9pZG1hcmNoLnYxLlJhaWRXYXJuZWRIABItCgpyYWlkX2VuZGVkGBsgASgLMhcudm9pZG1hcmNoLnYxLlJhaWRFbmRlZEgAEiQKBWJhdGNoGBwgASgLMhMudm9pZG1hcmNoLnYxLkJhdGNoSAASNwoPcmVzcGF3bl9jaGFyZ2VzGB0gASgLMhwudm9pZG1hcmNoLnYxLlJlc3Bhd25DaGFyZ2VzSABCBgoEa2luZEoECA8QEEoECAkQCkoECAoQC0oECAsQDFIQc3F1YWRyb25fb3JkZXJlZFIRY29tcGFuaW9uX2dyYW50ZWRSEWNvbXBhbmlvbl9yZWZ1c2VkUhNjb21wYW5pb25fZGlzbWlzc2VkIiEKDlJlc3Bhd25DaGFyZ2VzEg8KB2NoYXJnZXMYASABKA0iVwoKUmFpZFdhcm5lZBIrCgdmYWN0aW9uGAEgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZzZWN0b3IYAiABKAkSDAoEdGljaxgDIAEoDSKVAQoJUmFpZEVuZGVkEhAKCGVuZW15X2lkGAEgASgNEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEhIKCmRyaXZlbl9vZmYYAyABKAgSJwoFZ2FpbnMYBCADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAUgASgNIpUBCghCb3NzRmVsbBIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBInCgVnYWlucxgCIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEgwKBHRpY2sYAyABKA0SKwoHZmFjdGlvbhgEIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24iLgoIRnJvbnRpZXISEgoKb3Blbl9yaW5ncxgBIAEoDRIOCgZvcGVuZWQYAiADKAkidAoNUGlja3VwRHJvcHBlZBIKCgJpZBgBIAEoDRIgCgRwYXJ0GAIgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSCQoBeBgDIAEoAhIJCgF5GAQgASgCEgwKBHRpY2sYBSABKA0SEQoJZ29uZV90aWNrGAYgASgNIlUKC1BpY2t1cFRha2VuEgoKAmlkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluIlsKCldvcmxkRXZlbnQSKgoEa2luZBgBIAEoDjIcLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50S2luZBIOCgZzZWN0b3IYAiABKAkSEQoJZW5kc190aWNrGAMgASgNIkgKDEV2ZW50U3RhcnRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50Eg8KB29uZ29pbmcYAiABKAgiQgoKRXZlbnRFbmRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50EgsKA3dvbhgCIAEoCCKCAQoNU2VjdG9yQ2xlYXJlZBIOCgZzZWN0b3IYASABKAkSDAoEdGljaxgCIAEoDRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEioKB21pc3Npb24YBCADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMiYwoPRGVyZWxpY3RSZXNjdWVkEhMKC2RlcmVsaWN0X2lkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRIMCgR0aWNrGAMgASgNSgQIBBAFSgQIBRAGUgZoYW5nYXJSBmRvY2tlZCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq7gEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHEhwKGEVORU1ZX0tJTkRfQkFUVExFQ1JVSVNFUhAIKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
+var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoMBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCSgQIBxAIUgljb21wYW5pb24iaQoDSGl0EhAKCGVuZW15X2lkGAEgASgNEg8KB3Nob3RfaWQYAiABKA0SDgoGZGFtYWdlGAMgASgNEg0KBXNoYXJkGAUgASgNEg8KB2dvZXNfb24YBiABKAhKBAgEEAVSCWNvbXBhbmlvbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIrcFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASNwoPY2hvb3NlX3NxdWFkcm9uGAggASgLMhwudm9pZG1hcmNoLnYxLkNob29zZVNxdWFkcm9uSAASKAoHY29sbGVjdBgKIAEoCzIVLnZvaWRtYXJjaC52MS5Db2xsZWN0SAASMQoMcGlja19taXNzaW9uGAsgASgLMhkudm9pZG1hcmNoLnYxLlBpY2tNaXNzaW9uSAASOAoQZGV2X3N0YXJ0X2F0dGFjaxgMIAEoCzIcLnZvaWRtYXJjaC52MS5EZXZTdGFydEF0dGFja0gAEjQKDmRldl9zZWFzb25fd29uGA0gASgLMhoudm9pZG1hcmNoLnYxLkRldlNlYXNvbldvbkgAEjQKDmRldl9zdGFydF9yYWlkGA4gASgLMhoudm9pZG1hcmNoLnYxLkRldlN0YXJ0UmFpZEgAEjUKDnJlc3Bhd25fYmVzaWRlGBAgASgLMhsudm9pZG1hcmNoLnYxLlJlc3Bhd25CZXNpZGVIABI4ChBkZXZfcmFpc2Vfd2VhcG9uGBEgASgLMhwudm9pZG1hcmNoLnYxLkRldlJhaXNlV2VhcG9uSABCBgoEa2luZEoECAYQB0oECAkQCkoECAUQBkoECAcQCEoECA8QEFIJY29tcGFuaW9uUg5zcXVhZHJvbl9vcmRlclIGc3VtbW9uUgdkaXNtaXNzUgxyZXNwYXduX2hvbWUiDwoNUmVzcGF3bkJlc2lkZSIQCg5EZXZSYWlzZVdlYXBvbiIOCgxEZXZTdGFydFJhaWQiMQoORGV2U3RhcnRBdHRhY2sSDgoGc2VjdG9yGAEgASgJEg8KB3NlY29uZHMYAiABKA0iDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIpEFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SDAoEbmFtZRgJIAEoCRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA0SDQoFYnVpbGQYGCABKAlKBAgIEAlKBAgHEAhKBAgKEAtSD3N1bW1vbl9hbnl3aGVyZVIPY29tcGFuaW9uX2xpbWl0Ugpjb21wYW5pb25zIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqMBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRINCgVzaG90cxgFIAEoDRIMCgRoaXRzGAYgASgNEg4KBmRlYXRocxgHIAEoDRIPCgdyZXNjdWVzGAggASgNEg8KB3NlY3RvcnMYCSABKA1KBAgEEAVSD2NvbXBhbmlvbl9raWxscyJDCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCUoECAMQBFIKY29tcGFuaW9ucyJoCgxTcXVhZHJvbkluZm8SDAoEbmFtZRgBIAEoCRItCgdtZW1iZXJzGAIgAygLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uTWVtYmVyEg8KB21pc3Npb24YBCABKAlKBAgDEARSBG1vZGUiWwoJU3F1YWRyb25zEi0KCXNxdWFkcm9ucxgBIAMoCzIaLnZvaWRtYXJjaC52MS5TcXVhZHJvbkluZm8SEQoJbmV4dF9uYW1lGAIgASgJSgQIAxAEUgZoYW5nYXIiTQoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBlIEbW9kZVIJdG9va19vdmVyUgF4UgF5IiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIoYBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dEoECAQQBVIIb3duZXJfaWQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIm8KCUVuZW15SW5mbxIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZtYXhfaHAYAyABKAIixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSIGCgRGdWxsIjYKBUJhdGNoEi0KCG1lc3NhZ2VzGAEgAygLMhsudm9pZG1hcmNoLnYxLlNlcnZlck1lc3NhZ2UivAoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABIsCglzcXVhZHJvbnMYDCABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zSAASNwoPc3F1YWRyb25fam9pbmVkGA0gASgLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uSm9pbmVkSAASOQoQc3F1YWRyb25fcmVmdXNlZBgOIAEoCzIdLnZvaWRtYXJjaC52MS5TcXVhZHJvblJlZnVzZWRIABI1Cg5waWNrdXBfZHJvcHBlZBgQIAEoCzIbLnZvaWRtYXJjaC52MS5QaWNrdXBEcm9wcGVkSAASMQoMcGlja3VwX3Rha2VuGBEgASgLMhkudm9pZG1hcmNoLnYxLlBpY2t1cFRha2VuSAASOQoQZGVyZWxpY3RfcmVzY3VlZBgSIAEoCzIdLnZvaWRtYXJjaC52MS5EZXJlbGljdFJlc2N1ZWRIABI1Cg5zZWN0b3JfY2xlYXJlZBgTIAEoCzIbLnZvaWRtYXJjaC52MS5TZWN0b3JDbGVhcmVkSAASMwoNZXZlbnRfc3RhcnRlZBgUIAEoCzIaLnZvaWRtYXJjaC52MS5FdmVudFN0YXJ0ZWRIABIvCgtldmVudF9lbmRlZBgVIAEoCzIYLnZvaWRtYXJjaC52MS5FdmVudEVuZGVkSAASKgoIZnJvbnRpZXIYFiABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXJIABIrCglib3NzX2ZlbGwYFyABKAsyFi52b2lkbWFyY2gudjEuQm9zc0ZlbGxIABItCgpzZWFzb25fd29uGBggASgLMhcudm9pZG1hcmNoLnYxLlNlYXNvbldvbkgAEiwKCXN0YW5kaW5ncxgZIAEoCzIXLnZvaWRtYXJjaC52MS5TdGFuZGluZ3NIABIvCgtyYWlkX3dhcm5lZBgaIAEoCzIYLnZvaWRtYXJjaC52MS5SYWlkV2FybmVkSAASLQoKcmFpZF9lbmRlZBgbIAEoCzIXLnZvaWRtYXJjaC52MS5SYWlkRW5kZWRIABIkCgViYXRjaBgcIAEoCzITLnZvaWRtYXJjaC52MS5CYXRjaEgAEjcKD3Jlc3Bhd25fY2hhcmdlcxgdIAEoCzIcLnZvaWRtYXJjaC52MS5SZXNwYXduQ2hhcmdlc0gAQgYKBGtpbmRKBAgPEBBKBAgJEApKBAgKEAtKBAgLEAxSEHNxdWFkcm9uX29yZGVyZWRSEWNvbXBhbmlvbl9ncmFudGVkUhFjb21wYW5pb25fcmVmdXNlZFITY29tcGFuaW9uX2Rpc21pc3NlZCIhCg5SZXNwYXduQ2hhcmdlcxIPCgdjaGFyZ2VzGAEgASgNIlcKClJhaWRXYXJuZWQSKwoHZmFjdGlvbhgBIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SDgoGc2VjdG9yGAIgASgJEgwKBHRpY2sYAyABKA0ilQEKCVJhaWRFbmRlZBIQCghlbmVteV9pZBgBIAEoDRIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhISCgpkcml2ZW5fb2ZmGAMgASgIEicKBWdhaW5zGAQgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgFIAEoDSKVAQoIQm9zc0ZlbGwSJQoEa2luZBgBIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSJwoFZ2FpbnMYAiADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAMgASgNEisKB2ZhY3Rpb24YBCABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIi4KCEZyb250aWVyEhIKCm9wZW5fcmluZ3MYASABKA0SDgoGb3BlbmVkGAIgAygJItUBCg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0SEAoIb3duZXJfaWQYByABKAkSEgoKb3duZXJfbmFtZRgIIAEoCRITCgtvd25lcl9jb2xvchgJIAEoDRIWCg5vd25lcl9zcXVhZHJvbhgKIAEoCRIMCgR0aWVyGAsgASgNIlUKC1BpY2t1cFRha2VuEgoKAmlkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluIlsKCldvcmxkRXZlbnQSKgoEa2luZBgBIAEoDjIcLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50S2luZBIOCgZzZWN0b3IYAiABKAkSEQoJZW5kc190aWNrGAMgASgNIkgKDEV2ZW50U3RhcnRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50Eg8KB29uZ29pbmcYAiABKAgiQgoKRXZlbnRFbmRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50EgsKA3dvbhgCIAEoCCKCAQoNU2VjdG9yQ2xlYXJlZBIOCgZzZWN0b3IYASABKAkSDAoEdGljaxgCIAEoDRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEioKB21pc3Npb24YBCADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMiYwoPRGVyZWxpY3RSZXNjdWVkEhMKC2RlcmVsaWN0X2lkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRIMCgR0aWNrGAMgASgNSgQIBBAFSgQIBRAGUgZoYW5nYXJSBmRvY2tlZCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq7gEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHEhwKGEVORU1ZX0tJTkRfQkFUVExFQ1JVSVNFUhAIKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
 var ShipStateSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 3);
 var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 8);
-var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 37);
+var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 38);
 var WeaponSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 0);
 var Weapon = /* @__PURE__ */ tsEnum(WeaponSchema);
 var EngineSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 1);
@@ -3272,7 +3276,8 @@ function drawnMap(state, layout, flash) {
     dreadnoughts,
     battlecruisers,
     you: toScreen(layout, state.you),
-    squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color }))
+    squadmates: state.squadmates.map((s) => ({ ...toScreen(layout, s), color: s.color })),
+    dropped: state.dropped.map((d) => ({ ...toScreen(layout, d), color: d.color }))
   };
 }
 function gridKey(drawn) {
@@ -3293,12 +3298,12 @@ function mapTitle(mapName, cleared) {
 function missionsLine(missions) {
   return missions.map((m) => `${m.squadron} \u2192 ${m.sector}`).join(" \xB7 ");
 }
-function mapLegend(missions, dreadnought = false, battlecruiser = false) {
+function mapLegend(missions, dreadnought = false, battlecruiser = false, dropped = false) {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `\u25A0 ${m.squadron}${m.own ? " (you)" : ""}: ${m.sector}`);
   const bosses = ["\u25B2 Frigate", ...battlecruiser ? ["\u25B2 Battlecruiser"] : [], ...dreadnought ? ["\u25B2 Dreadnought"] : []];
   return [
-    [...sent, ...bosses, "\u25CF you", "\u25CF squadmate"].join("     "),
+    [...sent, ...bosses, "\u25CF you", "\u25CF squadmate", ...dropped ? ["\u25C6 dropped part"] : []].join("     "),
     own === void 0 ? "" : `Click an uncleared sector to send ${own.squadron} there.`
   ];
 }
@@ -3316,6 +3321,7 @@ var FRIGATE_MIN_PX = 4;
 var YOU_SHARE_OF_FRIGATE = 0.45;
 var YOU_MIN_PX = 2;
 var SQUADMATE_SHARE_OF_YOU = 0.8;
+var DROPPED_SHARE_OF_YOU = 1.8;
 var NAME_LIFT_SHARE = 0.55;
 var DREADNOUGHT_MARKER = 1.7;
 var BATTLECRUISER_MARKER = 1.35;
@@ -3428,7 +3434,7 @@ var MapView = class {
     this.drawNames(drawn);
     this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
   }
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
   onMinimap(x, y) {
@@ -3488,7 +3494,7 @@ var MapView = class {
       }
     }
   }
-  /** The Frigates, the Battlecruisers, the Dreadnought, your squadmates and you, over a map's hexagons. */
+  /** The Frigates, the Battlecruisers, the Dreadnought, dropped parts, your squadmates and you, over a map's hexagons. */
   drawMarkers(g, drawn, layout) {
     const scale = this.dpr;
     const marker = Math.max(FRIGATE_MIN_PX * scale, SECTOR_RADIUS * layout.scale * FRIGATE_SHARE);
@@ -3505,6 +3511,12 @@ var MapView = class {
       g.fillTriangle(d.x, d.y - big, d.x - big, d.y + big, d.x + big, d.y + big);
     }
     const dot = Math.max(YOU_MIN_PX * scale, marker * YOU_SHARE_OF_FRIGATE);
+    const diamond = dot * DROPPED_SHARE_OF_YOU;
+    for (const d of drawn.dropped) {
+      g.fillStyle(d.color, 1);
+      g.fillTriangle(d.x - diamond, d.y, d.x, d.y - diamond, d.x + diamond, d.y);
+      g.fillTriangle(d.x - diamond, d.y, d.x, d.y + diamond, d.x + diamond, d.y);
+    }
     for (const s of drawn.squadmates) {
       g.fillStyle(s.color, 1).fillCircle(s.x, s.y, dot * SQUADMATE_SHARE_OF_YOU);
     }
@@ -5576,6 +5588,12 @@ var Connection = class {
       this.send(create2(ClientMessageSchema, { kind: { case: "devStartRaid", value: {} } }));
     }
   }
+  /** Raises the fitted weapon a tier; a development server only (#413). */
+  sendDevRaiseWeapon() {
+    if (this.welcomed) {
+      this.send(create2(ClientMessageSchema, { kind: { case: "devRaiseWeapon", value: {} } }));
+    }
+  }
   /** Asks for the season's result as if it were won now; a development server only (#156). */
   sendDevSeasonWon() {
     if (this.welcomed) {
@@ -6557,6 +6575,75 @@ function logNotice(log, text2) {
   }
 }
 
+// src/sim/duration.ts
+function duration(seconds) {
+  if (seconds % 60 !== 0) {
+    return `${String(seconds)} seconds`;
+  }
+  const minutes = seconds / 60;
+  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
+}
+
+// src/net/dropped.ts
+function droppedBy(d) {
+  return d.ownerId === "" ? void 0 : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
+}
+function canTake(p, save) {
+  return p.dropped === void 0 || save(p.dropped);
+}
+function gainOwn(unlocks, part, tier) {
+  const isNew = !unlocks.has(part);
+  unlocks.set(part, tier);
+  return isNew;
+}
+function dropOwn(unlocks, part, tier) {
+  unlocks.set(part, tier - 1);
+}
+function canSave(d, me, squadron, ownerSquadron) {
+  const theirs = ownerSquadron === void 0 || ownerSquadron === "" ? d.squadron : ownerSquadron;
+  return d.owner === me || squadron !== "" && theirs === squadron;
+}
+function forgetGoneSquadrons(parts, listed) {
+  let changed = false;
+  for (const d of parts) {
+    if (d.squadron !== "" && !listed.includes(d.squadron)) {
+      d.squadron = "";
+      changed = true;
+    }
+  }
+  return changed;
+}
+function reportAgain(reported, isDropped) {
+  return [...reported].filter(isDropped);
+}
+function droppedNotice(part, tier, seconds) {
+  return `You dropped your ${partLabel(part, tier)}. Get it back within ${duration(seconds)}`;
+}
+function savedNotice(part, tier, me, collector, owner) {
+  const who = collector.id === me ? "You" : collector.name;
+  let whose = `${owner.name}'s`;
+  if (owner.id === me) {
+    whose = "your";
+  } else if (owner.id === collector.id) {
+    whose = "their";
+  }
+  return `${who} got ${whose} ${partLabel(part, tier)} back`;
+}
+function lostNotice(part, tier) {
+  const name = TIER_NAMES[tier] ?? "";
+  return `Your ${PART_NAMES[part]} is now ${name === "" ? "plain" : name}`;
+}
+function pulse(ms, periodMs) {
+  return (1 - Math.cos(2 * Math.PI * ms / periodMs)) / 2;
+}
+function towardWhite(color, share) {
+  const channel = (shift) => {
+    const c = color >> shift & 255;
+    return Math.round(c + (255 - c) * share) << shift;
+  };
+  return channel(16) | channel(8) | channel(0);
+}
+
 // src/scenes/netplay.ts
 var ENEMIES_GONE_KEPT = 20;
 var now = () => performance.now();
@@ -6619,6 +6706,8 @@ var NetPlay = class {
   shotEnds = new TimedQueue(20);
   /** Dropped parts, shown with the explosion of the enemy that dropped them (#232). */
   pickupDrops = new TimedQueue(20);
+  /** The parts ships dropped as they went down, from the moment the server says so until they are gone (#413). */
+  dropped = /* @__PURE__ */ new Map();
   latestSnapshot = 0;
   tickRate = 20;
   /** The last enemies that left the page, oldest first (#231). */
@@ -6648,7 +6737,7 @@ var NetPlay = class {
   name = "";
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
   development = false;
-  /** Pickups this ship reported flying over, until it leaves them. */
+  /** Pickups this ship reported flying over, until it leaves them; a regrade forgets the dropped parts, to report them again (#413). */
   collecting = /* @__PURE__ */ new Set();
   timeline = new Timeline(20);
   shots = new TimedQueue(20);
@@ -6686,6 +6775,7 @@ var NetPlay = class {
           });
         },
         left: (playerId) => {
+          this.keepDroppedSquadron(playerId);
           this.remove(playerId);
         },
         full: () => {
@@ -6733,6 +6823,7 @@ var NetPlay = class {
         },
         squadrons: (list) => {
           this.squadrons = list;
+          this.forgetGoneSquadrons(list);
           if (options.squadronScreen.open) {
             options.squadronScreen.update(list);
           }
@@ -6748,6 +6839,7 @@ var NetPlay = class {
           const pickup = fromPickup(dropped);
           if (pickup !== void 0) {
             this.pickupDrops.add(dropped.tick, pickup);
+            this.droppedPart(pickup);
           }
         },
         sectorCleared: (cleared) => {
@@ -6919,7 +7011,7 @@ var NetPlay = class {
       }
     }
     if (reward !== void 0) {
-      this.options.pickups.regrade(this.unlocks);
+      this.regradePickups();
       this.refit();
     }
     return reward;
@@ -6947,7 +7039,11 @@ var NetPlay = class {
       ),
       attack: this.attackSector,
       you,
-      squadmates: [...this.remotes.values()].filter((r) => this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color }))
+      squadmates: [...this.remotes.values()].filter((r) => this.isSquadmate(r)).map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color })),
+      dropped: [...this.dropped.values()].flatMap((d) => {
+        const color = tierColor(d.dropped.tier);
+        return color === void 0 || !this.canSave(d.dropped) ? [] : [{ x: d.x, y: d.y, color }];
+      })
     };
   }
   /** Sends the squadron to another sector, picked on the full map (#100). */
@@ -6988,6 +7084,12 @@ var NetPlay = class {
   devSeasonWon() {
     if (this.development) {
       this.connection.sendDevSeasonWon();
+    }
+  }
+  /** On a development server, raises the fitted weapon a tier, to try dropping a part as the ship goes down (#413). */
+  devRaiseWeapon() {
+    if (this.development) {
+      this.connection.sendDevRaiseWeapon();
     }
   }
   /** On a development server, sends a Dreadnought raiding the sector the ship is in, if it's hostile (#223). */
@@ -7131,9 +7233,10 @@ var NetPlay = class {
       this.banners.push(reminder);
     }
     for (const { item: pickup } of this.pickupDrops.due(renderTick)) {
-      this.options.pickups.add(pickup, this.unlocks);
+      this.options.pickups.add(pickup, this.viewer);
     }
-    this.options.pickups.update(serverTick, this.tickRate);
+    this.options.pickups.update(serverTick, this.tickRate, nowMs);
+    this.expireDropped(serverTick);
     this.collect();
     for (const remote of this.remotes.values()) {
       this.options.stutters.beyond(remote.buffer.beyond(renderTick));
@@ -7240,6 +7343,7 @@ var NetPlay = class {
     this.moving = void 0;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
+    this.regradePickups();
   }
   /** Shows a notice in the HUD for a few seconds. */
   say(text2) {
@@ -7517,17 +7621,21 @@ var NetPlay = class {
       this.unlocks.set(part, tier);
     }
     this.refit();
+    this.squadrons = welcome.squadrons;
+    this.squadron = welcome.squadron;
     this.options.pickups.clear();
     this.collecting.clear();
+    this.dropped.clear();
     for (const dropped of welcome.pickups) {
       const pickup = fromPickup(dropped);
       if (pickup !== void 0) {
-        this.options.pickups.add(pickup, this.unlocks);
+        this.options.pickups.add(pickup, this.viewer);
+        if (pickup.dropped !== void 0) {
+          this.dropped.set(pickup.id, { ...pickup, dropped: pickup.dropped });
+        }
       }
     }
     this.development = welcome.development;
-    this.squadrons = welcome.squadrons;
-    this.squadron = welcome.squadron;
     this.moving = void 0;
     if (welcome.squadron === "") {
       this.pickSquadron(welcome.squadrons);
@@ -7545,7 +7653,7 @@ var NetPlay = class {
       }
     }
   }
-  /** Reports each pickup the ship flies over once, until it leaves it (#77). */
+  /** Reports each pickup the ship flies over once, until it leaves it (#77), or a regrade forgets a dropped part (#413). */
   collect() {
     const ship = this.options.sim.ship;
     const near = ship.damage >= MAX_DAMAGE ? [] : this.options.pickups.near(ship.x, ship.y, PICKUP_REACH);
@@ -7583,7 +7691,7 @@ var NetPlay = class {
     if (ours) {
       this.banners.push(missionCompleteBanner(cleared.sector, reward, missionStatsLine(cleared.mission.map(fromPlayerStats))));
     }
-    this.options.pickups.regrade(this.unlocks);
+    this.regradePickups();
     this.refit();
   }
   /** A pickup is gone; the parts this player gained are theirs now. */
@@ -7594,6 +7702,8 @@ var NetPlay = class {
     if (taken.playerId === this.playerId) {
       this.partsCollected++;
     }
+    const dropped = this.dropped.get(taken.id);
+    this.dropped.delete(taken.id);
     const collector = taken.playerId === this.playerId ? this.name : this.remotes.get(taken.playerId)?.name ?? "a squadmate";
     for (const gain of taken.gains) {
       const part = fromPart(gain.unlock?.part);
@@ -7602,17 +7712,106 @@ var NetPlay = class {
       }
       const tier = tierOf(gain.unlock?.tier);
       this.gain(part, tier);
-      this.say(`${collector}: ${partLabel(part, tier)}`);
+      if (dropped === void 0) {
+        this.say(`${collector}: ${partLabel(part, tier)}`);
+      }
     }
-    this.options.pickups.regrade(this.unlocks);
+    if (dropped !== void 0) {
+      this.broughtBack(dropped, taken);
+    }
+    this.regradePickups();
     this.refit();
   }
   /** Gives this player part at tier, noting a part they didn't own. */
   gain(part, tier) {
-    if (!this.unlocks.has(part)) {
+    if (gainOwn(this.unlocks, part, tier)) {
       this.newParts.push(part);
     }
-    this.unlocks.set(part, tier);
+  }
+  /** A ship dropped a part as it went down (#413): its owner's part is a tier lower at once, and they read what to fetch. */
+  droppedPart(pickup) {
+    const by = pickup.dropped;
+    if (by === void 0) {
+      return;
+    }
+    this.dropped.set(pickup.id, { ...pickup, dropped: by });
+    if (by.owner !== this.playerId) {
+      return;
+    }
+    dropOwn(this.unlocks, pickup.part, by.tier);
+    this.regradePickups();
+    this.refit();
+    this.say(droppedNotice(pickup.part, by.tier, (pickup.goneTick - pickup.tick) / this.tickRate));
+  }
+  /** The owner and their squadmates read who brought a dropped part back (#413, decision 10). */
+  broughtBack(dropped, taken) {
+    const by = dropped.dropped;
+    if (!this.canSave(by)) {
+      return;
+    }
+    const gain = taken.gains.find((g) => g.playerId === by.owner);
+    const tier = gain?.unlock === void 0 ? by.tier : tierOf(gain.unlock.tier);
+    const collector = { id: taken.playerId, name: this.remotes.get(taken.playerId)?.name ?? "A squadmate" };
+    this.say(savedNotice(dropped.part, tier, this.playerId ?? "", collector, { id: by.owner, name: by.name }));
+  }
+  /** Forgets the dropped parts whose time is up at tick; the owner reads the tier their part has now (#413). */
+  expireDropped(tick) {
+    for (const [id, d] of this.dropped) {
+      if (tick < d.goneTick) {
+        continue;
+      }
+      this.dropped.delete(id);
+      if (d.dropped.owner === this.playerId) {
+        this.say(lostNotice(d.part, this.unlocks.get(d.part) ?? 0));
+      }
+    }
+  }
+  /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
+  keepDroppedSquadron(playerId) {
+    const squadron = this.remotes.get(playerId)?.squadron;
+    if (squadron === void 0 || squadron === "") {
+      return;
+    }
+    for (const d of this.dropped.values()) {
+      if (d.dropped.owner === playerId) {
+        d.dropped.squadron = squadron;
+      }
+    }
+    this.regradePickups();
+  }
+  /** Forgets an emptied squadron kept on the dropped parts, as the server does (#413, decision 5). */
+  forgetGoneSquadrons(list) {
+    const listed = list.squadrons.map((s) => s.name);
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), listed)) {
+      this.regradePickups();
+    }
+  }
+  /**
+   * Redraws the pickups for this player. Who may take a dropped part can
+   * change with it, so one the ship sits on is reported again: the server
+   * may have refused it before (#413).
+   */
+  regradePickups() {
+    this.options.pickups.regrade(this.viewer);
+    for (const id of reportAgain(this.collecting, (id2) => this.dropped.has(id2))) {
+      this.collecting.delete(id);
+    }
+  }
+  /** Whether this player can take a pickup: a kill's part, or a dropped part they can bring back (#410, #413). */
+  canTake(pickup) {
+    return canTake(pickup, (by) => this.canSave(by));
+  }
+  /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
+  canSave(by) {
+    return canSave(by, this.playerId ?? "", this.squadron, this.remotes.get(by.owner)?.squadron);
+  }
+  /** How the pickups look to this player. */
+  get viewer() {
+    return {
+      unlocks: this.unlocks,
+      canSave: (by) => this.canSave(by),
+      labelResolution: this.options.labelResolution()
+    };
   }
   /** Fits the ship's parts at the tiers this player owns them at. */
   refit() {
@@ -7637,10 +7836,16 @@ var NetPlay = class {
     this.options.stutters.snapshot(at2, 1e3 / this.tickRate);
     this.timeline.snapshot(snapshot.tick, at2);
     this.latestSnapshot = snapshot.tick;
+    let added = false;
     for (const player of snapshot.players) {
-      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      let remote = this.remotes.get(player.playerId);
+      if (remote === void 0) {
+        remote = this.add(player.playerId, player.name, player.color, player.squadron);
+        added = true;
+      }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
+        this.regradePickups();
         remote.view.setLabel(
           this.options.scene,
           this.options.ships,
@@ -7650,6 +7855,9 @@ var NetPlay = class {
         );
       }
       remote.buffer.push(snapshot.tick, player.ship);
+    }
+    if (added) {
+      this.regradePickups();
     }
     this.syncDerelicts(snapshot.derelicts, snapshot.tick);
     for (const state of snapshot.enemies) {
@@ -7701,7 +7909,15 @@ var NetPlay = class {
 };
 function fromPickup(dropped) {
   const part = fromPart(dropped.part);
-  return part === void 0 ? void 0 : { id: dropped.id, part, x: dropped.x, y: dropped.y, tick: dropped.tick, goneTick: dropped.goneTick };
+  if (part === void 0) {
+    return void 0;
+  }
+  const pickup = { id: dropped.id, part, x: dropped.x, y: dropped.y, tick: dropped.tick, goneTick: dropped.goneTick };
+  const by = droppedBy(dropped);
+  if (by !== void 0) {
+    pickup.dropped = by;
+  }
+  return pickup;
 }
 
 // src/scenes/pickups.ts
@@ -7710,21 +7926,32 @@ var PickupsView = class {
   scene;
   layer;
   drawn = /* @__PURE__ */ new Map();
+  /** The server tick and tick rate of the last update. */
+  tick = 0;
+  tickRate = 1;
   constructor(scene, layer) {
     this.scene = scene;
     this.layer = layer;
   }
-  /** Puts a pickup down, drawn for this player's unlocks. */
-  add(pickup, unlocks) {
+  /** Puts a pickup down, drawn for viewer. */
+  add(pickup, viewer) {
     this.remove(pickup.id);
     const sprite = this.scene.add.sprite(pickup.x, pickup.y, keys.pickup(pickup.part), 0);
     this.layer.add(sprite);
-    const drawn = { pickup, sprite, blinking: false };
+    let label;
+    if (pickup.dropped !== void 0) {
+      const { name, color } = pickup.dropped;
+      label = addLabel(this.scene, pickup.x, pickup.y + PICKUP_LABEL_OFFSET, name, `#${color.toString(16).padStart(6, "0")}`, viewer.labelResolution);
+      this.layer.add(label);
+    }
+    const drawn = { pickup, sprite, blinking: false, label, pulsing: void 0 };
     this.drawn.set(pickup.id, drawn);
-    this.grade(drawn, unlocks);
+    this.grade(drawn, viewer);
   }
   remove(id) {
-    this.drawn.get(id)?.sprite.destroy();
+    const drawn = this.drawn.get(id);
+    drawn?.sprite.destroy();
+    drawn?.label?.destroy();
     this.drawn.delete(id);
   }
   clear() {
@@ -7732,20 +7959,32 @@ var PickupsView = class {
       this.remove(id);
     }
   }
-  /** Redraws every pickup's glow, after this player's unlocks changed. */
-  regrade(unlocks) {
+  /** Redraws every pickup's glow, after this player's unlocks or squadron changed. */
+  regrade(viewer) {
     for (const drawn of this.drawn.values()) {
-      this.grade(drawn, unlocks);
+      this.grade(drawn, viewer);
     }
   }
-  /** Blinks the pickups near their end and removes the ones whose time is up, at the server tick. */
-  update(tick, tickRate) {
+  /**
+   * Blinks the pickups in their last seconds and removes the ones whose time
+   * is up, at the server tick, and pulses the dropped parts' glow at nowMs.
+   */
+  update(tick, tickRate, nowMs) {
+    this.tick = tick;
+    this.tickRate = tickRate;
+    const strength = pulse(nowMs, PICKUP_PULSE_MS);
     for (const [id, d] of this.drawn) {
       if (tick >= d.pickup.goneTick) {
         this.remove(id);
-      } else if (!d.blinking && tick >= d.pickup.tick + PICKUP_BLINK_AFTER * tickRate) {
+        continue;
+      }
+      if (!d.blinking && tick >= d.pickup.goneTick - PICKUP_BLINK_BEFORE * tickRate) {
         d.blinking = true;
         d.sprite.play(keys.pickup(d.pickup.part));
+      }
+      if (d.pulsing !== void 0) {
+        d.pulsing.glow.outerStrength = PICKUP_GLOW_STRENGTH * (1 + (PICKUP_PULSE_STRENGTH - 1) * strength);
+        d.pulsing.glow.color = towardWhite(d.pulsing.color, PICKUP_PULSE_WHITEN * strength);
       }
     }
   }
@@ -7757,21 +7996,34 @@ var PickupsView = class {
   get items() {
     return [...this.drawn.values()].map((d) => d.pickup);
   }
-  grade(drawn, unlocks) {
-    const { sprite } = drawn;
-    const tier = tierFromPickup(unlocks, drawn.pickup.part);
+  /** The dropped parts on the ground as drawn, for the E2E tests: whose, the name under each, whether it pulses and blinks, and the seconds it has left. */
+  get droppedItems() {
+    return [...this.drawn.values()].flatMap(
+      ({ pickup, label, pulsing, blinking }) => pickup.dropped === void 0 || label === void 0 ? [] : [{ id: pickup.id, owner: pickup.dropped.owner, label: label.text, pulsing: pulsing !== void 0, blinking, secondsLeft: (pickup.goneTick - this.tick) / this.tickRate }]
+    );
+  }
+  grade(drawn, viewer) {
+    const { sprite, pickup } = drawn;
+    const tier = pickup.dropped === void 0 ? tierFromPickup(viewer.unlocks, pickup.part) : savedTier(pickup.dropped, viewer);
     sprite.setAlpha(tier === void 0 ? PICKUP_USELESS_ALPHA : 1);
     sprite.filters?.internal.clear();
+    drawn.pulsing = void 0;
     const color = tier === void 0 ? void 0 : tierColor(tier);
     if (color === void 0) {
       return;
     }
-    wearPickupGlow(sprite, color);
+    const glow = wearPickupGlow(sprite, color);
+    if (pickup.dropped !== void 0 && glow !== void 0) {
+      drawn.pulsing = { glow, color };
+    }
   }
 };
+function savedTier(dropped, viewer) {
+  return viewer.canSave(dropped) ? dropped.tier : void 0;
+}
 function wearPickupGlow(image, color) {
   image.enableFilters();
-  image.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
+  return image.filters?.internal.addGlow(color, PICKUP_GLOW_STRENGTH, 0, 1, false, PICKUP_GLOW_QUALITY, PICKUP_GLOW_DISTANCE);
 }
 
 // src/scenes/resample.ts
@@ -8101,7 +8353,7 @@ function warmUpDraws(texturesPerBatch) {
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
   return [...batches, { kind: "glow" }];
 }
-var WARM_UP_GLYPHS = "\xB7\u2013\u2026\u2192\u25A0\u25A1\u25CF\u25B2";
+var WARM_UP_GLYPHS = "\xB7\u2013\u2026\u2192\u25A0\u25A1\u25CF\u25B2\u25C6";
 
 // src/scenes/warmup.ts
 var TARGET_KEY = "warm-up";
@@ -8770,6 +9022,8 @@ var SandboxScene = class extends Phaser17.Scene {
       shakes: 0,
       unlocks: {},
       pickups: [],
+      droppedParts: [],
+      droppedOnMap: 0,
       shotsFired: 0,
       simTicks: 0,
       zoom: 1,
@@ -8979,7 +9233,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (this.maps.open) {
       this.hints.done("map");
     }
-    if (anyOnScreen(this.pickups.items, view)) {
+    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
       this.hints.due("pickup");
     }
     if (net.partsCollected !== this.hintCollected) {
@@ -9468,6 +9722,7 @@ var SandboxScene = class extends Phaser17.Scene {
       const net = this.net;
       const state = net?.status === "online" ? net.mapState(this.sim.ship) : void 0;
       this.maps.draw(state, net?.mapName ?? "", now2);
+      this.debug.droppedOnMap = state?.dropped.length ?? 0;
     }
     const alpha = this.maps.open ? 0 : 1;
     for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
@@ -9791,6 +10046,9 @@ var SandboxScene = class extends Phaser17.Scene {
         break;
       case "KeyU":
         this.net?.devStartRaid();
+        break;
+      case "KeyI":
+        this.net?.devRaiseWeapon();
         break;
       case "F3":
         this.showFps = !this.showFps;
@@ -10482,7 +10740,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
     this.debug.projectiles = projectiles.activeCount;
     this.debug.unlocks = Object.fromEntries(this.net?.unlocks ?? []);
-    this.debug.pickups = this.pickups.items.map(({ id, part, x, y }) => ({ id, part, x, y }));
+    this.debug.pickups = this.pickups.items.map(({ id, part, x, y, dropped }) => ({ id, part, x, y, owner: dropped?.owner ?? "" }));
+    this.debug.droppedParts = this.pickups.droppedItems;
     this.debug.ownShards = projectiles.items.filter((p) => p.active && p.faction === "own" && p.kind === "shard").length;
     this.debug.shotsFired = this.shotsFired;
     this.debug.simTicks = this.sim.ticks;

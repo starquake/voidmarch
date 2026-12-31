@@ -47,7 +47,7 @@ import { Timeline } from '../net/timeline.ts';
 import { weaponTiming } from '../sprites.ts';
 import { ENEMY_RADIUS, type EnemyFaction, type EnemyKind } from '../sim/enemies.ts';
 import type { WeaponId } from '../sim/loadout.ts';
-import { defaultUnlocks, partLabel, tierCss, withTiers, type PartId } from '../sim/parts.ts';
+import { defaultUnlocks, partLabel, tierColor, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import type { PlayerVitals } from '../sim/cards.ts';
 import { PICKUP_REACH, SHIELD_STATS } from '../sim/rules.gen.ts';
 import { isWeapon, type BumpBody, type FrameEvents, type Sandbox, type ShipTarget, type ShotSpawn, type Target } from '../simwasm.ts';
@@ -78,7 +78,8 @@ import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
-import type { Pickup, PickupsView } from './pickups.ts';
+import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
+import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
 
 /** Where the game is with the server; 'elsewhere' while another tab of the same player plays (#353). */
@@ -287,6 +288,8 @@ export class NetPlay {
   private shotEnds = new TimedQueue<ShotEnd>(20);
   /** Dropped parts, shown with the explosion of the enemy that dropped them (#232). */
   private pickupDrops = new TimedQueue<Pickup>(20);
+  /** The parts ships dropped as they went down, from the moment the server says so until they are gone (#413). */
+  private readonly dropped = new Map<number, DroppedPart>();
   private latestSnapshot = 0;
   private tickRate = 20;
   /** The last enemies that left the page, oldest first (#231). */
@@ -316,7 +319,7 @@ export class NetPlay {
   private name = '';
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
   development = false;
-  /** Pickups this ship reported flying over, until it leaves them. */
+  /** Pickups this ship reported flying over, until it leaves them; a regrade forgets the dropped parts, to report them again (#413). */
   private readonly collecting = new Set<number>();
   private timeline = new Timeline(20);
   private shots = new TimedQueue<RemoteShotItem>(20);
@@ -356,6 +359,7 @@ export class NetPlay {
           });
         },
         left: (playerId) => {
+          this.keepDroppedSquadron(playerId);
           this.remove(playerId);
         },
         full: () => {
@@ -404,6 +408,7 @@ export class NetPlay {
         },
         squadrons: (list) => {
           this.squadrons = list;
+          this.forgetGoneSquadrons(list);
           if (options.squadronScreen.open) {
             options.squadronScreen.update(list);
           }
@@ -419,6 +424,7 @@ export class NetPlay {
           const pickup = fromPickup(dropped);
           if (pickup !== undefined) {
             this.pickupDrops.add(dropped.tick, pickup);
+            this.droppedPart(pickup);
           }
         },
         sectorCleared: (cleared) => {
@@ -612,7 +618,7 @@ export class NetPlay {
       }
     }
     if (reward !== undefined) {
-      this.options.pickups.regrade(this.unlocks);
+      this.regradePickups();
       this.refit();
     }
 
@@ -646,6 +652,11 @@ export class NetPlay {
       squadmates: [...this.remotes.values()]
         .filter((r) => this.isSquadmate(r))
         .map((r) => ({ x: r.view.root.x, y: r.view.root.y, color: r.color })),
+      dropped: [...this.dropped.values()].flatMap((d) => {
+        const color = tierColor(d.dropped.tier);
+
+        return color === undefined || !this.canSave(d.dropped) ? [] : [{ x: d.x, y: d.y, color }];
+      }),
     };
   }
 
@@ -693,6 +704,13 @@ export class NetPlay {
   devSeasonWon(): void {
     if (this.development) {
       this.connection.sendDevSeasonWon();
+    }
+  }
+
+  /** On a development server, raises the fitted weapon a tier, to try dropping a part as the ship goes down (#413). */
+  devRaiseWeapon(): void {
+    if (this.development) {
+      this.connection.sendDevRaiseWeapon();
     }
   }
 
@@ -852,9 +870,10 @@ export class NetPlay {
       this.banners.push(reminder);
     }
     for (const { item: pickup } of this.pickupDrops.due(renderTick)) {
-      this.options.pickups.add(pickup, this.unlocks);
+      this.options.pickups.add(pickup, this.viewer);
     }
-    this.options.pickups.update(serverTick, this.tickRate);
+    this.options.pickups.update(serverTick, this.tickRate, nowMs);
+    this.expireDropped(serverTick);
     this.collect();
 
     for (const remote of this.remotes.values()) {
@@ -974,6 +993,7 @@ export class NetPlay {
     this.moving = undefined;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
+    this.regradePickups();
   }
 
   /** Shows a notice in the HUD for a few seconds. */
@@ -1279,17 +1299,23 @@ export class NetPlay {
       this.unlocks.set(part, tier);
     }
     this.refit();
+    // The pickups are graded for the squadron this connection is in.
+    this.squadrons = welcome.squadrons;
+    this.squadron = welcome.squadron;
     this.options.pickups.clear();
     this.collecting.clear();
+    this.dropped.clear();
     for (const dropped of welcome.pickups) {
       const pickup = fromPickup(dropped);
       if (pickup !== undefined) {
-        this.options.pickups.add(pickup, this.unlocks);
+        this.options.pickups.add(pickup, this.viewer);
+        // The welcome's unlocks already have its owner's tier lowered.
+        if (pickup.dropped !== undefined) {
+          this.dropped.set(pickup.id, { ...pickup, dropped: pickup.dropped });
+        }
       }
     }
     this.development = welcome.development;
-    this.squadrons = welcome.squadrons;
-    this.squadron = welcome.squadron;
     this.moving = undefined;
     if (welcome.squadron === '') {
       this.pickSquadron(welcome.squadrons);
@@ -1310,7 +1336,7 @@ export class NetPlay {
     }
   }
 
-  /** Reports each pickup the ship flies over once, until it leaves it (#77). */
+  /** Reports each pickup the ship flies over once, until it leaves it (#77), or a regrade forgets a dropped part (#413). */
   private collect(): void {
     const ship = this.options.sim.ship;
     const near = ship.damage >= MAX_DAMAGE ? [] : this.options.pickups.near(ship.x, ship.y, PICKUP_REACH);
@@ -1349,7 +1375,7 @@ export class NetPlay {
     if (ours) {
       this.banners.push(missionCompleteBanner(cleared.sector, reward, missionStatsLine(cleared.mission.map(fromPlayerStats))));
     }
-    this.options.pickups.regrade(this.unlocks);
+    this.regradePickups();
     this.refit();
   }
 
@@ -1361,6 +1387,8 @@ export class NetPlay {
     if (taken.playerId === this.playerId) {
       this.partsCollected++;
     }
+    const dropped = this.dropped.get(taken.id);
+    this.dropped.delete(taken.id);
     const collector =
       taken.playerId === this.playerId ? this.name : (this.remotes.get(taken.playerId)?.name ?? 'a squadmate');
     for (const gain of taken.gains) {
@@ -1370,18 +1398,117 @@ export class NetPlay {
       }
       const tier = tierOf(gain.unlock?.tier);
       this.gain(part, tier);
-      this.say(`${collector}: ${partLabel(part, tier)}`);
+      if (dropped === undefined) {
+        this.say(`${collector}: ${partLabel(part, tier)}`);
+      }
     }
-    this.options.pickups.regrade(this.unlocks);
+    if (dropped !== undefined) {
+      this.broughtBack(dropped, taken);
+    }
+    this.regradePickups();
     this.refit();
   }
 
   /** Gives this player part at tier, noting a part they didn't own. */
   private gain(part: PartId, tier: number): void {
-    if (!this.unlocks.has(part)) {
+    if (gainOwn(this.unlocks, part, tier)) {
       this.newParts.push(part);
     }
-    this.unlocks.set(part, tier);
+  }
+
+  /** A ship dropped a part as it went down (#413): its owner's part is a tier lower at once, and they read what to fetch. */
+  private droppedPart(pickup: Pickup): void {
+    const by = pickup.dropped;
+    if (by === undefined) {
+      return;
+    }
+    this.dropped.set(pickup.id, { ...pickup, dropped: by });
+    if (by.owner !== this.playerId) {
+      return;
+    }
+    dropOwn(this.unlocks, pickup.part, by.tier);
+    this.regradePickups();
+    this.refit();
+    this.say(droppedNotice(pickup.part, by.tier, (pickup.goneTick - pickup.tick) / this.tickRate));
+  }
+
+  /** The owner and their squadmates read who brought a dropped part back (#413, decision 10). */
+  private broughtBack(dropped: DroppedPart, taken: PickupTaken): void {
+    const by = dropped.dropped;
+    if (!this.canSave(by)) {
+      return;
+    }
+    const gain = taken.gains.find((g) => g.playerId === by.owner);
+    const tier = gain?.unlock === undefined ? by.tier : tierOf(gain.unlock.tier);
+    const collector = { id: taken.playerId, name: this.remotes.get(taken.playerId)?.name ?? 'A squadmate' };
+    this.say(savedNotice(dropped.part, tier, this.playerId ?? '', collector, { id: by.owner, name: by.name }));
+  }
+
+  /** Forgets the dropped parts whose time is up at tick; the owner reads the tier their part has now (#413). */
+  private expireDropped(tick: number): void {
+    for (const [id, d] of this.dropped) {
+      if (tick < d.goneTick) {
+        continue;
+      }
+      this.dropped.delete(id);
+      if (d.dropped.owner === this.playerId) {
+        this.say(lostNotice(d.part, this.unlocks.get(d.part) ?? 0));
+      }
+    }
+  }
+
+  /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
+  private keepDroppedSquadron(playerId: string): void {
+    const squadron = this.remotes.get(playerId)?.squadron;
+    // Leaving from no squadron keeps the one kept before, as the server does.
+    if (squadron === undefined || squadron === '') {
+      return;
+    }
+    for (const d of this.dropped.values()) {
+      if (d.dropped.owner === playerId) {
+        d.dropped.squadron = squadron;
+      }
+    }
+    this.regradePickups();
+  }
+
+  /** Forgets an emptied squadron kept on the dropped parts, as the server does (#413, decision 5). */
+  private forgetGoneSquadrons(list: Squadrons): void {
+    const listed = list.squadrons.map((s) => s.name);
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), listed)) {
+      this.regradePickups();
+    }
+  }
+
+  /**
+   * Redraws the pickups for this player. Who may take a dropped part can
+   * change with it, so one the ship sits on is reported again: the server
+   * may have refused it before (#413).
+   */
+  private regradePickups(): void {
+    this.options.pickups.regrade(this.viewer);
+    for (const id of reportAgain(this.collecting, (id) => this.dropped.has(id))) {
+      this.collecting.delete(id);
+    }
+  }
+
+  /** Whether this player can take a pickup: a kill's part, or a dropped part they can bring back (#410, #413). */
+  canTake(pickup: Pickup): boolean {
+    return canTake(pickup, (by) => this.canSave(by));
+  }
+
+  /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
+  private canSave(by: DroppedBy): boolean {
+    return canSave(by, this.playerId ?? '', this.squadron, this.remotes.get(by.owner)?.squadron);
+  }
+
+  /** How the pickups look to this player. */
+  private get viewer(): PickupViewer {
+    return {
+      unlocks: this.unlocks,
+      canSave: (by) => this.canSave(by),
+      labelResolution: this.options.labelResolution(),
+    };
   }
 
   /** Fits the ship's parts at the tiers this player owns them at. */
@@ -1409,11 +1536,16 @@ export class NetPlay {
     this.options.stutters.snapshot(at, 1000 / this.tickRate);
     this.timeline.snapshot(snapshot.tick, at);
     this.latestSnapshot = snapshot.tick;
+    let added = false;
     for (const player of snapshot.players) {
-      const remote =
-        this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      let remote = this.remotes.get(player.playerId);
+      if (remote === undefined) {
+        remote = this.add(player.playerId, player.name, player.color, player.squadron);
+        added = true;
+      }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
+        this.regradePickups();
         remote.view.setLabel(
           this.options.scene,
           this.options.ships,
@@ -1423,6 +1555,10 @@ export class NetPlay {
         );
       }
       remote.buffer.push(snapshot.tick, player.ship);
+    }
+    if (added) {
+      // A new ship's squadron can change who may take a dropped part, and how it looks (#413).
+      this.regradePickups();
     }
 
     this.syncDerelicts(snapshot.derelicts, snapshot.tick);
@@ -1477,11 +1613,20 @@ export class NetPlay {
   }
 }
 
+/** A part a ship dropped as it went down, with whose it is (#413). */
+type DroppedPart = Pickup & { dropped: DroppedBy };
+
 /** A dropped pickup as drawn, or undefined for a part this client doesn't know. */
 function fromPickup(dropped: PickupDropped): Pickup | undefined {
   const part = fromPart(dropped.part);
+  if (part === undefined) {
+    return undefined;
+  }
+  const pickup: Pickup = { id: dropped.id, part, x: dropped.x, y: dropped.y, tick: dropped.tick, goneTick: dropped.goneTick };
+  const by = droppedBy(dropped);
+  if (by !== undefined) {
+    pickup.dropped = by;
+  }
 
-  return part === undefined
-    ? undefined
-    : { id: dropped.id, part, x: dropped.x, y: dropped.y, tick: dropped.tick, goneTick: dropped.goneTick };
+  return pickup;
 }
