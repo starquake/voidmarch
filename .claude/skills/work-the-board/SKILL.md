@@ -176,8 +176,8 @@ request, and they are named as exceptions.
    2. every PR whose `merge-pr` gate is met: merge them all (`merge-pr`),
       then re-pull. **The first session to act owns the PR** (#533): leave
       one whose latest record ends its first line with ` (in chat)` to the
-      Assistant until it is a day old (`merge-pr` has the rule and the
-      query).
+      Assistant until it is a day old, unless it touches `.github/` or
+      `deployments/` (`merge-pr` has the rule and the query).
    3. then the pass's builds, up to three (see the cap), each branched off the
       freshly merged `main`
 
@@ -353,6 +353,10 @@ the maintainer** (the gate queue). Report what you chose not to do as plainly
 as what you did: a build declined for lack of authorisation, a decision
 refused, a flake you couldn't reproduce. In a loop, this becomes a push
 notification only when something needs them.
+
+**Then tell the Assistant session what is new**, at most once a pass. Before
+work that the Assistant could start too, say on GitHub that you do it.
+[`waiting.md`](waiting.md) has the rules (#613).
 
 ## Loop form
 

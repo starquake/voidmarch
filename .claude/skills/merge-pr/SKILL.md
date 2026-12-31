@@ -41,11 +41,16 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 **The first session to act owns the PR** (#533), so no two sessions merge
 the same one. A PR whose latest record ends its first line with
-` (in chat)` is the Assistant's. Any other PR whose gate is met is the
+` (in chat)` is the Assistant's, unless it touches `.github/` or
+`deployments/`. Any other PR whose gate is met is the
 board pass's: one approved in a review on GitHub, or by a comment on
 GitHub, which the pass records as above.
 
-Said in chat: the Assistant session re-reads the PR before it records. A
+Said in chat: the Assistant session runs `board.sh waiting` and re-reads the
+PR before it records, never trusting its memory or a message
+(`work-the-board/waiting.md`, #613). On a PR that only an approving review
+on GitHub can clear (it touches `.github/` or `deployments/`), it records
+nothing from chat, and the PR is the board pass's. A
 record *covers its head* when `merge-gate.sh` prints a `tested:` or
 `judged:` line for it, which allows a clean rebase of the tested commit. If
 the PR is merged, it does nothing. If its latest record ends its first line
@@ -63,8 +68,9 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 A pass leaves a PR whose latest record ends its first line with
 ` (in chat)` to the Assistant, whatever its head and whatever reviews come
-later. After a day, a pass merges it if it is still open, and says so on the
-PR and in its report. The latest record, whether it ends its first line with
+later, unless it touches `.github/` or `deployments/`. After a day, a pass
+merges a PR it left if it is still open, and says so on the PR and in its
+report. The latest record, whether it ends its first line with
 ` (in chat)`, and whether it is a day old:
 
 ```bash
@@ -264,7 +270,9 @@ that is now behind it, one at a time, except one labeled `hold` and one
 waiting in `Your test`, whose preview a push would restart (#537); that one
 is rebased right before its own merge, after its test. A PR never waits for
 another because they share files (#464): whoever merges second rebases and
-fixes the conflicts.
+fixes the conflicts. Before a rebase, look on the PR whether the other
+session already does it. If not, say on the PR that you do it now
+(`work-the-board/waiting.md`, *Say it before you start*, #613).
 
 A Dependabot PR with no commit of Claude's on it gets a `@dependabot rebase`
 comment instead, so Dependabot stays the pusher. One Claude has pushed to

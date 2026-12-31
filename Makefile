@@ -123,6 +123,8 @@ test-scripts: ## Test the workflows' and the skills' shell scripts
 	bash .github/scripts/promote_test.sh
 	bash deployments/podman/deploy_test.sh
 	bash .claude/scripts/merge-gate_test.sh
+	bash .claude/scripts/board_test.sh
+	bash .claude/scripts/board-sent_test.sh
 	bash .claude/scripts/board-loop-check_test.sh
 	bash .claude/scripts/questions_test.sh
 	bash .claude/scripts/board-monitor_test.sh
