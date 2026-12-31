@@ -22,7 +22,7 @@ export function eventLine(event: WorldEvent | undefined, tick: number, tickRate:
 
   return event.kind === WorldEventKind.ATTACK
     ? `${event.sector} under attack · ${left} to save it`
-    : `Distress call in ${event.sector} · ${left}`;
+    : `Ship needs help in ${event.sector} · ${left}`;
 }
 
 /** The banner when a world event starts: what happens, and why to go (#606, decision 9). */

@@ -2091,13 +2091,13 @@ function downPanelText(state) {
   const respawn = state.canRespawn ? state.touch ? ["respawn with a button above"] : ["[H] respawn at home", ...state.beside === void 0 || state.charges <= 0 ? [] : [`[J] respawn beside ${state.beside} (${String(state.charges)} left)`]] : [`respawn in ${String(Math.ceil(state.wait))} s`];
   const choices = [...respawn, ...state.squadron && !state.touch ? ["[C] switch squadron"] : []].join(DOWN_PANEL_GAP);
   const gap = downPanelHint(state) === void 0 ? [""] : [];
-  return ["You're down", ...gap, choices, "or stay: a friend close by revives you"].join("\n");
+  return ["You're down", ...gap, choices, "or wait: a friend next to you brings you back"].join("\n");
 }
 function downPanelHint(state) {
   if (state.touch || !state.canRespawn || state.beside === void 0 || state.charges > 0) {
     return void 0;
   }
-  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
+  return `[J] respawn beside ${state.beside}: save a ship first`;
 }
 function connectionToast(status) {
   switch (status) {
@@ -4232,7 +4232,7 @@ function downButtons(screen, dpr) {
       row.push(
         screen.charges > 0 ? { button: "respawnBeside", label: `Respawn beside ${screen.beside}
 ${String(screen.charges)} left`, gold: false, width: wide } : { button: "respawnBeside", label: `Respawn beside ${screen.beside}
-rescue a derelict first`, gold: false, width: wide, dim: true }
+save a ship first`, gold: false, width: wide, dim: true }
       );
     }
   }
@@ -4765,7 +4765,7 @@ function eventLine(event, tick, tickRate) {
     return "";
   }
   const left = timeLeft(event.endsTick, tick, tickRate);
-  return event.kind === WorldEventKind.ATTACK ? `${event.sector} under attack \xB7 ${left} to save it` : `Distress call in ${event.sector} \xB7 ${left}`;
+  return event.kind === WorldEventKind.ATTACK ? `${event.sector} under attack \xB7 ${left} to save it` : `Ship needs help in ${event.sector} \xB7 ${left}`;
 }
 function eventStartBanner(event) {
   return event.kind === WorldEventKind.ATTACK ? [`Enemies attack sector ${event.sector}!`, "Stop them, or we lose the sector."] : [`A ship in sector ${event.sector} needs help`, "Reward: a new part, and 1 respawn next to a friend."];
