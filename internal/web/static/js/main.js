@@ -6715,7 +6715,7 @@ var NetPlay = class {
   name = "";
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
   development = false;
-  /** Pickups this ship reported flying over, until it leaves them. */
+  /** Pickups this ship reported flying over, until it leaves them; a regrade forgets the dropped parts, to report them again (#413). */
   collecting = /* @__PURE__ */ new Set();
   timeline = new Timeline(20);
   shots = new TimedQueue(20);
@@ -7631,7 +7631,7 @@ var NetPlay = class {
       }
     }
   }
-  /** Reports each pickup the ship flies over once, until it leaves it (#77). */
+  /** Reports each pickup the ship flies over once, until it leaves it (#77), or a regrade forgets a dropped part (#413). */
   collect() {
     const ship = this.options.sim.ship;
     const near = ship.damage >= MAX_DAMAGE ? [] : this.options.pickups.near(ship.x, ship.y, PICKUP_REACH);
