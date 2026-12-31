@@ -76,12 +76,14 @@ test('a hit past the shield brings the front shield hint, once per hit', () => {
 });
 
 test('a downed friend on screen brings the revive hint, and coming near does it', () => {
-  assert.deepEqual(moments({ downedOnScreen: true }).due, ['revive']);
+  const seen = moments({ downedOnScreen: true });
+  assert.deepEqual([seen.due, seen.done], [['revive'], []], 'on screen only: not done yet');
   assert.deepEqual(moments({ downedOnScreen: true, nearDowned: true }).done, ['revive']);
 });
 
 test('a ship that needs help on screen brings the rescue hint, guarded or not, and coming near a free one does it (#606, decision 12)', () => {
-  assert.deepEqual(moments({ helpOnScreen: true }).due, ['rescue']);
+  const seen = moments({ helpOnScreen: true });
+  assert.deepEqual([seen.due, seen.done], [['rescue'], []], 'on screen only: not done yet');
   assert.deepEqual(moments({ helpOnScreen: true, nearFreeShip: true }).done, ['rescue']);
 });
 
