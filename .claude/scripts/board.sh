@@ -127,7 +127,7 @@ def merger:
   | if github_only then
       (if $approved then "the board session merges it"
        else "not approved yet: only an approving review on GitHub counts here, and the board session merges it" end)
-    elif many_files then "more files than one read shows, so merge-gate.sh decides who must approve it; the board session merges it"
+    elif many_files then "more files than one read shows: merge-gate.sh decides who must approve it, and merge-pr who merges it"
     elif ($rec.chat // false) then
       (if ($now | fromdateiso8601) - (record_at | fromdateiso8601) > 86400
        then "the board session merges it (approved in chat over a day ago)"

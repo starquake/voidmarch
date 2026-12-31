@@ -21,7 +21,7 @@ NA="not approved yet: an approval on GitHub makes it the board session's, one in
 GH="not approved yet: only an approving review on GitHub counts here, and the board session merges it"
 # A record of an older commit may cover a clean rebase: merge-gate.sh decides.
 RB="recorded at 2222222: merge-gate.sh decides whether that covers the head; if so, the board session merges it"
-MANY="more files than one read shows, so merge-gate.sh decides who must approve it; the board session merges it"
+MANY="more files than one read shows: merge-gate.sh decides who must approve it, and merge-pr who merges it"
 
 # setup: a stub gh answering from files in $stub, with an empty board, no
 # pull requests and no questions. A file holding ERROR makes that call fail.
@@ -228,10 +228,14 @@ pull 605 416 "$(review APPROVED "$OLD" | jq -c '. + {files: {nodes: [{path: ".gi
 card 417 "Your review"
 pull 606 417 "$(record "Tested and judged by Claude at $HEAD: nothing for @starquake." |
   jq -c '. + {files: {nodes: [{path: "deployments/README.md"}]}}')"
+card 418 "Your test"
+pull 607 418 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" |
+  jq -c '. + {changedFiles: 101}')"
 fixtures
 waiting
 want "a PR only a review on GitHub clears" \
   "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; $GH. $U/pull/602
+TEST #607 Change 607 (#418): no review by @starquake, but @starquake approved it after a test at its head; no conflict; $MANY. $U/pull/607
 REVIEW #603 Change 603 (#414): @starquake approved its head; no conflict; the board session merges it. $U/pull/603
 REVIEW #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; $MANY. $U/pull/604
 REVIEW #605 Change 605 (#416): @starquake approved an older commit, 2222222, not its head 1111111; no conflict; $GH. $U/pull/605

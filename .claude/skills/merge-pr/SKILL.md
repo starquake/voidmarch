@@ -67,7 +67,7 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 A pass leaves a PR whose latest record ends its first line with
 ` (in chat)` to the Assistant, whatever its head and whatever reviews come
-later. After a day, a pass merges it if it is still open, and says so on the
+later, unless it touches `.github/` or `deployments/`. After a day, a pass merges it if it is still open, and says so on the
 PR and in its report. The latest record, whether it ends its first line with
 ` (in chat)`, and whether it is a day old:
 
