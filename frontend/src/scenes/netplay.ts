@@ -74,7 +74,7 @@ import { DerelictView } from './derelictview.ts';
 import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
 import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
-import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
+import { ALL_OPEN, missionBanner, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
@@ -624,6 +624,20 @@ export class NetPlay {
     }
   }
 
+  /**
+   * The news of mission, the squadron's new one. A mission to defend the
+   * attack running tells of it, so its end and its last minute are news
+   * here even during the wait after the join (#606, decision 13).
+   */
+  missionNews(mission: string): string[] {
+    const defend = mission === this.attackSector;
+    if (defend && this.worldEvent !== undefined) {
+      this.eventAnnouncer.told(this.worldEvent);
+    }
+
+    return missionBanner(mission, defend);
+  }
+
   /** The player's squadron's mission (#101), undefined without one. */
   get mission(): string | undefined {
     const mission = this.squadronInfo?.mission;
@@ -907,7 +921,7 @@ export class NetPlay {
       return frame;
     }
     // Its last minute is no news to a player who hasn't heard of it yet.
-    const reminder = this.eventAnnouncer.holding ? undefined : this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
+    const reminder = this.eventAnnouncer.mayRemind(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : undefined;
     if (reminder !== undefined) {
       this.banners.push(reminder);
     }

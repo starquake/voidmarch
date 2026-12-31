@@ -107,10 +107,24 @@ export class EventAnnouncer {
 
   /** An event that ended; returns its end banner if this page told of it, and always for a sector lost, which changes the map (#606). */
   ended(event: WorldEvent, won: boolean): string[] | undefined {
-    const told = this.announced?.startsWith(`${eventPlace(event)}@`) === true;
     const lost = event.kind === WorldEventKind.ATTACK && !won;
 
-    return told || lost ? eventEndBanner(event, won) : undefined;
+    return this.toldOf(event) || lost ? eventEndBanner(event, won) : undefined;
+  }
+
+  /** Counts event as told: the news of a mission to defend it named it (#606). */
+  told(event: WorldEvent): void {
+    this.announced = eventKey(event);
+  }
+
+  /** Whether the last minute of event is news here: once the wait is over, or once this page told of it (#606). */
+  mayRemind(event: WorldEvent | undefined): boolean {
+    return !this.holding || (event !== undefined && this.toldOf(event));
+  }
+
+  /** Whether this page told of event, whose end may have moved since. */
+  private toldOf(event: WorldEvent): boolean {
+    return this.announced?.startsWith(`${eventPlace(event)}@`) === true;
   }
 
   private announce(event: WorldEvent | undefined): string[] | undefined {
