@@ -52,6 +52,8 @@ export function eventArrow(event: WorldEvent): { label: string; color: number } 
  * For JOIN_EVENT_WAIT_MS of play after the page first joins, it holds back
  * the news and the arrow of the event running then, so the mission comes
  * first (#606, decision 8). An event that starts later is news at once.
+ * Once this page told of the event, as the news of a mission to defend it
+ * does, its arrow, its last minute and its end show during the wait too.
  * The end of an event it never told of is no news, but a sector lost is.
  */
 export class EventAnnouncer {
