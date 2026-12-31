@@ -344,6 +344,29 @@ test('the pause starts again when a hint is done, but not after one barely seen'
   assert.equal(h.step(FRAME_MS, false)?.id, 'respawn');
 });
 
+test('a moment\'s hint that a block cut short starts the pause only if it was seen long enough to be used up', () => {
+  for (const { shownMs, usedUp } of [
+    { shownMs: HINT_RETURN_MS, usedUp: true },
+    { shownMs: HINT_RETURN_MS - FRAME_MS, usedUp: false },
+  ]) {
+    const { hints: h } = hints();
+    h.due('pickup');
+    assert.equal(h.step(FRAME_MS, false)?.id, 'pickup');
+    h.due('pickup');
+    h.step(shownMs, false);
+    h.due('pickup');
+    assert.equal(h.step(FRAME_MS, true), undefined, 'a block hides it');
+    // The block goes, and the part is gone: its moment is over.
+    h.due('map');
+    assert.equal(h.step(FRAME_MS, false)?.id, usedUp ? undefined : 'map', usedUp ? 'used up, so the pause starts' : 'barely seen, so no pause');
+    assert.equal(h.seen.includes('pickup'), usedUp);
+    if (usedUp) {
+      assert.equal(h.step(HINT_GAP_MS - 2 * FRAME_MS, false), undefined);
+      assert.equal(h.step(FRAME_MS, false)?.id, 'map', 'after the pause');
+    }
+  }
+});
+
 test('a callout, the gun\'s and the force field\'s hints skip the pause and the queue: they help only right then', () => {
   for (const id of HINT_IDS) {
     const { hints: h } = hints();
