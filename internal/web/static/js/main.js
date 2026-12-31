@@ -413,6 +413,7 @@ var MISSION_BANNER_BORDER_PX = 1;
 var NEW_VERSION_NOTICE_MS = 2e3;
 var HINT_MS = 2e4;
 var MAP_HINT_AFTER_MS = 2e4;
+var HINT_GAP_MS = 2e4;
 var HINT_RETURN_MS = 2e3;
 var HINT_BELOW_SHIP = 46;
 var ATTACK_REMINDER_SECONDS = 60;
@@ -2473,7 +2474,22 @@ var HudView = class _HudView {
 };
 
 // src/sim/hints.ts
-var HINT_IDS = ["map", "pickup", "frontShield", "revive", "newWeapon", "newEngine", "newShield"];
+var HINT_IDS = [
+  "arrow",
+  "clear",
+  "map",
+  "pickup",
+  "frontShield",
+  "newWeapon",
+  "newEngine",
+  "newShield",
+  "gun",
+  "revive",
+  "rescue",
+  "respawn",
+  "forceField",
+  "comeBack"
+];
 var CALLOUTS = {
   weapon: { id: "newWeapon", key: "1", parts: WEAPONS },
   engine: { id: "newEngine", key: "2", parts: ENGINES },
@@ -2485,11 +2501,25 @@ function calloutFor(kind) {
 function calloutKind(id) {
   return Object.keys(CALLOUTS).find((kind) => CALLOUTS[kind].id === id);
 }
+var both2 = (line) => ({ keys: line, touch: line });
 var LINES = {
-  map: { keys: ["Press ", { key: "M" }, " for the map of all sectors"], touch: ["Tap the small map to open the big one"] },
-  pickup: { keys: ["Fly over a part to take it"], touch: ["Fly over a part to take it"] },
-  frontShield: { keys: ["Your front shield stops shots from where you aim"], touch: ["Your front shield stops shots from where you aim"] },
-  revive: { keys: ["Stay close to a downed friend to revive them"], touch: ["Stay close to a downed friend to revive them"] }
+  arrow: both2(["Follow the gold arrow to your mission."]),
+  clear: both2(["Destroy all enemies here to clear the sector."]),
+  map: {
+    keys: ["Press ", { key: "M" }, " to open the map. You can choose another mission there."],
+    touch: ["Tap the small map to open it. You can choose another mission there."]
+  },
+  pickup: both2(["Fly over a part to take it."]),
+  frontShield: both2(["Aim at the enemy. Your shield only protects the front of your ship."]),
+  gun: { keys: ["Hold the button to charge. Let go to shoot."], touch: ["Push the stick to charge. Let go to shoot."] },
+  revive: both2(["Stay next to your friend to bring them back."]),
+  rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
+  respawn: {
+    keys: ["You can now respawn next to a friend. Press ", { key: "J" }, " when your ship is down."],
+    touch: ["Tap Respawn beside when your ship is down."]
+  },
+  forceField: both2(["Destroy the Dreadnought of this ring to open the force field."]),
+  comeBack: both2(["The enemies you destroyed stay gone. Come back later for the rest."])
 };
 function hintText(id, input, part = "") {
   const kind = calloutKind(id);
@@ -2528,7 +2558,8 @@ function hullHitPastShield(absorbed, chargesBefore) {
 function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
-var MOMENTS = /* @__PURE__ */ new Set(["pickup", "frontShield", "revive"]);
+var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "forceField"]);
+var AT_ONCE = /* @__PURE__ */ new Set(["newWeapon", "newEngine", "newShield", "gun", "forceField"]);
 var Hints = class {
   enabled;
   seenIds;
@@ -2538,6 +2569,8 @@ var Hints = class {
   /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
   showing;
   visible;
+  /** The time since the last hint went. */
+  sinceLastMs = Infinity;
   save;
   constructor(saved, save) {
     this.enabled = saved.on;
@@ -2560,6 +2593,7 @@ var Hints = class {
     this.waiting.length = 0;
     this.showing = void 0;
     this.visible = void 0;
+    this.sinceLastMs = Infinity;
     if (on) {
       this.seenIds.clear();
     }
@@ -2596,6 +2630,7 @@ var Hints = class {
     if (this.showing?.hint.id === id) {
       this.showing = void 0;
       this.visible = void 0;
+      this.sinceLastMs = 0;
     }
     this.seenIds.add(id);
     this.persist();
@@ -2615,18 +2650,23 @@ var Hints = class {
       if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
         this.seenIds.delete(shownId);
         this.persist();
+      } else {
+        this.sinceLastMs = 0;
       }
       this.showing = void 0;
     }
-    if (this.showing !== void 0) {
+    if (this.showing === void 0) {
+      this.sinceLastMs += ms;
+    } else {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
       if (this.showing.ms >= HINT_MS) {
         this.showing = void 0;
+        this.sinceLastMs = 0;
       }
     }
-    const next = this.showing === void 0 && !blocked ? this.waiting.shift() : void 0;
+    const next = this.showing === void 0 && !blocked ? this.next() : void 0;
     if (next !== void 0) {
       this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
       this.seenIds.add(next.id);
@@ -2634,6 +2674,12 @@ var Hints = class {
     }
     this.visible = blocked ? void 0 : this.showing?.hint;
     return this.visible;
+  }
+  /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */
+  next() {
+    const atOnce = this.waiting.findIndex((h) => AT_ONCE.has(h.id));
+    const at2 = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? 0 : -1;
+    return at2 < 0 ? void 0 : this.waiting.splice(at2, 1)[0];
   }
   pending(id) {
     return this.showing?.hint.id === id || this.waiting.some((h) => h.id === id);
@@ -6686,6 +6732,9 @@ var NetPlay = class {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
+  /** The respawn charges a rescue earned on this page, and the respawns beside a squadmate, for the hints (#606). */
+  chargesEarned = 0;
+  respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   chargeEarned = false;
   /** Every notice said, for the E2E specs. */
@@ -6886,6 +6935,9 @@ var NetPlay = class {
         },
         respawnCharges: (charges) => {
           this.chargeEarned = charges > this.respawnCharges;
+          if (this.chargeEarned) {
+            this.chargesEarned++;
+          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -7148,10 +7200,11 @@ var NetPlay = class {
   }
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside() {
+    this.respawnsBeside++;
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
     this.connection.sendRespawnBeside();
   }
-  /** The derelicts waiting to be rescued, for the E2E tests (#52). */
+  /** The derelicts waiting to be rescued, for the hints (#606) and the E2E tests (#52). */
   get derelictList() {
     return [...this.derelicts.entries()].map(([id, d]) => ({
       id,
@@ -8973,6 +9026,13 @@ var SandboxScene = class extends Phaser17.Scene {
   calloutSlot;
   /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
   playMs = 0;
+  hintCharges = 0;
+  /** The mission's sector the ship destroyed enemies in, and the kills when it came in (#606). */
+  hintShotIn;
+  hintKills = 0;
+  /** Whether the fire button is held, and the force field zaps the ship, this frame. */
+  fireHeld = false;
+  zapping = false;
   /** The news shown on this page, for the E2E tests. */
   bannersShown = [];
   hintCollected = 0;
@@ -9178,7 +9238,9 @@ var SandboxScene = class extends Phaser17.Scene {
       document.exitPointerLock();
     }
     this.drawCrosshair();
-    const events = this.sim.advance(deltaMs / 1e3, this.readInput(), this.net?.squadmateDistance, this.net?.friendDistance);
+    const input = this.readInput();
+    this.fireHeld = input.fire;
+    const events = this.sim.advance(deltaMs / 1e3, input, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     const net = this.net?.update(events);
     if (loadoutKey(this.sim.ship.loadout) !== this.shownLoadout) {
@@ -9252,12 +9314,14 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   updateHints(deltaMs) {
     const net = this.net;
-    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
+    const blocked = net !== void 0 && net.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
     if (net?.status === "online") {
       this.hintMoments(net, blocked, deltaMs);
     } else if (net !== void 0) {
       this.hintHullHits = net.hullHitsPastShield;
+      this.hintCharges = net.chargesEarned;
     }
+    this.gunMoment();
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
     const slot = shown === void 0 ? void 0 : calloutKind(shown.id);
@@ -9273,6 +9337,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (!blocked) {
       this.playMs += deltaMs;
     }
+    this.missionMoments(net);
     if (this.playMs >= MAP_HINT_AFTER_MS) {
       this.hints.due("map");
     }
@@ -9290,12 +9355,30 @@ var SandboxScene = class extends Phaser17.Scene {
       this.hintHullHits = net.hullHitsPastShield;
       this.hints.due("frontShield");
     }
+    const near = (p) => !this.sim.downed && Math.hypot(p.x - ship.x, p.y - ship.y) <= REVIVE_RADIUS;
     const downed = net.downedShips;
     if (anyOnScreen(downed, view)) {
       this.hints.due("revive");
     }
-    if (!this.sim.downed && downed.some((s) => Math.hypot(s.x - ship.x, s.y - ship.y) <= REVIVE_RADIUS)) {
+    if (downed.some(near)) {
       this.hints.done("revive");
+    }
+    const derelicts = net.derelictList;
+    if (anyOnScreen(derelicts, view)) {
+      this.hints.due("rescue");
+    }
+    if (derelicts.some((d) => !d.held && near(d))) {
+      this.hints.done("rescue");
+    }
+    if (net.chargesEarned !== this.hintCharges) {
+      this.hintCharges = net.chargesEarned;
+      this.hints.due("respawn");
+    }
+    if (net.respawnsBeside > 0) {
+      this.hints.done("respawn");
+    }
+    if (this.zapping) {
+      this.hints.due("forceField");
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);
@@ -9306,6 +9389,41 @@ var SandboxScene = class extends Phaser17.Scene {
     const open = this.hudView.dropOpen;
     if (open !== void 0) {
       this.hints.done(calloutFor(open));
+    }
+  }
+  /**
+   * The hints about the mission (#606): the gold arrow while it shows, which
+   * the news of the mission comes before; clearing the sector, once in it;
+   * and coming back for the rest, on leaving it after destroying enemies there.
+   */
+  missionMoments(net) {
+    const { ship } = this.sim;
+    const here = sectorName(ship.x, ship.y);
+    const mission = net.mission;
+    if (this.missionArrowTip !== void 0) {
+      this.hints.due("arrow");
+    }
+    if (mission === void 0 || here !== mission) {
+      const left = this.hintShotIn;
+      if (left !== void 0 && here !== left && !net.clearedSectors.has(left)) {
+        this.hints.due("comeBack");
+      }
+      this.hintShotIn = void 0;
+      this.hintKills = net.enemiesDestroyed;
+      return;
+    }
+    this.hints.done("arrow");
+    if (!net.clearedSectors.has(mission)) {
+      this.hints.due("clear");
+    }
+    if (net.enemiesDestroyed > this.hintKills) {
+      this.hintShotIn = mission;
+    }
+  }
+  /** The Big Space Gun's hint, while the fire button is held with it fitted. */
+  gunMoment() {
+    if (this.fireHeld && !this.sim.downed && this.sim.ship.loadout.weapon === "bigSpaceGun") {
+      this.hints.due("gun");
     }
   }
   /**
@@ -9761,6 +9879,7 @@ var SandboxScene = class extends Phaser17.Scene {
     }
     this.fieldGlow.end();
     const volume = zapVolume(nearestSide(this.closedSides, ship), this.sim.downed);
+    this.zapping = volume > 0;
     if (volume > 0 && time - this.lastZap >= FIELD_ZAP_EVERY_MS) {
       this.lastZap = time;
       this.fieldZaps++;
