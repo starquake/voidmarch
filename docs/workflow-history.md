@@ -13,6 +13,9 @@ words are quoted as they were.
   comments."
 - **Questions are checkboxes** (`design-slice`, Step 2). #529, @starquake:
   "Use checkboxes for all questions".
+- **A mockup has no boxes: moving the card is the go** (`mockup`, Step 4).
+  #608, @starquake: "This text below can go. To build I move it to build, if
+  I have a comment I comment."
 
 ## The board and the sessions
 

@@ -19,9 +19,9 @@ you have one recommended answer for is decided by you and recorded in
 *Decisions* with its reason. A genuinely open choice goes to `Your input`.
 **A ticket that is ready to build waits in `Your sign-off`** (@starquake,
 #450; except a flaky test's ticket, see Step 1), and so does a mockup (any looks-driven change). Past
-either gate, only the maintainer's OK (the card dragged on, a `go` /
-`approved` comment, or a tick in the mockup's "Build it like this" box)
-moves it.
+either gate, only the maintainer's OK (the card dragged on, or a `go` /
+`approved` comment) moves it. A mockup has no boxes, but an old tick in an old mockup's
+"Build it like this" box still counts (#608).
 
 Move the card at each pause with `.claude/scripts/board.sh state <n> "<state>"`.
 `Spec` and `Plan` are yours; `Your input` and `Your sign-off` are the
@@ -99,7 +99,7 @@ maintainer's.
   (`questions.sh` finds the question by it), the question in bold, and one
   box per choice, **the recommended one starting with ⭐**. One line says
   that ⭐ is Claude's advice. The last box is always "Something else",
-  except in a review question (`build-slice`) and a mockup's go (`mockup`):
+  except in a review question (`build-slice`):
 
   ```markdown
   <!-- question -->
@@ -115,8 +115,6 @@ maintainer's.
   - [ ] ⭐ **Per player**: everyone sees what they did.
   - [ ] **The team total only**: no one is last.
   - [ ] **Something else**, see my comment.
-
-  Do you want to add something? Write it as a normal comment.
   ```
 
   The advice belongs **on its box**, not in prose under it: a bare menu
@@ -185,9 +183,10 @@ where practical; the last task updates `README.md` / `CLAUDE.md` /
   comment `go` when you want it built*), and **end there** (#450). The build
   starts only on the maintainer's go, and then `build-slice` takes it.
 - **A flaky test's ticket** goes to `Build` instead, with the `Build` Next-steps text from `work-the-board` (*The Next-steps comment*), and a pass starts it with no go (#551).
-- **A mockup?** Set `Your sign-off`, post a Next-steps comment
-  (*Next: OK the mockup: tick "Build it like this", drag the card to `Build`
-  or comment `go`*), with the two boxes (`mockup`), and **end there**. The build starts only on the maintainer's go.
+- **A mockup?** Set `Your sign-off`, post a Next-steps comment with no
+  question and no boxes, ending with the one line `mockup` gives (*Next: move
+  the card to `Build` to have it built, or comment what should change.*),
+  and **end there**. The build starts only on the maintainer's go.
 - **An open choice turned up while planning?** Ask it as a checkbox question and
   move the ticket to `Your input` (Step 2).
 - **A question that came up during a build?** Once it is answered, move the

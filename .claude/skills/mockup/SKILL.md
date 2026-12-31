@@ -72,21 +72,17 @@ Not a commit SHA: PRs are squash-merged, so the branch's commits aren't in
 
 ## Step 4: STOP for approval
 
-Move the card to `Your sign-off` and post a Next-steps comment asking for a
-yes, with two boxes (#529):
+Move the card to `Your sign-off` and post a Next-steps comment. It asks no
+question and has no boxes (#608). It ends with this line:
 
 ```markdown
-<!-- question -->
-**Does the mockup look right?** Tick one box.
-
-- [ ] **Build it like this**
-- [ ] **Change something**, see my comment.
+**Next:** move the card to `Build` to have it built, or comment what should change.
 ```
 
-They carry no ⭐: the mockup is already Claude's advice. A tick in "Build it
-like this" by @starquake is the go, like dragging the card to `Build` or a
-`go` comment, which still work too. No real UI code before that. Ask about a
-new version in a new comment with new boxes, never by editing the old one.
+Moving the card to `Build` is the go. A `go` or `approved` comment works too,
+and so does a tick in an old mockup's "Build it like this" box. A comment
+that asks for a change is not a go. No real UI code before the go. Show a
+new version in a new Next-steps comment, never by editing the old one.
 
 **A new version gets a new file name** (#526, #527): add `-v2`, `-v3` and so
 on, change every embed to it, and remove the old file from the branch.

@@ -391,6 +391,7 @@ botticked=$(comment IC_6 starquake-bot starquake-bot 2026-12-23T09:00:00Z "$(q_s
 review=$(comment PRRC_1 starquake-bot starquake 2026-12-23T09:00:00Z "$(q_review ' ' x ' ')" a.ts)
 resolved=$(comment PRRC_2 starquake-bot starquake 2026-12-23T09:00:00Z "$(q_review x ' ' ' ')" b.ts)
 plain=$(comment PRRC_3 starquake-bot "" "" "A note." c.ts)
+# A mockup has no boxes now, but a tick in an old one is still a go (#608).
 mockup=$(printf '%s\n' '<!-- question -->' '**Does the mockup look right?** Tick one box.' '' \
   '- [x] **Build it like this**' '- [ ] **Change something**, see my comment.')
 go=$(comment IC_7 starquake-bot starquake 2026-12-23T09:00:00Z "$mockup")
