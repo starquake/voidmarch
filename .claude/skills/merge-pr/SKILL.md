@@ -41,7 +41,8 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 **The first session to act owns the PR** (#533), so no two sessions merge
 the same one. A PR whose latest record ends its first line with
-` (in chat)` is the Assistant's. Any other PR whose gate is met is the
+` (in chat)` is the Assistant's, unless it touches `.github/` or
+`deployments/`. Any other PR whose gate is met is the
 board pass's: one approved in a review on GitHub, or by a comment on
 GitHub, which the pass records as above.
 
@@ -67,8 +68,9 @@ gh pr comment <n> --body 'Tested and approved by @starquake at <full sha>: "<the
 
 A pass leaves a PR whose latest record ends its first line with
 ` (in chat)` to the Assistant, whatever its head and whatever reviews come
-later, unless it touches `.github/` or `deployments/`. After a day, a pass merges it if it is still open, and says so on the
-PR and in its report. The latest record, whether it ends its first line with
+later, unless it touches `.github/` or `deployments/`. After a day, a pass
+merges a PR it left if it is still open, and says so on the PR and in its
+report. The latest record, whether it ends its first line with
 ` (in chat)`, and whether it is a day old:
 
 ```bash
