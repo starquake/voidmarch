@@ -199,8 +199,9 @@ or after 3 s you respawn with **H** at home or **J** beside a squadmate.
 **J** uses a respawn charge, and the panel says how many are left; with none,
 it is gray and says that a rescue earns one.
 While down, **C** switches squadron, and you stay down.
-Going down also drops one of your fitted parts above plain, a tier lower at
-once; you or a squadmate have 1 minute to fly over it and get the tier back.
+Going down also drops one of your fitted parts with a raised tier (see
+Parts), and that part is a tier lower at once; you or a squadmate have
+1 minute to fly over it and get the tier back.
 Enemies need the server, so
 offline the sandbox stays empty.
 
