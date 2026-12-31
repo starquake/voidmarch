@@ -96,7 +96,14 @@ test('the sectors and the five extras each get a line', () => {
 test("the going-down line says what the gauge's REJOIN counts (#525)", () => {
   for (const touch of [false, true]) {
     const down = introContent(touch).extras.find((line) => line[0]?.text === 'Going down:') ?? [];
-    assert.match(lineText(down), /beside a squadmate for a respawn charge\. A rescue earns one, up to three\. REJOIN, bottom left, counts them\.$/);
+    assert.match(lineText(down), /beside a squadmate for a respawn charge\. A rescue earns one, up to three\. REJOIN, bottom left, counts them\./);
+  }
+});
+
+test('the going-down line says a part drops, and how long there is to fetch it (#413)', () => {
+  for (const touch of [false, true]) {
+    const down = introContent(touch).extras.find((line) => line[0]?.text === 'Going down:') ?? [];
+    assert.match(lineText(down), / Your ship also drops a part above plain, a tier lower: you or a squadmate have 1 minute to fetch it\.$/);
   }
 });
 

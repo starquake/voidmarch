@@ -46,7 +46,7 @@ export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: st
 }
 
 /** "1 minute", "2 minutes" or "45 seconds". */
-function duration(seconds: number): string {
+export function duration(seconds: number): string {
   if (seconds % 60 !== 0) {
     return `${String(seconds)} seconds`;
   }

@@ -330,6 +330,9 @@ var FrontDoor = class {
 };
 
 // src/sim/rules.gen.ts
+var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
+var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
+var SHIELDS = ["front", "frontAndSide", "round", "invincibility"];
 var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
 var TICK_RATE = 60;
 var TICK_SECONDS = 1 / TICK_RATE;
@@ -338,6 +341,7 @@ var GRID_RINGS = 3;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
 var MAX_RESPAWN_CHARGES = 3;
+var DROPPED_PART_LIFETIME = 60;
 
 // src/sim/tuning.ts
 var UI_FONT_NAME = "Exo 2";
@@ -345,6 +349,18 @@ var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
 var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
+
+// src/sim/parts.ts
+var PARTS = [...WEAPONS, ...ENGINES, ...SHIELDS];
+
+// src/net/dropped.ts
+function duration(seconds) {
+  if (seconds % 60 !== 0) {
+    return `${String(seconds)} seconds`;
+  }
+  const minutes = seconds / 60;
+  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
+}
 
 // src/sim/sectors.ts
 var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -485,7 +501,7 @@ function extras(touch) {
     [
       blue("Going down:"),
       plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them.`
+        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them. Your ship also drops a part above plain, a tier lower: you or a squadmate have ${duration(DROPPED_PART_LIFETIME)} to fetch it.`
       )
     ],
     [blue("Squadrons"), plain(" are up to 4 players.")],

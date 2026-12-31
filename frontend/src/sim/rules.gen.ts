@@ -53,6 +53,7 @@ export const SHARD_DAMAGE = 2;
 export const TIER_NAMES = ['', 'Super', 'Mega', 'Hyper'] as const;
 export const MAX_TIER = 3;
 export const PICKUP_LIFETIME = 30;
+export const DROPPED_PART_LIFETIME = 60;
 export const PICKUP_REACH = 24;
 
 export const SHIELD_STATS = {

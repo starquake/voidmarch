@@ -93,6 +93,7 @@ func writeTunables(w writer) {
 	w("export const TIER_NAMES = %s as const;\n", list(tierNames()))
 	w("export const MAX_TIER = %d;\n", sim.TierHyper)
 	w("export const PICKUP_LIFETIME = %s;\n", num(sim.PickupLifetime))
+	w("export const DROPPED_PART_LIFETIME = %s;\n", num(sim.DroppedPartLifetime))
 	w("export const PICKUP_REACH = %s;\n\n", num(sim.PickupReach))
 
 	writeShieldStats(w)

@@ -199,6 +199,8 @@ or after 3 s you respawn with **H** at home or **J** beside a squadmate.
 **J** uses a respawn charge, and the panel says how many are left; with none,
 it is gray and says that a rescue earns one.
 While down, **C** switches squadron, and you stay down.
+Going down also drops one of your fitted parts above plain, a tier lower at
+once; you or a squadmate have 1 minute to fly over it and get the tier back.
 Enemies need the server, so
 offline the sandbox stays empty.
 
@@ -256,7 +258,9 @@ more often still near a player who's behind their squadron. Fly over one to
 collect it for your whole squadron, wherever they are. A part you don't have
 is yours for good; one you have goes up a tier, Super, Mega, then Hyper,
 each about 15% stronger, shown in blue, violet and gold. A pickup glows in the
-tier it would give you, blinks after 20 s and is gone at 30 s. Switch parts
+tier it would give you, blinks after 20 s and is gone at 30 s. A part your
+ship drops as it goes down shows your name, pulses for you and your
+squadron, and waits 1 minute. Switch parts
 anywhere, in a fight too. Tap **1**, **2** or **3** to switch the weapon,
 engine or shield to the next part you own. The slot's list of parts shows
 for 2 s after the last tap. You can also click a slot in the gauge for its
