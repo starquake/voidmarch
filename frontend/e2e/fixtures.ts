@@ -157,10 +157,28 @@ export const fresh = base.extend<object, { server: string }>({
  * Every page starts as a registered player, so the game skips the name screen;
  * a spec testing the name screen uses `fresh`. A spec testing the game's own
  * control or effects default sets `controls` or `effects` to `game`.
+ * `otherBrowser` is a browser of its own for a second player (#625).
  */
-export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects }>({
+export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects; otherBrowser: Browser }>({
   controls: ['ship', { option: true }],
   effects: ['on', { option: true }],
+  // Pages in one browser share its GPU process: a second page's boot can stall
+  // the first page's main thread past the server's 10 s silence, as no real
+  // player's browser does (#625).
+  otherBrowser: async ({ playwright, browserName, launchOptions }, use) => {
+    const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
+    const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
+    try {
+      const browser = await playwright[browserName].launch(options);
+      try {
+        await use(browser);
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      home?.release();
+    }
+  },
   token: [
     async ({ page, request, controls, effects }, use) => {
       const token = await registerPlayer(request, 'Tester');
