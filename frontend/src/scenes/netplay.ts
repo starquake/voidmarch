@@ -78,7 +78,7 @@ import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
-import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, savedNotice, type DroppedBy } from '../net/dropped.ts';
+import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
 import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
 
@@ -1488,7 +1488,7 @@ export class NetPlay {
    */
   private regradePickups(): void {
     this.options.pickups.regrade(this.viewer);
-    for (const id of this.dropped.keys()) {
+    for (const id of reportAgain(this.collecting, (id) => this.dropped.has(id))) {
       this.collecting.delete(id);
     }
   }

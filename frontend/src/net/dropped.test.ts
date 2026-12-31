@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, pulse, savedNotice, towardWhite } from './dropped.ts';
+import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, pulse, reportAgain, savedNotice, towardWhite } from './dropped.ts';
 
 const sanne = { owner: 'p1', name: 'Sanne', color: 0xfff08a, squadron: 'Alpha', tier: 2 };
 
@@ -33,6 +33,12 @@ test('a squadron gone from the list is forgotten for an owner who left: a new on
   );
   assert.equal(canSave(left, 'p4', 'Alpha', undefined), false, "a new Alpha's player can't bring it back");
   assert.equal(forgetGoneSquadrons([left, here, stillListed], (owner) => !away.has(owner), ['Beta']), false, 'nothing more to forget');
+});
+
+test("after a regrade the dropped parts are reported again, and a kill's part is not (#413)", () => {
+  const dropped = new Set([2, 3, 9]);
+  assert.deepEqual(reportAgain([1, 2, 3, 4], (id) => dropped.has(id)), [2, 3]);
+  assert.deepEqual(reportAgain([1, 4], (id) => dropped.has(id)), [], 'only kills: nothing again');
 });
 
 test('the owner reads what they dropped and how long they have (#413, decision 9)', () => {

@@ -6592,6 +6592,9 @@ function forgetGoneSquadrons(parts, here, listed) {
   }
   return changed;
 }
+function reportAgain(reported, isDropped) {
+  return [...reported].filter(isDropped);
+}
 function duration(seconds) {
   if (seconds % 60 !== 0) {
     return `${String(seconds)} seconds`;
@@ -7773,7 +7776,7 @@ var NetPlay = class {
    */
   regradePickups() {
     this.options.pickups.regrade(this.viewer);
-    for (const id of this.dropped.keys()) {
+    for (const id of reportAgain(this.collecting, (id2) => this.dropped.has(id2))) {
       this.collecting.delete(id);
     }
   }

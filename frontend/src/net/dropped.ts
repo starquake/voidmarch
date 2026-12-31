@@ -45,6 +45,15 @@ export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: st
   return changed;
 }
 
+/**
+ * The pickups among reported to report again after a regrade: the dropped
+ * parts, since who may take one can change with it, and the server may have
+ * refused it before. A kill's part stays reported (#413).
+ */
+export function reportAgain(reported: Iterable<number>, isDropped: (id: number) => boolean): number[] {
+  return [...reported].filter(isDropped);
+}
+
 /** "1 minute", "2 minutes" or "45 seconds". */
 export function duration(seconds: number): string {
   if (seconds % 60 !== 0) {
