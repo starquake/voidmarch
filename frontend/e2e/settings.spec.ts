@@ -156,6 +156,8 @@ test('the old option keys switch nothing', async ({ page }) => {
 });
 
 test('?effects=0 turns the effects off for this visit, and the Effects row says so', async ({ page }) => {
+  // Three page loads, with the one before each test.
+  test.setTimeout(60_000);
   await page.goto('/?effects=0');
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
   expect((await state(page)).effects).toBe(false);

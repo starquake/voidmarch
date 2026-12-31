@@ -1,3 +1,4 @@
+import type { OptionId } from './options.ts';
 import {
   AUTO_CALM_DISTANCE,
   AUTO_CHECK_MS,
@@ -78,6 +79,18 @@ export function calmMoment(screen: string, enemyDistance: number): boolean {
   return screen !== '' || enemyDistance > AUTO_CALM_DISTANCE;
 }
 
+/** Whether a change to the option id starts Auto's 15 seconds again: only the two settings Auto works on (#601, decision 4). */
+export function restartsAuto(id: OptionId): boolean {
+  return id === 'effects' || id === 'resolution';
+}
+
+/** What led Auto to a step, for the debug report: the frame rate, the display's rate and the median of the game's own work a frame in ms (#601). */
+export interface AutoReason {
+  fps: number;
+  displayFps: number;
+  cpuMs: number;
+}
+
 /** One frame of play: the real time since the frame before, and the game's own work in it, both in ms. */
 export interface PlayFrame {
   ms: number;
@@ -150,7 +163,7 @@ export class AutoQuality {
   private quietUntil = Infinity;
   private skipNext = true;
   private checkedAt = -Infinity;
-  private lowWaiting = false;
+  private lowWaiting: AutoReason | undefined;
 
   /** Whether the window holds 15 seconds of play. */
   get full(): boolean {
@@ -167,8 +180,8 @@ export class AutoQuality {
     return this.frames.length === 0 ? undefined : medianCpu(this.frames);
   }
 
-  /** Whether the lower resolution waits for a calm moment (decision 12). */
-  get waiting(): boolean {
+  /** What led to the lower resolution while it waits for a calm moment (decision 12), or undefined. */
+  get waiting(): AutoReason | undefined {
     return this.lowWaiting;
   }
 
@@ -181,7 +194,6 @@ export class AutoQuality {
   /** Nothing counts until ms after now, such as after a resize; what counted before stays. */
   pause(now: number, ms: number): void {
     this.quietUntil = Math.max(this.quietUntil, now + ms);
-    this.skipNext = true;
   }
 
   /**
@@ -224,9 +236,9 @@ export class AutoQuality {
     return autoStep(this.frames, displayFps, can);
   }
 
-  /** Auto chose the lower resolution, which waits for a calm moment. */
-  wait(): void {
-    this.lowWaiting = true;
+  /** Auto chose the lower resolution for reason, which waits for a calm moment. */
+  wait(reason: AutoReason): void {
+    this.lowWaiting = reason;
   }
 
   /**
@@ -235,7 +247,7 @@ export class AutoQuality {
    * step still waiting is dropped, since the player's pick wins (decision 4).
    */
   reset(): void {
-    this.lowWaiting = false;
+    this.lowWaiting = undefined;
     this.clear();
   }
 

@@ -115,7 +115,7 @@ import {
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
 import { autoLowZoom, crosshairCell, textResolution } from '../sim/zoom.ts';
-import { AutoQuality, autoCandidates, autoNotice, calmMoment, frameCounts, type AutoStep, type AutoSteps, type DisplayRate } from '../sim/autoquality.ts';
+import { AutoQuality, autoCandidates, autoNotice, calmMoment, frameCounts, restartsAuto, type AutoReason, type AutoStep, type AutoSteps, type DisplayRate } from '../sim/autoquality.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -335,7 +335,6 @@ export class SandboxScene extends Phaser.Scene {
   /** Judges whether the game is slow, to turn things on Auto down (#601). */
   private readonly autoQuality = new AutoQuality();
   private readonly displayRate: DisplayRate;
-  /** A lower resolution Auto decided on, waiting for a calm moment (#601, decision 12). */
   /** When Phaser's step started, and the game's own work in the last frame, in ms (#601, decision 8). */
   private stepStartedAt = 0;
   private cpuMs = 0;
@@ -1517,6 +1516,9 @@ export class SandboxScene extends Phaser.Scene {
   /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
   private setOption(id: OptionId, how: RowChange): void {
     const next = how === 0 ? changeOption(this.options(), id) : typeof how === 'number' ? stepOption(this.options(), id, how) : slideOption(this.options(), id, how.volume);
+    if (restartsAuto(id)) {
+      this.autoQuality.reset();
+    }
     switch (id) {
       case 'sound':
         this.audio.setSoundVolume(next.sound);
@@ -1539,7 +1541,6 @@ export class SandboxScene extends Phaser.Scene {
         if (next.effects.picked === undefined) {
           this.forgetAutoStep('effects');
         }
-        this.autoQuality.reset();
         this.setEffects(this.effectsShown());
         break;
       case 'fpsCap':
@@ -1553,7 +1554,6 @@ export class SandboxScene extends Phaser.Scene {
         if (next.resolution.picked === undefined) {
           this.forgetAutoStep('resolution');
         }
-        this.autoQuality.reset();
         this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
         // The window fit in main.ts reads the resolution drawn and resizes the canvas.
         window.dispatchEvent(new Event('resize'));
@@ -1731,7 +1731,8 @@ export class SandboxScene extends Phaser.Scene {
     const screen = this.openScreen();
     const counts = frameCounts({ hidden: document.hidden, focused: document.hasFocus(), screen });
     this.autoQuality.frame(slow === undefined ? ms : Math.max(ms, 1000 / slow), slow === undefined ? this.cpuMs : 0, now, counts);
-    if (!this.autoQuality.waiting && !this.autoQuality.full) {
+    const waiting = this.autoQuality.waiting;
+    if (waiting === undefined && !this.autoQuality.full) {
       return;
     }
     const can = autoCandidates({
@@ -1743,11 +1744,11 @@ export class SandboxScene extends Phaser.Scene {
       softwareRenderer: this.drawsInSoftware(),
       canvasRenderer: this.drawsOnCanvas(),
     });
-    if (this.autoQuality.waiting) {
+    if (waiting !== undefined) {
       if (!can.resolution) {
         this.autoQuality.reset();
       } else if (calmMoment(screen, this.net?.enemyDistance(this.sim.ship.x, this.sim.ship.y) ?? Infinity)) {
-        this.takeAutoStep('resolution', now);
+        this.takeAutoStep('resolution', waiting, now);
       }
 
       return;
@@ -1757,17 +1758,18 @@ export class SandboxScene extends Phaser.Scene {
     if (step === undefined) {
       return;
     }
-    this.stutters.autoStep({ step, fps: this.autoQuality.fps ?? 0, displayFps, cpuMs: this.autoQuality.cpuMs ?? 0 }, now);
+    const reason = { fps: this.autoQuality.fps ?? 0, displayFps, cpuMs: this.autoQuality.cpuMs ?? 0 };
     this.autoQuality.reset();
     if (step === 'resolution') {
-      this.autoQuality.wait();
+      this.autoQuality.wait(reason);
     } else {
-      this.takeAutoStep(step, now);
+      this.takeAutoStep(step, reason, now);
     }
   }
 
-  /** Turns step down, remembers it in this browser, and tells the player (#601, decisions 11 and 13). */
-  private takeAutoStep(step: AutoStep, now: number): void {
+  /** Turns step down for reason, remembers it in this browser, and tells the player and the debug report (#601, decisions 11 and 13). */
+  private takeAutoStep(step: AutoStep, reason: AutoReason, now: number): void {
+    this.stutters.autoStep({ step, ...reason }, now);
     this.autoSteps = { ...this.autoSteps, [step]: true };
     saveAutoStep(step, Date.now(), this.rendererLabel);
     if (step === 'resolution') {
@@ -1780,7 +1782,6 @@ export class SandboxScene extends Phaser.Scene {
     }
     // The frames until the change are of the old setting.
     this.autoQuality.reset();
-    this.autoQuality.pause(now, 0);
     this.net?.say(autoNotice(step, this.touchOn));
     if (this.settingsScreen.open) {
       this.settingsScreen.update(optionRows(this.options()));
@@ -2547,7 +2548,7 @@ export class SandboxScene extends Phaser.Scene {
       displayFps: this.displayRate.fps,
       cpuMs: this.autoQuality.cpuMs,
       full: this.autoQuality.full,
-      pending: this.autoQuality.waiting,
+      pending: this.autoQuality.waiting !== undefined,
     };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;

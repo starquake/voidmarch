@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, calmMoment, frameCounts, framesPerSecond, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
+import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, calmMoment, frameCounts, framesPerSecond, restartsAuto, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
+import { OPTION_IDS } from './options.ts';
 
 const BOTH: AutoCandidates = { resolution: true, effects: true };
 const EFFECTS: AutoCandidates = { resolution: false, effects: true };
@@ -132,6 +133,12 @@ test('only play counts: not a hidden tab, a window without focus, or a screen ov
   }
 });
 
+test('only a change to Effects or Resolution starts Auto\'s 15 seconds again (#601, decision 4)', () => {
+  for (const id of OPTION_IDS) {
+    assert.equal(restartsAuto(id), id === 'effects' || id === 'resolution', id);
+  }
+});
+
 test('a calm moment has a screen open, the ship down, or no enemy within 640 (#601, decision 12)', () => {
   assert.equal(calmMoment('', 641), true);
   assert.equal(calmMoment('', 640), false);
@@ -200,7 +207,7 @@ test('a hidden tab and the frame that spans its gap don\'t count (#601, decision
 test('a frame of over a second is a hitch even when it counts', () => {
   const tracker = new AutoQuality();
   tracker.start();
-  let now = play(tracker, 0, 10, 16.7);
+  let now = play(tracker, 0, 10.1, 16.7);
   now += 16_000;
   tracker.frame(16_000, 16_000, now, true);
   assert.equal(tracker.full, false);
@@ -246,10 +253,11 @@ test('a change to the settings Auto works on drops a waiting step and needs 15 n
   let now = play(tracker, 0, 25.1, 25);
   assert.equal(tracker.check(now, 60, BOTH), 'resolution');
   tracker.reset();
-  tracker.wait();
-  assert.equal(tracker.waiting, true, 'the lower resolution waits for a calm moment');
+  const reason = { fps: 40, displayFps: 60, cpuMs: LAPTOP_CPU_MS };
+  tracker.wait(reason);
+  assert.deepEqual(tracker.waiting, reason, 'the lower resolution waits for a calm moment');
   tracker.reset();
-  assert.equal(tracker.waiting, false, 'the player picked a value meanwhile');
+  assert.equal(tracker.waiting, undefined, 'the player picked a value meanwhile');
   now = play(tracker, now, 14.9, 25);
   assert.equal(tracker.check(now, 60, BOTH), undefined, 'the frames before the change are gone');
   now = play(tracker, now, 0.2, 25);
