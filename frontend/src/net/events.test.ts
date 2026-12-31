@@ -134,7 +134,7 @@ test("a mission to defend the sector under attack is the news: the attack's own 
   assert.deepEqual(announcer.ended(attack, true), ['Sector D3 is safe!'], 'the mission told of it');
 });
 
-test('a mission to defend the attack running tells of it, so its arrow, its end and its last minute show during the wait too, also once the mission changes (#606)', () => {
+test('a mission to defend the attack running tells of it, so its arrow, its end and its last minute show during the wait too (#606)', () => {
   const announcer = new EventAnnouncer();
   announcer.joined(attack);
   assert.equal(announcer.mayShow(attack), false, 'held back while untold');
