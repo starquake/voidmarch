@@ -27,7 +27,7 @@ fresh('a first visit has one Play, and playing stays in a window', async ({ page
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await expect(page.locator('#intro-play')).toBeEnabled();
-  await expect(page.locator('.intro-friends-buttons button:visible')).toHaveText(['Copy link', 'Play']);
+  await expect(page.locator('.intro-friends-buttons button:visible')).toHaveText(['Play']);
 
   await page.locator('#intro-play').click();
   await expect(page.locator('#intro-form')).toBeHidden();

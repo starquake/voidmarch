@@ -9963,8 +9963,12 @@ var SandboxScene = class extends Phaser17.Scene {
       this.elsewhereScreen.choose();
     }
   }
-  /** Opens the intro screen in place of any other screen, map or list, or closes it. */
+  /** Opens the long intro screen in place of any other screen, map or list, turns the short one into it, or closes it. */
   toggleIntro() {
+    if (this.introScreen.shown === "short") {
+      this.introScreen.expand();
+      return;
+    }
     if (this.introScreen.open) {
       this.introScreen.hide();
       return;

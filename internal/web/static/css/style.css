@@ -470,25 +470,9 @@ body.touch .name-screen .settings-row input[type="range"] {
   margin: 0;
 }
 
-.intro-screen .mark-gold {
-  color: #ffd27a;
-  font-weight: 600;
-}
-
 .intro-screen .mark-blue {
   color: #8fd8ff;
   font-weight: 600;
-}
-
-.intro-screen .mark-red {
-  color: #ff8a7a;
-  font-weight: 600;
-}
-
-.intro-grid {
-  display: grid;
-  grid-template-columns: 1fr 21rem;
-  gap: 0.6rem;
 }
 
 .intro-panel {
@@ -572,14 +556,53 @@ body.touch .name-screen .settings-row input[type="range"] {
   color: #8fd8ff;
 }
 
-.intro-extras {
+.intro-how {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.3rem 2.5rem;
 }
 
-.intro-list.intro-extras li {
+.intro-list.intro-how li {
   margin: 0;
+}
+
+/* Each version shows only its own parts (#606). */
+.intro-screen[data-version="short"] .intro-long,
+.intro-screen[data-version="long"] .intro-short {
+  display: none;
+}
+
+/* The first visit's short screen (#606): narrower, with bigger words, and Play beside the line that says where the rest is. */
+.name-screen.intro-screen[data-version="short"] {
+  width: min(36rem, calc(100% - 2rem - var(--safe-x)));
+  gap: 0.9rem;
+  padding: 1.25rem 1.5rem;
+  font-size: 16px;
+}
+
+.intro-basics {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid #3a2f55;
+  background: rgb(18 12 31 / 60%);
+}
+
+.intro-basics .intro-keys {
+  align-self: center;
+}
+
+.intro-screen[data-version="short"] .intro-friends {
+  padding: 0;
+  border: none;
+}
+
+.intro-hint.intro-more {
+  font-size: 14px;
+  color: #b9a0ff;
+  text-align: left;
 }
 
 .intro-friends {
@@ -779,11 +802,7 @@ body.touch .name-screen .settings-row input[type="range"] {
     order: 0;
   }
 
-  .intro-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .intro-extras {
+  .intro-how {
     grid-template-columns: 1fr;
   }
 }

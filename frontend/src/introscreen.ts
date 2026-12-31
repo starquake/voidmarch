@@ -1,14 +1,17 @@
-import { introContent, shareLink, type ControlColumn, type Line } from './sim/intro.ts';
+import { introContent, shareLink, shortIntro, type BasicRow, type ControlColumn, type Line } from './sim/intro.ts';
+
+/** The short screen of the first visit, or the long one of F1 and Help (#606). */
+export type IntroVersion = 'short' | 'long';
 
 /** How long Copy link says "Copied". */
 const COPIED_MS = 2000;
 
 /**
- * The intro screen (#193): the premise, the controls of the device, the
- * sectors and what else is good to know, and the game's link to share. It
- * shows on the first visit, while the game loads (#227), and again from F1 or
- * the Help button, over the running game. The screens behind it hide until it
- * closes.
+ * The intro screen (#193), in two versions (#606). The short one shows on
+ * the first visit, while the game loads (#227): the goal, how to move, aim
+ * and fire, and where the rest is. The long one comes from F1 or the Help
+ * button, over the running game: every control, how the game works, and the
+ * game's link to share. The screens behind it hide until it closes.
  */
 export class IntroScreen {
   private readonly doc: Document;
@@ -22,6 +25,7 @@ export class IntroScreen {
   private touch = false;
   /** While the game loads behind it, Play waits and the screen stays (#227, decision 5). */
   private loading = false;
+  private version: IntroVersion = 'long';
 
   constructor(doc: Document = document) {
     this.doc = doc;
@@ -47,22 +51,29 @@ export class IntroScreen {
     return this.form !== null && !this.form.hidden;
   }
 
+  /** The version showing, or undefined while closed. */
+  get shown(): IntroVersion | undefined {
+    return this.open ? this.version : undefined;
+  }
+
   /** listener runs each time the screen closes. */
   onClose(listener: () => void): void {
     this.closed.push(listener);
   }
 
   /**
-   * Opens the screen with the controls of the device, keeping the screens
-   * behind it hidden and from taking focus or clicks. While loading, Play
-   * waits until ready.
+   * Opens the screen in its version, with the controls of the device,
+   * keeping the screens behind it hidden and from taking focus or clicks.
+   * While loading, Play waits until ready.
    */
-  show(touch: boolean, loading = false): void {
+  show(touch: boolean, loading = false, version: IntroVersion = 'long'): void {
     if (this.form === null) {
       return;
     }
     this.touch = touch;
     this.loading = loading;
+    this.version = version;
+    this.form.dataset.version = version;
     this.fill();
     for (const other of this.doc.querySelectorAll<HTMLElement>('.name-screen')) {
       other.inert = other !== this.form;
@@ -70,6 +81,13 @@ export class IntroScreen {
     this.form.hidden = false;
     this.form.scrollTop = 0;
     this.focusPlay();
+  }
+
+  /** Turns the short screen into the long one, all the keys included, as its last line says F1 does. */
+  expand(): void {
+    if (this.shown === 'short') {
+      this.show(this.touch, this.loading, 'long');
+    }
   }
 
   /** The game is up behind the screen: Play is enabled, and the screen can close. */
@@ -109,7 +127,10 @@ export class IntroScreen {
     const content = introContent(touch, this.loading);
     const location = this.doc.defaultView?.location;
     this.fillLoading();
-    this.text('#intro-premise', content.premise);
+    const short = shortIntro(touch);
+    this.text('#intro-premise', this.version === 'short' ? short.premise : content.premise);
+    this.doc.querySelector('#intro-basics')?.replaceChildren(...short.basics.flatMap((row) => this.basic(row)));
+    this.text('#intro-more', short.more);
     this.doc.querySelector('#intro-friends')?.replaceChildren(content.friends);
     if (this.link !== null && location !== undefined) {
       this.link.value = shareLink(location);
@@ -120,8 +141,7 @@ export class IntroScreen {
       this.share.hidden = !touch || typeof this.doc.defaultView?.navigator.share !== 'function';
     }
     this.doc.querySelector('#intro-controls')?.replaceChildren(...content.controls.map((column) => this.column(column)));
-    this.list('#intro-sectors', content.sectors);
-    this.list('#intro-extras', content.extras);
+    this.list('#intro-how', content.howItWorks);
   }
 
   /** What changes once the game is up: the hint, and Play. */
@@ -206,6 +226,27 @@ export class IntroScreen {
 
       return el;
     });
+  }
+
+  /** A row of the short screen's controls: keycaps or gold words, and what they do. */
+  private basic(row: BasicRow): HTMLElement[] {
+    const keys = this.doc.createElement('span');
+    keys.className = row.style === 'words' ? 'intro-keys buttons' : 'intro-keys';
+    keys.append(
+      ...row.keys.map((k) => {
+        if (row.style === 'words') {
+          return k;
+        }
+        const cap = this.doc.createElement('kbd');
+        cap.textContent = k;
+
+        return cap;
+      }),
+    );
+    const text = this.doc.createElement('span');
+    text.textContent = row.text;
+
+    return [keys, text];
   }
 
   private column(column: ControlColumn): HTMLElement {

@@ -96,6 +96,7 @@ export class FrontDoor {
   private readonly keepHelpClosed = (event: KeyboardEvent): void => {
     if (event.code === 'F1') {
       event.preventDefault();
+      this.intro.expand();
     }
   };
 
@@ -139,7 +140,7 @@ export class FrontDoor {
   enter(showIntro: boolean, touch: boolean): void {
     this.entered = true;
     if (showIntro) {
-      this.intro.show(touch, !this.started);
+      this.intro.show(touch, !this.started, 'short');
     }
     this.draw();
   }

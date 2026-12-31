@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { introContent, lineText, shareLink, type IntroContent } from './intro.ts';
+import { introContent, lineText, shareLink, shortIntro, type IntroContent } from './intro.ts';
+import { hintPlain, hintText } from './hints.ts';
 
-const PREMISE =
-  "The Kla'ed, Nairan and Nautolan fleets hold the sectors around your home planet. Clear them ring by ring with your friends. Rescue derelict ships, and bring down each ring's Dreadnought to open the next. Win the season together.";
+const GOAL = 'Destroy the enemies around your home planet, together with your friends.';
 
 /** Every word the screen shows, joined. */
 function allText(content: IntroContent): string {
@@ -12,20 +12,38 @@ function allText(content: IntroContent): string {
     lineText(content.premise),
     lineText(content.hint),
     ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text]), c.note ?? '']),
-    ...content.sectors.map(lineText),
-    ...content.extras.map(lineText),
+    ...content.howItWorks.map(lineText),
     content.friends,
   ].join('\n');
 }
 
-test('the premise is decision 3 without companions (#433), with the three factions marked', () => {
+test('the short screen has only the goal, how to move, aim and fire, and where the rest is (#606, decision 1)', () => {
+  const keys = shortIntro(false);
+  assert.equal(lineText(keys.premise), GOAL);
+  assert.deepEqual(
+    keys.basics.map((r) => [r.keys.join(' '), r.text]),
+    [
+      ['W A S D', 'move'],
+      ['Mouse', 'aim'],
+      ['Hold left button', 'fire'],
+    ],
+  );
+  assert.equal(lineText(keys.more), 'F1 shows all the keys.');
+  const thumbs = shortIntro(true);
+  assert.equal(lineText(thumbs.premise), GOAL);
+  assert.deepEqual(
+    thumbs.basics.map((r) => [r.keys.join(' '), r.text]),
+    [
+      ['Left thumb', 'move'],
+      ['Right thumb', 'aim and fire'],
+    ],
+  );
+  assert.equal(lineText(thumbs.more), 'Help, top left, explains more.');
+});
+
+test('the long screen starts with the goal and the rings', () => {
   for (const touch of [false, true]) {
-    const { premise } = introContent(touch);
-    assert.equal(lineText(premise), PREMISE);
-    assert.deepEqual(
-      premise.filter((s) => s.mark === 'gold').map((s) => s.text),
-      ["Kla'ed", 'Nairan', 'Nautolan'],
-    );
+    assert.equal(lineText(introContent(touch).premise), `${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
   }
 });
 
@@ -81,29 +99,19 @@ test('while the game loads behind it, the hint leaves out Esc and a tap beside i
   assert.equal(lineText(introContent(true, true).hint), 'Help, top left, opens this again');
 });
 
-test('the sectors and the five extras each get a line', () => {
+test('how it works says what the hints say, in eight lines (#606, decision 17)', () => {
   for (const touch of [false, true]) {
-    const { sectors, extras } = introContent(touch);
-    assert.equal(sectors.length, 4);
-    assert.match(lineText(sectors[0] ?? []), /37 hexagonal sectors/);
+    const how = introContent(touch).howItWorks;
     assert.deepEqual(
-      extras.map((line) => line[0]?.text),
-      ['Derelicts', 'Parts', 'Going down:', 'Squadrons', 'The season'],
+      how.map((line) => line[0]?.text),
+      ['Mission:', 'Red arrow:', 'Blue arrow:', 'Force field:', 'Parts:', 'Shield:', 'Friend down:', 'Squadron:'],
     );
-  }
-});
-
-test("the going-down line says what the gauge's REJOIN counts (#525)", () => {
-  for (const touch of [false, true]) {
-    const down = introContent(touch).extras.find((line) => line[0]?.text === 'Going down:') ?? [];
-    assert.match(lineText(down), /beside a squadmate for a respawn charge\. A rescue earns one, up to three\. REJOIN, bottom left, counts them\./);
-  }
-});
-
-test('the going-down line says a part drops, and how long there is to fetch it (#413)', () => {
-  for (const touch of [false, true]) {
-    const down = introContent(touch).extras.find((line) => line[0]?.text === 'Going down:') ?? [];
-    assert.match(lineText(down), / If a part on your ship has a raised tier, one drops and goes down a tier: you or a squadmate have 1 minute to fetch it back\.$/);
+    const text = how.map(lineText).join('\n');
+    for (const id of ['pickup', 'revive'] as const) {
+      const hint = hintPlain(hintText(id, 'mouseFree'));
+      assert.ok(text.includes(hint), `${id}: ${hint}`);
+    }
+    assert.match(text, /squadron/i, 'a player who never sees the squadron screen learns of squadrons here (decision 19)');
   }
 });
 
