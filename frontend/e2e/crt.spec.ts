@@ -22,7 +22,7 @@ const GLOW_RING_TO = 60;
 const GLOW_RING_GAIN = 1.2;
 /** How far from its start the ship flies first, in world units: a ship's length and the ring clear of it. */
 const GLOW_AWAY = 250;
-/** The game time between two readings of the ship's place: half a second of ticks. */
+/** The game time between two readings of the ship's place: a sixth of a second of ticks. */
 const GLOW_REST_TICKS = 10;
 
 const online = async (page: Page): Promise<void> => {
