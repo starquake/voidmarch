@@ -144,6 +144,7 @@ func writeGoingDown(w writer) {
 	w("export const MAX_DAMAGE = %d;\n", sim.MaxDamage)
 	w("export const RESPAWN_DELAY = %s;\n", num(sim.RespawnDelay))
 	w("export const MAX_RESPAWN_CHARGES = %d;\n", sim.MaxRespawnCharges)
+	w("export const REVIVE_RADIUS = %d;\n", sim.ReviveRadius)
 }
 
 // writeWireUnits writes the snapshots' fixed-point units.

@@ -165,6 +165,7 @@ var SHIP_RADIUS = 12;
 var MAX_DAMAGE = 3;
 var RESPAWN_DELAY = 3;
 var MAX_RESPAWN_CHARGES = 3;
+var REVIVE_RADIUS = 100;
 var HOME_SPAWN_Y = 160;
 var RESPAWN_SPACING = 40;
 var RAM_DAMAGE = 2;
@@ -406,6 +407,10 @@ var MISSION_BANNER_Y = 0.22;
 var MISSION_BANNER_ALPHA = 0.6;
 var MISSION_BANNER_BORDER_PX = 1;
 var NEW_VERSION_NOTICE_MS = 2e3;
+var HINT_MS = 2e4;
+var MAP_HINT_AFTER_MS = 2e4;
+var HINT_RETURN_MS = 2e3;
+var HINT_BELOW_SHIP = 46;
 var ATTACK_REMINDER_SECONDS = 60;
 var DEV_SHORT_ATTACK_SECONDS = 45;
 var EVENT_COLOR = 16734794;
@@ -1543,7 +1548,7 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock", "hints"];
 var onOff = (on) => on ? "on" : "off";
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
@@ -1566,7 +1571,8 @@ function optionRows(options) {
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
     lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
     pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
-    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"]
+    mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"],
+    hints: ["Hints", onOff(options.hints)]
   };
   return OPTION_IDS.map((id) => {
     const row = { id, label: values[id][0], value: values[id][1] };
@@ -1770,6 +1776,29 @@ function loadBloomBroken(store = browserStorage()) {
 function saveBloomBroken(store = browserStorage()) {
   try {
     store?.setItem(BLOOM_BROKEN_KEY, "1");
+  } catch {
+  }
+}
+var HINTS_KEY = "voidmarch.hints";
+function loadHints(store = browserStorage()) {
+  try {
+    const parsed = JSON.parse(store?.getItem(HINTS_KEY) ?? "null");
+    if (typeof parsed !== "object" || parsed === null) {
+      return { on: true, seen: [] };
+    }
+    const saved = parsed;
+    const seen = Array.isArray(saved.seen) ? saved.seen : [];
+    return {
+      on: typeof saved.on === "boolean" ? saved.on : true,
+      seen: seen.filter((id) => typeof id === "string")
+    };
+  } catch {
+    return { on: true, seen: [] };
+  }
+}
+function saveHints(hints, store = browserStorage()) {
+  try {
+    store?.setItem(HINTS_KEY, JSON.stringify(hints));
   } catch {
   }
 }
@@ -2285,7 +2314,7 @@ var HudView = class _HudView {
     return el;
   }
   drawGauge(frame) {
-    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open]);
+    const key = JSON.stringify([frame.slots, frame.hull, frame.shield, frame.column, this.open, frame.callout]);
     if (this.gauge === null || key === this.gaugeKey) {
       return;
     }
@@ -2295,7 +2324,7 @@ var HudView = class _HudView {
     slots.className = "hud-slots";
     for (const slot of frame.slots) {
       const box = doc.createElement("div");
-      box.className = slot.kind === this.open ? "hud-slot open" : "hud-slot";
+      box.className = ["hud-slot", ...slot.kind === this.open ? ["open"] : [], ...slot.kind === frame.callout ? ["callout"] : []].join(" ");
       box.title = `${slot.name} (${slot.key})`;
       box.dataset.slot = slot.kind;
       box.style.borderColor = slot.kind === this.open ? "" : slot.color;
@@ -2435,6 +2464,296 @@ var HudView = class _HudView {
       this.toastBox.append(el);
       this.toasts.set(text2, el);
     }
+  }
+};
+
+// src/sim/hints.ts
+var HINT_IDS = ["map", "pickup", "frontShield", "revive", "newWeapon", "newEngine", "newShield"];
+var CALLOUTS = {
+  weapon: { id: "newWeapon", key: "1", parts: WEAPONS },
+  engine: { id: "newEngine", key: "2", parts: ENGINES },
+  shield: { id: "newShield", key: "3", parts: SHIELDS }
+};
+function calloutFor(kind) {
+  return CALLOUTS[kind].id;
+}
+function calloutKind(id) {
+  return Object.keys(CALLOUTS).find((kind) => CALLOUTS[kind].id === id);
+}
+var LINES = {
+  map: { keys: ["Press ", { key: "M" }, " for the map of all sectors"], touch: ["Tap the small map to open the big one"] },
+  pickup: { keys: ["Fly over a part to take it"], touch: ["Fly over a part to take it"] },
+  frontShield: { keys: ["Your front shield stops shots from where you aim"], touch: ["Your front shield stops shots from where you aim"] },
+  revive: { keys: ["Stay close to a downed friend to revive them"], touch: ["Stay close to a downed friend to revive them"] }
+};
+function hintText(id, input, part = "") {
+  const kind = calloutKind(id);
+  if (kind === void 0) {
+    const lines = LINES[id];
+    return { title: void 0, line: input === "touch" ? lines.touch : lines.keys };
+  }
+  return { title: `New ${kind}: ${part}`, line: calloutLine(input, CALLOUTS[kind].key) };
+}
+function calloutLine(input, key) {
+  switch (input) {
+    case "touch":
+      return ["Tap here to switch."];
+    case "mouseKept":
+      return ["Press ", { key }, " to switch."];
+    case "mouseFree":
+      return ["Press ", { key }, " or click here to switch."];
+  }
+}
+function hintPlain(text2) {
+  const line = text2.line.map((piece) => typeof piece === "string" ? piece : piece.key).join("");
+  return text2.title === void 0 ? line : `${text2.title}
+${line}`;
+}
+function newPartCallout(part, unlocks) {
+  for (const { id, parts } of Object.values(CALLOUTS)) {
+    if (parts.includes(part)) {
+      return ownedParts(parts, unlocks).length >= 2 ? { id, part: partLabel(part, unlocks.get(part) ?? 0) } : void 0;
+    }
+  }
+  return void 0;
+}
+function hullHitPastShield(absorbed, chargesBefore) {
+  return !absorbed && chargesBefore >= 1;
+}
+function anyOnScreen(points, view) {
+  return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
+}
+var MOMENTS = /* @__PURE__ */ new Set(["pickup", "frontShield", "revive"]);
+var Hints = class {
+  enabled;
+  seenIds;
+  waiting = [];
+  /** The moments due since the last step. */
+  lasting = /* @__PURE__ */ new Set();
+  /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
+  showing;
+  visible;
+  save;
+  constructor(saved, save) {
+    this.enabled = saved.on;
+    this.seenIds = new Set(HINT_IDS.filter((id) => saved.seen.includes(id)));
+    this.save = save;
+  }
+  get on() {
+    return this.enabled;
+  }
+  get seen() {
+    return [...this.seenIds];
+  }
+  /** The hint the last step showed, or undefined. */
+  get shown() {
+    return this.visible;
+  }
+  /** Turns the hints off, or on again, which forgets every hint seen. */
+  setOn(on) {
+    this.enabled = on;
+    this.waiting.length = 0;
+    this.showing = void 0;
+    this.visible = void 0;
+    if (on) {
+      this.seenIds.clear();
+    }
+    this.persist();
+  }
+  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen. */
+  due(id, part = "") {
+    if (!this.enabled) {
+      return;
+    }
+    if (this.pending(id)) {
+      this.lasting.add(id);
+      return;
+    }
+    if (this.seenIds.has(id)) {
+      return;
+    }
+    this.lasting.add(id);
+    this.waiting.push({ id, part });
+  }
+  /** The player did what hint id says: it goes, and never shows. */
+  done(id) {
+    const pending = this.pending(id);
+    if (calloutKind(id) !== void 0 && !pending) {
+      return;
+    }
+    if (this.seenIds.has(id) && !pending) {
+      return;
+    }
+    const at2 = this.waiting.findIndex((h) => h.id === id);
+    if (at2 >= 0) {
+      this.waiting.splice(at2, 1);
+    }
+    if (this.showing?.hint.id === id) {
+      this.showing = void 0;
+      this.visible = void 0;
+    }
+    this.seenIds.add(id);
+    this.persist();
+  }
+  /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
+  step(ms, blocked) {
+    for (let i = this.waiting.length - 1; i >= 0; i--) {
+      const id = this.waiting[i]?.id;
+      if (id !== void 0 && MOMENTS.has(id) && !this.lasting.has(id)) {
+        this.waiting.splice(i, 1);
+      }
+    }
+    const shownId = this.showing?.hint.id;
+    const over = shownId !== void 0 && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
+    this.lasting.clear();
+    if (over) {
+      if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
+        this.seenIds.delete(shownId);
+        this.persist();
+      }
+      this.showing = void 0;
+    }
+    if (this.showing !== void 0) {
+      this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
+      this.showing.shownMs += blocked ? 0 : ms;
+      this.showing.hidden = blocked;
+      if (this.showing.ms >= HINT_MS) {
+        this.showing = void 0;
+      }
+    }
+    const next = this.showing === void 0 && !blocked ? this.waiting.shift() : void 0;
+    if (next !== void 0) {
+      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
+      this.seenIds.add(next.id);
+      this.persist();
+    }
+    this.visible = blocked ? void 0 : this.showing?.hint;
+    return this.visible;
+  }
+  pending(id) {
+    return this.showing?.hint.id === id || this.waiting.some((h) => h.id === id);
+  }
+  persist() {
+    this.save({ on: this.enabled, seen: [...this.seenIds] });
+  }
+};
+
+// src/hints.ts
+var HintView = class _HintView {
+  root;
+  boxes = /* @__PURE__ */ new Map();
+  input;
+  shown;
+  /** The ids of the hints shown on this page, in order, for the E2E tests. */
+  history = [];
+  /** pick opens the slot a callout points at, as a click or tap on the callout does; mouseKept is the Mouse setting (#408). */
+  constructor(touch, mouseKept, pick, doc = document) {
+    this.input = touch ? "touch" : "mouseFree";
+    this.root = doc.querySelector("#hud-hints");
+    const inputs = touch ? ["touch"] : ["mouseKept", "mouseFree"];
+    for (const id of HINT_IDS) {
+      const box = _HintView.box(doc, id, inputs);
+      this.root?.append(box.el);
+      this.boxes.set(id, box);
+    }
+    this.setMouseKept(mouseKept);
+    this.root?.addEventListener("pointerdown", (event) => {
+      const callout = event.target instanceof Element ? event.target.closest("[data-callout]") : null;
+      const kind = callout?.dataset.callout;
+      if (kind === "weapon" || kind === "engine" || kind === "shield") {
+        event.preventDefault();
+        event.stopPropagation();
+        pick(kind);
+      }
+    });
+  }
+  /** Places the hint below the ship, which sits in the middle: cssPerWorld is CSS pixels per world pixel. */
+  layout(cssPerWorld) {
+    this.root?.style.setProperty("--hint-below", `${String(Math.round(HINT_BELOW_SHIP * cssPerWorld))}px`);
+  }
+  /** Follows the Mouse setting: while the mouse is kept in the window, a click fires, so a callout offers only its key. */
+  setMouseKept(kept) {
+    if (this.input === "touch") {
+      return;
+    }
+    this.input = kept ? "mouseKept" : "mouseFree";
+    for (const box of this.boxes.values()) {
+      for (const [input, line] of box.lines) {
+        line.hidden = box.lines.size > 1 && input !== this.input;
+      }
+    }
+  }
+  /** Shows hint, or none. */
+  show(hint) {
+    if (hint?.id === this.shown?.id && hint?.part === this.shown?.part) {
+      return;
+    }
+    if (this.shown !== void 0) {
+      const old = this.boxes.get(this.shown.id);
+      if (old !== void 0) {
+        old.el.hidden = true;
+      }
+    }
+    this.shown = hint;
+    if (hint === void 0) {
+      return;
+    }
+    const box = this.boxes.get(hint.id);
+    if (box === void 0) {
+      return;
+    }
+    if (box.part !== void 0) {
+      box.part.textContent = hint.part;
+    }
+    box.el.hidden = false;
+    if (this.history.at(-1) !== hint.id) {
+      this.history.push(hint.id);
+    }
+  }
+  /** The words of the hint showing, for the E2E tests. */
+  get text() {
+    return this.shown === void 0 ? void 0 : hintPlain(hintText(this.shown.id, this.input, this.shown.part));
+  }
+  /**
+   * A hint's box: "HINT" and its line below the ship, or a callout's title
+   * and line above its slot. A hint says the same with either mouse
+   * setting, so it gets one line; a callout gets one for each of inputs.
+   */
+  static box(doc, id, inputs) {
+    const kind = calloutKind(id);
+    const el = doc.createElement("div");
+    el.hidden = true;
+    el.dataset.hint = id;
+    const lines = /* @__PURE__ */ new Map();
+    for (const input of kind === void 0 ? inputs.slice(0, 1) : inputs) {
+      const line = doc.createElement("span");
+      line.className = "line";
+      line.dataset.input = input;
+      line.append(...hintText(id, input).line.map((piece) => _HintView.piece(doc, piece)));
+      lines.set(input, line);
+    }
+    if (kind === void 0) {
+      el.className = "hud-hint";
+      const label = doc.createElement("i");
+      label.textContent = "HINT";
+      el.append(label, ...lines.values());
+      return { el, part: void 0, lines };
+    }
+    el.className = "hud-callout";
+    el.dataset.callout = kind;
+    const title = doc.createElement("b");
+    const part = doc.createElement("span");
+    title.append(hintText(id, inputs[0] ?? "mouseFree").title ?? "", part);
+    el.append(title, ...lines.values());
+    return { el, part, lines };
+  }
+  static piece(doc, piece) {
+    if (typeof piece === "string") {
+      return doc.createTextNode(piece);
+    }
+    const key = doc.createElement("kbd");
+    key.textContent = piece.key;
+    return key;
   }
 };
 
@@ -6319,6 +6638,12 @@ var NetPlay = class {
   notice;
   /** The parts this player owns, at their tiers (#77); the server's word. */
   unlocks = defaultUnlocks();
+  /** Parts this player came to own, a new part each, until the scene takes them for their callouts (#410). */
+  newParts = [];
+  /** Parts this player took by flying over them (#410). */
+  partsCollected = 0;
+  /** Shots and rams the hull took while the shield had a whole charge, from a side it doesn't cover (#410). */
+  hullHitsPastShield = 0;
   /** The player's name, for their own notices. */
   name = "";
   /** Whether the server is for development, where 1/2/3 fit any part (#78). */
@@ -6589,7 +6914,7 @@ var NetPlay = class {
       const part = fromPart(gain.unlock?.part);
       if (gain.playerId === this.playerId && part !== void 0) {
         const tier = tierOf(gain.unlock?.tier);
-        this.unlocks.set(part, tier);
+        this.gain(part, tier);
         reward = partLabel(part, tier);
       }
     }
@@ -6970,6 +7295,10 @@ var NetPlay = class {
   enemyTargets() {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
+  /** Where the other ships that are down are, as drawn. */
+  get downedShips() {
+    return [...this.remotes.values()].flatMap((r) => r.drawn !== void 0 && r.drawn.damage >= MAX_DAMAGE ? [{ x: r.drawn.x, y: r.drawn.y }] : []);
+  }
   /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance() {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
@@ -7038,7 +7367,10 @@ var NetPlay = class {
     for (const { projectile: p, ship: target, from } of sim.shipScan(stepSeconds, ships)) {
       if (target.id === -1) {
         this.hitsTaken++;
-        sim.takeHit(from, p.kind);
+        const charges = sim.ship.shield;
+        if (hullHitPastShield(sim.takeHit(from, p.kind), charges)) {
+          this.hullHitsPastShield++;
+        }
         frame.hitsOnMe.push({ x: p.x, y: p.y });
       } else {
         frame.enemyHits.push({ x: p.x, y: p.y });
@@ -7074,8 +7406,13 @@ var NetPlay = class {
         rammed.push(id);
       }
     }
-    for (const { index } of sim.bump(bodies)) {
+    let charges = sim.ship.shield;
+    for (const { index, absorbed } of sim.bump(bodies)) {
       this.rams++;
+      if (hullHitPastShield(absorbed, charges)) {
+        this.hullHitsPastShield++;
+      }
+      charges -= absorbed ? 1 : 0;
       frame.hitsOnMe.push({ x: sim.ship.x, y: sim.ship.y });
       const enemyId = rammed[index];
       if (enemyId !== void 0) {
@@ -7237,7 +7574,7 @@ var NetPlay = class {
         continue;
       }
       const tier = tierOf(gain.unlock?.tier);
-      this.unlocks.set(part, tier);
+      this.gain(part, tier);
       reward = partLabel(part, tier);
       gained = ` \xB7 ${reward}`;
     }
@@ -7254,6 +7591,9 @@ var NetPlay = class {
     this.pickupDrops.remove((p) => p.id === taken.id);
     this.options.pickups.remove(taken.id);
     this.collecting.delete(taken.id);
+    if (taken.playerId === this.playerId) {
+      this.partsCollected++;
+    }
     const collector = taken.playerId === this.playerId ? this.name : this.remotes.get(taken.playerId)?.name ?? "a squadmate";
     for (const gain of taken.gains) {
       const part = fromPart(gain.unlock?.part);
@@ -7261,11 +7601,18 @@ var NetPlay = class {
         continue;
       }
       const tier = tierOf(gain.unlock?.tier);
-      this.unlocks.set(part, tier);
+      this.gain(part, tier);
       this.say(`${collector}: ${partLabel(part, tier)}`);
     }
     this.options.pickups.regrade(this.unlocks);
     this.refit();
+  }
+  /** Gives this player part at tier, noting a part they didn't own. */
+  gain(part, tier) {
+    if (!this.unlocks.has(part)) {
+      this.newParts.push(part);
+    }
+    this.unlocks.set(part, tier);
   }
   /** Fits the ship's parts at the tiers this player owns them at. */
   refit() {
@@ -8230,6 +8577,8 @@ var SandboxScene = class extends Phaser17.Scene {
   standingsJoin = new StandingsPanel("#standings-join");
   standingsDown = new StandingsPanel("#standings-down");
   standingsHeld = false;
+  /** A phone held upright, where the page shows only the rotate notice. */
+  portrait = window.matchMedia("(orientation: portrait)");
   /** Twin-stick touch controls on a tablet (#180). */
   touchOn = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   touch = new TouchControls();
@@ -8325,6 +8674,17 @@ var SandboxScene = class extends Phaser17.Scene {
   audio;
   /** Closes the drop-up a tap of 1, 2 or 3 showed (#259). */
   partList = new PartListTimer();
+  /** The one-time hints (#410): which one shows, and their boxes on the page. */
+  hints = new Hints(loadHints(), (saved) => {
+    saveHints(saved);
+  });
+  hintView;
+  /** The slot the callout showing points at. */
+  calloutSlot;
+  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
+  playMs = 0;
+  hintCollected = 0;
+  hintHullHits = 0;
   constructor(options) {
     super("sandbox");
     this.introScreen = options.intro;
@@ -8381,6 +8741,9 @@ var SandboxScene = class extends Phaser17.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
+    this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
+      this.hudView.show(kind);
+    });
     this.resize();
     this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -8463,6 +8826,8 @@ var SandboxScene = class extends Phaser17.Scene {
       fullscreen: void 0,
       crosshair: void 0,
       introScreen: false,
+      hint: void 0,
+      hintsShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
       touchButtons: [],
@@ -8545,6 +8910,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.drawSectors();
     this.drawField(time);
     this.announceMission(time);
+    this.updateHints(deltaMs);
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
@@ -8576,6 +8942,70 @@ var SandboxScene = class extends Phaser17.Scene {
     } else if (this.announcementUntil !== void 0) {
       this.announcement.hide();
       this.announcementUntil = void 0;
+    }
+  }
+  /**
+   * The one-time hints (#410): their moments, what the player did, and the
+   * hint to show, never with a banner, a screen, the down panel, the
+   * standings Tab shows, the rotate notice or a part list, which a callout
+   * would cover.
+   */
+  updateHints(deltaMs) {
+    const net = this.net;
+    const blocked = net?.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
+    if (net?.status === "online") {
+      this.hintMoments(net, blocked, deltaMs);
+    } else if (net !== void 0) {
+      this.hintHullHits = net.hullHitsPastShield;
+    }
+    const shown = this.hints.step(deltaMs, blocked);
+    this.hintView.show(shown);
+    const slot = shown === void 0 ? void 0 : calloutKind(shown.id);
+    if (slot !== this.calloutSlot) {
+      this.calloutSlot = slot;
+      this.updateHudView();
+    }
+  }
+  /** Tells the hints what came and what the player did this frame. */
+  hintMoments(net, blocked, deltaMs) {
+    const { ship } = this.sim;
+    const view = this.cameras.main.worldView;
+    if (!blocked) {
+      this.playMs += deltaMs;
+    }
+    if (this.playMs >= MAP_HINT_AFTER_MS) {
+      this.hints.due("map");
+    }
+    if (this.maps.open) {
+      this.hints.done("map");
+    }
+    if (anyOnScreen(this.pickups.items, view)) {
+      this.hints.due("pickup");
+    }
+    if (net.partsCollected !== this.hintCollected) {
+      this.hintCollected = net.partsCollected;
+      this.hints.done("pickup");
+    }
+    if (net.hullHitsPastShield !== this.hintHullHits) {
+      this.hintHullHits = net.hullHitsPastShield;
+      this.hints.due("frontShield");
+    }
+    const downed = net.downedShips;
+    if (anyOnScreen(downed, view)) {
+      this.hints.due("revive");
+    }
+    if (!this.sim.downed && downed.some((s) => Math.hypot(s.x - ship.x, s.y - ship.y) <= REVIVE_RADIUS)) {
+      this.hints.done("revive");
+    }
+    for (const part of net.newParts.splice(0)) {
+      const callout = newPartCallout(part, net.unlocks);
+      if (callout !== void 0) {
+        this.hints.due(callout.id, callout.part);
+      }
+    }
+    const open = this.hudView.dropOpen;
+    if (open !== void 0) {
+      this.hints.done(calloutFor(open));
     }
   }
   /**
@@ -8702,6 +9132,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const events = this.sim.advance(deltaMs / 1e3, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
     this.refreshDebug();
   }
   createProjectiles() {
@@ -9233,7 +9664,8 @@ var SandboxScene = class extends Phaser17.Scene {
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
       pixelPerfect: this.displaySettings.pixelPerfect,
-      mouseLock: this.displaySettings.pointerLock
+      mouseLock: this.displaySettings.pointerLock,
+      hints: this.hints.on
     };
   }
   /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
@@ -9277,6 +9709,10 @@ var SandboxScene = class extends Phaser17.Scene {
       case "mouseLock":
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
+        this.hintView.setMouseKept(next.mouseLock);
+        break;
+      case "hints":
+        this.hints.setOn(next.hints);
         break;
     }
     if (id === "snapRotation" || id === "effects") {
@@ -9411,6 +9847,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
     }
     this.vignette.setDisplaySize(width, height);
+    this.hintView.layout(zoom / this.cssRatio());
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
     this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
@@ -10019,7 +10456,8 @@ var SandboxScene = class extends Phaser17.Scene {
       toasts,
       players: net?.vitals ?? [],
       squadron: net?.squadron ?? "",
-      joined: info?.members.map((m) => m.playerId) ?? []
+      joined: info?.members.map((m) => m.playerId) ?? [],
+      callout: this.calloutSlot
     });
   }
   /** The state window.voidmarch shows, brought up to date. */
@@ -10101,6 +10539,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.fullscreen = fullscreenState();
     this.debug.crosshair = this.crosshair === void 0 ? void 0 : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
+    this.debug.hint = this.hintView.text;
+    this.debug.hintsShown = [...this.hintView.history];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
     this.debug.touchSticks = this.touch.sticks().map((s) => s.role);

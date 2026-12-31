@@ -7,6 +7,7 @@ import {
   loadBloomBroken,
   loadControlMode,
   loadDisplaySettings,
+  loadHints,
   loadIntroSeen,
   loadLastSquadron,
   loadOldTokens,
@@ -17,6 +18,7 @@ import {
   saveBloomBroken,
   saveControlMode,
   saveDisplaySettings,
+  saveHints,
   saveIntroSeen,
   saveLastSquadron,
   saveSeenSeason,
@@ -265,4 +267,19 @@ test('the intro screen, once closed, is remembered as seen (#193)', () => {
     saveIntroSeen(brokenStore);
   });
   assert.equal(loadIntroSeen(brokenStore), false, 'without storage it shows each visit');
+});
+
+test('the hints are on with none seen until saved, and come back as saved (#410)', () => {
+  const store = memoryStore();
+  assert.deepEqual(loadHints(store), { on: true, seen: [] });
+  saveHints({ on: false, seen: ['map', 'newWeapon'] }, store);
+  assert.deepEqual(loadHints(store), { on: false, seen: ['map', 'newWeapon'] });
+  store.setItem('voidmarch.hints', JSON.stringify({ on: 'yes', seen: ['pickup', 'nonsense', 3] }));
+  assert.deepEqual(loadHints(store), { on: true, seen: ['pickup', 'nonsense'] }, 'what it cannot read is left out');
+  store.setItem('voidmarch.hints', '{');
+  assert.deepEqual(loadHints(store), { on: true, seen: [] });
+  assert.deepEqual(loadHints(brokenStore), { on: true, seen: [] });
+  assert.doesNotThrow(() => {
+    saveHints({ on: true, seen: [] }, brokenStore);
+  });
 });

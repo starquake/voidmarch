@@ -139,6 +139,42 @@ test('the mission arrow and the weapon gauge keep clear of the camera island and
   expect(gauge.x, 'the gauge 12 px from the left').toBe(12);
 });
 
+/** How far a new part's callout arrow stays above its slot's gold ring, at least, in CSS pixels (#410). */
+const CALLOUT_CLEAR_PX = 8;
+
+test('a new part\'s callout moves up with the gauge, so its arrow stays clear of the slot\'s ring (#410)', async ({ page }) => {
+  await withInsets(page, ALL_SIDES);
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  await expect(page.locator('#hud-gauge')).toBeVisible();
+  const clear = await page.evaluate(() => {
+    const found: Record<string, number> = {};
+    for (const callout of document.querySelectorAll<HTMLElement>('#hud-hints .hud-callout')) {
+      const kind = callout.dataset.callout ?? '';
+      const slot = document.querySelector(`#hud-gauge [data-slot="${kind}"]`)?.getBoundingClientRect();
+      // Shown only to measure: the hints are off in the specs, and a callout needs a second part.
+      callout.hidden = false;
+      const box = callout.getBoundingClientRect();
+      const arrow = getComputedStyle(callout, '::after');
+      // The arrow is a square turned 45 degrees: its tip is half a diagonal below its middle.
+      const side = parseFloat(arrow.height) + parseFloat(arrow.borderBottomWidth);
+      const middle = box.bottom - parseFloat(getComputedStyle(callout).borderBottomWidth) - parseFloat(arrow.bottom) - side / 2;
+      const tip = middle + side * Math.SQRT1_2;
+      callout.hidden = true;
+      // The ring is a 2 px box shadow around the slot.
+      found[kind] = slot === undefined ? Number.NaN : Math.round(slot.top - 2 - tip);
+    }
+
+    return found;
+  });
+  expect(Object.keys(clear).sort()).toEqual(['engine', 'shield', 'weapon']);
+  for (const [kind, px] of Object.entries(clear)) {
+    expect(px, `the ${kind} callout's arrow above its ring, with a home bar`).toBeGreaterThanOrEqual(CALLOUT_CLEAR_PX);
+  }
+
+  await withInsets(page, { top: 0, right: 0, bottom: 0, left: 0 });
+  await expect(page.locator('#hud-hints .hud-callout').first(), 'with no home bar, where it always was').toHaveCSS('bottom', '84px');
+});
+
 test('on touch, the squadron screen keeps clear of the top left buttons (#549)', async ({ page, browser, baseURL }) => {
   test.setTimeout(60_000);
   await withInsets(page, INSETS, '/?touch=1');

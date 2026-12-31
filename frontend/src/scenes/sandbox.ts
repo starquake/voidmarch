@@ -12,11 +12,13 @@ import {
   loadAudioSettings,
   loadControlMode,
   loadDisplaySettings,
+  loadHints,
   loadToken,
   loadViewSettings,
   saveAudioSettings,
   saveControlMode,
   saveDisplaySettings,
+  saveHints,
   saveViewSettings,
   setTokenAside,
   type AudioSettings,
@@ -31,6 +33,9 @@ import { SettingsScreen, type RowChange } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
+import { HintView } from '../hints.ts';
+import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
+import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
 import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
 import { ENGINES, SHIELD_STATS, SHIELDS, WEAPONS, damageState, type Loadout } from '../sim/loadout.ts';
@@ -82,6 +87,7 @@ import {
   NOTICE_MS,
   VERSION_LABEL_CSS,
   VERSION_LABEL_GAP_PX,
+  MAP_HINT_AFTER_MS,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -236,6 +242,8 @@ export class SandboxScene extends Phaser.Scene {
   private readonly standingsJoin = new StandingsPanel('#standings-join');
   private readonly standingsDown = new StandingsPanel('#standings-down');
   private standingsHeld = false;
+  /** A phone held upright, where the page shows only the rotate notice. */
+  private readonly portrait = window.matchMedia('(orientation: portrait)');
   /** Twin-stick touch controls on a tablet (#180). */
   private readonly touchOn = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   private readonly touch = new TouchControls();
@@ -331,6 +339,17 @@ export class SandboxScene extends Phaser.Scene {
   private audio!: ShipAudio;
   /** Closes the drop-up a tap of 1, 2 or 3 showed (#259). */
   private readonly partList = new PartListTimer<SlotKind>();
+  /** The one-time hints (#410): which one shows, and their boxes on the page. */
+  private readonly hints = new Hints(loadHints(), (saved) => {
+    saveHints(saved);
+  });
+  private hintView!: HintView;
+  /** The slot the callout showing points at. */
+  private calloutSlot: SlotKind | undefined;
+  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
+  private playMs = 0;
+  private hintCollected = 0;
+  private hintHullHits = 0;
 
   constructor(options: SandboxOptions) {
     super('sandbox');
@@ -391,6 +410,9 @@ export class SandboxScene extends Phaser.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? renderer.gl : undefined, this.game.canvas);
     }
     this.applyLoadout();
+    this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
+      this.hudView.show(kind);
+    });
     this.resize();
     this.scale.on(Phaser.Scale.Events.RESIZE, (_game: unknown, _base: unknown, _display: unknown, previousWidth: number, previousHeight: number) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -474,6 +496,8 @@ export class SandboxScene extends Phaser.Scene {
       fullscreen: undefined,
       crosshair: undefined,
       introScreen: false,
+      hint: undefined,
+      hintsShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
       touchButtons: [],
@@ -558,6 +582,7 @@ export class SandboxScene extends Phaser.Scene {
     this.drawSectors();
     this.drawField(time);
     this.announceMission(time);
+    this.updateHints(deltaMs);
     // Every frame, so a screen opening never has the HUD over it.
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
@@ -591,6 +616,81 @@ export class SandboxScene extends Phaser.Scene {
     } else if (this.announcementUntil !== undefined) {
       this.announcement.hide();
       this.announcementUntil = undefined;
+    }
+  }
+
+  /**
+   * The one-time hints (#410): their moments, what the player did, and the
+   * hint to show, never with a banner, a screen, the down panel, the
+   * standings Tab shows, the rotate notice or a part list, which a callout
+   * would cover.
+   */
+  private updateHints(deltaMs: number): void {
+    const net = this.net;
+    const blocked =
+      net?.status !== 'online' ||
+      this.screenOpen ||
+      this.squadronScreen.open ||
+      this.sim.downed ||
+      this.announcementUntil !== undefined ||
+      this.newVersion ||
+      this.hudView.dropOpen !== undefined ||
+      this.standingsHeld ||
+      (this.touchOn && this.portrait.matches);
+    if (net?.status === 'online') {
+      this.hintMoments(net, blocked, deltaMs);
+    } else if (net !== undefined) {
+      this.hintHullHits = net.hullHitsPastShield;
+    }
+    const shown = this.hints.step(deltaMs, blocked);
+    this.hintView.show(shown);
+    const slot = shown === undefined ? undefined : calloutKind(shown.id);
+    if (slot !== this.calloutSlot) {
+      this.calloutSlot = slot;
+      this.updateHudView();
+    }
+  }
+
+  /** Tells the hints what came and what the player did this frame. */
+  private hintMoments(net: NetPlay, blocked: boolean, deltaMs: number): void {
+    const { ship } = this.sim;
+    const view = this.cameras.main.worldView;
+    if (!blocked) {
+      this.playMs += deltaMs;
+    }
+    if (this.playMs >= MAP_HINT_AFTER_MS) {
+      this.hints.due('map');
+    }
+    if (this.maps.open) {
+      this.hints.done('map');
+    }
+    if (anyOnScreen(this.pickups.items, view)) {
+      this.hints.due('pickup');
+    }
+    if (net.partsCollected !== this.hintCollected) {
+      this.hintCollected = net.partsCollected;
+      this.hints.done('pickup');
+    }
+    if (net.hullHitsPastShield !== this.hintHullHits) {
+      this.hintHullHits = net.hullHitsPastShield;
+      this.hints.due('frontShield');
+    }
+    const downed = net.downedShips;
+    if (anyOnScreen(downed, view)) {
+      this.hints.due('revive');
+    }
+    if (!this.sim.downed && downed.some((s) => Math.hypot(s.x - ship.x, s.y - ship.y) <= REVIVE_RADIUS)) {
+      this.hints.done('revive');
+    }
+    for (const part of net.newParts.splice(0)) {
+      const callout = newPartCallout(part, net.unlocks);
+      if (callout !== undefined) {
+        this.hints.due(callout.id, callout.part);
+      }
+    }
+    const open = this.hudView.dropOpen;
+    if (open !== undefined) {
+      this.hints.done(calloutFor(open));
     }
   }
 
@@ -740,6 +840,8 @@ export class SandboxScene extends Phaser.Scene {
     const events = this.sim.advance(deltaMs / 1000, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    // Only a hit seen in play brings the front shield hint.
+    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
     this.refreshDebug();
   }
 
@@ -1352,6 +1454,7 @@ export class SandboxScene extends Phaser.Scene {
       lowResolution: this.displaySettings.cssPixels,
       pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
+      hints: this.hints.on,
     };
   }
 
@@ -1398,6 +1501,10 @@ export class SandboxScene extends Phaser.Scene {
       case 'mouseLock':
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
+        this.hintView.setMouseKept(next.mouseLock);
+        break;
+      case 'hints':
+        this.hints.setOn(next.hints);
         break;
     }
     if (id === 'snapRotation' || id === 'effects') {
@@ -1549,6 +1656,7 @@ export class SandboxScene extends Phaser.Scene {
       this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
     }
     this.vignette.setDisplaySize(width, height);
+    this.hintView.layout(zoom / this.cssRatio());
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
     this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
@@ -2223,6 +2331,7 @@ export class SandboxScene extends Phaser.Scene {
       players: net?.vitals ?? [],
       squadron: net?.squadron ?? '',
       joined: info?.members.map((m) => m.playerId) ?? [],
+      callout: this.calloutSlot,
     });
   }
 
@@ -2307,6 +2416,8 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.fullscreen = fullscreenState();
     this.debug.crosshair = this.crosshair === undefined ? undefined : { ...this.crosshair };
     this.debug.introScreen = this.introScreen.open;
+    this.debug.hint = this.hintView.text;
+    this.debug.hintsShown = [...this.hintView.history];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
     this.debug.touchSticks = this.touch.sticks().map((s) => s.role);

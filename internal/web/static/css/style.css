@@ -1297,6 +1297,101 @@ body.touch .standings-float {
   opacity: 0;
 }
 
+/* The one-time hints (#410): a hint below the ship, whose distance the scene
+   sets for the zoom, and a new part's callout above the gauge, its arrow on
+   the slot, which gets a gold ring. */
+.hud.toasts-only .hud-hints {
+  display: none;
+}
+
+.hud-hint,
+.hud-callout {
+  position: absolute;
+  white-space: nowrap;
+  color: #d8f8ff;
+}
+
+.hud-hint[hidden],
+.hud-callout[hidden] {
+  display: none;
+}
+
+.hud-hint {
+  left: 50%;
+  top: calc(50% + var(--hint-below, 92px));
+  transform: translateX(-50%);
+  background: rgb(5 3 10 / 82%);
+  border: 1px solid #8fd8ff;
+  padding: 10px 20px;
+  font-size: 22px;
+  line-height: 1.45;
+}
+
+.hud-hint i {
+  font-style: normal;
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: #8fd8ff;
+  margin-right: 12px;
+}
+
+.hud-callout {
+  --arrow: 14px;
+  pointer-events: auto;
+  cursor: pointer;
+  left: 24px;
+  /* 72 px above where the gauge sits, so it moves up with it over a home bar. */
+  bottom: calc(max(12px, var(--safe-bottom)) + 72px);
+  display: flex;
+  flex-direction: column;
+  background: rgb(5 3 10 / 88%);
+  border: 1px solid #ffd070;
+  padding: 10px 16px;
+  font-size: 19px;
+  line-height: 28px;
+}
+
+/* The slots are 40 px wide with 6 px between them. */
+.hud-callout[data-callout="engine"] {
+  --arrow: 60px;
+}
+
+.hud-callout[data-callout="shield"] {
+  --arrow: 106px;
+}
+
+.hud-callout::after {
+  content: "";
+  position: absolute;
+  left: var(--arrow);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: rgb(5 3 10);
+  border-right: 1px solid #ffd070;
+  border-bottom: 1px solid #ffd070;
+  transform: rotate(45deg);
+}
+
+.hud-callout b {
+  color: #ffd070;
+  font-weight: 600;
+}
+
+.hud-hint kbd,
+.hud-callout kbd {
+  font: 600 0.86em var(--ui-font);
+  border: 1px solid #8fd8ff;
+  border-radius: 3px;
+  padding: 0 8px;
+  color: #fff;
+  background: #120c1f;
+}
+
+.hud-slot.callout {
+  box-shadow: 0 0 0 2px #ffd070;
+}
+
 /* The announcement banner (#101): over everything on the page, the screens
    and the rotate notice included, and see-through to the pointer, so it never
    blocks what is under it (#272, decision 3). The scene sets its size,
@@ -1325,6 +1420,22 @@ body.touch .standings-float {
 @media (max-height: 500px) {
   .hud {
     font-size: 11px;
+  }
+
+  .hud-hint {
+    padding: 6px 14px;
+    font-size: 15px;
+  }
+
+  .hud-hint i {
+    font-size: 11px;
+    margin-right: 8px;
+  }
+
+  .hud-callout {
+    padding: 6px 12px;
+    font-size: 14px;
+    line-height: 21px;
   }
 
   /* One line a row, so the Alert row can't wrap and push the cards onto the gauge. */
