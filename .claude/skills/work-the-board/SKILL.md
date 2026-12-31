@@ -354,6 +354,10 @@ as what you did: a build declined for lack of authorisation, a decision
 refused, a flake you couldn't reproduce. In a loop, this becomes a push
 notification only when something needs them.
 
+**Then tell the Assistant session what is new**, at most once a pass. Before
+work that the Assistant could start too, say on GitHub that you do it.
+[`waiting.md`](waiting.md) has the rules (#613).
+
 ## Loop form
 
 "work the board every `<interval>`" / "…in a loop" runs this same pass on a

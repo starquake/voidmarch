@@ -269,8 +269,9 @@ process Claude didn't start.
   mockups and runs the test round, but starts no builds. The first session
   to act owns a tested PR (#533, `merge-pr`). Work goes from one session to
   the other by a card move or a comment on GitHub, not by a chat message.
-  The only exception is the one message the Assistant sends the board
-  session: "start the board" (or `/board`) or "stop the board". Every hour a
+  Two messages are the exception: the Assistant's "start the board" (or
+  `/board`) or "stop the board", and the board session's news of what
+  waits. `work-the-board/waiting.md` has those rules (#613). Every hour a
   scheduled task (`.claude/scheduled-tasks/voidmarch-board-check/`) asks the
   board session to start a loop that is down, and if that didn't help an
   hour later, it tells the Assistant session once. "Stop the board" leaves a
