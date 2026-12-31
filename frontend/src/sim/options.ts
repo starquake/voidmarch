@@ -45,9 +45,12 @@ const onOff = (on: boolean): string => (on ? 'on' : 'off');
 /** An option Auto can choose, as text: the pick, or what Auto does now (#601, decision 14). */
 const autoText = <T>(option: AutoOption<T>, text: (value: T) => string): string => (option.picked === undefined ? `auto (${text(option.auto)})` : text(option.picked));
 
-/** The pick after option's: Auto, then each of values in turn, then Auto again (#601). */
-function nextPick<T>(option: AutoOption<T>, values: readonly T[]): AutoOption<T> {
-  return { ...option, picked: values[option.picked === undefined ? 0 : values.indexOf(option.picked) + 1] };
+/** The pick after option's in direction: Auto, then each of values in turn, then Auto again (#601); -1 goes the other way. */
+function nextPick<T>(option: AutoOption<T>, values: readonly T[], direction: -1 | 1 = 1): AutoOption<T> {
+  const picks = [undefined, ...values];
+  const at = option.picked === undefined ? 0 : values.indexOf(option.picked) + 1;
+
+  return { ...option, picked: picks[(at + direction + picks.length) % picks.length] };
 }
 
 const FULL_VOLUME = 100;
@@ -114,9 +117,23 @@ export function changeOption(options: Options, id: OptionId): Options {
   return { ...options, [id]: !options[id] };
 }
 
-/** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, and the rest change as a click does. */
+/**
+ * Options with id moved by an arrow key: a volume steps up or down and stops
+ * at 100% and off, Effects and Resolution go through their picks either way,
+ * and the rest change as a click does.
+ */
 export function stepOption(options: Options, id: OptionId, direction: -1 | 1): Options {
-  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+  if (isVolume(id)) {
+    return { ...options, [id]: stepVolume(options[id], direction) };
+  }
+  if (id === 'effects') {
+    return { ...options, effects: nextPick(options.effects, [true, false], direction) };
+  }
+  if (id === 'resolution') {
+    return { ...options, resolution: nextPick(options.resolution, ['full', 'low'] as const, direction) };
+  }
+
+  return changeOption(options, id);
 }
 
 /** Options with the volume id set to the step nearest volume, as the slider sets it (#438); any other option stays. */

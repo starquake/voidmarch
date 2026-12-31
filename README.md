@@ -121,8 +121,9 @@ Home Screen instead (Share, then Add to Home Screen): opened from there it
 runs fullscreen in landscape.
 
 Two switches in the address help on a phone or tablet without a keyboard:
-`?effects=0` turns the bloom and vignette off for that visit, and `?diag=1`
-shows the WebGL renderer's limits and any errors in the HUD.
+`?effects=0` turns the bloom and vignette off for that visit (the Effects
+setting says off until it is changed), and `?diag=1` shows the WebGL
+renderer's limits and any errors in the HUD.
 
 On a development server and offline, debug keys **1**, **2** and **3** cycle
 the weapon, engine and shield, locked parts too.

@@ -322,6 +322,8 @@ export class SandboxScene extends Phaser.Scene {
   private effects = true;
   /** The effects the player picked in the settings, or undefined to leave them to the renderer (#234). */
   private effectsPicked: boolean | undefined;
+  /** Whether `?effects=0` turned the effects off for this visit, until the player changes the Effects row. */
+  private effectsOffAsked = false;
   /** Whether WebGL draws in software, where effects start off (#234). */
   private softwareRenderer = false;
   /** The graphics card, as WebGL names it, or `canvas` without WebGL: Auto's steps hold for one card (#601, decision 11). */
@@ -446,7 +448,8 @@ export class SandboxScene extends Phaser.Scene {
       window.dispatchEvent(new Event('resize'));
     }
     // ?effects=0 is for this visit only, so it isn't saved.
-    if (!this.effectsShown() || asked.get('effects') === '0') {
+    this.effectsOffAsked = asked.get('effects') === '0';
+    if (!this.effectsShown()) {
       this.setEffects(false);
     }
     if (asked.get('diag') === '1') {
@@ -1502,7 +1505,7 @@ export class SandboxScene extends Phaser.Scene {
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
-      effects: { picked: this.effectsPicked, auto: this.autoEffects() },
+      effects: { picked: this.effectsOffAsked ? false : this.effectsPicked, auto: this.autoEffects() },
       fpsCap: this.displaySettings.fpsCap,
       resolution: { picked: this.displaySettings.resolution === 'auto' ? undefined : this.displaySettings.resolution, auto: this.autoLowShown() ? 'low' : 'full' },
       pixelPerfect: this.displaySettings.pixelPerfect,
@@ -1531,6 +1534,7 @@ export class SandboxScene extends Phaser.Scene {
         this.sim.setRotationSnap(next.snapRotation ? ROTATION_SNAP_STEPS : 0);
         break;
       case 'effects':
+        this.effectsOffAsked = false;
         this.effectsPicked = next.effects.picked;
         if (next.effects.picked === undefined) {
           this.forgetAutoStep('effects');
@@ -1670,7 +1674,7 @@ export class SandboxScene extends Phaser.Scene {
     }
   }
 
-  /** Device pixels per CSS pixel the canvas renders at, for sizing the HUD: 1 when P picked CSS pixels (#143). */
+  /** Canvas pixels per CSS pixel, for sizing the HUD: the device's at full resolution, fewer at a lower one (#143, #601). */
   private dpr(): number {
     const ratio = this.cssRatio();
 
@@ -1688,9 +1692,9 @@ export class SandboxScene extends Phaser.Scene {
     return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.drawn ?? 'full', this.displaySettings.pixelPerfect);
   }
 
-  /** Whether the effects show: the player's pick, or Auto's (#234, #601). */
+  /** Whether the effects show: off for `?effects=0`, else the player's pick, or Auto's (#234, #601). */
   private effectsShown(): boolean {
-    return this.effectsPicked ?? this.autoEffects();
+    return !this.effectsOffAsked && (this.effectsPicked ?? this.autoEffects());
   }
 
   /** Auto's effects: off where WebGL draws in software (#234), or once Auto turned them off (#601). */
@@ -1727,7 +1731,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     const can = autoCandidates({
       resolution: this.displaySettings.resolution === 'auto' ? undefined : this.displaySettings.resolution,
-      effects: this.effectsPicked,
+      effects: this.effectsOffAsked ? false : this.effectsPicked,
       effectsOn: this.effects,
       steps: this.autoSteps,
       lowerResolution: this.hasLowerResolution(),

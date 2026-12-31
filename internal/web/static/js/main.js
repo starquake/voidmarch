@@ -1605,8 +1605,10 @@ function clamp(value, low, high) {
 var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "resolution", "pixelPerfect", "mouseLock", "hints"];
 var onOff = (on) => on ? "on" : "off";
 var autoText = (option, text2) => option.picked === void 0 ? `auto (${text2(option.auto)})` : text2(option.picked);
-function nextPick(option, values) {
-  return { ...option, picked: values[option.picked === void 0 ? 0 : values.indexOf(option.picked) + 1] };
+function nextPick(option, values, direction = 1) {
+  const picks = [void 0, ...values];
+  const at2 = option.picked === void 0 ? 0 : values.indexOf(option.picked) + 1;
+  return { ...option, picked: picks[(at2 + direction + picks.length) % picks.length] };
 }
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
@@ -1654,7 +1656,16 @@ function changeOption(options, id) {
   return { ...options, [id]: !options[id] };
 }
 function stepOption(options, id, direction) {
-  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+  if (isVolume(id)) {
+    return { ...options, [id]: stepVolume(options[id], direction) };
+  }
+  if (id === "effects") {
+    return { ...options, effects: nextPick(options.effects, [true, false], direction) };
+  }
+  if (id === "resolution") {
+    return { ...options, resolution: nextPick(options.resolution, ["full", "low"], direction) };
+  }
+  return changeOption(options, id);
 }
 function slideOption(options, id, volume) {
   return isVolume(id) ? { ...options, [id]: snapVolume(volume) } : options;
@@ -9150,6 +9161,8 @@ var SandboxScene = class extends Phaser17.Scene {
   effects = true;
   /** The effects the player picked in the settings, or undefined to leave them to the renderer (#234). */
   effectsPicked;
+  /** Whether `?effects=0` turned the effects off for this visit, until the player changes the Effects row. */
+  effectsOffAsked = false;
   /** Whether WebGL draws in software, where effects start off (#234). */
   softwareRenderer = false;
   /** The graphics card, as WebGL names it, or `canvas` without WebGL: Auto's steps hold for one card (#601, decision 11). */
@@ -9269,7 +9282,8 @@ var SandboxScene = class extends Phaser17.Scene {
     if (this.drawn !== sizedFor) {
       window.dispatchEvent(new Event("resize"));
     }
-    if (!this.effectsShown() || asked.get("effects") === "0") {
+    this.effectsOffAsked = asked.get("effects") === "0";
+    if (!this.effectsShown()) {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
@@ -10204,7 +10218,7 @@ var SandboxScene = class extends Phaser17.Scene {
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
-      effects: { picked: this.effectsPicked, auto: this.autoEffects() },
+      effects: { picked: this.effectsOffAsked ? false : this.effectsPicked, auto: this.autoEffects() },
       fpsCap: this.displaySettings.fpsCap,
       resolution: { picked: this.displaySettings.resolution === "auto" ? void 0 : this.displaySettings.resolution, auto: this.autoLowShown() ? "low" : "full" },
       pixelPerfect: this.displaySettings.pixelPerfect,
@@ -10232,6 +10246,7 @@ var SandboxScene = class extends Phaser17.Scene {
         this.sim.setRotationSnap(next.snapRotation ? ROTATION_SNAP_STEPS : 0);
         break;
       case "effects":
+        this.effectsOffAsked = false;
         this.effectsPicked = next.effects.picked;
         if (next.effects.picked === void 0) {
           this.forgetAutoStep("effects");
@@ -10361,7 +10376,7 @@ var SandboxScene = class extends Phaser17.Scene {
       default:
     }
   }
-  /** Device pixels per CSS pixel the canvas renders at, for sizing the HUD: 1 when P picked CSS pixels (#143). */
+  /** Canvas pixels per CSS pixel, for sizing the HUD: the device's at full resolution, fewer at a lower one (#143, #601). */
   dpr() {
     const ratio = this.cssRatio();
     return this.touchOn ? touchUnit(this.scale.height, ratio) : ratio;
@@ -10374,9 +10389,9 @@ var SandboxScene = class extends Phaser17.Scene {
   renderSize() {
     return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.drawn ?? "full", this.displaySettings.pixelPerfect);
   }
-  /** Whether the effects show: the player's pick, or Auto's (#234, #601). */
+  /** Whether the effects show: off for `?effects=0`, else the player's pick, or Auto's (#234, #601). */
   effectsShown() {
-    return this.effectsPicked ?? this.autoEffects();
+    return !this.effectsOffAsked && (this.effectsPicked ?? this.autoEffects());
   }
   /** Auto's effects: off where WebGL draws in software (#234), or once Auto turned them off (#601). */
   autoEffects() {
@@ -10409,7 +10424,7 @@ var SandboxScene = class extends Phaser17.Scene {
     }
     const can = autoCandidates({
       resolution: this.displaySettings.resolution === "auto" ? void 0 : this.displaySettings.resolution,
-      effects: this.effectsPicked,
+      effects: this.effectsOffAsked ? false : this.effectsPicked,
       effectsOn: this.effects,
       steps: this.autoSteps,
       lowerResolution: this.hasLowerResolution(),

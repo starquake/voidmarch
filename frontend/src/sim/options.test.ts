@@ -109,10 +109,28 @@ test('the arrows raise and lower a volume, stopping at 100% and at off (#437)', 
   }
 });
 
-test('the arrows change the other options as a click does', () => {
-  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option))) {
+test('the arrows change the two-way options as a click does', () => {
+  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option) && !AUTO_OPTIONS.includes(option))) {
     assert.deepEqual(stepOption(OPTIONS, id, 1), changeOption(OPTIONS, id), `${id} right`);
     assert.deepEqual(stepOption(OPTIONS, id, -1), changeOption(OPTIONS, id), `${id} left`);
+  }
+});
+
+test('on Effects and Resolution the right arrow goes on as a click does, and the left goes back (#601)', () => {
+  for (const id of AUTO_OPTIONS) {
+    const right: string[] = [];
+    const left: string[] = [];
+    let forward: Options = { ...OPTIONS, effects: { picked: undefined, auto: true }, resolution: { picked: undefined, auto: 'full' } };
+    let back = forward;
+    for (let i = 0; i < 4; i++) {
+      right.push(optionRows(forward).find((row) => row.id === id)?.value ?? '');
+      left.push(optionRows(back).find((row) => row.id === id)?.value ?? '');
+      assert.deepEqual(stepOption(forward, id, 1), changeOption(forward, id), id);
+      forward = stepOption(forward, id, 1);
+      back = stepOption(back, id, -1);
+    }
+    assert.deepEqual(right, id === 'effects' ? ['auto (on)', 'on', 'off', 'auto (on)'] : ['auto (full)', 'full', 'low', 'auto (full)'], id);
+    assert.deepEqual(left, id === 'effects' ? ['auto (on)', 'off', 'on', 'auto (on)'] : ['auto (full)', 'low', 'full', 'auto (full)'], id);
   }
 });
 

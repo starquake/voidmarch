@@ -155,6 +155,19 @@ test('the old option keys switch nothing', async ({ page }) => {
   });
 });
 
+test('?effects=0 turns the effects off for this visit, and the Effects row says so', async ({ page }) => {
+  await page.goto('/?effects=0');
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  expect((await state(page)).effects).toBe(false);
+  await page.keyboard.press('F2');
+  await expect(page.locator('#settings-rows .settings-row', { hasText: 'Effects' })).toHaveText('Effectsoff');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  expect((await state(page)).effects, 'the effects picked before').toBe(true);
+});
+
 test.describe('with the game\'s own default effects', () => {
   test.use({ effects: 'game' });
 
