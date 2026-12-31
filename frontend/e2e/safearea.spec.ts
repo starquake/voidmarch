@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { touchButtons } from '../src/sim/touch.ts';
+import { MISSION_ARROW_MARGIN_PX, MISSION_ARROW_SIZE_PX } from '../src/sim/tuning.ts';
 import { expect, fresh, registerPlayer, signIn, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 import { coveredOnScreen } from './screens.ts';
@@ -7,6 +9,10 @@ import { coveredOnScreen } from './screens.ts';
 /** An iPhone 17 held sideways: the page size when the game is added to the home screen, and the safe area Safari reports in a tab (#516). */
 const IPHONE = { width: 874, height: 402 };
 const INSETS = { top: 0, right: 62, bottom: 20, left: 62 };
+/** A safe area on every side, so an arrow that keeps its margin from the screen's edge instead fails, whichever way the mission lies (#549). */
+const ALL_SIDES = { top: 30, right: 62, bottom: 30, left: 62 };
+
+type Sides = typeof INSETS;
 
 test.use({ viewport: IPHONE });
 
@@ -14,17 +20,27 @@ test.beforeEach(({ browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can set a safe area, through its DevTools protocol');
 });
 
-/** Gives page the iPhone's safe area, and checks the page reads it, so no spec passes without one. */
-async function withInsets(page: Page): Promise<void> {
+/** Gives page the iPhone's safe area, or insets, and loads path; it checks the page reads them, so no spec passes without one. */
+async function withInsets(page: Page, insets: Sides = INSETS, path = '/'): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
-  await page.goto('/');
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await page.goto(path);
   const read = await page.locator('#safe-area').evaluate((el) => {
     const s = getComputedStyle(el);
 
     return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
   });
-  expect(read, 'the page sees the safe area').toEqual([INSETS.top, INSETS.right, INSETS.bottom, INSETS.left].map((n) => `${String(n)}px`));
+  expect(read, 'the page sees the safe area').toEqual([insets.top, insets.right, insets.bottom, insets.left].map((n) => `${String(n)}px`));
+}
+
+/** Whether a box in CSS pixels is inside the safe area of a page width by height, at least clear pixels in from its edges. */
+function inside(box: { x: number; y: number; width: number; height: number }, insets: Sides, width: number, height: number, clear = 0): boolean {
+  return (
+    box.x >= insets.left + clear &&
+    box.y >= insets.top + clear &&
+    box.x + box.width <= width - insets.right - clear &&
+    box.y + box.height <= height - insets.bottom - clear
+  );
 }
 
 /** The enemies' sheets, held back so the loading strip stays up under the first intro. */
@@ -101,6 +117,52 @@ test('help, settings, the victory screen and the squadron screen keep clear of t
   await withInsets(joiner);
   await joiner.waitForFunction(() => window.voidmarch?.squadronScreen === true);
   await expect(joiner.locator('#squadron-list .squadron').first()).toBeVisible();
+  expect(await outsideSafeArea(joiner)).toEqual([]);
+  await context.close();
+});
+
+test('the mission arrow and the weapon gauge keep clear of the camera island and the round corners (#549)', async ({ page }) => {
+  await withInsets(page, ALL_SIDES);
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  await expect.poll(async () => (await state(page)).missionArrowTip, { message: 'the mission arrow shows' }).toBeDefined();
+  const tip = (await state(page)).missionArrowTip ?? { x: 0, y: 0 };
+  // The arrow sits its margin in from the safe area's edge, so its tip is at least the margin less its length in.
+  const clear = MISSION_ARROW_MARGIN_PX - MISSION_ARROW_SIZE_PX;
+  expect(inside({ ...tip, width: 0, height: 0 }, ALL_SIDES, IPHONE.width, IPHONE.height, clear), `the arrow's tip at ${String(tip.x)},${String(tip.y)}`).toBe(true);
+
+  // The gauge keeps above the home bar. On the left it stays 12 px in, below the island, so it doesn't reach an arrow straight down.
+  const gauge = await page.locator('#hud-gauge').boundingBox();
+  if (gauge === null) {
+    throw new Error('no gauge');
+  }
+  expect(gauge.y + gauge.height, 'the gauge above the home bar').toBeLessThanOrEqual(IPHONE.height - ALL_SIDES.bottom);
+  expect(gauge.x, 'the gauge 12 px from the left').toBe(12);
+});
+
+test('on touch, the squadron screen keeps clear of the top left buttons (#549)', async ({ page, browser, baseURL }) => {
+  test.setTimeout(60_000);
+  await withInsets(page, INSETS, '/?touch=1');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+
+  // A second player meets the join screen: the first page's squadron has room.
+  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: IPHONE, hasTouch: true });
+  await signIn(context, await registerPlayer(context.request, 'Thumb'));
+  const joiner = await context.newPage();
+  await withInsets(joiner, INSETS, '/?touch=1');
+  await joiner.waitForFunction(() => window.voidmarch?.squadronScreen === true);
+  await expect(joiner.locator('#squadron-list .squadron').first()).toBeVisible();
+  const shown = (await state(joiner)).touchButtons;
+  expect(shown, 'the top left buttons show beside the screen').toContain('help');
+
+  const screen = await joiner.locator('#squadron-form').boundingBox();
+  if (screen === null) {
+    throw new Error('no squadron screen');
+  }
+  const buttons = touchButtons({ ...IPHONE, dpr: 1, down: false, canRespawn: false, beside: undefined, charges: 0, squadron: false, fullscreen: false, insetLeft: INSETS.left });
+  for (const b of buttons.filter((r) => shown.includes(r.button))) {
+    const apart = screen.x + screen.width <= b.x || b.x + b.width <= screen.x || screen.y + screen.height <= b.y || b.y + b.height <= screen.y;
+    expect(apart, `the squadron screen over ${b.button}`).toBe(true);
+  }
   expect(await outsideSafeArea(joiner)).toEqual([]);
   await context.close();
 });

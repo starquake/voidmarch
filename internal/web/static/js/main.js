@@ -394,6 +394,11 @@ var MISSION_CSS = "#ffd27a";
 var MISSION_ARROW_SIZE_PX = 24;
 var MISSION_ARROW_MARGIN_PX = 44;
 var MISSION_LABEL_OFFSET = 1.4;
+var MAP_DEPTH = 10;
+var TOUCH_BUTTON_DEPTH = 1e3;
+var TOUCH_LABEL_DEPTH = 1001;
+var EDGE_ARROW_DEPTH = 1002;
+var CROSSHAIR_DEPTH = 2e3;
 var MAX_CARDS = 3;
 var NOTICE_MS = 4e3;
 var MISSION_BANNER_MS = 6e3;
@@ -2829,16 +2834,19 @@ function sectorCenter(name) {
   const hex = parseHex(name);
   return hex === void 0 ? void 0 : hexCenter(hex);
 }
-function missionArrow(ship, target, width, height, margin) {
+var NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+function missionArrow(ship, target, width, height, margin, insets = NO_INSETS) {
   const center = sectorCenter(target);
   if (center === void 0 || sectorName(ship.x, ship.y) === target) {
     return void 0;
   }
   const angle = Math.atan2(center.y - ship.y, center.x - ship.x);
-  const halfW = width / 2 - margin;
-  const halfH = height / 2 - margin;
-  const scale = Math.min(halfW / Math.max(Math.abs(Math.cos(angle)), 1e-9), halfH / Math.max(Math.abs(Math.sin(angle)), 1e-9));
-  return { x: width / 2 + Math.cos(angle) * scale, y: height / 2 + Math.sin(angle) * scale, angle };
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const reachX = (cos >= 0 ? width / 2 - insets.right : width / 2 - insets.left) - margin;
+  const reachY = (sin >= 0 ? height / 2 - insets.bottom : height / 2 - insets.top) - margin;
+  const scale = Math.min(reachX / Math.max(Math.abs(cos), 1e-9), reachY / Math.max(Math.abs(sin), 1e-9));
+  return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
 function goldArrowSector(mission, attack) {
   return mission === attack ? void 0 : mission;
@@ -2992,7 +3000,6 @@ var SQUADMATE_SHARE_OF_YOU = 0.8;
 var NAME_LIFT_SHARE = 0.55;
 var DREADNOUGHT_MARKER = 1.7;
 var BATTLECRUISER_MARKER = 1.35;
-var MAP_DEPTH = 10;
 var MINIMAP_GRID_TEXTURE = "minimap-grid";
 var MINI_EDGE_PX = 1;
 var MINI_OUTLINE_PX = 2;
@@ -3791,6 +3798,14 @@ function zapVolume(distance, downed) {
 function touchUnit(height, dpr) {
   const scale = Math.min(1, Math.max(TOUCH_MIN_SCALE, height / dpr / TOUCH_FULL_HEIGHT_PX));
   return dpr * scale;
+}
+function touchLayout(height, dpr) {
+  const unit = touchUnit(height, dpr) / dpr;
+  return {
+    edge: TOUCH_EDGE_PX * unit,
+    topRowBottom: (TOUCH_EDGE_PX + TOUCH_BUTTON_PX * TOUCH_SMALL_SHARE) * unit,
+    respawnTop: height * TOUCH_RESPAWN_Y / dpr
+  };
 }
 function touchButtons(screen) {
   const dpr = touchUnit(screen.height, screen.dpr);
@@ -7514,7 +7529,7 @@ var TouchView = class {
   constructor(scene, hideFromWorld) {
     this.scene = scene;
     this.hide = hideFromWorld;
-    this.g = scene.add.graphics().setDepth(1e3);
+    this.g = scene.add.graphics().setDepth(TOUCH_BUTTON_DEPTH);
     hideFromWorld(this.g);
   }
   /** Draws the sticks being held and the buttons, unit device pixels to a CSS pixel of touch UI (touchUnit). */
@@ -7528,7 +7543,7 @@ var TouchView = class {
       g.lineStyle(LINE_PX * unit, color, 1).strokeCircle(s.knob.x, s.knob.y, KNOB_RADIUS * unit);
     }
     while (this.labels.length < buttons.length) {
-      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, align: "center" }).setOrigin(0.5).setDepth(1001);
+      const label = this.scene.add.text(0, 0, "", { fontFamily: UI_FONT, align: "center" }).setOrigin(0.5).setDepth(TOUCH_LABEL_DEPTH);
       this.hide(label);
       this.labels.push(label);
     }
@@ -8150,7 +8165,6 @@ function hookStutters(scene, recorder) {
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
-var CROSSHAIR_DEPTH = 2e3;
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
@@ -8221,11 +8235,12 @@ var SandboxScene = class extends Phaser17.Scene {
   touch = new TouchControls();
   touchView;
   touchButtonRects = [];
+  /** Where the mission arrow's tip was last drawn, in canvas pixels. */
+  missionArrowTip;
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   switchPressed = false;
-  /** The notch's safe area, read on resize (#180): on the left for the touch controls, and in the bottom right corner for the build (#442). */
-  insets = { insetLeft: 0 };
-  safeCorner = { right: 0, bottom: 0 };
+  /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
+  insets = { top: 0, right: 0, bottom: 0, left: 0 };
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -8460,6 +8475,7 @@ var SandboxScene = class extends Phaser17.Scene {
       boss: void 0,
       sector: "",
       mission: void 0,
+      missionArrowTip: void 0,
       worldEvent: void 0,
       lastClear: void 0,
       clearedSectors: [],
@@ -8569,17 +8585,18 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   drawMissionArrow() {
     const g = this.missionArrow.clear();
-    this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
     this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
   }
+  /** Draws one edge arrow and its label, and gives where its tip is, in canvas pixels. */
   drawArrow(g, label, sector, color) {
     const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at2 = mission === void 0 ? void 0 : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr);
+    const at2 = mission === void 0 ? void 0 : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
     label.setVisible(at2 !== void 0);
     if (at2 === void 0 || mission === void 0) {
-      return;
+      return void 0;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
     const tip = { x: at2.x + Math.cos(at2.angle) * size, y: at2.y + Math.sin(at2.angle) * size };
@@ -8588,6 +8605,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const right = side(-Math.PI / 2);
     g.fillStyle(color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
     label.setText(mission).setFontSize(HUD_FONT_PX * dpr).setPosition(at2.x - Math.cos(at2.angle) * size * MISSION_LABEL_OFFSET, at2.y - Math.sin(at2.angle) * size * MISSION_LABEL_OFFSET);
+    return tip;
   }
   createBackgrounds() {
     this.backgrounds = keys.background.map((key, i) => {
@@ -8777,9 +8795,9 @@ var SandboxScene = class extends Phaser17.Scene {
     }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0).setVisible(false);
     main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
-    this.missionArrow = this.add.graphics();
-    this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
-    this.eventLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: EVENT_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0);
+    this.missionArrow = this.add.graphics().setDepth(EDGE_ARROW_DEPTH);
+    this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0).setDepth(EDGE_ARROW_DEPTH);
+    this.eventLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: EVENT_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0).setDepth(EDGE_ARROW_DEPTH);
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
@@ -9379,10 +9397,9 @@ var SandboxScene = class extends Phaser17.Scene {
     const { width, height } = this.scale;
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
+    this.insets = this.safeInsets();
     if (this.touchOn) {
-      const area = this.safeArea();
-      this.insets = { insetLeft: area.left };
-      this.safeCorner = { right: area.right, bottom: area.bottom };
+      this.publishTouchLayout();
     }
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== void 0) {
@@ -9465,16 +9482,24 @@ var SandboxScene = class extends Phaser17.Scene {
       victory?.removeEventListener("click", closeVictory);
     });
   }
-  /** The notch's safe area, in canvas pixels, from the page's safe-area probe. */
-  safeArea() {
+  /** Tells the page's stylesheet where the touch buttons sit, so the boxes over the game keep clear of them (#549). */
+  publishTouchLayout() {
+    const { edge, topRowBottom, respawnTop } = touchLayout(this.scale.height, this.cssRatio());
+    const root = document.documentElement.style;
+    root.setProperty("--touch-edge", `${String(edge)}px`);
+    root.setProperty("--touch-top-row", `${String(topRowBottom)}px`);
+    root.setProperty("--touch-respawn-row", `${String(respawnTop)}px`);
+  }
+  /** The safe area's insets (the notch, the round corners, the home bar), in canvas pixels, from the page's safe-area probe. */
+  safeInsets() {
     const probe = document.querySelector("#safe-area");
     if (probe === null) {
-      return { left: 0, right: 0, bottom: 0 };
+      return { top: 0, right: 0, bottom: 0, left: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
-    const px2 = (css) => parseFloat(css) * toCanvas || 0;
-    return { left: px2(style.paddingLeft), right: px2(style.paddingRight), bottom: px2(style.paddingBottom) };
+    const side = (css) => parseFloat(css) * toCanvas || 0;
+    return { top: side(style.paddingTop), right: side(style.paddingRight), bottom: side(style.paddingBottom), left: side(style.paddingLeft) };
   }
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
   touchStart(id, p) {
@@ -9565,7 +9590,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === void 0 ? "" : "pointer";
       if (this.game.canvas.style.cursor !== cursor) {
@@ -9583,7 +9608,7 @@ var SandboxScene = class extends Phaser17.Scene {
       charges: this.net?.respawnCharges ?? 0,
       squadron: this.net?.canSwitchSquadron === true,
       fullscreen: fullscreenState(),
-      ...this.insets
+      insetLeft: this.insets.left
     });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
@@ -9950,7 +9975,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const hud = this.hud;
     const top = hud.text === "" ? hud.y : hud.y - hud.displayHeight;
     if (this.keyHintMeasure === void 0) {
-      label.setOrigin(1, 1).setPosition(hud.x - this.safeCorner.right, Math.min(top, hud.y - this.safeCorner.bottom));
+      label.setOrigin(1, 1).setPosition(hud.x - this.insets.right, Math.min(top, hud.y - this.insets.bottom));
       return;
     }
     label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
@@ -10086,6 +10111,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.mapLayout = { ...this.maps.layout };
     this.debug.boss = this.bossBar.current;
     this.debug.mission = this.net?.mission;
+    const toCss = window.innerWidth / Math.max(1, this.scale.width);
+    this.debug.missionArrowTip = this.missionArrowTip === void 0 ? void 0 : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === "online" ? [...this.net.clearedSectors].sort() : [];
     this.debug.worldEvent = this.net?.worldEvent === void 0 ? void 0 : this.net.eventLine(performance.now());

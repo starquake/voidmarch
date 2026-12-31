@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type TouchScreen } from './touch.ts';
+import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type TouchScreen } from './touch.ts';
 import { TOUCH_BUTTON_GAP_PX, TOUCH_BUTTON_WIDTH_PX, TOUCH_DEAD_ZONE, TOUCH_MIN_SCALE, TOUCH_STICK_RADIUS_PX } from './tuning.ts';
 
 const screen: TouchScreen = {
@@ -236,4 +236,26 @@ test('with a mouse, only the fullscreen switch shows, in the top left where touc
   assert.equal(mouseButtons({ ...screen, fullscreen: true })[0]?.label, 'Windowed');
   assert.deepEqual(mouseButtons(screen), [], 'nothing where the browser cannot switch');
   assert.equal((mouseButtons({ ...screen, fullscreen: false, insetLeft: 40 })[0]?.x ?? 0) - (corner[0]?.x ?? 0), 40, 'it keeps clear of a notch');
+});
+
+test("the page learns where the touch buttons sit, in CSS pixels, so its boxes can keep clear of them (#549)", () => {
+  for (const [height, dpr] of [
+    [390, 1],
+    [1170, 3],
+    [820, 2],
+  ] as const) {
+    const down = touchButtons({ ...screen, width: 2000, height, dpr, down: true, canRespawn: true });
+    const settings = down.find((b) => b.button === 'settings');
+    const respawn = down.find((b) => b.button === 'respawnHome');
+    if (settings === undefined || respawn === undefined) {
+      throw new Error('no Settings or respawn button');
+    }
+    const layout = touchLayout(height, dpr);
+    const near = (got: number, want: number, what: string): void => {
+      assert.ok(Math.abs(got - want) < 1e-9, `${what} at ${String(height)}: ${String(got)}, want ${String(want)}`);
+    };
+    near(layout.edge, settings.x / dpr, 'the left edge');
+    near(layout.topRowBottom, (settings.y + settings.height) / dpr, "the top row's bottom");
+    near(layout.respawnTop, respawn.y / dpr, "the respawn row's top");
+  }
 });

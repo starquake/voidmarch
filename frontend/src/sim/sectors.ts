@@ -191,10 +191,21 @@ export function sectorCenter(name: string): { x: number; y: number } | undefined
   return hex === undefined ? undefined : hexCenter(hex);
 }
 
+/** How far the screen's safe area sits in from each edge, in the same pixels as the screen. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /**
  * Where the mission arrow sits on a width by height screen, margin in from
- * its edge, and which way it points: toward target's middle from the ship at
- * the center (#101). Undefined while the ship is in the target sector.
+ * the edge of its safe area (#549), and which way it points: toward target's
+ * middle from the ship at the center (#101). Undefined while the ship is in
+ * the target sector.
  */
 export function missionArrow(
   ship: { x: number; y: number },
@@ -202,19 +213,22 @@ export function missionArrow(
   width: number,
   height: number,
   margin: number,
+  insets: Insets = NO_INSETS,
 ): { x: number; y: number; angle: number } | undefined {
   const center = sectorCenter(target);
   if (center === undefined || sectorName(ship.x, ship.y) === target) {
     return undefined;
   }
   const angle = Math.atan2(center.y - ship.y, center.x - ship.x);
-  const halfW = width / 2 - margin;
-  const halfH = height / 2 - margin;
-  const scale = Math.min(halfW / Math.max(Math.abs(Math.cos(angle)), 1e-9), halfH / Math.max(Math.abs(Math.sin(angle)), 1e-9));
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // The ship stays in the screen's middle, so the reach to each side is set by that side's inset alone.
+  const reachX = (cos >= 0 ? width / 2 - insets.right : width / 2 - insets.left) - margin;
+  const reachY = (sin >= 0 ? height / 2 - insets.bottom : height / 2 - insets.top) - margin;
+  const scale = Math.min(reachX / Math.max(Math.abs(cos), 1e-9), reachY / Math.max(Math.abs(sin), 1e-9));
 
-  return { x: width / 2 + Math.cos(angle) * scale, y: height / 2 + Math.sin(angle) * scale, angle };
+  return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
-
 
 /** The sector the gold mission arrow points at: none while the mission is the sector under attack, whose red arrow points there (#409). */
 export function goldArrowSector(mission: string | undefined, attack: string | undefined): string | undefined {

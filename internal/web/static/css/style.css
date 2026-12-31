@@ -132,6 +132,12 @@ body {
   overscroll-behavior: contain;
 }
 
+/* On touch it starts under the top left buttons (#549): they are drawn in the game's canvas, which is under the page's screens. */
+body.touch .squadron-screen {
+  top: max(var(--safe-top), calc(var(--touch-top-row, 0px) + 8px));
+  max-height: calc(100% - 4rem - max(var(--safe-top), calc(var(--touch-top-row, 0px) + 8px)) - var(--safe-bottom));
+}
+
 .squadron-screen h2 {
   margin: 0;
   font-size: 1rem;
@@ -812,7 +818,7 @@ body.touch {
   -webkit-touch-callout: none;
 }
 
-/* Measures the notch's safe area, which the touch buttons keep clear of. */
+/* Measures the safe area (the notch, the round corners, the home bar), which the touch buttons and the edge arrows keep clear of. */
 .safe-area {
   position: fixed;
   inset: 0;
@@ -909,6 +915,35 @@ body.touch {
   pointer-events: none;
 }
 
+/* One line a cell on touch, so a long name or a heading can't make the box taller than its room.
+   The names take the width the numbers leave, and a long one ends in an ellipsis. */
+body.touch .standings-float th,
+body.touch .standings-float td {
+  white-space: nowrap;
+  padding: 0.05rem 0.3rem;
+}
+
+body.touch .standings-float th:first-child,
+body.touch .standings-float td:first-child {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On touch the respawn buttons take that place (#549): the box moves to the left of the ship,
+   its bottom just above their row and its top under the top left buttons. The scene sets the
+   --touch-* lengths. */
+body.touch .standings-float {
+  box-sizing: border-box;
+  left: calc(var(--touch-edge, 1rem) + var(--safe-left));
+  bottom: calc(100% - var(--touch-respawn-row, 66%) + 6px);
+  transform: none;
+  width: min(26rem, calc(50% - 3rem - var(--touch-edge, 1rem) - var(--safe-left)));
+  max-height: calc(var(--touch-respawn-row, 66%) - 6px - var(--touch-top-row, 0px) - 8px);
+  overflow: hidden;
+}
+
 /* The HUD (#91): the panel top left, inset like the minimap, the gauge bottom
    left and toasts at the top. See-through, so ships behind it stay visible
    (decision 6), and it never takes the pointer. */
@@ -973,7 +1008,8 @@ body.touch {
 
 .hud-gauge {
   left: 12px;
-  bottom: 12px;
+  /* Above the home bar. The camera island stays in the middle of the side, so the left needs no inset. */
+  bottom: max(12px, var(--safe-bottom));
   display: flex;
   gap: 14px;
   align-items: center;
@@ -1296,9 +1332,18 @@ body.touch {
     white-space: nowrap;
   }
 
-  /* Three cards fit between a four-row panel and the gauge on a 375 px tall phone (iPhone SE). */
+  /* Three cards fit between a four-row panel and the gauge on a 375 px tall phone (iPhone SE), and with a home bar (iPhone 12 mini). */
   .hud-top {
     gap: 6px;
+  }
+
+  .hud-gauge {
+    padding: 5px 8px;
+  }
+
+  /* Six rows of the season fit above the respawn buttons (#549). */
+  body.touch .standings-float {
+    font-size: 11px;
   }
 
   .hud-cards {

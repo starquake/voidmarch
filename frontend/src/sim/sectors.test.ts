@@ -129,6 +129,27 @@ test('the mission arrow points from the screen edge toward the mission', () => {
   assert.equal(missionArrow({ x: 0, y: 0 }, 'Z9', 1000, 600, 20), undefined);
 });
 
+test('the mission arrow keeps its margin inside the safe area, on each side by itself (#549)', () => {
+  const island = { top: 30, right: 62, bottom: 20, left: 62 };
+  const at = (ship: { x: number; y: number }, target: string, insets?: typeof island) => {
+    const a = missionArrow(ship, target, 1000, 600, 20, insets);
+    assert.ok(a !== undefined);
+
+    return { x: Math.round(a.x), y: Math.round(a.y) };
+  };
+  assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'E4', island), { x: 918, y: 300 });
+  assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'C4', island), { x: 82, y: 300 });
+  assert.deepEqual(at({ x: 0, y: 0 }, 'D3', island), { x: 500, y: 50 });
+  assert.deepEqual(at({ x: 0, y: 0 }, 'D5', island), { x: 500, y: 560 });
+  // An island on the left alone moves only the arrows on the left.
+  const left = { top: 0, right: 0, bottom: 0, left: 62 };
+  assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'C4', left), { x: 82, y: 300 });
+  assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'E4', left), { x: 980, y: 300 });
+  // No insets: as before.
+  assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'C4'), { x: 20, y: 300 });
+  assert.deepEqual(at({ x: 0, y: 0 }, 'D5'), { x: 500, y: 580 });
+});
+
 test('a new mission is announced with what to do and how to find it', () => {
   const lines = missionBanner('D3');
   assert.equal(lines[0], 'New mission: sector D3');

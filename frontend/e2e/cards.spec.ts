@@ -194,11 +194,13 @@ test("a squadmate's card goes when they leave (#526)", async ({ page, browser, b
   await expect(cardOf(page, name)).toHaveCount(0);
 });
 
-test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, baseURL }) => {
+test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, baseURL, browserName }) => {
   test.setTimeout(150_000);
   const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 667, height: 375 }, hasTouch: true });
   await signIn(context, await registerPlayer(context.request, 'Phone'));
   const page = await context.newPage();
+  // A home bar lifts the gauge (#549): only Chromium can set a safe area, through its DevTools protocol.
+  const homeBar = browserName === 'chromium';
   const mates: Other[] = [];
   try {
     await page.goto('/?touch=1');
@@ -230,11 +232,13 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
       value.textContent = 'E4 under attack · 59:59 to save it';
       panel.append(label, value);
     });
-    // An iPhone SE and a common Android phone, held sideways.
-    for (const viewport of [
-      { width: 667, height: 375 },
-      { width: 640, height: 360 },
-    ]) {
+    // An iPhone SE, a common Android phone, and an iPhone 12 mini with its home bar, held sideways.
+    for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, ...(homeBar ? [{ width: 812, height: 375 }] : [])]) {
+      if (viewport.width === 812) {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 50, bottom: 21, left: 50 } });
+        await expect(page.locator('#safe-area'), 'the page sees the home bar').toHaveCSS('padding-bottom', '21px');
+      }
       await page.setViewportSize(viewport);
       const size = `${String(viewport.width)}x${String(viewport.height)}`;
       await expect(page.locator('#hud-panel .k')).toHaveCount(4);
