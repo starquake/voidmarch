@@ -298,10 +298,10 @@ export const CRT_STRONG_FLOOR = 0.25;
  * this strongly.
  */
 export const CRT_GLOW_HALVINGS = 3;
-export const CRT_GLOW_THRESHOLD = 0.5;
+export const CRT_GLOW_THRESHOLD = 0.6;
 export const CRT_GLOW_BLUR = 1;
 export const CRT_GLOW_STEPS = 4;
-export const CRT_GLOW_AMOUNT = 1.0;
+export const CRT_GLOW_AMOUNT = 0.7;
 export const CRT_MASK_DEPTH = 0.05;
 /** The mask's stripes repeat every this many CSS pixels. */
 export const CRT_MASK_PX = 3;

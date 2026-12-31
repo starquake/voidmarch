@@ -4,6 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 
 import { drawnAt, glassFor, glassInset, offGlass, type Glass } from '../src/sim/crt.ts';
+import { touchLayout } from '../src/sim/touch.ts';
 import { CRT_BEZEL_RGB, CRT_SHADOW } from '../src/sim/tuning.ts';
 
 declare global {
@@ -157,6 +158,32 @@ function onRay(glass: Glass, width: number, height: number, angle: number, px: n
 
   return { x: Math.round(point.x), y: Math.round(point.y) };
 }
+
+test.describe('on the curved glass with touch controls', () => {
+  test.use({ look: 'crt', hasTouch: true });
+
+  test('the page\'s boxes follow the top row onto the glass (#549, #600)', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/?touch=1');
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+    const flat = touchLayout(390, 1);
+    const read = () =>
+      page.evaluate(() => {
+        const style = document.documentElement.style;
+
+        return { edge: parseFloat(style.getPropertyValue('--touch-edge')), topRow: parseFloat(style.getPropertyValue('--touch-top-row')) };
+      });
+    if (!(await state(page)).webgl) {
+      expect(await read(), 'a plain canvas draws no glass, so nothing moves').toEqual({ edge: flat.edge, topRow: flat.topRowBottom });
+
+      return;
+    }
+    const inset = glassInset(glassFor('crt', 844, 390));
+    const shown = await read();
+    expect(shown.edge, 'the left edge moves in by the glass\'s inset').toBeCloseTo(flat.edge + inset, 3);
+    expect(shown.topRow, 'the top row\'s bottom moves down with the buttons').toBeGreaterThan(flat.topRowBottom);
+  });
+});
 
 test.describe('the picture and the mapping', () => {
   // A screen large enough for the bezel, the bow and the round corners to be several pixels each.
