@@ -158,6 +158,8 @@ export interface DebugState {
   missionBanner: string | undefined;
   /** The announcement banner's font family (#254). */
   missionBannerFont: string;
+  /** The tip of the mission's edge arrow while it is drawn, in CSS pixels (#549); the full map hides it by alpha. */
+  missionArrowTip: { x: number; y: number } | undefined;
   /** The HUD's sector line: "Sector B3 · hostile" (#99). */
   sector: string;
   /** The boss health bar at the top, while it's shown (#89). */

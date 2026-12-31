@@ -40,6 +40,21 @@ export function touchUnit(height: number, dpr: number): number {
   return dpr * scale;
 }
 
+/**
+ * Where the touch buttons sit on a canvas height device pixels tall, in CSS
+ * pixels, for the page's boxes to keep clear of (#549): the top left row's
+ * left edge (before the notch's inset) and bottom, and the respawn row's top.
+ */
+export function touchLayout(height: number, dpr: number): { edge: number; topRowBottom: number; respawnTop: number } {
+  const unit = touchUnit(height, dpr) / dpr;
+
+  return {
+    edge: TOUCH_EDGE_PX * unit,
+    topRowBottom: (TOUCH_EDGE_PX + TOUCH_BUTTON_PX * TOUCH_SMALL_SHARE) * unit,
+    respawnTop: (height * TOUCH_RESPAWN_Y) / dpr,
+  };
+}
+
 /** What decides which buttons show: the canvas in device pixels and the ship's situation. */
 export interface TouchScreen {
   width: number;

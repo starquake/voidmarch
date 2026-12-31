@@ -91,6 +91,17 @@ export const MISSION_ARROW_SIZE_PX = 24;
 export const MISSION_ARROW_MARGIN_PX = 44;
 /** How far in from an edge arrow its sector label sits, in arrow lengths. */
 export const MISSION_LABEL_OFFSET = 1.4;
+/**
+ * The HUD camera's drawing order, bottom up: the minimap and the full map
+ * (their sector names one above), the touch buttons, their labels, then the
+ * edge arrows, so an arrow is never dimmed under a button (#549), and the
+ * crosshair over everything.
+ */
+export const MAP_DEPTH = 10;
+export const TOUCH_BUTTON_DEPTH = 1000;
+export const TOUCH_LABEL_DEPTH = 1001;
+export const EDGE_ARROW_DEPTH = 1002;
+export const CROSSHAIR_DEPTH = 2000;
 /** The most player cards under the panel (#526): your squadmates, as a squadron holds four players. */
 export const MAX_CARDS = 3;
 

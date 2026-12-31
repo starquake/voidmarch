@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 import type { ButtonRect, TouchControls } from '../sim/touch.ts';
-import { DIM_COLOR, DIM_CSS, TOUCH_STICK_RADIUS_PX, UI_FONT } from '../sim/tuning.ts';
+import { DIM_COLOR, DIM_CSS, TOUCH_BUTTON_DEPTH, TOUCH_LABEL_DEPTH, TOUCH_STICK_RADIUS_PX, UI_FONT } from '../sim/tuning.ts';
 
 const UI = 0x8fd8ff;
 const GOLD = 0xfff08a;
@@ -23,7 +23,7 @@ export class TouchView {
   constructor(scene: Phaser.Scene, hideFromWorld: (o: Phaser.GameObjects.GameObject) => void) {
     this.scene = scene;
     this.hide = hideFromWorld;
-    this.g = scene.add.graphics().setDepth(1000);
+    this.g = scene.add.graphics().setDepth(TOUCH_BUTTON_DEPTH);
     hideFromWorld(this.g);
   }
 
@@ -38,7 +38,7 @@ export class TouchView {
       g.lineStyle(LINE_PX * unit, color, 1).strokeCircle(s.knob.x, s.knob.y, KNOB_RADIUS * unit);
     }
     while (this.labels.length < buttons.length) {
-      const label = this.scene.add.text(0, 0, '', { fontFamily: UI_FONT, align: 'center' }).setOrigin(0.5).setDepth(1001);
+      const label = this.scene.add.text(0, 0, '', { fontFamily: UI_FONT, align: 'center' }).setOrigin(0.5).setDepth(TOUCH_LABEL_DEPTH);
       this.hide(label);
       this.labels.push(label);
     }

@@ -20,6 +20,7 @@ import { SECTOR_NAMES, type Frontier } from '../sim/sectors.ts';
 import { SECTOR_RADIUS } from '../sim/rules.gen.ts';
 import {
   FULL_MAP_HEIGHT_PX,
+  MAP_DEPTH,
   MAP_EDGE_COLOR,
   MAP_FILL_ALPHA,
   MINIMAP_FILL_ALPHA,
@@ -53,8 +54,6 @@ const NAME_LIFT_SHARE = 0.55;
 /** The Dreadnought's marker against a Frigate's (#124), and a Battlecruiser's, between them (#94). */
 const DREADNOUGHT_MARKER = 1.7;
 const BATTLECRUISER_MARKER = 1.35;
-/** Above the rest of the HUD; the sector names above the full map's grid. */
-const MAP_DEPTH = 10;
 /** The texture the minimap's hexagons are drawn into (#265). */
 const MINIMAP_GRID_TEXTURE = 'minimap-grid';
 /** Line widths in CSS pixels: the minimap's edges and mission outlines, and the full map's. */

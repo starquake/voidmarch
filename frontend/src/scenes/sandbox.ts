@@ -72,6 +72,8 @@ import {
   RING_TINT_FADE_MS,
   MINIMAP_REDRAW_MS,
   CROSSHAIR_COLOR,
+  CROSSHAIR_DEPTH,
+  EDGE_ARROW_DEPTH,
   CROSSHAIR_EDGE_ALPHA,
   FPS_CAP,
   TOUCH_AIM_REACH,
@@ -82,7 +84,7 @@ import {
   VERSION_LABEL_GAP_PX,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
-import { TouchControls, buttonAt, mouseButtons, touchButtons, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
+import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
 import {
   ALL_OPEN,
   fadeColor,
@@ -97,6 +99,7 @@ import {
   sectorState,
   sectorOpen,
   sectorsInView,
+  type Insets,
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
@@ -129,8 +132,6 @@ import { hookStutters } from './stutterhooks.ts';
 /** How far each background layer moves relative to the camera. */
 const PARALLAX = [0.05, 0.15, 0.3] as const;
 const CAMERA_LERP = 0.15;
-/** Over everything drawn in the game. */
-const CROSSHAIR_DEPTH = 2000;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
@@ -240,11 +241,12 @@ export class SandboxScene extends Phaser.Scene {
   private readonly touch = new TouchControls();
   private touchView: TouchView | undefined;
   private touchButtonRects: ButtonRect[] = [];
+  /** Where the mission arrow's tip was last drawn, in canvas pixels. */
+  private missionArrowTip: { x: number; y: number } | undefined;
   /** Whether the left button went down on the fullscreen switch, which neither fires nor keeps the mouse (#408). */
   private switchPressed = false;
-  /** The notch's safe area, read on resize (#180): on the left for the touch controls, and in the bottom right corner for the build (#442). */
-  private insets = { insetLeft: 0 };
-  private safeCorner = { right: 0, bottom: 0 };
+  /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
+  private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -484,6 +486,7 @@ export class SandboxScene extends Phaser.Scene {
       boss: undefined,
       sector: '',
       mission: undefined,
+      missionArrowTip: undefined,
       worldEvent: undefined,
       lastClear: undefined,
       clearedSectors: [],
@@ -598,18 +601,24 @@ export class SandboxScene extends Phaser.Scene {
    */
   private drawMissionArrow(): void {
     const g = this.missionArrow.clear();
-    this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
     this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
   }
 
-  private drawArrow(g: Phaser.GameObjects.Graphics, label: Phaser.GameObjects.Text, sector: string | undefined, color: number): void {
+  /** Draws one edge arrow and its label, and gives where its tip is, in canvas pixels. */
+  private drawArrow(
+    g: Phaser.GameObjects.Graphics,
+    label: Phaser.GameObjects.Text,
+    sector: string | undefined,
+    color: number,
+  ): { x: number; y: number } | undefined {
     const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr);
+    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
     label.setVisible(at !== undefined);
     if (at === undefined || mission === undefined) {
-      return;
+      return undefined;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
     const tip = { x: at.x + Math.cos(at.angle) * size, y: at.y + Math.sin(at.angle) * size };
@@ -621,6 +630,8 @@ export class SandboxScene extends Phaser.Scene {
       .setText(mission)
       .setFontSize(HUD_FONT_PX * dpr)
       .setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
+
+    return tip;
   }
 
   private createBackgrounds(): void {
@@ -842,15 +853,17 @@ export class SandboxScene extends Phaser.Scene {
       .setVisible(false);
     main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
-    this.missionArrow = this.add.graphics();
+    this.missionArrow = this.add.graphics().setDepth(EDGE_ARROW_DEPTH);
     this.missionLabel = this.add
       .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: MISSION_CSS })
       .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0);
+      .setShadow(1, 1, '#000000', 0)
+      .setDepth(EDGE_ARROW_DEPTH);
     this.eventLabel = this.add
       .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: EVENT_CSS })
       .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0);
+      .setShadow(1, 1, '#000000', 0)
+      .setDepth(EDGE_ARROW_DEPTH);
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
@@ -1522,10 +1535,9 @@ export class SandboxScene extends Phaser.Scene {
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
+    this.insets = this.safeInsets();
     if (this.touchOn) {
-      const area = this.safeArea();
-      this.insets = { insetLeft: area.left };
-      this.safeCorner = { right: area.right, bottom: area.bottom };
+      this.publishTouchLayout();
     }
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== undefined) {
@@ -1612,17 +1624,26 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** The notch's safe area, in canvas pixels, from the page's safe-area probe. */
-  private safeArea(): { left: number; right: number; bottom: number } {
+  /** Tells the page's stylesheet where the touch buttons sit, so the boxes over the game keep clear of them (#549). */
+  private publishTouchLayout(): void {
+    const { edge, topRowBottom, respawnTop } = touchLayout(this.scale.height, this.cssRatio());
+    const root = document.documentElement.style;
+    root.setProperty('--touch-edge', `${String(edge)}px`);
+    root.setProperty('--touch-top-row', `${String(topRowBottom)}px`);
+    root.setProperty('--touch-respawn-row', `${String(respawnTop)}px`);
+  }
+
+  /** The safe area's insets (the notch, the round corners, the home bar), in canvas pixels, from the page's safe-area probe. */
+  private safeInsets(): Insets {
     const probe = document.querySelector('#safe-area');
     if (probe === null) {
-      return { left: 0, right: 0, bottom: 0 };
+      return { top: 0, right: 0, bottom: 0, left: 0 };
     }
     const style = getComputedStyle(probe);
     const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
-    const px = (css: string): number => parseFloat(css) * toCanvas || 0;
+    const side = (css: string) => parseFloat(css) * toCanvas || 0;
 
-    return { left: px(style.paddingLeft), right: px(style.paddingRight), bottom: px(style.paddingBottom) };
+    return { top: side(style.paddingTop), right: side(style.paddingRight), bottom: side(style.paddingBottom), left: side(style.paddingLeft) };
   }
 
   /** A touch lands: it closes an open screen (the join screen only when reopened) or map, picks a sector, or starts a stick, a button or the map. */
@@ -1724,7 +1745,7 @@ export class SandboxScene extends Phaser.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), ...this.insets });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       // A hand over the switch, as over the page's buttons; the page's CSS gives the crosshair elsewhere.
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === undefined ? '' : 'pointer';
@@ -1746,7 +1767,7 @@ export class SandboxScene extends Phaser.Scene {
           charges: this.net?.respawnCharges ?? 0,
           squadron: this.net?.canSwitchSquadron === true,
           fullscreen: fullscreenState(),
-          ...this.insets,
+          insetLeft: this.insets.left,
         });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
@@ -2155,7 +2176,7 @@ export class SandboxScene extends Phaser.Scene {
     const hud = this.hud;
     const top = hud.text === '' ? hud.y : hud.y - hud.displayHeight;
     if (this.keyHintMeasure === undefined) {
-      label.setOrigin(1, 1).setPosition(hud.x - this.safeCorner.right, Math.min(top, hud.y - this.safeCorner.bottom));
+      label.setOrigin(1, 1).setPosition(hud.x - this.insets.right, Math.min(top, hud.y - this.insets.bottom));
 
       return;
     }
@@ -2296,6 +2317,8 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.mapLayout = { ...this.maps.layout };
     this.debug.boss = this.bossBar.current;
     this.debug.mission = this.net?.mission;
+    const toCss = window.innerWidth / Math.max(1, this.scale.width);
+    this.debug.missionArrowTip = this.missionArrowTip === undefined ? undefined : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === 'online' ? [...this.net.clearedSectors].sort() : [];
     this.debug.worldEvent = this.net?.worldEvent === undefined ? undefined : this.net.eventLine(performance.now());
