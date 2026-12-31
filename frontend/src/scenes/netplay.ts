@@ -1299,6 +1299,9 @@ export class NetPlay {
       this.unlocks.set(part, tier);
     }
     this.refit();
+    // The pickups are graded for the squadron this connection is in.
+    this.squadrons = welcome.squadrons;
+    this.squadron = welcome.squadron;
     this.options.pickups.clear();
     this.collecting.clear();
     this.dropped.clear();
@@ -1313,8 +1316,6 @@ export class NetPlay {
       }
     }
     this.development = welcome.development;
-    this.squadrons = welcome.squadrons;
-    this.squadron = welcome.squadron;
     this.moving = undefined;
     if (welcome.squadron === '') {
       this.pickSquadron(welcome.squadrons);

@@ -7599,6 +7599,8 @@ var NetPlay = class {
       this.unlocks.set(part, tier);
     }
     this.refit();
+    this.squadrons = welcome.squadrons;
+    this.squadron = welcome.squadron;
     this.options.pickups.clear();
     this.collecting.clear();
     this.dropped.clear();
@@ -7612,8 +7614,6 @@ var NetPlay = class {
       }
     }
     this.development = welcome.development;
-    this.squadrons = welcome.squadrons;
-    this.squadron = welcome.squadron;
     this.moving = void 0;
     if (welcome.squadron === "") {
       this.pickSquadron(welcome.squadrons);
