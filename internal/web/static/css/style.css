@@ -151,6 +151,12 @@ body.touch .squadron-screen {
   color: #b4ff8c;
 }
 
+.squadron-unsure {
+  margin: 0;
+  font-size: 13px;
+  color: #e8f6ff;
+}
+
 .squadron {
   display: grid;
   grid-template-columns: 7rem 1fr auto;
