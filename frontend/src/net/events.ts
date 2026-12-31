@@ -117,8 +117,8 @@ export class EventAnnouncer {
     this.announced = eventKey(event);
   }
 
-  /** Whether the last minute of event is news here: once the wait is over, or once this page told of it (#606). */
-  mayRemind(event: WorldEvent | undefined): boolean {
+  /** Whether event's arrow and its last minute show here: once the wait is over, or once this page told of it (#606). */
+  mayShow(event: WorldEvent | undefined): boolean {
     return !this.holding || (event !== undefined && this.toldOf(event));
   }
 

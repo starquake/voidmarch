@@ -4901,8 +4901,8 @@ var EventAnnouncer = class {
   told(event) {
     this.announced = eventKey(event);
   }
-  /** Whether the last minute of event is news here: once the wait is over, or once this page told of it (#606). */
-  mayRemind(event) {
+  /** Whether event's arrow and its last minute show here: once the wait is over, or once this page told of it (#606). */
+  mayShow(event) {
     return !this.holding || event !== void 0 && this.toldOf(event);
   }
   /** Whether this page told of event, whose end may have moved since. */
@@ -7157,11 +7157,11 @@ var NetPlay = class {
   }
   /**
    * The world event whose arrow shows: none while the wait after the join
-   * holds it back (#606, decision 8), unless it is the mission to defend,
-   * which has no gold arrow.
+   * holds it back (#606, decision 8), unless this page told of it, as the
+   * news of a mission to defend it does; it stays if the mission changes.
    */
   get shownEvent() {
-    return this.eventAnnouncer.holding && !this.defending ? void 0 : this.worldEvent;
+    return this.eventAnnouncer.mayShow(this.worldEvent) ? this.worldEvent : void 0;
   }
   /**
    * Counts ms of play toward the end of the wait after the join, and then
@@ -7432,7 +7432,7 @@ var NetPlay = class {
     if (serverTick === void 0 || renderTick === void 0) {
       return frame;
     }
-    const reminder = this.eventAnnouncer.mayRemind(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : void 0;
+    const reminder = this.eventAnnouncer.mayShow(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : void 0;
     if (reminder !== void 0) {
       this.banners.push(reminder);
     }
