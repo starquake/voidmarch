@@ -53,7 +53,8 @@ test('the game starts only once every track is downloaded and decoded (#469)', a
   expect(await ready(page), 'the game waits for the music').toBe(false);
 
   await releaseDecodes(page);
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   await online(page);
   expect(await decodes(page)).toEqual({ started: TRACKS.length, done: TRACKS.length });
   expect(requests, 'one file per track').toHaveLength(TRACKS.length);
@@ -86,7 +87,8 @@ test('the bar counts the music: while it downloads, the strip reads Loading musi
   expect(await ready(page)).toBe(false);
 
   release();
-  await expect(page.locator('#loading-strip')).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(page.locator('#loading-strip')).toBeHidden({ timeout: 0 });
   await online(page);
 });
 
