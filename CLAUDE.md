@@ -240,10 +240,10 @@ process Claude didn't start.
   tweak goes straight to `Your sign-off` (a flaky test to `Build`, #551).
 - **Lanes and gates.** **Claude decides a clear design call and asks an
   open one** (#382), as `design-slice` says. **Approval** at a gate is the
-  maintainer dragging the card on, a `go` / `approved` comment, a tick in a
-  mockup's "Build it like this" box, or, at `Your input`, the answered
-  question. Never build past `Your input` or `Your sign-off` without it,
-  except a flaky test's ticket (#551). **A go stays a go**: a question that
+  maintainer dragging the card on, a `go` / `approved` comment, or, at
+  `Your input`, the answered question. A mockup has no boxes (#608).
+  Never build past `Your input` or `Your sign-off` without it, except a
+  flaky test's ticket (#551). **A go stays a go**: a question that
   comes up during a build sends the card to `Your input`, and once it is
   answered the card goes back to `Build`, not through `Your sign-off` again.
   A card dragged to `Build` is the go, from any lane, even when its plan is
