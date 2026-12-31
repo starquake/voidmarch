@@ -57,6 +57,10 @@ help: ## Show this help
 .PHONY: check
 check: lint lint-ascii rule-sizes proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
 
+.PHONY: gate
+gate: ## The local gate: check, or only test-scripts for a docs-only change (#619)
+	@target="$$(bash .claude/scripts/gate-target.sh)"; echo "make $${target:-check}"; $(MAKE) --no-print-directory "$${target:-check}"
+
 # --- Go -----------------------------------------------------------------------
 
 $(GOLANGCI_BIN):
@@ -130,6 +134,7 @@ test-scripts: ## Test the workflows' and the skills' shell scripts
 	bash .claude/scripts/questions_test.sh
 	bash .claude/scripts/board-monitor_test.sh
 	bash .claude/scripts/rule-sizes_test.sh
+	bash .claude/scripts/gate-target_test.sh
 
 .PHONY: test-coverage-html
 test-coverage-html: test-coverage ## Open the Go coverage report in a browser
