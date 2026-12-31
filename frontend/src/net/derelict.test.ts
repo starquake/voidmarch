@@ -4,22 +4,23 @@ import { test } from 'node:test';
 import { derelictLabel, heldLabel, holders, rescueNotice } from './derelict.ts';
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES } from '../sim/rules.gen.ts';
 
-test('a derelict counts down the time it has left', () => {
-  assert.equal(derelictLabel(2400, 0, 20), 'DERELICT 2:00');
-  assert.equal(derelictLabel(2400, 360, 20), 'DERELICT 1:42');
-  assert.equal(derelictLabel(2400, 2399, 20), 'DERELICT 0:01');
-  assert.equal(derelictLabel(2400, 2500, 20), 'DERELICT 0:00');
+test('a ship that needs help counts down the time it has left, in simple English (#606, decision 7)', () => {
+  assert.equal(derelictLabel(2400, 0, 20), 'SHIP NEEDS HELP 2:00');
+  assert.equal(derelictLabel(2400, 360, 20), 'SHIP NEEDS HELP 1:42');
+  assert.equal(derelictLabel(2400, 2399, 20), 'SHIP NEEDS HELP 0:01');
+  assert.equal(derelictLabel(2400, 2500, 20), 'SHIP NEEDS HELP 0:00');
 });
 
-test('a held derelict names how many hold it, counting only the enemies near enough', () => {
+test('a guarded ship names how many guards hold it, counting only the enemies near enough', () => {
   const enemies = [
     { x: 100, y: 0 },
     { x: 0, y: DERELICT_HOLD_RADIUS - 1 },
     { x: DERELICT_HOLD_RADIUS + 1, y: 0 },
   ];
   assert.equal(holders(0, 0, enemies), 2);
-  assert.equal(heldLabel(holders(0, 0, enemies)), 'DERELICT · HELD BY 2');
-  assert.equal(heldLabel(0), 'DERELICT · HELD');
+  assert.equal(heldLabel(holders(0, 0, enemies)), 'SHIP NEEDS HELP · 2 GUARDS');
+  assert.equal(heldLabel(1), 'SHIP NEEDS HELP · 1 GUARD');
+  assert.equal(heldLabel(0), 'SHIP NEEDS HELP · GUARDED', 'guards this page does not see');
 });
 
 test('a rescue names who did it', () => {
