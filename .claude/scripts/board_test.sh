@@ -19,6 +19,9 @@ U=https://github.com/starquake/voidmarch
 # What the merge part of a line says for a pull request that is not approved yet.
 NA="not approved yet: an approval on GitHub makes it the board session's, one in chat the Assistant's"
 GH="not approved yet: only an approving review on GitHub counts here, and the board session merges it"
+# A record of an older commit may cover a clean rebase: merge-gate.sh decides.
+RB="recorded at 2222222: merge-gate.sh decides whether that covers the head; if so, the board session merges it"
+MANY="more files than one read shows, so merge-gate.sh decides who must approve it; the board session merges it"
 
 # setup: a stub gh answering from files in $stub, with an empty board, no
 # pull requests and no questions. A file holding ERROR makes that call fail.
@@ -185,12 +188,15 @@ card 414 "Your test"
 pull 603 414 "$(record "Tested and approved by @starquake at $OLD: \"works\"")"
 card 415 "Your test"
 pull 604 415 "$(record "Tested and judged by Claude at $HEAD: nothing for @starquake.")"
+card 416 "Your test"
+pull 605 416 "$(record "Tested and approved by @starquake at $OLD: \"works\" (in chat)")"
 fixtures
 waiting
 want "a recorded approval decides who merges" \
   "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the Assistant merges it (approved in chat). $U/pull/602
-TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at 2222222, not its head; no conflict; $NA. $U/pull/603
-TEST #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; the board session merges it. $U/pull/604"
+TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at 2222222, not its head; no conflict; $RB. $U/pull/603
+TEST #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; the board session merges it. $U/pull/604
+TEST #605 Change 605 (#416): no review by @starquake, but @starquake approved it after a test at 2222222, not its head; no conflict; the Assistant merges it (approved in chat). $U/pull/605"
 teardown
 
 # After a day, a pass merges a PR approved in chat (merge-pr, #533).
@@ -217,12 +223,19 @@ pull 603 414 "$(review APPROVED "$HEAD" | jq -c '. + {files: {nodes: [{path: "de
 card 415 "Your review"
 pull 604 415 "$(record "Tested and judged by Claude at $HEAD: nothing for @starquake." |
   jq -c '. + {changedFiles: 101}')"
+card 416 "Your review"
+pull 605 416 "$(review APPROVED "$OLD" | jq -c '. + {files: {nodes: [{path: ".github/CODEOWNERS"}]}}')"
+card 417 "Your review"
+pull 606 417 "$(record "Tested and judged by Claude at $HEAD: nothing for @starquake." |
+  jq -c '. + {files: {nodes: [{path: "deployments/README.md"}]}}')"
 fixtures
 waiting
 want "a PR only a review on GitHub clears" \
   "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; $GH. $U/pull/602
 REVIEW #603 Change 603 (#414): @starquake approved its head; no conflict; the board session merges it. $U/pull/603
-REVIEW #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; $GH. $U/pull/604"
+REVIEW #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; $MANY. $U/pull/604
+REVIEW #605 Change 605 (#416): @starquake approved an older commit, 2222222, not its head 1111111; no conflict; $GH. $U/pull/605
+REVIEW #606 Change 606 (#417): no review by @starquake, but Claude judged it after a test at its head; no conflict; $GH. $U/pull/606"
 teardown
 
 # A record by anyone but starquake-bot, or edited by someone else, is no record.

@@ -47,7 +47,9 @@ GitHub, which the pass records as above.
 
 Said in chat: the Assistant session runs `board.sh waiting` and re-reads the
 PR before it records, never trusting its memory or a message
-(`work-the-board/waiting.md`, #613). A
+(`work-the-board/waiting.md`, #613). On a PR that only an approving review
+on GitHub can clear (it touches `.github/` or `deployments/`), it records
+nothing from chat, and the PR is the board pass's. A
 record *covers its head* when `merge-gate.sh` prints a `tested:` or
 `judged:` line for it, which allows a clean rebase of the tested commit. If
 the PR is merged, it does nothing. If its latest record ends its first line
