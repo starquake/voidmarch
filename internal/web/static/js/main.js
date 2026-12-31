@@ -2644,7 +2644,7 @@ var LINES = {
   rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
   respawn: {
     keys: ["You can now respawn next to a friend. Press ", { key: "J" }, " when your ship is down."],
-    touch: ["Tap Respawn beside when your ship is down."]
+    touch: ["You can now respawn next to a friend. Tap Respawn beside when your ship is down."]
   },
   forceField: both2(["Destroy the Dreadnought of this ring to open the force field."]),
   comeBack: both2(["The enemies you destroyed stay gone. Come back later for the rest."])
