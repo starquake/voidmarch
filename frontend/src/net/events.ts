@@ -117,6 +117,11 @@ export class EventAnnouncer {
     this.announced = eventKey(event);
   }
 
+  /** The event whose arrow shows: event, unless the wait after the join holds it back and this page has not told of it (#606, decision 8). */
+  shown(event: WorldEvent | undefined): WorldEvent | undefined {
+    return this.mayShow(event) ? event : undefined;
+  }
+
   /** Whether event's arrow and its last minute show here: once the wait is over, or once this page told of it (#606). */
   mayShow(event: WorldEvent | undefined): boolean {
     return !this.holding || (event !== undefined && this.toldOf(event));

@@ -607,7 +607,7 @@ export class NetPlay {
    * news of a mission to defend it does; it stays if the mission changes.
    */
   get shownEvent(): WorldEvent | undefined {
-    return this.eventAnnouncer.mayShow(this.worldEvent) ? this.worldEvent : undefined;
+    return this.eventAnnouncer.shown(this.worldEvent);
   }
 
   /**

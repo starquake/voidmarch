@@ -5151,6 +5151,10 @@ var EventAnnouncer = class {
   told(event) {
     this.announced = eventKey(event);
   }
+  /** The event whose arrow shows: event, unless the wait after the join holds it back and this page has not told of it (#606, decision 8). */
+  shown(event) {
+    return this.mayShow(event) ? event : void 0;
+  }
   /** Whether event's arrow and its last minute show here: once the wait is over, or once this page told of it (#606). */
   mayShow(event) {
     return !this.holding || event !== void 0 && this.toldOf(event);
@@ -7439,7 +7443,7 @@ var NetPlay = class {
    * news of a mission to defend it does; it stays if the mission changes.
    */
   get shownEvent() {
-    return this.eventAnnouncer.mayShow(this.worldEvent) ? this.worldEvent : void 0;
+    return this.eventAnnouncer.shown(this.worldEvent);
   }
   /**
    * Counts ms of play toward the end of the wait after the join, and then
