@@ -69,7 +69,10 @@ The settings screen holds the options: the sound and music volumes, controls
 (CSS pixels), the last two for slower graphics, pixel-perfect (a whole-number
 zoom at full resolution, so every art pixel is the same size there; on by
 default), and whether the
-mouse is kept in the window. Every screen shows the same 640x360 part of the
+mouse is kept in the window. Effects and Resolution start on Auto: when the
+game can't keep 60 frames a second, Auto lowers the resolution on a screen
+above 1080p, then turns the effects off, and a notice says so. Each row shows
+what Auto does now, such as `auto (low)`. Every screen shows the same 640x360 part of the
 world, centered, and more around it where the screen has room. Pick a row
 with the up and down arrows and change it with Enter, Space, left or right, or
 click it. Sound and Music each have a slider to drag, in steps of 5%; a
