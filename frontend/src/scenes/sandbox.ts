@@ -56,15 +56,14 @@ import {
   RESPAWN_SPACING,
   ROTATION_SNAP_STEPS,
   EVENT_COLOR,
+  HELP_COLOR,
   DIM_CSS,
-  EVENT_CSS,
   MISSION_ARROW_MARGIN_PX,
   MISSION_ARROW_SIZE_PX,
   MISSION_LABEL_OFFSET,
   MISSION_BANNER_MS,
   NEW_VERSION_NOTICE_MS,
   MISSION_COLOR,
-  MISSION_CSS,
   SECTOR_LINE_ALPHA,
   SECTOR_LINE_COLOR,
   SECTOR_VIEW_MARGIN,
@@ -102,6 +101,7 @@ import {
   closedEdges,
   goldArrowSector,
   missionArrow,
+  missionArrowLabel,
   missionBanner,
   ringTint,
   sectorCorners,
@@ -120,6 +120,7 @@ import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
 import { delayLine } from '../net/timeline.ts';
+import { eventArrow } from '../net/events.ts';
 import { NEW_VERSION_BANNER, VersionCheck } from '../net/version.ts';
 import { ShipAudio } from './audio.ts';
 import { BossBarView } from './bossbar.ts';
@@ -146,6 +147,8 @@ const PARALLAX = [0.05, 0.15, 0.3] as const;
 const CAMERA_LERP = 0.15;
 /** The renderer's name in the report and Auto's memory when the game draws without WebGL. */
 const CANVAS_RENDERER = 'canvas';
+/** A 0xrrggbb color as CSS. */
+const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
@@ -303,7 +306,8 @@ export class SandboxScene extends Phaser.Scene {
   /** Where the cursor was when the lock was asked for: the crosshair starts there. */
   private lockStart: ScreenPoint | undefined;
   private missionLabel!: Phaser.GameObjects.Text;
-  private eventLabel!: Phaser.GameObjects.Text;
+  private attackLabel!: Phaser.GameObjects.Text;
+  private helpLabel!: Phaser.GameObjects.Text;
   /** The announcement banner, a page element over everything (#272, decision 3). */
   private readonly announcement = new AnnouncementView();
   private announcedMission: string | undefined;
@@ -375,6 +379,8 @@ export class SandboxScene extends Phaser.Scene {
   private calloutSlot: SlotKind | undefined;
   /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
   private playMs = 0;
+  /** The news shown on this page, for the E2E tests. */
+  private readonly bannersShown: string[] = [];
   private hintCollected = 0;
   private hintHullHits = 0;
 
@@ -549,6 +555,7 @@ export class SandboxScene extends Phaser.Scene {
       introScreen: false,
       hint: undefined,
       hintsShown: [],
+      bannersShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
       touchButtons: [],
@@ -562,6 +569,7 @@ export class SandboxScene extends Phaser.Scene {
       sector: '',
       mission: undefined,
       missionArrowTip: undefined,
+      edgeArrows: [],
       worldEvent: undefined,
       lastClear: undefined,
       clearedSectors: [],
@@ -633,6 +641,9 @@ export class SandboxScene extends Phaser.Scene {
     this.drawMaps();
     this.drawSectors();
     this.drawField(time);
+    if (this.net?.status === 'online' && !this.screenOpen && !this.squadronScreen.open) {
+      this.net.play(deltaMs);
+    }
     this.announceMission(time);
     this.updateHints(deltaMs);
     // Every frame, so a screen opening never has the HUD over it.
@@ -664,6 +675,7 @@ export class SandboxScene extends Phaser.Scene {
     const next = net.banners.shift();
     if (next !== undefined) {
       this.announcement.show(next);
+      this.bannersShown.push(next.join('\n'));
       this.announcementUntil = time + MISSION_BANNER_MS;
     } else if (this.announcementUntil !== undefined) {
       this.announcement.hide();
@@ -747,29 +759,34 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   /**
-   * The arrows at the screen's edge: gold toward the squadron's mission (#101),
-   * red toward a world event (#102), each while the ship is elsewhere; only
-   * the red one toward a mission to defend the sector under attack (#409).
+   * The arrows at the screen's edge, each saying what it points at (#606):
+   * gold toward the squadron's mission (#101), red toward an attack and
+   * light blue toward a ship that needs help (#102), each while the ship is
+   * elsewhere; only the red one toward a mission to defend the sector under
+   * attack (#409).
    */
   private drawMissionArrow(): void {
     const g = this.missionArrow.clear();
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
-    this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
+    const mission = goldArrowSector(this.net?.mission, this.net?.attackSector);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
+    const event = this.net?.shownEvent;
+    const arrow = event === undefined ? undefined : { sector: event.sector, ...eventArrow(event) };
+    // Each color has a label of its own, made at boot, so a label never redraws for its color.
+    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : undefined);
+    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : undefined);
   }
 
-  /** Draws one edge arrow and its label, and gives where its tip is, in canvas pixels. */
+  /** Draws one edge arrow toward a sector, with its label and color, and gives where its tip is, in canvas pixels. */
   private drawArrow(
     g: Phaser.GameObjects.Graphics,
     label: Phaser.GameObjects.Text,
-    sector: string | undefined,
-    color: number,
+    target: { sector: string; label: string; color: number } | undefined,
   ): { x: number; y: number } | undefined {
-    const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
+    const at = target === undefined ? undefined : missionArrow(this.sim.ship, target.sector, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
     label.setVisible(at !== undefined);
-    if (at === undefined || mission === undefined) {
+    if (at === undefined || target === undefined) {
       return undefined;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
@@ -777,9 +794,9 @@ export class SandboxScene extends Phaser.Scene {
     const side = (turn: number) => ({ x: at.x + Math.cos(at.angle + turn) * size * 0.7, y: at.y + Math.sin(at.angle + turn) * size * 0.7 });
     const left = side(Math.PI / 2);
     const right = side(-Math.PI / 2);
-    g.fillStyle(color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
+    g.fillStyle(target.color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
     label
-      .setText(mission)
+      .setText(target.label)
       .setFontSize(HUD_FONT_PX * dpr)
       .setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
 
@@ -1010,17 +1027,16 @@ export class SandboxScene extends Phaser.Scene {
     main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics().setDepth(EDGE_ARROW_DEPTH);
-    this.missionLabel = this.add
-      .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: MISSION_CSS })
-      .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0)
-      .setDepth(EDGE_ARROW_DEPTH);
-    this.eventLabel = this.add
-      .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: EVENT_CSS })
-      .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0)
-      .setDepth(EDGE_ARROW_DEPTH);
-    main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    const edgeLabel = (color: number): Phaser.GameObjects.Text =>
+      this.add
+        .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: cssColor(color) })
+        .setOrigin(0.5)
+        .setShadow(1, 1, '#000000', 0)
+        .setDepth(EDGE_ARROW_DEPTH);
+    this.missionLabel = edgeLabel(MISSION_COLOR);
+    this.attackLabel = edgeLabel(EVENT_COLOR);
+    this.helpLabel = edgeLabel(HELP_COLOR);
+    main.ignore([this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
     this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
@@ -1284,7 +1300,7 @@ export class SandboxScene extends Phaser.Scene {
       this.debug.droppedOnMap = state?.dropped.length ?? 0;
     }
     const alpha = this.maps.open ? 0 : 1;
-    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
+    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]) {
       o.setAlpha(alpha);
     }
     this.versionLabel?.setAlpha(alpha);
@@ -2619,6 +2635,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.introScreen = this.introScreen.open;
     this.debug.hint = this.hintView.text;
     this.debug.hintsShown = [...this.hintView.history];
+    this.debug.bannersShown = [...this.bannersShown];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
     this.debug.touchSticks = this.touch.sticks().map((s) => s.role);
@@ -2630,6 +2647,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.boss = this.bossBar.current;
     this.debug.mission = this.net?.mission;
     const toCss = window.innerWidth / Math.max(1, this.scale.width);
+    this.debug.edgeArrows = [this.missionLabel, this.attackLabel, this.helpLabel].filter((label) => label.visible).map((label) => label.text);
     this.debug.missionArrowTip = this.missionArrowTip === undefined ? undefined : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === 'online' ? [...this.net.clearedSectors].sort() : [];

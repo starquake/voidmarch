@@ -241,6 +241,11 @@ export function sectorFaction(name: string): EnemyFaction {
   return (ring === undefined ? undefined : RING_FACTIONS[ring]) ?? 'klaed';
 }
 
+/** The gold arrow's label: it points at the squadron's mission (#606, decision 10). */
+export function missionArrowLabel(sector: string): string {
+  return `Mission ${sector}`;
+}
+
 /** The lines that announce a new mission (#101), or one to defend a sector under attack (#409): what it is, and why to go (#606). */
 export function missionBanner(sector: string, defend = false): string[] {
   return defend

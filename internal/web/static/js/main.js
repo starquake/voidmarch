@@ -243,7 +243,8 @@ var HINT_BELOW_SHIP = 46;
 var ATTACK_REMINDER_SECONDS = 60;
 var DEV_SHORT_ATTACK_SECONDS = 45;
 var EVENT_COLOR = 16734794;
-var EVENT_CSS = "#ff5a4a";
+var HELP_COLOR = 9427199;
+var JOIN_EVENT_WAIT_MS = 3e4;
 var DIM_COLOR = 9081760;
 var DIM_CSS = "#8a93a0";
 var UI_FONT_NAME = "Exo 2";
@@ -3302,6 +3303,9 @@ function missionArrow(ship, target, width, height, margin, insets = NO_INSETS) {
 function goldArrowSector(mission, attack) {
   return mission === attack ? void 0 : mission;
 }
+function missionArrowLabel(sector) {
+  return `Mission ${sector}`;
+}
 function missionBanner(sector, defend = false) {
   return defend ? [`Your squadron's mission: defend sector ${sector}`, "Stop the enemies, or we lose the sector."] : [`Your squadron's mission: clear sector ${sector}`, "Reward: a new part for everyone."];
 }
@@ -4949,6 +4953,106 @@ var Timeline = class {
   /** The delay the render clock is heading for, in ticks. */
   get target() {
     return this.estimator.target;
+  }
+};
+
+// src/net/events.ts
+function secondsLeft(endsTick, tick, tickRate) {
+  return Math.max(0, Math.ceil((endsTick - tick) / tickRate));
+}
+function timeLeft(endsTick, tick, tickRate) {
+  const seconds = secondsLeft(endsTick, tick, tickRate);
+  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
+}
+function eventLine(event, tick, tickRate) {
+  if (event === void 0) {
+    return "";
+  }
+  const left = timeLeft(event.endsTick, tick, tickRate);
+  return event.kind === WorldEventKind.ATTACK ? `${event.sector} under attack \xB7 ${left} to save it` : `Distress call in ${event.sector} \xB7 ${left}`;
+}
+function eventStartBanner(event) {
+  return event.kind === WorldEventKind.ATTACK ? [`Enemies attack sector ${event.sector}!`, "Stop them, or we lose the sector."] : [`A ship in sector ${event.sector} needs help`, "Reward: a new part, and 1 respawn next to a friend."];
+}
+function eventEndBanner(event, won) {
+  if (event.kind === WorldEventKind.ATTACK) {
+    return won ? [`Sector ${event.sector} is safe!`] : [`We lost sector ${event.sector}`];
+  }
+  return won ? [`The ship in sector ${event.sector} is saved`] : [`We lost the ship in sector ${event.sector}`];
+}
+function eventArrow(event) {
+  return event.kind === WorldEventKind.ATTACK ? { label: `Attack ${event.sector}`, color: EVENT_COLOR } : { label: `Help ${event.sector}`, color: HELP_COLOR };
+}
+var EventAnnouncer = class {
+  /** The event last announced, by kind, sector and end tick. */
+  announced;
+  joinedBefore = false;
+  /** The play left before an event may show. */
+  waitMs = 0;
+  /** Whether the wait after the join holds the events back. */
+  get holding() {
+    return this.waitMs > 0;
+  }
+  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one, which ends the wait. */
+  started(event, ongoing) {
+    if (ongoing && this.holding) {
+      return void 0;
+    }
+    this.waitMs = 0;
+    this.announced = eventKey(event);
+    return ongoing ? void 0 : eventStartBanner(event);
+  }
+  /** The event running as the page joins; returns its start banner unless this page announced it already, or the first join's wait holds it. */
+  joined(event) {
+    if (!this.joinedBefore) {
+      this.joinedBefore = true;
+      this.waitMs = JOIN_EVENT_WAIT_MS;
+    }
+    return this.holding ? void 0 : this.announce(event);
+  }
+  /** Counts ms of play during the wait; returns the banner of event, the one running, as the wait ends. */
+  step(ms, event) {
+    if (!this.holding) {
+      return void 0;
+    }
+    this.waitMs -= ms;
+    return this.waitMs > 0 ? void 0 : this.announce(event);
+  }
+  announce(event) {
+    if (event === void 0) {
+      return void 0;
+    }
+    const key = eventKey(event);
+    if (key === this.announced) {
+      return void 0;
+    }
+    this.announced = key;
+    return eventStartBanner(event);
+  }
+};
+function eventKey(event) {
+  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
+}
+var AttackReminder = class {
+  /** The attack last checked, by sector and end tick, so a reconnect's copy of it counts as the same. */
+  attack;
+  armed = false;
+  /** Checks the event running at tick; returns the banner the one time it's due. */
+  check(event, tick, tickRate) {
+    if (event?.kind !== WorldEventKind.ATTACK) {
+      return void 0;
+    }
+    const seconds = secondsLeft(event.endsTick, tick, tickRate);
+    const attack = `${event.sector}@${String(event.endsTick)}`;
+    if (attack !== this.attack) {
+      this.attack = attack;
+      this.armed = seconds > ATTACK_REMINDER_SECONDS;
+    }
+    if (!this.armed || seconds > ATTACK_REMINDER_SECONDS) {
+      return void 0;
+    }
+    this.armed = false;
+    return seconds > 0 ? [`1 minute left to save sector ${event.sector}`] : void 0;
   }
 };
 
@@ -6748,77 +6852,6 @@ function repairLines(enemies) {
   return lines;
 }
 
-// src/net/events.ts
-function secondsLeft(endsTick, tick, tickRate) {
-  return Math.max(0, Math.ceil((endsTick - tick) / tickRate));
-}
-function timeLeft(endsTick, tick, tickRate) {
-  const seconds = secondsLeft(endsTick, tick, tickRate);
-  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
-}
-function eventLine(event, tick, tickRate) {
-  if (event === void 0) {
-    return "";
-  }
-  const left = timeLeft(event.endsTick, tick, tickRate);
-  return event.kind === WorldEventKind.ATTACK ? `${event.sector} under attack \xB7 ${left} to save it` : `Distress call in ${event.sector} \xB7 ${left}`;
-}
-function eventStartBanner(event) {
-  return event.kind === WorldEventKind.ATTACK ? [`Enemies attack sector ${event.sector}!`, "Stop them, or we lose the sector."] : [`A ship in sector ${event.sector} needs help`, "Reward: a new part, and 1 respawn next to a friend."];
-}
-function eventEndBanner(event, won) {
-  if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} is safe!`] : [`We lost sector ${event.sector}`];
-  }
-  return won ? [`The ship in sector ${event.sector} is saved`] : [`We lost the ship in sector ${event.sector}`];
-}
-var EventAnnouncer = class {
-  /** The event last announced, by kind, sector and end tick. */
-  announced;
-  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one. */
-  started(event, ongoing) {
-    this.announced = eventKey(event);
-    return ongoing ? void 0 : eventStartBanner(event);
-  }
-  /** The event running as the page joins; returns its start banner unless this page announced it already. */
-  joined(event) {
-    if (event === void 0) {
-      return void 0;
-    }
-    const key = eventKey(event);
-    if (key === this.announced) {
-      return void 0;
-    }
-    this.announced = key;
-    return eventStartBanner(event);
-  }
-};
-function eventKey(event) {
-  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
-}
-var AttackReminder = class {
-  /** The attack last checked, by sector and end tick, so a reconnect's copy of it counts as the same. */
-  attack;
-  armed = false;
-  /** Checks the event running at tick; returns the banner the one time it's due. */
-  check(event, tick, tickRate) {
-    if (event?.kind !== WorldEventKind.ATTACK) {
-      return void 0;
-    }
-    const seconds = secondsLeft(event.endsTick, tick, tickRate);
-    const attack = `${event.sector}@${String(event.endsTick)}`;
-    if (attack !== this.attack) {
-      this.attack = attack;
-      this.armed = seconds > ATTACK_REMINDER_SECONDS;
-    }
-    if (!this.armed || seconds > ATTACK_REMINDER_SECONDS) {
-      return void 0;
-    }
-    this.armed = false;
-    return seconds > 0 ? [`1 minute left to save sector ${event.sector}`] : void 0;
-  }
-};
-
 // src/net/noticelog.ts
 var NOTICES_KEPT = 50;
 function logNotice(log, text2) {
@@ -7239,6 +7272,29 @@ var NetPlay = class {
   get attackSector() {
     return this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : void 0;
   }
+  /** Whether the squadron's mission is to defend the sector under attack (#409). */
+  get defending() {
+    return this.attackSector !== void 0 && this.attackSector === this.mission;
+  }
+  /**
+   * The world event whose arrow shows: none while the wait after the join
+   * holds it back (#606, decision 8), unless it is the mission to defend,
+   * which has no gold arrow.
+   */
+  get shownEvent() {
+    return this.eventAnnouncer.holding && !this.defending ? void 0 : this.worldEvent;
+  }
+  /**
+   * Counts ms of play toward the end of the wait after the join, and then
+   * queues the news of the event running, unless the mission's own news
+   * says it already (#606, decision 13). Call it only while the game shows.
+   */
+  play(ms) {
+    const banner = this.eventAnnouncer.step(ms, this.worldEvent);
+    if (banner !== void 0 && !this.defending) {
+      this.banners.push(banner);
+    }
+  }
   /** The player's squadron's mission (#101), undefined without one. */
   get mission() {
     const mission = this.squadronInfo?.mission;
@@ -7486,7 +7542,7 @@ var NetPlay = class {
     if (serverTick === void 0 || renderTick === void 0) {
       return frame;
     }
-    const reminder = this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
+    const reminder = this.eventAnnouncer.holding ? void 0 : this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
     if (reminder !== void 0) {
       this.banners.push(reminder);
     }
@@ -9041,6 +9097,7 @@ function hookStutters(scene, recorder) {
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
 var CANVAS_RENDERER = "canvas";
+var cssColor2 = (color) => `#${color.toString(16).padStart(6, "0")}`;
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
@@ -9157,7 +9214,8 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Where the cursor was when the lock was asked for: the crosshair starts there. */
   lockStart;
   missionLabel;
-  eventLabel;
+  attackLabel;
+  helpLabel;
   /** The announcement banner, a page element over everything (#272, decision 3). */
   announcement = new AnnouncementView();
   announcedMission;
@@ -9229,6 +9287,8 @@ var SandboxScene = class extends Phaser17.Scene {
   calloutSlot;
   /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
   playMs = 0;
+  /** The news shown on this page, for the E2E tests. */
+  bannersShown = [];
   hintCollected = 0;
   hintHullHits = 0;
   constructor(options) {
@@ -9397,6 +9457,7 @@ var SandboxScene = class extends Phaser17.Scene {
       introScreen: false,
       hint: void 0,
       hintsShown: [],
+      bannersShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
       touchButtons: [],
@@ -9410,6 +9471,7 @@ var SandboxScene = class extends Phaser17.Scene {
       sector: "",
       mission: void 0,
       missionArrowTip: void 0,
+      edgeArrows: [],
       worldEvent: void 0,
       lastClear: void 0,
       clearedSectors: [],
@@ -9479,6 +9541,9 @@ var SandboxScene = class extends Phaser17.Scene {
     this.drawMaps();
     this.drawSectors();
     this.drawField(time);
+    if (this.net?.status === "online" && !this.screenOpen && !this.squadronScreen.open) {
+      this.net.play(deltaMs);
+    }
     this.announceMission(time);
     this.updateHints(deltaMs);
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
@@ -9508,6 +9573,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const next = net.banners.shift();
     if (next !== void 0) {
       this.announcement.show(next);
+      this.bannersShown.push(next.join("\n"));
       this.announcementUntil = time + MISSION_BANNER_MS;
     } else if (this.announcementUntil !== void 0) {
       this.announcement.hide();
@@ -9579,23 +9645,28 @@ var SandboxScene = class extends Phaser17.Scene {
     }
   }
   /**
-   * The arrows at the screen's edge: gold toward the squadron's mission (#101),
-   * red toward a world event (#102), each while the ship is elsewhere; only
-   * the red one toward a mission to defend the sector under attack (#409).
+   * The arrows at the screen's edge, each saying what it points at (#606):
+   * gold toward the squadron's mission (#101), red toward an attack and
+   * light blue toward a ship that needs help (#102), each while the ship is
+   * elsewhere; only the red one toward a mission to defend the sector under
+   * attack (#409).
    */
   drawMissionArrow() {
     const g = this.missionArrow.clear();
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
-    this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
+    const mission = goldArrowSector(this.net?.mission, this.net?.attackSector);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === void 0 ? void 0 : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
+    const event = this.net?.shownEvent;
+    const arrow = event === void 0 ? void 0 : { sector: event.sector, ...eventArrow(event) };
+    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : void 0);
+    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : void 0);
   }
-  /** Draws one edge arrow and its label, and gives where its tip is, in canvas pixels. */
-  drawArrow(g, label, sector, color) {
-    const mission = sector;
+  /** Draws one edge arrow toward a sector, with its label and color, and gives where its tip is, in canvas pixels. */
+  drawArrow(g, label, target) {
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at2 = mission === void 0 ? void 0 : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
+    const at2 = target === void 0 ? void 0 : missionArrow(this.sim.ship, target.sector, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
     label.setVisible(at2 !== void 0);
-    if (at2 === void 0 || mission === void 0) {
+    if (at2 === void 0 || target === void 0) {
       return void 0;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
@@ -9603,8 +9674,8 @@ var SandboxScene = class extends Phaser17.Scene {
     const side = (turn) => ({ x: at2.x + Math.cos(at2.angle + turn) * size * 0.7, y: at2.y + Math.sin(at2.angle + turn) * size * 0.7 });
     const left = side(Math.PI / 2);
     const right = side(-Math.PI / 2);
-    g.fillStyle(color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
-    label.setText(mission).setFontSize(HUD_FONT_PX * dpr).setPosition(at2.x - Math.cos(at2.angle) * size * MISSION_LABEL_OFFSET, at2.y - Math.sin(at2.angle) * size * MISSION_LABEL_OFFSET);
+    g.fillStyle(target.color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
+    label.setText(target.label).setFontSize(HUD_FONT_PX * dpr).setPosition(at2.x - Math.cos(at2.angle) * size * MISSION_LABEL_OFFSET, at2.y - Math.sin(at2.angle) * size * MISSION_LABEL_OFFSET);
     return tip;
   }
   createBackgrounds() {
@@ -9798,9 +9869,11 @@ var SandboxScene = class extends Phaser17.Scene {
     main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics().setDepth(EDGE_ARROW_DEPTH);
-    this.missionLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: MISSION_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0).setDepth(EDGE_ARROW_DEPTH);
-    this.eventLabel = this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: EVENT_CSS }).setOrigin(0.5).setShadow(1, 1, "#000000", 0).setDepth(EDGE_ARROW_DEPTH);
-    main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    const edgeLabel = (color) => this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: "12px", color: cssColor2(color) }).setOrigin(0.5).setShadow(1, 1, "#000000", 0).setDepth(EDGE_ARROW_DEPTH);
+    this.missionLabel = edgeLabel(MISSION_COLOR);
+    this.attackLabel = edgeLabel(EVENT_COLOR);
+    this.helpLabel = edgeLabel(HELP_COLOR);
+    main.ignore([this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
     this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
@@ -10042,7 +10115,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.debug.droppedOnMap = state?.dropped.length ?? 0;
     }
     const alpha = this.maps.open ? 0 : 1;
-    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
+    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]) {
       o.setAlpha(alpha);
     }
     this.versionLabel?.setAlpha(alpha);
@@ -11244,6 +11317,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.introScreen = this.introScreen.open;
     this.debug.hint = this.hintView.text;
     this.debug.hintsShown = [...this.hintView.history];
+    this.debug.bannersShown = [...this.bannersShown];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
     this.debug.touchSticks = this.touch.sticks().map((s) => s.role);
@@ -11255,6 +11329,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.boss = this.bossBar.current;
     this.debug.mission = this.net?.mission;
     const toCss = window.innerWidth / Math.max(1, this.scale.width);
+    this.debug.edgeArrows = [this.missionLabel, this.attackLabel, this.helpLabel].filter((label) => label.visible).map((label) => label.text);
     this.debug.missionArrowTip = this.missionArrowTip === void 0 ? void 0 : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === "online" ? [...this.net.clearedSectors].sort() : [];

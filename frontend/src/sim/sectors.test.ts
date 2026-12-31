@@ -9,6 +9,7 @@ import {
   goldArrowSector,
   missionArrow,
   sectorOpen,
+  missionArrowLabel,
   missionBanner,
   missionCompleteBanner,
   ringTint,
@@ -156,6 +157,10 @@ test('a new mission is announced with its reward (#606)', () => {
 
 test('a mission to defend a sector under attack is announced with what we lose (#409, #606)', () => {
   assert.deepEqual(missionBanner('D3', true), ["Your squadron's mission: defend sector D3", 'Stop the enemies, or we lose the sector.']);
+});
+
+test("the gold arrow's label says it points at the mission (#606, decision 10)", () => {
+  assert.equal(missionArrowLabel('C3'), 'Mission C3');
 });
 
 test('the gold arrow stays away while the mission is the sector under attack, whose red arrow points there (#409)', () => {

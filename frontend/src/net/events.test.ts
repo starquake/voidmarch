@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { create } from '@bufbuild/protobuf';
 
 import { WorldEventKind, WorldEventSchema } from '../gen/voidmarch/v1/messages_pb.js';
-import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
+import { AttackReminder, EventAnnouncer, eventArrow, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
+import { EVENT_COLOR, HELP_COLOR, JOIN_EVENT_WAIT_MS } from '../sim/tuning.ts';
 
 const attack = create(WorldEventSchema, { kind: WorldEventKind.ATTACK, sector: 'D3', endsTick: 12_000 });
 const distress = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 2400 });
@@ -29,28 +30,81 @@ test('an ending event says how it went', () => {
   assert.deepEqual(eventEndBanner(distress, false), ['We lost the ship in sector C4']);
 });
 
-test('a page that joins while an event runs shows its start banner (#411)', () => {
-  assert.deepEqual(new EventAnnouncer().joined(attack), eventStartBanner(attack));
-  assert.deepEqual(new EventAnnouncer().joined(distress), eventStartBanner(distress));
-  assert.equal(new EventAnnouncer().joined(undefined), undefined);
+/** An announcer that joined some time ago, its wait after the join over. */
+function joinedLongAgo(): EventAnnouncer {
+  const announcer = new EventAnnouncer();
+  announcer.joined(undefined);
+  announcer.step(JOIN_EVENT_WAIT_MS, undefined);
+
+  return announcer;
+}
+
+test('an event running at the join waits JOIN_EVENT_WAIT_MS of play, news and arrow, so the mission comes first (#606, decision 8)', () => {
+  const announcer = new EventAnnouncer();
+  assert.equal(announcer.joined(attack), undefined, 'no news at the join');
+  assert.equal(announcer.holding, true, 'nor its arrow');
+  assert.equal(announcer.step(JOIN_EVENT_WAIT_MS - 1, attack), undefined);
+  assert.equal(announcer.holding, true);
+  assert.deepEqual(announcer.step(1, attack), eventStartBanner(attack), 'then its news, once');
+  assert.equal(announcer.holding, false);
+  assert.equal(announcer.step(1000, attack), undefined);
 });
 
-test('an event is announced once, through a reconnect (#411)', () => {
+test('an event that ends during the wait after the join is never announced', () => {
   const announcer = new EventAnnouncer();
+  announcer.joined(distress);
+  announcer.step(JOIN_EVENT_WAIT_MS / 2, distress);
+  assert.equal(announcer.step(JOIN_EVENT_WAIT_MS, undefined), undefined);
+  assert.equal(announcer.holding, false);
+});
+
+test('an event that starts during the wait after the join is news at once, and ends the wait', () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(distress);
+  assert.deepEqual(announcer.started(attack, false), eventStartBanner(attack));
+  assert.equal(announcer.holding, false);
+  assert.equal(announcer.step(JOIN_EVENT_WAIT_MS, attack), undefined, 'and only once');
+  assert.equal(announcer.joined(attack), undefined, 'a reconnect after it showed');
+});
+
+test('a moved end during the wait still shows the event once the wait ends', () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(distress);
+  const freed = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 900 });
+  assert.equal(announcer.started(freed, true), undefined);
+  assert.deepEqual(announcer.step(JOIN_EVENT_WAIT_MS, freed), eventStartBanner(freed));
+});
+
+test('a reconnect during the wait after the join does not start it again', () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(attack);
+  announcer.step(JOIN_EVENT_WAIT_MS - 1000, attack);
+  assert.equal(announcer.joined(attack), undefined);
+  assert.deepEqual(announcer.step(1000, attack), eventStartBanner(attack));
+});
+
+test('after the wait, a reconnect shows an event this page has not announced (#411)', () => {
+  const announcer = joinedLongAgo();
   assert.deepEqual(announcer.started(attack, false), eventStartBanner(attack));
   assert.equal(announcer.joined(attack), undefined, 'a reconnect during the attack it saw start');
   assert.deepEqual(announcer.joined(distress), eventStartBanner(distress), 'a reconnect after a new event started');
   assert.equal(announcer.joined(distress), undefined, 'a second reconnect during it');
+  assert.equal(announcer.holding, false, 'and the arrow shows at once');
 });
 
 test('a new event is announced, and a moved end is not (#411)', () => {
-  const announcer = new EventAnnouncer();
+  const announcer = joinedLongAgo();
   const next = create(WorldEventSchema, { kind: WorldEventKind.ATTACK, sector: 'D3', endsTick: 30_000 });
   assert.deepEqual(announcer.joined(attack), eventStartBanner(attack));
   assert.deepEqual(announcer.started(next, false), eventStartBanner(next), 'the next attack on the same sector');
   const freed = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 900 });
   assert.equal(announcer.started(freed, true), undefined, "a distress call's new end, once its derelict is freed");
   assert.equal(announcer.joined(freed), undefined, 'a reconnect after that');
+});
+
+test('an arrow says what it points at: red for an attack, light blue for a ship that needs help (#606, decisions 10 and 11)', () => {
+  assert.deepEqual(eventArrow(attack), { label: 'Attack D3', color: EVENT_COLOR });
+  assert.deepEqual(eventArrow(distress), { label: 'Help C4', color: HELP_COLOR });
 });
 
 // The attack ends at tick 12_000; at 20 ticks a second, a minute left is tick 10_800.
