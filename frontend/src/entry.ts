@@ -5,6 +5,7 @@ import { askName, rememberedToken } from './name.ts';
 import { download } from './net/download.ts';
 import { versioned } from './net/static.ts';
 import { loadIntroSeen, saveIntroSeen, saveToken } from './settings.ts';
+import { DisplayRate } from './sim/autoquality.ts';
 import { LoadProgress, RULES, SOUND_TYPES, fileSizes } from './sim/loading.ts';
 import { touchMode } from './sim/touch.ts';
 
@@ -14,6 +15,7 @@ import { touchMode } from './sim/touch.ts';
  * game's code (main.ts) downloads behind them.
  */
 function enter(): void {
+  const displayRate = measureDisplayRate();
   const touch = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   const intro = new IntroScreen();
   intro.onClose(() => {
@@ -40,8 +42,22 @@ function enter(): void {
     })
     .then(({ start }) => {
       door.codeLoaded();
-      start({ door, intro, token, rules });
+      start({ door, intro, token, rules, displayRate });
     });
+}
+
+/** Measures what the display shows by itself from the time the page opens, loading included (#601, decision 7). */
+function measureDisplayRate(): DisplayRate {
+  const rate = new DisplayRate();
+  let last = performance.now();
+  const frame = (now: number): void => {
+    rate.frame(now - last, now);
+    last = now;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  return rate;
 }
 
 const audio = document.createElement('audio');

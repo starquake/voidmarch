@@ -451,3 +451,12 @@ test('a script one slow frame names more than once counts once, with its times a
     { what: 'a', ms: 12 },
   ]);
 });
+
+test('a step Auto took goes into the report, with the frame rates it judged by (#601)', () => {
+  const recorder = new StutterRecorder(MAX_FLY_TICKS);
+  recorder.autoStep('effects', 40, 60, 500);
+  assert.equal(recorder.events.length, 0, 'not before play starts');
+  recorder.start(0);
+  recorder.autoStep('resolution', 41.26, 59.94, 25_000.04);
+  assert.deepEqual(recorder.events, [{ kind: 'autoQuality', at: 25_000, step: 'resolution', fps: 41.3, displayFps: 59.9 }]);
+});

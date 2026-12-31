@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { AutoQuality, DisplayRate, autoCandidates, autoStep, framesPerSecond, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
+import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, framesPerSecond, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
 
 const BOTH: AutoCandidates = { resolution: true, effects: true };
 const EFFECTS: AutoCandidates = { resolution: false, effects: true };
@@ -250,4 +250,10 @@ test('a block with too few frames, such as a hidden tab\'s, measures nothing', (
   assert.equal(rate.fps, 60);
   show(rate, 10_000, 4.1, [0, 33.3]);
   assert.equal(Math.round(rate.fps), 30);
+});
+
+test('the player is told what Auto turned down, and where to change it (#601, decision 13)', () => {
+  assert.equal(autoNotice('resolution', false), 'Lower resolution, to keep the game smooth. You can change it in the settings (F2).');
+  assert.equal(autoNotice('effects', false), 'Effects off, to keep the game smooth. You can change them in the settings (F2).');
+  assert.equal(autoNotice('resolution', true), 'Lower resolution, to keep the game smooth. You can change it in the settings.', 'a touch screen has a Settings button, not F2');
 });

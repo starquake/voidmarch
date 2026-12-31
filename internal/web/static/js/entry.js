@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 401369,
+  "/static/js/main.js": 410544,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -355,7 +355,11 @@ var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
 var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
 var AUTO_LOW_PIXELS = 1920 * 1080;
+var AUTO_TARGET_FPS = 60;
 var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
+var DISPLAY_RATE_BLOCK_MS = 2e3;
+var DISPLAY_RATE_MIN_FRAMES = 20;
+var DISPLAY_RATE_SHARE = 0.1;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 
 // src/sim/sectors.ts
@@ -946,6 +950,36 @@ function versioned(url, urls = PAGE) {
   return urls.get(url) ?? url;
 }
 
+// src/sim/autoquality.ts
+var DisplayRate = class {
+  best = 0;
+  block = [];
+  blockStart;
+  /** The display's rate, or 60 before a block of frames has been seen. */
+  get fps() {
+    return this.best > 0 ? this.best : AUTO_TARGET_FPS;
+  }
+  /** Notes a frame that took ms and ended at now. */
+  frame(ms, now) {
+    this.blockStart ??= now;
+    if (ms > 0) {
+      this.block.push(ms);
+    }
+    if (now - this.blockStart < DISPLAY_RATE_BLOCK_MS) {
+      return;
+    }
+    if (this.block.length >= DISPLAY_RATE_MIN_FRAMES) {
+      const sorted = this.block.sort((a, b) => a - b);
+      const interval = sorted[Math.floor(sorted.length * DISPLAY_RATE_SHARE)] ?? 0;
+      if (interval > 0) {
+        this.best = Math.max(this.best, 1e3 / interval);
+      }
+    }
+    this.block.length = 0;
+    this.blockStart = now;
+  }
+};
+
 // src/sim/loading.ts
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
 var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
@@ -1093,6 +1127,7 @@ function touchMode(matches, search) {
 
 // src/entry.ts
 function enter() {
+  const displayRate = measureDisplayRate();
   const touch = touchMode((query) => window.matchMedia(query).matches, window.location.search);
   const intro = new IntroScreen();
   intro.onClose(() => {
@@ -1113,8 +1148,19 @@ function enter() {
     return game;
   }).then(({ start }) => {
     door.codeLoaded();
-    start({ door, intro, token, rules });
+    start({ door, intro, token, rules, displayRate });
   });
+}
+function measureDisplayRate() {
+  const rate = new DisplayRate();
+  let last = performance.now();
+  const frame = (now) => {
+    rate.frame(now - last, now);
+    last = now;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return rate;
 }
 var audio = document.createElement("audio");
 function canPlay(format) {

@@ -63,6 +63,13 @@ export interface PlayFrame {
   cpuMs: number;
 }
 
+/** What the notice says when Auto takes step (#601, decision 13); a touch screen opens the settings with its button, not F2. */
+export function autoNotice(step: AutoStep, touch: boolean): string {
+  const where = touch ? 'the settings' : 'the settings (F2)';
+
+  return step === 'resolution' ? `Lower resolution, to keep the game smooth. You can change it in ${where}.` : `Effects off, to keep the game smooth. You can change them in ${where}.`;
+}
+
 /** The frame rate Auto holds the game to: 60, or less on a display or browser that shows fewer by itself (#601, decision 7). */
 export function targetFps(displayFps: number): number {
   return Math.min(AUTO_TARGET_FPS, displayFps);

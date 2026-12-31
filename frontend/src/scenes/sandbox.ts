@@ -12,6 +12,7 @@ import {
   forgetAutoStep,
   loadAudioSettings,
   loadAutoSteps,
+  saveAutoStep,
   loadControlMode,
   loadDisplaySettings,
   loadHints,
@@ -83,6 +84,9 @@ import {
   EDGE_ARROW_DEPTH,
   CROSSHAIR_EDGE_ALPHA,
   FPS_CAP,
+  AUTO_CALM_DISTANCE,
+  AUTO_RESIZE_PAUSE_MS,
+  AUTO_TARGET_FPS,
   TOUCH_AIM_REACH,
   UI_FONT,
   DEV_SHORT_ATTACK_SECONDS,
@@ -112,7 +116,7 @@ import {
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
 import { autoLowZoom, crosshairCell, textResolution } from '../sim/zoom.ts';
-import type { AutoStep, AutoSteps } from '../sim/autoquality.ts';
+import { AutoQuality, autoCandidates, autoNotice, type AutoStep, type AutoSteps, type DisplayRate } from '../sim/autoquality.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -204,6 +208,8 @@ export interface SandboxOptions {
   early: () => SocketLike | undefined;
   /** The build the bottom right names, read from /version while the game loaded; undefined for none (#442). */
   versionLabel: string | undefined;
+  /** What the display shows by itself, measured since the page opened (#601). */
+  displayRate: DisplayRate;
 }
 
 /** The single-player sandbox: fly, aim and shoot around the home planet. */
@@ -323,6 +329,17 @@ export class SandboxScene extends Phaser.Scene {
   private autoSteps: AutoSteps = { resolution: false, effects: false };
   /** The resolution the canvas draws at, for the window fit in main.ts; undefined until the scene is made. */
   drawn: DrawnResolution | undefined;
+  /** Judges whether the game is slow, to turn things on Auto down (#601). */
+  private readonly autoQuality = new AutoQuality();
+  private readonly displayRate: DisplayRate;
+  /** A lower resolution Auto decided on, waiting for a calm moment (#601, decision 12). */
+  private autoLowPending = false;
+  /** When Phaser's step started, and the game's own work in the last frame, in ms (#601, decision 8). */
+  private stepStartedAt = 0;
+  private cpuMs = 0;
+  /** `?slow=30`: on a development server, the game counts as running at that rate, on a graphics card (#601). */
+  private askedSlowFps: number | undefined;
+  private pretendingSlow = false;
   /** WebGL's limits and the page's errors in the HUD, with `?diag=1` (#180). */
   private diagnostics: Diagnostics | undefined;
   private shotsFired = 0;
@@ -366,6 +383,7 @@ export class SandboxScene extends Phaser.Scene {
     this.ready = options.ready;
     this.early = options.early;
     this.versionText = options.versionLabel;
+    this.displayRate = options.displayRate;
     this.introScreen.onClose(() => {
       // On a first visit the join screen waited behind it; Enter joins again.
       if (this.squadronScreen.open) {
@@ -412,6 +430,14 @@ export class SandboxScene extends Phaser.Scene {
     this.rendererLabel = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : 'canvas';
     this.softwareRenderer = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
+    const slow = Number(asked.get('slow'));
+    this.askedSlowFps = slow > 0 ? slow : undefined;
+    this.game.events.on(Phaser.Core.Events.PRE_STEP, () => {
+      this.stepStartedAt = performance.now();
+    });
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, () => {
+      this.cpuMs = performance.now() - this.stepStartedAt;
+    });
     // main.ts sized the canvas before the graphics card was known, so a step taken on another card is undone here.
     const sizedFor = drawnResolution(this.displaySettings.resolution, loadAutoSteps(Date.now(), undefined));
     this.autoSteps = loadAutoSteps(Date.now(), this.rendererLabel);
@@ -474,6 +500,7 @@ export class SandboxScene extends Phaser.Scene {
       resolution: 'auto',
       autoLow: false,
       autoSteps: { resolution: false, effects: false },
+      autoQuality: { fps: undefined, displayFps: 0, pending: false },
       pixelPerfect: true,
       gpuMs: undefined,
       weaponFrame: 0,
@@ -565,6 +592,7 @@ export class SandboxScene extends Phaser.Scene {
       this.ready();
       this.net?.start();
       this.stutters.start(performance.now());
+      this.autoQuality.start(performance.now());
     });
   }
 
@@ -1663,14 +1691,99 @@ export class SandboxScene extends Phaser.Scene {
 
   /** Auto's effects: off where WebGL draws in software (#234), or once Auto turned them off (#601). */
   private autoEffects(): boolean {
-    return !this.softwareRenderer && !this.autoSteps.effects;
+    return !this.drawsInSoftware() && !this.autoSteps.effects;
+  }
+
+  /** Whether WebGL draws in software, unless `?slow` pretends a graphics card. */
+  private drawsInSoftware(): boolean {
+    return this.softwareRenderer && !this.pretendingSlow;
+  }
+
+  /** The rate `?slow` pretends the game runs at, on a development server only (#601). */
+  private slowFps(): number | undefined {
+    return this.net?.development === true ? this.askedSlowFps : undefined;
+  }
+
+  /**
+   * Feeds Auto a frame that took ms, until now, and takes the step it asks
+   * for (#601). The effects go off at once; the resolution waits for a calm
+   * moment, since changing it costs a long frame (decision 12).
+   */
+  private judgeQuality(ms: number, now: number): void {
+    const slow = this.slowFps();
+    if (slow !== undefined && !this.pretendingSlow) {
+      this.pretendingSlow = true;
+      this.setEffects(this.effectsShown());
+    }
+    const screen = this.openScreen();
+    const counts = !document.hidden && document.hasFocus() && (screen === '' || screen === 'down');
+    this.autoQuality.frame(slow === undefined ? ms : Math.max(ms, 1000 / slow), slow === undefined ? this.cpuMs : 0, now, counts);
+    if (!this.autoLowPending && !this.autoQuality.full) {
+      return;
+    }
+    const can = autoCandidates({
+      resolution: this.displaySettings.resolution === 'auto' ? undefined : this.displaySettings.resolution,
+      effects: this.effectsPicked,
+      effectsOn: this.effects,
+      steps: this.autoSteps,
+      lowerResolution: this.hasLowerResolution(),
+      softwareRenderer: this.drawsInSoftware(),
+    });
+    if (this.autoLowPending) {
+      // The player may have picked a resolution meanwhile, which wins (decision 4).
+      this.autoLowPending = can.resolution;
+      if (can.resolution && (screen !== '' || (this.net?.enemyDistance(this.sim.ship.x, this.sim.ship.y) ?? Infinity) > AUTO_CALM_DISTANCE)) {
+        this.takeAutoStep('resolution', now);
+      }
+
+      return;
+    }
+    const displayFps = slow === undefined ? this.displayRate.fps : AUTO_TARGET_FPS;
+    const step = this.autoQuality.check(now, displayFps, can);
+    if (step === undefined) {
+      return;
+    }
+    this.stutters.autoStep(step, this.autoQuality.fps ?? 0, displayFps, now);
+    this.autoQuality.taken();
+    if (step === 'resolution') {
+      this.autoLowPending = true;
+    } else {
+      this.takeAutoStep(step, now);
+    }
+  }
+
+  /** Turns step down, remembers it in this browser, and tells the player (#601, decisions 11 and 13). */
+  private takeAutoStep(step: AutoStep, now: number): void {
+    this.autoSteps = { ...this.autoSteps, [step]: true };
+    saveAutoStep(step, Date.now(), this.rendererLabel);
+    if (step === 'resolution') {
+      this.autoLowPending = false;
+      this.stutters.mark('auto resolution');
+      this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
+      // The window fit in main.ts reads the resolution drawn and resizes the canvas.
+      window.dispatchEvent(new Event('resize'));
+    } else {
+      this.setEffects(this.effectsShown());
+    }
+    // The frames until the change are of the old setting.
+    this.autoQuality.taken();
+    this.autoQuality.pause(now, 0);
+    this.net?.say(autoNotice(step, this.touchOn));
+    if (this.settingsScreen.open) {
+      this.settingsScreen.update(optionRows(this.options()));
+    }
+  }
+
+  /** Whether the screen is above 1080p, where Auto has a lower resolution (#601, decision 6). */
+  private hasLowerResolution(): boolean {
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+
+    return autoLowZoom(Math.floor(window.innerWidth * dpr), Math.floor(window.innerHeight * dpr)) !== undefined;
   }
 
   /** Whether Auto draws its lower resolution now: once it took that step, on a screen above 1080p (#601, decision 6). */
   private autoLowShown(): boolean {
-    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-
-    return this.autoSteps.resolution && autoLowZoom(Math.floor(window.innerWidth * dpr), Math.floor(window.innerHeight * dpr)) !== undefined;
+    return this.autoSteps.resolution && this.hasLowerResolution();
   }
 
   /** Forgets Auto's step, as when the player picks Auto again (#601, decision 11). */
@@ -1697,6 +1810,7 @@ export class SandboxScene extends Phaser.Scene {
 
   private resize(): void {
     this.stutters.mark('resize');
+    this.autoQuality.pause(performance.now(), AUTO_RESIZE_PAUSE_MS);
     const { width, height } = this.scale;
     // At full resolution width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
@@ -2245,6 +2359,7 @@ export class SandboxScene extends Phaser.Scene {
   private markFrame(): void {
     const now = performance.now();
     this.stutters.frame(now - this.lastFrameAt, now);
+    this.judgeQuality(now - this.lastFrameAt, now);
     this.lastFrameAt = now;
     const screen = this.openScreen();
     if (screen !== this.markedScreen) {
@@ -2414,6 +2529,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.resolution = this.displaySettings.resolution;
     this.debug.autoLow = this.drawn === 'autoLow' && this.autoLowShown();
     this.debug.autoSteps = this.autoSteps;
+    this.debug.autoQuality = { fps: this.autoQuality.fps, displayFps: this.displayRate.fps, pending: this.autoLowPending };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };

@@ -12,6 +12,7 @@ import { BootScene } from './scenes/boot.ts';
 import { SandboxScene } from './scenes/sandbox.ts';
 import { loadAutoSteps, loadDisplaySettings } from './settings.ts';
 import { loadSim } from './simwasm.ts';
+import type { DisplayRate } from './sim/autoquality.ts';
 import { RULES } from './sim/loading.ts';
 import { FPS_CAP } from './sim/tuning.ts';
 
@@ -24,6 +25,8 @@ export interface Handover {
   token: Promise<string | undefined>;
   /** The rules' module, downloading since the code came in; undefined if that failed. */
   rules: Promise<Uint8Array<ArrayBuffer> | undefined>;
+  /** What the display shows by itself, measured since the page opened (#601). */
+  displayRate: DisplayRate;
 }
 
 /**
@@ -31,7 +34,7 @@ export interface Handover {
  * the fonts and the boot scene's files download while the player types a
  * name, and the game starts once all of them and the name are in.
  */
-export function start({ door, intro, token, rules }: Handover): void {
+export function start({ door, intro, token, rules, displayRate }: Handover): void {
   // The rules run in WebAssembly (internal/sim); the game scene needs them from its construction.
   // Phaser draws a text into its canvas once, so the fonts have to be loaded before the first one (#170);
   // if one fails, its text falls back to sans-serif.
@@ -77,6 +80,7 @@ export function start({ door, intro, token, rules }: Handover): void {
         },
         early: () => early.take(),
         versionLabel,
+        displayRate,
       })),
   });
   const game = new Phaser.Game({
