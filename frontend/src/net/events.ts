@@ -1,9 +1,6 @@
 import { WorldEventKind, type WorldEvent } from '../gen/voidmarch/v1/messages_pb.js';
 import { ATTACK_REMINDER_SECONDS } from '../sim/tuning.ts';
 
-/** What an attack costs if it isn't stopped: on its start banner, and again near its end (#272). */
-export const ATTACK_WARNING = 'Destroy the Frigate and its fleet before time runs out, or lose the sector.';
-
 /** Whole seconds between two ticks, rounded up as the HUD counts them, never below 0. */
 function secondsLeft(endsTick: number, tick: number, tickRate: number): number {
   return Math.max(0, Math.ceil((endsTick - tick) / tickRate));
@@ -28,28 +25,20 @@ export function eventLine(event: WorldEvent | undefined, tick: number, tickRate:
     : `Distress call in ${event.sector} · ${left}`;
 }
 
-/** The banner when a world event starts: what happened, what to do, and the arrow. */
+/** The banner when a world event starts: what happens, and why to go (#606, decision 9). */
 export function eventStartBanner(event: WorldEvent): string[] {
   return event.kind === WorldEventKind.ATTACK
-    ? [
-        `Sector ${event.sector} is under attack!`,
-        ATTACK_WARNING,
-        'Follow the red arrow at the edge of the screen.',
-      ]
-    : [
-        `Distress call from sector ${event.sector}`,
-        'Destroy its guard, then hover beside the derelict ship to rescue it.',
-        'Follow the red arrow at the edge of the screen.',
-      ];
+    ? [`Enemies attack sector ${event.sector}!`, 'Stop them, or we lose the sector.']
+    : [`A ship in sector ${event.sector} needs help`, 'Reward: a new part, and 1 respawn next to a friend.'];
 }
 
 /** The banner when a world event ends, won or lost. */
 export function eventEndBanner(event: WorldEvent, won: boolean): string[] {
   if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} held!`] : [`Sector ${event.sector} has fallen`];
+    return won ? [`Sector ${event.sector} is safe!`] : [`We lost sector ${event.sector}`];
   }
 
-  return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];
+  return won ? [`The ship in sector ${event.sector} is saved`] : [`We lost the ship in sector ${event.sector}`];
 }
 
 /**
@@ -87,7 +76,7 @@ function eventKey(event: WorldEvent): string {
 }
 
 /**
- * The attack's warning once more, as its time left drops to a minute (#272):
+ * A last warning, as an attack's time left drops to a minute (#272):
  * once per attack, and only for a player who saw it with more time left.
  */
 export class AttackReminder {
@@ -111,6 +100,6 @@ export class AttackReminder {
     }
     this.armed = false;
 
-    return seconds > 0 ? [ATTACK_WARNING] : undefined;
+    return seconds > 0 ? [`1 minute left to save sector ${event.sector}`] : undefined;
   }
 }

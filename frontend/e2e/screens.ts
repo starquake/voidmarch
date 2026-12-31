@@ -182,7 +182,7 @@ export async function clickThroughAnnouncement(page: Page): Promise<{ under: str
 }
 
 /** What showAnnouncement puts up unless told otherwise. */
-const SHOWN_ANNOUNCEMENT = 'Sector E4 is under attack!\nDestroy the Frigate and its fleet before time runs out, or lose the sector.';
+const SHOWN_ANNOUNCEMENT = 'Enemies attack sector E4!\nStop them, or we lose the sector.';
 
 /**
  * Shows an announcement in the banner, for a screen that no announcement

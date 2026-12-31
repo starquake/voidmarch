@@ -5,17 +5,17 @@ import { bossFellBanner, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedB
 
 test('the fall is announced with what it opened and the part won', () => {
   assert.deepEqual(bossFellBanner('dreadnought', 'klaed', 'Mega Zapper'), [
-    "The Kla'ed Dreadnought has fallen",
+    "The Kla'ed Dreadnought is destroyed",
     'Ring 2 is open.',
-    'Your reward: Mega Zapper',
+    'Reward: Mega Zapper',
   ]);
-  assert.deepEqual(bossFellBanner('dreadnought', 'nairan', undefined), ['The Nairan Dreadnought has fallen', 'Ring 3 is open.']);
-  assert.deepEqual(bossFellBanner('dreadnought', 'nautolan', undefined), ['The Nautolan Dreadnought has fallen', 'The season is won.']);
+  assert.deepEqual(bossFellBanner('dreadnought', 'nairan', undefined), ['The Nairan Dreadnought is destroyed', 'Ring 3 is open.']);
+  assert.deepEqual(bossFellBanner('dreadnought', 'nautolan', undefined), ['The Nautolan Dreadnought is destroyed', 'The season is won.']);
 });
 
 test("a Battlecruiser's fall opens no ring, and names the part won (#94)", () => {
-  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', 'Super Rockets'), ["The Kla'ed Battlecruiser has fallen", 'Your reward: Super Rockets']);
-  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', undefined), ["The Kla'ed Battlecruiser has fallen"]);
+  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', 'Super Rockets'), ["The Kla'ed Battlecruiser is destroyed", 'Reward: Super Rockets']);
+  assert.deepEqual(bossFellBanner('battlecruiser', 'klaed', undefined), ["The Kla'ed Battlecruiser is destroyed"]);
 });
 
 test("each faction's Dreadnought opens the ring beyond its own", () => {
@@ -26,26 +26,26 @@ test("each faction's Dreadnought opens the ring beyond its own", () => {
 test('only rings closing again gets a banner', () => {
   assert.deepEqual(ringsClosedBanner(3, 1), [
     'Rings 2 and 3 have closed',
-    'Ring 1 fell below 4 cleared sectors. Take them back to wake a new Dreadnought.',
+    'Ring 1 has fewer than 4 cleared sectors now. Clear them again to bring a new Dreadnought.',
   ]);
   assert.match(ringsClosedBanner(2, 1)?.[0] ?? '', /^Ring 2 has closed/);
-  assert.match(ringsClosedBanner(3, 2)?.[1] ?? '', /^Ring 2 fell below/);
+  assert.match(ringsClosedBanner(3, 2)?.[1] ?? '', /^Ring 2 has fewer than 4/);
   assert.equal(ringsClosedBanner(0, 1), undefined, 'the first frontier heard');
   assert.equal(ringsClosedBanner(1, 3), undefined, 'rings opening');
   assert.equal(ringsClosedBanner(1, 1), undefined, 'a sector opening on its own');
 });
 
 test('a raid is announced with where it raids, but not how to end it', () => {
-  assert.deepEqual(raidBanner('klaed', 'E4'), ["The Kla'ed Dreadnought is coming", 'It raids E4.']);
-  assert.deepEqual(raidBanner('nairan', 'B3'), ['The Nairan Dreadnought is coming', 'It raids B3.']);
+  assert.deepEqual(raidBanner('klaed', 'E4'), ["The Kla'ed Dreadnought is coming", 'It attacks sector E4.']);
+  assert.deepEqual(raidBanner('nairan', 'B3'), ['The Nairan Dreadnought is coming', 'It attacks sector B3.']);
 });
 
 test("a raid's end says whether it was driven off, and the part won", () => {
   assert.deepEqual(raidEndedBanner('nairan', true, 'Super Rockets'), [
-    'The Nairan Dreadnought was driven off',
-    'The damage stays on it.',
-    'Your reward: Super Rockets',
+    'We drove the Nairan Dreadnought away',
+    'Its damage stays.',
+    'Reward: Super Rockets',
   ]);
-  assert.deepEqual(raidEndedBanner('klaed', true, undefined), ["The Kla'ed Dreadnought was driven off", 'The damage stays on it.']);
-  assert.deepEqual(raidEndedBanner('klaed', false, undefined), ["The Kla'ed Dreadnought teleported away"]);
+  assert.deepEqual(raidEndedBanner('klaed', true, undefined), ["We drove the Kla'ed Dreadnought away", 'Its damage stays.']);
+  assert.deepEqual(raidEndedBanner('klaed', false, undefined), ["The Kla'ed Dreadnought flew away"]);
 });

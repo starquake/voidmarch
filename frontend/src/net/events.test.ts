@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { create } from '@bufbuild/protobuf';
 
 import { WorldEventKind, WorldEventSchema } from '../gen/voidmarch/v1/messages_pb.js';
-import { ATTACK_WARNING, AttackReminder, EventAnnouncer, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
+import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine, eventStartBanner } from './events.ts';
 
 const attack = create(WorldEventSchema, { kind: WorldEventKind.ATTACK, sector: 'D3', endsTick: 12_000 });
 const distress = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 2400 });
@@ -17,17 +17,16 @@ test('the HUD line names the event and counts down', () => {
   assert.equal(eventLine(undefined, 0, 20), '');
 });
 
-test('a starting event says what to do and to follow the red arrow', () => {
-  assert.match(eventStartBanner(attack).join('\n'), /^Sector D3 is under attack!\n.*Frigate.*\n.*red arrow/);
-  assert.equal(eventStartBanner(attack)[1], ATTACK_WARNING);
-  assert.match(eventStartBanner(distress).join('\n'), /^Distress call from sector C4\nDestroy its guard.*derelict.*\n.*red arrow/);
+test('a starting event says what happens and why to go, in two lines (#606)', () => {
+  assert.deepEqual(eventStartBanner(attack), ['Enemies attack sector D3!', 'Stop them, or we lose the sector.']);
+  assert.deepEqual(eventStartBanner(distress), ['A ship in sector C4 needs help', 'Reward: a new part, and 1 respawn next to a friend.']);
 });
 
 test('an ending event says how it went', () => {
-  assert.deepEqual(eventEndBanner(attack, true), ['Sector D3 held!']);
-  assert.deepEqual(eventEndBanner(attack, false), ['Sector D3 has fallen']);
-  assert.deepEqual(eventEndBanner(distress, true), ['Derelict rescued in sector C4']);
-  assert.deepEqual(eventEndBanner(distress, false), ['The derelict in sector C4 was lost']);
+  assert.deepEqual(eventEndBanner(attack, true), ['Sector D3 is safe!']);
+  assert.deepEqual(eventEndBanner(attack, false), ['We lost sector D3']);
+  assert.deepEqual(eventEndBanner(distress, true), ['The ship in sector C4 is saved']);
+  assert.deepEqual(eventEndBanner(distress, false), ['We lost the ship in sector C4']);
 });
 
 test('a page that joins while an event runs shows its start banner (#411)', () => {
@@ -62,7 +61,7 @@ function shownAt(reminder: AttackReminder, event: typeof attack | undefined, tic
   return ticks.filter((tick) => {
     const banner = reminder.check(event, tick, 20);
     if (banner !== undefined) {
-      assert.deepEqual(banner, [ATTACK_WARNING]);
+      assert.deepEqual(banner, [`1 minute left to save sector ${event?.sector ?? ''}`]);
     }
 
     return banner !== undefined;

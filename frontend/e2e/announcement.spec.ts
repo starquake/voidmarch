@@ -8,7 +8,7 @@ import type { DebugState } from '../src/debug.ts';
 import { missionBanner } from '../src/sim/sectors.ts';
 
 /** The new squadron's mission is announced as the page comes online (#101). */
-const MISSION = /^New mission: sector /;
+const MISSION = /^Your squadron's mission: clear sector /;
 
 /** A mission's banner, as tall as the scene's, which the spec puts up over each screen once the scene's own has ended. */
 const SHOWN = missionBanner('E4').join('\n');
