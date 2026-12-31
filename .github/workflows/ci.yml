@@ -27,31 +27,54 @@ env:
 
 # Job names are the ruleset's required checks (.github/rulesets/main.json):
 # renaming one means updating the ruleset in the same PR.
+#
+# A docs-only change (.github/scripts/docs-only.sh) skips the steps of these
+# jobs, not the jobs: a skipped job would never report its required check
+# (#619). The step "Docs-only change" sits in every job rather than in one job
+# the others need, because a failed needed job skips its dependents and GitHub
+# counts a skipped check as passed. HEAD^1 is main's side of a pull request's
+# merge commit, so the whole pull request counts, and the commit before a
+# squash merge on main.
 jobs:
   lint:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Docs-only change
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" || files=""
+          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
           # A warm build cache has produced stale lint results before.
           cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Read the pinned golangci-lint version
         id: golangci
+        if: steps.scope.outputs.docs_only != 'true'
         run: echo "version=$(make -s golangci-version)" >> "$GITHUB_OUTPUT"
       - name: golangci-lint
+        if: steps.scope.outputs.docs_only != 'true'
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: ${{ steps.golangci.outputs.version }}
           skip-cache: true
       - run: make lint-ascii proto-lint proto-check sqlc-check third-party-check ts-check ts-lint
+        if: steps.scope.outputs.docs_only != 'true'
 
   build:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -60,24 +83,44 @@ jobs:
       contents: write # coverage badge on the badges branch
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Docs-only change
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" || files=""
+          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
+      # Always, as make runs go list whenever it starts, make test-scripts too.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: make js-check build ts-test test-race test-coverage test-scripts
+      - run: make js-check build ts-test test-race test-coverage
+        if: steps.scope.outputs.docs_only != 'true'
+      # The one check a docs-only change needs: the scripts and the size limits
+      # of CLAUDE.md and the skills.
+      - run: make test-scripts
       - name: Read the pinned toolchain versions
         id: toolchains
+        if: steps.scope.outputs.docs_only != 'true'
         run: echo "key=$(make -s toolchain-versions)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: build/_toolchains
           key: ${{ runner.os }}-${{ steps.toolchains.outputs.key }}
       - run: make wasm-check test-tinygo test-wasm-fallback
+        if: steps.scope.outputs.docs_only != 'true'
       - name: Check Go test coverage
+        if: steps.scope.outputs.docs_only != 'true'
         uses: vladopajic/go-test-coverage@ea9375dbb658d88563d407afcf2a02463c81edea # v2.23.1
         with:
           config: .testcoverage.yml
@@ -101,15 +144,28 @@ jobs:
         browser: [chromium, firefox]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Docs-only change
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" || files=""
+          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: frontend
       # Headless Firefox needs an audio device before Web Audio starts; a null
       # sink is enough, and the image has no sound server. Its packages are
@@ -117,16 +173,16 @@ jobs:
       # reaches Ubuntu's mirror only when the image changes (#305).
       - name: Sound server cache key
         id: pulse-key
-        if: matrix.browser == 'firefox'
+        if: steps.scope.outputs.docs_only != 'true' && matrix.browser == 'firefox'
         run: echo "key=pulseaudio-$(sha256sum /var/lib/dpkg/status | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: pulse-cache
-        if: matrix.browser == 'firefox'
+        if: steps.scope.outputs.docs_only != 'true' && matrix.browser == 'firefox'
         with:
           path: /tmp/pulse-debs
           key: ${{ steps.pulse-key.outputs.key }}
       - name: Download the sound server
-        if: matrix.browser == 'firefox' && steps.pulse-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.docs_only != 'true' && matrix.browser == 'firefox' && steps.pulse-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p /tmp/pulse-debs/partial
           apt-get -o Acquire::Retries=5 update -qq
@@ -135,7 +191,7 @@ jobs:
       # As root, PulseAudio only runs in system mode, so it listens on a socket
       # anyone may use.
       - name: Virtual sound card
-        if: matrix.browser == 'firefox'
+        if: steps.scope.outputs.docs_only != 'true' && matrix.browser == 'firefox'
         run: |
           dpkg -i /tmp/pulse-debs/*.deb
           pulseaudio --system --daemonize --exit-idle-time=-1 -n \
@@ -145,6 +201,7 @@ jobs:
           PULSE_SERVER=unix:/tmp/pulse.sock pactl info
       # Firefox refuses to run as root under another user's HOME.
       - run: ${{ matrix.browser == 'firefox' && 'HOME=/root PULSE_SERVER=unix:/tmp/pulse.sock ' || '' }}npx playwright test --project=${{ matrix.browser }}
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: frontend
         # Firefox's own output in the job log, so a crash can be diagnosed (#18).
         env:
@@ -165,9 +222,21 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Docs-only change
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" || files=""
+          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.scope.outputs.docs_only != 'true'
       - name: Docker metadata
         id: meta
+        if: steps.scope.outputs.docs_only != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -175,8 +244,10 @@ jobs:
             type=sha,format=long
       - name: Build date
         id: builddate
+        if: steps.scope.outputs.docs_only != 'true'
         run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - name: Build
+        if: steps.scope.outputs.docs_only != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -189,6 +260,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test the image
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
         run: |
@@ -200,8 +272,10 @@ jobs:
           docker logs voidmarch
           exit 1
 
-  # Pushes and signs the image from main, once every check has passed. The
-  # docker job above has filled the build cache, so this build is quick.
+  # Pushes and signs the image from main, once every check has passed, also
+  # after a docs-only change: a release tag needs its own commit's image. The
+  # docker job above, or main's last build, has filled the build cache, so
+  # this build is quick.
   publish:
     # workflow_dispatch: the run dependabot-auto-merge.yml starts after a merge.
     if: >-
