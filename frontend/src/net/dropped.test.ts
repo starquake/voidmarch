@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, pulse, reportAgain, savedNotice, towardWhite } from './dropped.ts';
+import type { PartId } from '../sim/parts.ts';
+
+import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, pulse, reportAgain, savedNotice, towardWhite } from './dropped.ts';
 
 const sanne = { owner: 'p1', name: 'Sanne', color: 0xfff08a, squadron: 'Alpha', tier: 2 };
 
@@ -20,6 +22,23 @@ test('the owner and their squadmates can bring it back, nobody else (#413, decis
   assert.equal(canSave(sanne, 'p2', 'Alpha', ''), true, 'an owner back in no squadron yet counts in the one they had');
   assert.equal(canSave(sanne, 'p2', 'Beta', ''), false, 'and only in that one');
   assert.equal(canSave({ ...sanne, squadron: '' }, 'p2', '', undefined), false, 'no squadron on either side is not a squadron');
+});
+
+test('a part brought back is no new part, so it gets no callout; a part never owned is (#413, #410)', () => {
+  const unlocks = new Map<PartId, number>([['autoCannon', 2]]);
+  dropOwn(unlocks, 'autoCannon', 2);
+  assert.equal(unlocks.get('autoCannon'), 1, 'the owner keeps it a tier lower while it lies there');
+  assert.equal(gainOwn(unlocks, 'autoCannon', 2), false, 'brought back: not new');
+  assert.equal(unlocks.get('autoCannon'), 2);
+  assert.equal(gainOwn(unlocks, 'rockets', 0), true, 'a part never owned is new');
+  assert.equal(unlocks.get('rockets'), 0);
+});
+
+test("a part this player can take: a kill's part, or a dropped one they can bring back, so only those call for the hint to take it (#410, #413)", () => {
+  const mine = (d: { owner: string }) => d.owner === 'p1';
+  assert.equal(canTake({}, mine), true, "a kill's part");
+  assert.equal(canTake({ dropped: sanne }, mine), true, 'their own dropped part');
+  assert.equal(canTake({ dropped: { ...sanne, owner: 'p9' } }, mine), false, "a stranger's dropped part");
 });
 
 test('a kept squadron gone from the list is forgotten, as the server does: a new one may get its name (#413, decision 5)', () => {

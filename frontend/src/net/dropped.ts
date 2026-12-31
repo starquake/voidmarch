@@ -19,6 +19,24 @@ export function droppedBy(d: Pick<PickupDropped, 'ownerId' | 'ownerName' | 'owne
   return d.ownerId === '' ? undefined : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
 }
 
+/** Whether a pickup is one this player can take: a kill's part, or a dropped part save says they can bring back. */
+export function canTake(p: { dropped?: DroppedBy }, save: (d: DroppedBy) => boolean): boolean {
+  return p.dropped === undefined || save(p.dropped);
+}
+
+/** Gives the player part at tier; whether it is a part they didn't own, which gets its callout (#410). */
+export function gainOwn(unlocks: Map<PartId, number>, part: PartId, tier: number): boolean {
+  const isNew = !unlocks.has(part);
+  unlocks.set(part, tier);
+
+  return isNew;
+}
+
+/** The owner's part goes a tier lower as it drops; they still own it, so bringing it back is no new part. */
+export function dropOwn(unlocks: Map<PartId, number>, part: PartId, tier: number): void {
+  unlocks.set(part, tier - 1);
+}
+
 /**
  * Whether player me, in squadron, can bring the part back: it is theirs, or
  * a squadmate's. ownerSquadron is the owner's squadron now: undefined when

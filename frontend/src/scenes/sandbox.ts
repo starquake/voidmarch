@@ -666,7 +666,7 @@ export class SandboxScene extends Phaser.Scene {
     if (this.maps.open) {
       this.hints.done('map');
     }
-    if (anyOnScreen(this.pickups.items, view)) {
+    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
       this.hints.due('pickup');
     }
     if (net.partsCollected !== this.hintCollected) {

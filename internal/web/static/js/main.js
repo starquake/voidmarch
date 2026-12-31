@@ -6588,6 +6588,17 @@ function duration(seconds) {
 function droppedBy(d) {
   return d.ownerId === "" ? void 0 : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
 }
+function canTake(p, save) {
+  return p.dropped === void 0 || save(p.dropped);
+}
+function gainOwn(unlocks, part, tier) {
+  const isNew = !unlocks.has(part);
+  unlocks.set(part, tier);
+  return isNew;
+}
+function dropOwn(unlocks, part, tier) {
+  unlocks.set(part, tier - 1);
+}
 function canSave(d, me, squadron, ownerSquadron) {
   const theirs = ownerSquadron === void 0 || ownerSquadron === "" ? d.squadron : ownerSquadron;
   return d.owner === me || squadron !== "" && theirs === squadron;
@@ -7713,10 +7724,9 @@ var NetPlay = class {
   }
   /** Gives this player part at tier, noting a part they didn't own. */
   gain(part, tier) {
-    if (!this.unlocks.has(part)) {
+    if (gainOwn(this.unlocks, part, tier)) {
       this.newParts.push(part);
     }
-    this.unlocks.set(part, tier);
   }
   /** A ship dropped a part as it went down (#413): its owner's part is a tier lower at once, and they read what to fetch. */
   droppedPart(pickup) {
@@ -7728,7 +7738,7 @@ var NetPlay = class {
     if (by.owner !== this.playerId) {
       return;
     }
-    this.unlocks.set(pickup.part, by.tier - 1);
+    dropOwn(this.unlocks, pickup.part, by.tier);
     this.regradePickups();
     this.refit();
     this.say(droppedNotice(pickup.part, by.tier, (pickup.goneTick - pickup.tick) / this.tickRate));
@@ -7786,6 +7796,10 @@ var NetPlay = class {
     for (const id of reportAgain(this.collecting, (id2) => this.dropped.has(id2))) {
       this.collecting.delete(id);
     }
+  }
+  /** Whether this player can take a pickup: a kill's part, or a dropped part they can bring back (#410, #413). */
+  canTake(pickup) {
+    return canTake(pickup, (by) => this.canSave(by));
   }
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
   canSave(by) {
@@ -9219,7 +9233,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (this.maps.open) {
       this.hints.done("map");
     }
-    if (anyOnScreen(this.pickups.items, view)) {
+    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
       this.hints.due("pickup");
     }
     if (net.partsCollected !== this.hintCollected) {

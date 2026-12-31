@@ -78,7 +78,7 @@ import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
-import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
+import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
 import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
 
@@ -1411,10 +1411,9 @@ export class NetPlay {
 
   /** Gives this player part at tier, noting a part they didn't own. */
   private gain(part: PartId, tier: number): void {
-    if (!this.unlocks.has(part)) {
+    if (gainOwn(this.unlocks, part, tier)) {
       this.newParts.push(part);
     }
-    this.unlocks.set(part, tier);
   }
 
   /** A ship dropped a part as it went down (#413): its owner's part is a tier lower at once, and they read what to fetch. */
@@ -1427,7 +1426,7 @@ export class NetPlay {
     if (by.owner !== this.playerId) {
       return;
     }
-    this.unlocks.set(pickup.part, by.tier - 1);
+    dropOwn(this.unlocks, pickup.part, by.tier);
     this.regradePickups();
     this.refit();
     this.say(droppedNotice(pickup.part, by.tier, (pickup.goneTick - pickup.tick) / this.tickRate));
@@ -1491,6 +1490,11 @@ export class NetPlay {
     for (const id of reportAgain(this.collecting, (id) => this.dropped.has(id))) {
       this.collecting.delete(id);
     }
+  }
+
+  /** Whether this player can take a pickup: a kill's part, or a dropped part they can bring back (#410, #413). */
+  canTake(pickup: Pickup): boolean {
+    return canTake(pickup, (by) => this.canSave(by));
   }
 
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
