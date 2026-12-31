@@ -95,8 +95,9 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
 });
 
 test('the first hint comes right after the news of the mission, and points at the gold arrow (#606)', async ({ page }) => {
-  // Two page loads and the news's 6 s.
-  test.setTimeout(60_000);
+  // Two boots, 30 s each on a busy machine, and the news's 6 s.
+  test.setTimeout(90_000);
+  await play(page);
   await hintsOn(page, ['arrow']);
   const arrow = 'Follow the gold arrow to your mission.';
   await expect.poll(async () => (await state(page)).hint, { message: 'the gold arrow hint shows', timeout: 20_000 }).toBe(arrow);
