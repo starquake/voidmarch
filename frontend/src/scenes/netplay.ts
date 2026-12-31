@@ -71,7 +71,7 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
-import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
+import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
 import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionBanner, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
@@ -250,8 +250,6 @@ export class NetPlay {
   /** Raiding Dreadnoughts that left (#223), teleporting out once gone from the snapshots, and those doing it. */
   private readonly raidersLeaving = new Set<number>();
   private readonly departingRaiders = new Set<EnemyView>();
-  /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
-  private derelictsSeen = false;
   /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
@@ -813,8 +811,8 @@ export class NetPlay {
   }
 
   /**
-   * Draws the snapshot's derelicts and drops the ones no longer in it; a new
-   * one after the first snapshot is announced. One gone from a later
+   * Draws the snapshot's derelicts and drops the ones no longer in it; one
+   * whose guards just left is announced. One gone from a later
    * snapshot was rescued or ran out of time, and teleports away either way
    * (#190); a disconnect, at tick 0, drops them at once.
    */
@@ -830,9 +828,8 @@ export class NetPlay {
         const { scene, ships } = this.options;
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
-        if (this.derelictsSeen) {
-          this.say('The guards are gone');
-        }
+      } else if (guardsGone(drawn.state.held, state.held)) {
+        this.say('The guards are gone');
       }
       drawn.state = state;
       drawn.view.place(state.x, state.y);
@@ -855,7 +852,6 @@ export class NetPlay {
       }
     }
     // A disconnect syncs to tick 0: the next connection's first derelicts aren't news.
-    this.derelictsSeen = tick > 0;
   }
 
   /** The bosses as drawn, with their health (#89). */

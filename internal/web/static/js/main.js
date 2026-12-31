@@ -6925,6 +6925,9 @@ function heldLabel(holders2) {
   }
   return `SHIP NEEDS HELP \xB7 ${String(holders2)} ${holders2 === 1 ? "GUARD" : "GUARDS"}`;
 }
+function guardsGone(wasHeld, held2) {
+  return wasHeld === true && !held2;
+}
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
@@ -7101,8 +7104,6 @@ var NetPlay = class {
   /** Raiding Dreadnoughts that left (#223), teleporting out once gone from the snapshots, and those doing it. */
   raidersLeaving = /* @__PURE__ */ new Set();
   departingRaiders = /* @__PURE__ */ new Set();
-  /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
-  derelictsSeen = false;
   /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
@@ -7613,8 +7614,8 @@ var NetPlay = class {
     return this.departing.size;
   }
   /**
-   * Draws the snapshot's derelicts and drops the ones no longer in it; a new
-   * one after the first snapshot is announced. One gone from a later
+   * Draws the snapshot's derelicts and drops the ones no longer in it; one
+   * whose guards just left is announced. One gone from a later
    * snapshot was rescued or ran out of time, and teleports away either way
    * (#190); a disconnect, at tick 0, drops them at once.
    */
@@ -7628,9 +7629,8 @@ var NetPlay = class {
         const { scene, ships } = this.options;
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
-        if (this.derelictsSeen) {
-          this.say("The guards are gone");
-        }
+      } else if (guardsGone(drawn.state.held, state.held)) {
+        this.say("The guards are gone");
       }
       drawn.state = state;
       drawn.view.place(state.x, state.y);
@@ -7652,7 +7652,6 @@ var NetPlay = class {
         }
       }
     }
-    this.derelictsSeen = tick > 0;
   }
   /** The bosses as drawn, with their health (#89). */
   get bosses() {

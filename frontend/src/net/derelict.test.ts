@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { derelictLabel, heldLabel, holders, rescueNotice } from './derelict.ts';
+import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice } from './derelict.ts';
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES } from '../sim/rules.gen.ts';
 
 test('a ship that needs help counts down the time it has left, in simple English (#606, decision 7)', () => {
@@ -21,6 +21,14 @@ test('a guarded ship names how many guards hold it, counting only the enemies ne
   assert.equal(heldLabel(holders(0, 0, enemies)), 'SHIP NEEDS HELP · 2 GUARDS');
   assert.equal(heldLabel(1), 'SHIP NEEDS HELP · 1 GUARD');
   assert.equal(heldLabel(0), 'SHIP NEEDS HELP · GUARDED', 'guards this page does not see');
+});
+
+test('"The guards are gone" comes when a held ship is freed, not when a new one shows up still held (#114, #606)', () => {
+  assert.equal(guardsGone(true, false), true);
+  assert.equal(guardsGone(undefined, true), false, 'a new ship, held');
+  assert.equal(guardsGone(undefined, false), false, 'a ship first seen free: its guards left out of sight');
+  assert.equal(guardsGone(true, true), false);
+  assert.equal(guardsGone(false, false), false);
 });
 
 test('a rescue names who did it', () => {

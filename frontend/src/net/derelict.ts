@@ -18,6 +18,11 @@ export function heldLabel(holders: number): string {
   return `SHIP NEEDS HELP · ${String(holders)} ${holders === 1 ? 'GUARD' : 'GUARDS'}`;
 }
 
+/** Whether the guards of a derelict just left: it was held, and isn't now. A new one, held from the start (#114), is no such news. */
+export function guardsGone(wasHeld: boolean | undefined, held: boolean): boolean {
+  return wasHeld === true && !held;
+}
+
 /** How many of the enemies are near enough to hold a derelict at (x, y). */
 export function holders(x: number, y: number, enemies: readonly { x: number; y: number }[]): number {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
