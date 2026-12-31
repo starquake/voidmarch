@@ -12,6 +12,9 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
   test.setTimeout(60_000);
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
+  // The same words as the intro screen's (#606).
+  await expect(page.locator('#settings-form .loadout-keys')).toContainText('Esc closes it · ↑↓ choose');
+  await expect(page.locator('#settings-form .loadout-keys')).toContainText('the game goes on behind it');
   // The specs' pages fly ship-relative (fixtures.ts).
   await expect(page.locator('#settings-rows .settings-row')).toHaveText([
     'Sound100%',
