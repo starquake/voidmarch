@@ -152,7 +152,7 @@ test('play draws each new label once, and measures no font: the boot did (#575)'
 
   const handlers = await page.evaluate(() => window.handlerTexts ?? []);
   expect(
-    handlers.some((h) => h.drawn.some((t) => t.startsWith('DERELICT'))),
+    handlers.some((h) => h.drawn.some((t) => t.startsWith('SHIP NEEDS HELP'))),
     "a derelict's label",
   ).toBe(true);
   expect(

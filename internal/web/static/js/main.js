@@ -6836,10 +6836,13 @@ function derelictLabel(goneTick, tick, tickRate) {
   const seconds = Math.max(0, Math.ceil((goneTick - tick) / tickRate));
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `DERELICT ${String(m)}:${String(s).padStart(2, "0")}`;
+  return `SHIP NEEDS HELP ${String(m)}:${String(s).padStart(2, "0")}`;
 }
 function heldLabel(holders2) {
-  return holders2 > 0 ? `DERELICT \xB7 HELD BY ${String(holders2)}` : "DERELICT \xB7 HELD";
+  if (holders2 <= 0) {
+    return "SHIP NEEDS HELP \xB7 GUARDED";
+  }
+  return `SHIP NEEDS HELP \xB7 ${String(holders2)} ${holders2 === 1 ? "GUARD" : "GUARDS"}`;
 }
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
