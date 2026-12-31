@@ -142,11 +142,23 @@ test('a mission to defend the attack running tells of it, so its arrow, its end 
   assert.equal(announcer.holding, true, 'the wait goes on for the rest');
   assert.equal(announcer.mayShow(attack), true);
   assert.equal(announcer.mayShow(distress), false);
-  assert.equal(announcer.step(1000, attack, false), undefined, 'no longer defending: still told, so no news of its start');
-  assert.equal(announcer.mayShow(attack), true, 'and its arrow stays');
   assert.deepEqual(announcer.ended(attack, true), ['Sector D3 is safe!']);
   assert.equal(announcer.step(JOIN_EVENT_WAIT_MS, attack), undefined, 'its start is no news after the mission told of it');
   assert.equal(joinedLongAgo().mayShow(attack), true, 'after the wait, any attack');
+});
+
+test('the arrow of an event running at the join waits, unless this page told of it: a defender keeps it when the mission changes in the wait (#606, decision 8)', () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(attack);
+  assert.equal(announcer.shown(attack), undefined, 'held back during the wait');
+  announcer.told(attack);
+  assert.equal(announcer.shown(attack), attack, 'the news of the mission to defend it told of it');
+  // The squadron picks another mission: play goes on without defending, and nothing untells the attack.
+  announcer.step(1000, attack, false);
+  assert.equal(announcer.holding, true);
+  assert.equal(announcer.shown(attack), attack, 'kept while the wait goes on');
+  assert.equal(announcer.shown(undefined), undefined);
+  assert.equal(joinedLongAgo().shown(distress), distress, 'after the wait, any event');
 });
 
 test('an arrow says what it points at: red for an attack, light blue for a ship that needs help (#606, decisions 10 and 11)', () => {
