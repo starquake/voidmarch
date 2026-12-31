@@ -7180,8 +7180,8 @@ var NetPlay = class {
   }
   /**
    * The news of mission, the squadron's new one. A mission to defend the
-   * attack running tells of it, so its end and its last minute are news
-   * here even during the wait after the join (#606, decision 13).
+   * attack running tells of it, so its arrow shows, and its end and its last
+   * minute are news, even during the wait after the join (#606, decision 13).
    */
   missionNews(mission) {
     const defend = mission === this.attackSector;
