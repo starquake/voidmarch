@@ -271,7 +271,10 @@ process Claude didn't start.
   the other by a card move or a comment on GitHub, not by a chat message.
   Two messages are the exception: the Assistant's "start the board" (or
   `/board`) or "stop the board", and the board session's news of what
-  waits. `work-the-board/waiting.md` has those rules (#613). Every hour a
+  waits. Before you say what waits, or act on an approval, run
+  `.claude/scripts/board.sh waiting`. Before work that the other session
+  could start too, say on GitHub which session does it
+  (`.claude/skills/work-the-board/waiting.md`, #613). Every hour a
   scheduled task (`.claude/scheduled-tasks/voidmarch-board-check/`) asks the
   board session to start a loop that is down, and if that didn't help an
   hour later, it tells the Assistant session once. "Stop the board" leaves a
