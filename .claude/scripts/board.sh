@@ -146,8 +146,9 @@ def owners_only:
          last: (.content.comments.nodes[-1].createdAt // ""),
          subs: [.content.subIssues.nodes[]?.number]})) as $cards
 | ($pulls.data.repository.pullRequests.nodes) as $prs
+| "^(REVIEW )?(?<kind>ANSWER|TWO TICKS|WAITING|SETTLING) on #(?<n>[0-9]+)(?<rest>.*) (?<url>\\S+)$" as $qre
 | ($questions | split("\n") | map(select(length > 0)
-    | capture("^(REVIEW )?(?<kind>ANSWER|TWO TICKS|WAITING|SETTLING) on #(?<n>[0-9]+)(?<rest>.*) (?<url>\\S+)$")
+    | if test($qre) then capture($qre) else error("odd line from questions.sh: \(.)") end
     | .n |= tonumber)) as $qs
 | (reduce $cards[] as $c ({}; .[$c.n | tostring] = $c.lane)) as $lane
 | def pr_kind:

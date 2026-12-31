@@ -324,6 +324,17 @@ answer:611:https://example.test/IC_611:	ANSWER #611: Who gets a card? https://ex
 start:630::2026-12-30T07:00:00Z	START #630 Ticket 630. $U/issues/630"
 teardown
 
+# A review newer than the last comment makes the item new too (#602).
+setup
+card 413 "Your test"
+pull 602 413 "$(jq -cn --argjson r "$(review APPROVED "$HEAD" 2026-12-31T11:30:00Z)" \
+  --argjson c "$(record "A comment." 2026-12-31T11:00:00Z)" '$r + $c')"
+fixtures
+waiting --keys
+want "keys, a review after the last comment" \
+  "test:602:$HEAD:2026-12-31T11:30:00Z	TEST #602 Change 602 (#413): @starquake approved its head; no conflict; the board session merges it. $U/pull/602"
+teardown
+
 setup
 fixtures
 waiting --keys
@@ -361,6 +372,24 @@ fixtures
 echo '{"data": {"repository": {"pullRequests": null}}}' > "$stub/pulls.json"
 waiting
 want_failed "a pull request answer with no list"
+teardown
+
+setup
+card 413 "Your test"
+pull 602 413 '{"closingIssuesReferences": null}'
+fixtures
+waiting
+want_failed "a pull request with no list of the issues it closes"
+teardown
+
+# questions.sh prints a line board.sh can't read: here, one with no address.
+setup
+ask 611 ' '
+jq -c '.comments.nodes[0].url = ""' "$stub/asked" > "$stub/asked.new"
+mv "$stub/asked.new" "$stub/asked"
+fixtures
+waiting
+want_failed "a line from questions.sh that board.sh can't read"
 teardown
 
 setup
