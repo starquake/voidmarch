@@ -316,6 +316,8 @@ const staticFetches = (page: Page): Promise<{ url: string; transferSize: number 
 test('a return visit takes every file the first one loaded from the cache, asking the server about none, and the bar still fills once (#238)', async ({
   page,
 }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine, more in spikes.
+  test.setTimeout(60_000);
   await page.goto('/');
   await online(page);
   const first = await staticFetches(page);

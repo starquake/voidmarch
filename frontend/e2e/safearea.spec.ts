@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 
 import { touchButtons } from '../src/sim/touch.ts';
 import { MISSION_ARROW_MARGIN_PX, MISSION_ARROW_SIZE_PX } from '../src/sim/tuning.ts';
@@ -20,8 +20,12 @@ test.beforeEach(({ browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can set a safe area, through its DevTools protocol');
 });
 
-/** Gives page the iPhone's safe area, or insets, and loads path; it checks the page reads them, so no spec passes without one. */
-async function withInsets(page: Page, insets: Sides = INSETS, path = '/'): Promise<void> {
+/**
+ * Gives page the iPhone's safe area, or insets, and loads path; it checks the
+ * page reads them, so no spec passes without one. The session it returns can
+ * change the safe area again.
+ */
+async function withInsets(page: Page, insets: Sides = INSETS, path = '/'): Promise<CDPSession> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
   await page.goto(path);
@@ -31,6 +35,8 @@ async function withInsets(page: Page, insets: Sides = INSETS, path = '/'): Promi
     return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
   });
   expect(read, 'the page sees the safe area').toEqual([insets.top, insets.right, insets.bottom, insets.left].map((n) => `${String(n)}px`));
+
+  return cdp;
 }
 
 /** Whether a box in CSS pixels is inside the safe area of a page width by height, at least clear pixels in from its edges. */
@@ -88,7 +94,8 @@ fresh('the name screen, the first intro and the loading strip keep clear of the 
   expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'the intro sits above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
 
   release();
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   expect(await outsideSafeArea(page)).toEqual([]);
 });
 
@@ -143,7 +150,7 @@ test('the mission arrow and the weapon gauge keep clear of the camera island and
 const CALLOUT_CLEAR_PX = 8;
 
 test('a new part\'s callout moves up with the gauge, so its arrow stays clear of the slot\'s ring (#410)', async ({ page }) => {
-  await withInsets(page, ALL_SIDES);
+  const cdp = await withInsets(page, ALL_SIDES);
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await expect(page.locator('#hud-gauge')).toBeVisible();
   const clear = await page.evaluate(() => {
@@ -171,7 +178,8 @@ test('a new part\'s callout moves up with the gauge, so its arrow stays clear of
     expect(px, `the ${kind} callout's arrow above its ring, with a home bar`).toBeGreaterThanOrEqual(CALLOUT_CLEAR_PX);
   }
 
-  await withInsets(page, { top: 0, right: 0, bottom: 0, left: 0 });
+  // The safe area changes in place, as when a phone turns, so the game boots once.
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0 } });
   await expect(page.locator('#hud-hints .hud-callout').first(), 'with no home bar, where it always was').toHaveCSS('bottom', '84px');
 });
 
