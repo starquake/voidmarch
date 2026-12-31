@@ -75,7 +75,8 @@ board.
 ## Commands
 
 ```bash
-make check      # lint, ascii, proto lint/drift, ts check/lint/test, bundle drift, build, Go tests + coverage: before every PR
+make gate       # before every PR: check, or only test-scripts for a docs-only change
+make check      # lint, ascii, proto lint/drift, ts check/lint/test, bundle drift, build, Go tests + coverage
 make test       # fast Go tests (integration tests skip under -short)
 make test-e2e   # Playwright, chromium + firefox, against the embedded client
 make js         # rebuild the committed bundle after any frontend/ change
@@ -299,8 +300,9 @@ process Claude didn't start.
   (`build-slice`, *The PR*). **Dependabot's pull requests are the one
   exception**: no issue and no card, and most merge themselves. Claude never
   approves one (`merge-pr`, *Dependabot's PRs*).
-- **The gate is `make check`** (lint, the TypeScript check, lint and tests,
-  bundle drift, the build, the Go tests with coverage), plus `make test-e2e`
+- **The gate is `make gate`**: `make check` (lint, the TypeScript check, lint
+  and tests, bundle drift, the build, the Go tests with coverage), or only
+  `make test-scripts` for a docs-only change (#619), plus `make test-e2e`
   for anything touching the client, on every commit (a clean rebase is the
   exception: `merge-pr`, Step 4). The ruleset (*CI required checks*) asks
   for squash only, signed commits, linear history, a code owner's approval
@@ -500,7 +502,9 @@ RID=$(gh api repos/starquake/voidmarch/rulesets --jq '.[] | select(.name=="main"
 gh api -X PUT repos/starquake/voidmarch/rulesets/$RID --input .github/rulesets/main.json
 ```
 
-A required context that no job produces blocks every PR.
+A required context that no job produces blocks every PR. So a docs-only
+change (`.github/scripts/docs-only.sh`, #619) skips the steps of these jobs,
+never the jobs; `publish` still runs.
 
 ## Deployment
 
