@@ -4806,13 +4806,27 @@ var EventAnnouncer = class {
     }
     return this.holding ? void 0 : this.announce(event);
   }
-  /** Counts ms of play during the wait; returns the banner of event, the one running, as the wait ends. */
-  step(ms, event) {
+  /**
+   * Counts ms of play during the wait; returns the banner of event, the one
+   * running, as the wait ends, unless the mission is to defend it, whose own
+   * news says it (#606, decision 13).
+   */
+  step(ms, event, defending = false) {
     if (!this.holding) {
       return void 0;
     }
     this.waitMs -= ms;
-    return this.waitMs > 0 ? void 0 : this.announce(event);
+    if (this.waitMs > 0) {
+      return void 0;
+    }
+    const banner = this.announce(event);
+    return defending ? void 0 : banner;
+  }
+  /** An event that ended; returns its end banner if this page told of it, and always for a sector lost, which changes the map (#606). */
+  ended(event, won) {
+    const told = this.announced?.startsWith(`${eventPlace(event)}@`) === true;
+    const lost = event.kind === WorldEventKind.ATTACK && !won;
+    return told || lost ? eventEndBanner(event, won) : void 0;
   }
   announce(event) {
     if (event === void 0) {
@@ -4827,7 +4841,10 @@ var EventAnnouncer = class {
   }
 };
 function eventKey(event) {
-  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
+  return `${eventPlace(event)}@${String(event.endsTick)}`;
+}
+function eventPlace(event) {
+  return `${String(event.kind)}:${event.sector}`;
 }
 var AttackReminder = class {
   /** The attack last checked, by sector and end tick, so a reconnect's copy of it counts as the same. */
@@ -6949,7 +6966,10 @@ var NetPlay = class {
           if (event.kind === WorldEventKind.ATTACK && !ended.won) {
             this.clearedSectors.delete(event.sector);
           }
-          this.banners.push(eventEndBanner(event, ended.won));
+          const banner = this.eventAnnouncer.ended(event, ended.won);
+          if (banner !== void 0) {
+            this.banners.push(banner);
+          }
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
@@ -7064,8 +7084,8 @@ var NetPlay = class {
    * says it already (#606, decision 13). Call it only while the game shows.
    */
   play(ms) {
-    const banner = this.eventAnnouncer.step(ms, this.worldEvent);
-    if (banner !== void 0 && !this.defending) {
+    const banner = this.eventAnnouncer.step(ms, this.worldEvent, this.defending);
+    if (banner !== void 0) {
       this.banners.push(banner);
     }
   }

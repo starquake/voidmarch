@@ -52,6 +52,7 @@ export function eventArrow(event: WorldEvent): { label: string; color: number } 
  * For JOIN_EVENT_WAIT_MS of play after the page first joins, it holds back
  * the news and the arrow of the event running then, so the mission comes
  * first (#606, decision 8). An event that starts later is news at once.
+ * The end of an event it never told of is no news, but a sector lost is.
  */
 export class EventAnnouncer {
   /** The event last announced, by kind, sector and end tick. */
@@ -86,14 +87,30 @@ export class EventAnnouncer {
     return this.holding ? undefined : this.announce(event);
   }
 
-  /** Counts ms of play during the wait; returns the banner of event, the one running, as the wait ends. */
-  step(ms: number, event: WorldEvent | undefined): string[] | undefined {
+  /**
+   * Counts ms of play during the wait; returns the banner of event, the one
+   * running, as the wait ends, unless the mission is to defend it, whose own
+   * news says it (#606, decision 13).
+   */
+  step(ms: number, event: WorldEvent | undefined, defending = false): string[] | undefined {
     if (!this.holding) {
       return undefined;
     }
     this.waitMs -= ms;
+    if (this.waitMs > 0) {
+      return undefined;
+    }
+    const banner = this.announce(event);
 
-    return this.waitMs > 0 ? undefined : this.announce(event);
+    return defending ? undefined : banner;
+  }
+
+  /** An event that ended; returns its end banner if this page told of it, and always for a sector lost, which changes the map (#606). */
+  ended(event: WorldEvent, won: boolean): string[] | undefined {
+    const told = this.announced?.startsWith(`${eventPlace(event)}@`) === true;
+    const lost = event.kind === WorldEventKind.ATTACK && !won;
+
+    return told || lost ? eventEndBanner(event, won) : undefined;
   }
 
   private announce(event: WorldEvent | undefined): string[] | undefined {
@@ -111,7 +128,12 @@ export class EventAnnouncer {
 }
 
 function eventKey(event: WorldEvent): string {
-  return `${String(event.kind)}:${event.sector}@${String(event.endsTick)}`;
+  return `${eventPlace(event)}@${String(event.endsTick)}`;
+}
+
+/** An event's kind and sector, which stay when its end moves. */
+function eventPlace(event: WorldEvent): string {
+  return `${String(event.kind)}:${event.sector}`;
 }
 
 /**
