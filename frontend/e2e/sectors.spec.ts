@@ -92,7 +92,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   // A squadron starts with a mission in ring 1 (#101).
   await expect.poll(async () => (await state(page)).mission).toMatch(/^[C-E][3-5]$/);
   // and it is announced in the middle of the screen, with the way to it.
-  await expect.poll(async () => (await state(page)).missionBanner).toMatch(/^New mission: sector [C-E][3-5]\n.*\nFollow the gold arrow/);
+  await expect.poll(async () => (await state(page)).missionBanner).toMatch(/^Your squadron's mission: clear sector [C-E][3-5]\nReward: /);
   await fitRockets(page);
   await flyInto(page);
   const cleared = clearedLine(sector);
@@ -129,7 +129,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
 
       // Shift+K on a development server sends a 45-second attack at the cleared sector (#102, #411):
       // the HUD counts it down and a banner says what to do.
-      const underAttack = new RegExp(`^Sector ${sector} is under attack!\\n`);
+      const underAttack = new RegExp(`^Enemies attack sector ${sector}!\\n`);
       const counting = new RegExp(`^${sector} under attack · 0:[0-4]\\d to save it$`);
       await page.keyboard.press('Shift+K');
       // The banner shows once, for 6 s, so its watch starts before the pick below.
@@ -142,7 +142,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       await pickOnMap(page, E4);
       await expect.poll(async () => (await state(page)).mission).toBe(sector);
       await expect.poll(async () => (await state(page)).hud.panel).toContain(`Mission: Defend sector ${sector}`);
-      const defend = new RegExp(`^New mission: defend sector ${sector}\\n.*\\nFollow the red arrow`);
+      const defend = new RegExp(`^Your squadron's mission: defend sector ${sector}\\n`);
 
       // The second player joins while it runs, and sees the same banner. The first page's
       // banner can wait behind mission banners, so the join doesn't wait for it.
@@ -160,7 +160,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       ]);
 
       // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
-      const fallen = new RegExp(`^Sector ${sector} has fallen$`);
+      const fallen = new RegExp(`^We lost sector ${sector}$`);
       await Promise.all([announced(page, fallen, 60_000), announced(joiner, fallen, 60_000)]);
       expect((await state(page)).clearedSectors).not.toContain(sector);
       // The mission stays, now to clear the sector again (#409).

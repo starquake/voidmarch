@@ -150,19 +150,12 @@ test('the mission arrow keeps its margin inside the safe area, on each side by i
   assert.deepEqual(at({ x: 0, y: 0 }, 'D5'), { x: 500, y: 580 });
 });
 
-test('a new mission is announced with what to do and how to find it', () => {
-  const lines = missionBanner('D3');
-  assert.equal(lines[0], 'New mission: sector D3');
-  assert.match(lines[1] ?? '', /D3 to clear it/);
-  assert.match(lines[2] ?? '', /gold arrow/);
+test('a new mission is announced with its reward (#606)', () => {
+  assert.deepEqual(missionBanner('D3'), ["Your squadron's mission: clear sector D3", 'Reward: a new part for everyone.']);
 });
 
-test('a mission to defend a sector under attack is announced with the red arrow (#409)', () => {
-  assert.deepEqual(missionBanner('D3', true), [
-    'New mission: defend sector D3',
-    'Destroy the attackers before the time runs out.',
-    'Follow the red arrow at the edge of the screen.',
-  ]);
+test('a mission to defend a sector under attack is announced with what we lose (#409, #606)', () => {
+  assert.deepEqual(missionBanner('D3', true), ["Your squadron's mission: defend sector D3", 'Stop the enemies, or we lose the sector.']);
 });
 
 test('the gold arrow stays away while the mission is the sector under attack, whose red arrow points there (#409)', () => {
@@ -172,17 +165,14 @@ test('the gold arrow stays away while the mission is the sector under attack, wh
   assert.equal(goldArrowSector(undefined, 'E4'), undefined);
 });
 
-test("a sector's faction is its ring's, and the mission banner names it", () => {
+test("a sector's faction is its ring's", () => {
   assert.equal(sectorFaction('E4'), 'klaed');
   assert.equal(sectorFaction('D2'), 'nairan');
   assert.equal(sectorFaction('D1'), 'nautolan');
-  assert.match(missionBanner('E4')[1] ?? '', /every Kla'ed ship/);
-  assert.match(missionBanner('D2')[1] ?? '', /every Nairan ship/);
-  assert.match(missionBanner('D1')[1] ?? '', /every Nautolan ship/);
 });
 
 test('a finished mission is announced with the part it gave', () => {
-  assert.deepEqual(missionCompleteBanner('D3', 'Mega Zapper'), ['Mission complete: sector D3 cleared', 'Your reward: Mega Zapper']);
+  assert.deepEqual(missionCompleteBanner('D3', 'Mega Zapper'), ['Mission complete: sector D3 cleared', 'Reward: Mega Zapper']);
   assert.deepEqual(missionCompleteBanner('D3', undefined), ['Mission complete: sector D3 cleared']);
   assert.deepEqual(missionCompleteBanner('D3', undefined, 'Nobody went down'), ['Mission complete: sector D3 cleared', 'Nobody went down']);
 });

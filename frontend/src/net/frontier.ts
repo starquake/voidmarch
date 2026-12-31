@@ -13,10 +13,10 @@ export function bossFellBanner(kind: EnemyKind, faction: EnemyFaction, part: str
   const ring = ringOpenedBy(faction);
   const lines =
     kind === 'dreadnought'
-      ? [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring > GRID_RINGS ? 'The season is won.' : `Ring ${String(ring)} is open.`]
-      : [`The ${FACTION_NAMES[faction]} Battlecruiser has fallen`];
+      ? [`The ${FACTION_NAMES[faction]} Dreadnought is destroyed`, ring > GRID_RINGS ? 'The season is won.' : `Ring ${String(ring)} is open.`]
+      : [`The ${FACTION_NAMES[faction]} Battlecruiser is destroyed`];
   if (part !== undefined) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
 
   return lines;
@@ -43,13 +43,13 @@ export function ringsClosedBanner(before: number, after: number): string[] | und
 
   return [
     `${ringNames(after + 1, before)} closed`,
-    `Ring ${String(after)} fell below 4 cleared sectors. Take them back to wake a new Dreadnought.`,
+    `Ring ${String(after)} has fewer than 4 cleared sectors now. Clear them again to bring a new Dreadnought.`,
   ];
 }
 
 /** The banner a few seconds before a Dreadnought raids sector (#223): where, but not how to drive it off. */
 export function raidBanner(faction: EnemyFaction, sector: string): string[] {
-  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It raids ${sector}.`];
+  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It attacks sector ${sector}.`];
 }
 
 /**
@@ -78,13 +78,13 @@ export class RaidAnnouncer {
  * with the part this player won, if any, or gone on its own.
  */
 export function raidEndedBanner(faction: EnemyFaction, drivenOff: boolean, part: string | undefined): string[] {
-  const name = `The ${FACTION_NAMES[faction]} Dreadnought`;
+  const name = `${FACTION_NAMES[faction]} Dreadnought`;
   if (!drivenOff) {
-    return [`${name} teleported away`];
+    return [`The ${name} flew away`];
   }
-  const lines = [`${name} was driven off`, 'The damage stays on it.'];
+  const lines = [`We drove the ${name} away`, 'Its damage stays.'];
   if (part !== undefined) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
 
   return lines;

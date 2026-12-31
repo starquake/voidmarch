@@ -1,5 +1,4 @@
 import { GRID_RINGS, RING_FACTIONS, SECTOR_RADIUS, type EnemyFaction } from './rules.gen.ts';
-import { FACTION_NAMES } from './enemies.ts';
 import { RING_TINTS } from './tuning.ts';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -242,17 +241,11 @@ export function sectorFaction(name: string): EnemyFaction {
   return (ring === undefined ? undefined : RING_FACTIONS[ring]) ?? 'klaed';
 }
 
-/** The lines that announce a new mission in the middle of the screen (#101, decision 8), or one to defend a sector under attack (#409). */
+/** The lines that announce a new mission (#101), or one to defend a sector under attack (#409): what it is, and why to go (#606). */
 export function missionBanner(sector: string, defend = false): string[] {
-  if (defend) {
-    return [`New mission: defend sector ${sector}`, 'Destroy the attackers before the time runs out.', 'Follow the red arrow at the edge of the screen.'];
-  }
-
-  return [
-    `New mission: sector ${sector}`,
-    `Destroy every ${FACTION_NAMES[sectorFaction(sector)]} ship in ${sector} to clear it.`,
-    'Follow the gold arrow at the edge of the screen.',
-  ];
+  return defend
+    ? [`Your squadron's mission: defend sector ${sector}`, 'Stop the enemies, or we lose the sector.']
+    : [`Your squadron's mission: clear sector ${sector}`, 'Reward: a new part for everyone.'];
 }
 
 /** The lines that announce the squadron's mission is done, what its fighters did (#167), and the part it gave this player, if any. */
@@ -262,7 +255,7 @@ export function missionCompleteBanner(sector: string, part: string | undefined, 
     lines.push(stats);
   }
   if (part !== undefined) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
 
   return lines;

@@ -3302,19 +3302,8 @@ function missionArrow(ship, target, width, height, margin, insets = NO_INSETS) {
 function goldArrowSector(mission, attack) {
   return mission === attack ? void 0 : mission;
 }
-function sectorFaction(name) {
-  const ring2 = sectorRing(name);
-  return (ring2 === void 0 ? void 0 : RING_FACTIONS[ring2]) ?? "klaed";
-}
 function missionBanner(sector, defend = false) {
-  if (defend) {
-    return [`New mission: defend sector ${sector}`, "Destroy the attackers before the time runs out.", "Follow the red arrow at the edge of the screen."];
-  }
-  return [
-    `New mission: sector ${sector}`,
-    `Destroy every ${FACTION_NAMES[sectorFaction(sector)]} ship in ${sector} to clear it.`,
-    "Follow the gold arrow at the edge of the screen."
-  ];
+  return defend ? [`Your squadron's mission: defend sector ${sector}`, "Stop the enemies, or we lose the sector."] : [`Your squadron's mission: clear sector ${sector}`, "Reward: a new part for everyone."];
 }
 function missionCompleteBanner(sector, part, stats) {
   const lines = [`Mission complete: sector ${sector} cleared`];
@@ -3322,7 +3311,7 @@ function missionCompleteBanner(sector, part, stats) {
     lines.push(stats);
   }
   if (part !== void 0) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
   return lines;
 }
@@ -6697,9 +6686,9 @@ function rescueNotice(name, charges) {
 var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
 function bossFellBanner(kind, faction, part) {
   const ring2 = ringOpenedBy(faction);
-  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought has fallen`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser has fallen`];
+  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought is destroyed`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser is destroyed`];
   if (part !== void 0) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
   return lines;
 }
@@ -6716,11 +6705,11 @@ function ringsClosedBanner(before, after) {
   }
   return [
     `${ringNames(after + 1, before)} closed`,
-    `Ring ${String(after)} fell below 4 cleared sectors. Take them back to wake a new Dreadnought.`
+    `Ring ${String(after)} has fewer than 4 cleared sectors now. Clear them again to bring a new Dreadnought.`
   ];
 }
 function raidBanner(faction, sector) {
-  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It raids ${sector}.`];
+  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It attacks sector ${sector}.`];
 }
 var RaidAnnouncer = class {
   /** The raid last warned about, by faction, sector and arrival tick. */
@@ -6736,13 +6725,13 @@ var RaidAnnouncer = class {
   }
 };
 function raidEndedBanner(faction, drivenOff, part) {
-  const name = `The ${FACTION_NAMES[faction]} Dreadnought`;
+  const name = `${FACTION_NAMES[faction]} Dreadnought`;
   if (!drivenOff) {
-    return [`${name} teleported away`];
+    return [`The ${name} flew away`];
   }
-  const lines = [`${name} was driven off`, "The damage stays on it."];
+  const lines = [`We drove the ${name} away`, "Its damage stays."];
   if (part !== void 0) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
   return lines;
 }
@@ -6760,7 +6749,6 @@ function repairLines(enemies) {
 }
 
 // src/net/events.ts
-var ATTACK_WARNING = "Destroy the Frigate and its fleet before time runs out, or lose the sector.";
 function secondsLeft(endsTick, tick, tickRate) {
   return Math.max(0, Math.ceil((endsTick - tick) / tickRate));
 }
@@ -6776,21 +6764,13 @@ function eventLine(event, tick, tickRate) {
   return event.kind === WorldEventKind.ATTACK ? `${event.sector} under attack \xB7 ${left} to save it` : `Distress call in ${event.sector} \xB7 ${left}`;
 }
 function eventStartBanner(event) {
-  return event.kind === WorldEventKind.ATTACK ? [
-    `Sector ${event.sector} is under attack!`,
-    ATTACK_WARNING,
-    "Follow the red arrow at the edge of the screen."
-  ] : [
-    `Distress call from sector ${event.sector}`,
-    "Destroy its guard, then hover beside the derelict ship to rescue it.",
-    "Follow the red arrow at the edge of the screen."
-  ];
+  return event.kind === WorldEventKind.ATTACK ? [`Enemies attack sector ${event.sector}!`, "Stop them, or we lose the sector."] : [`A ship in sector ${event.sector} needs help`, "Reward: a new part, and 1 respawn next to a friend."];
 }
 function eventEndBanner(event, won) {
   if (event.kind === WorldEventKind.ATTACK) {
-    return won ? [`Sector ${event.sector} held!`] : [`Sector ${event.sector} has fallen`];
+    return won ? [`Sector ${event.sector} is safe!`] : [`We lost sector ${event.sector}`];
   }
-  return won ? [`Derelict rescued in sector ${event.sector}`] : [`The derelict in sector ${event.sector} was lost`];
+  return won ? [`The ship in sector ${event.sector} is saved`] : [`We lost the ship in sector ${event.sector}`];
 }
 var EventAnnouncer = class {
   /** The event last announced, by kind, sector and end tick. */
@@ -6835,7 +6815,7 @@ var AttackReminder = class {
       return void 0;
     }
     this.armed = false;
-    return seconds > 0 ? [ATTACK_WARNING] : void 0;
+    return seconds > 0 ? [`1 minute left to save sector ${event.sector}`] : void 0;
   }
 };
 
@@ -7424,7 +7404,7 @@ var NetPlay = class {
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
-          this.say("Derelict released: hover beside it to rescue it");
+          this.say("The guards are gone");
         }
       }
       drawn.state = state;

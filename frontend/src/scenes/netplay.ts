@@ -781,7 +781,7 @@ export class NetPlay {
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
         if (this.derelictsSeen) {
-          this.say('Derelict released: hover beside it to rescue it');
+          this.say('The guards are gone');
         }
       }
       drawn.state = state;
