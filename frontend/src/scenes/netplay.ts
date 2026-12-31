@@ -618,7 +618,7 @@ export class NetPlay {
       }
     }
     if (reward !== undefined) {
-      this.options.pickups.regrade(this.viewer);
+      this.regradePickups();
       this.refit();
     }
 
@@ -993,7 +993,7 @@ export class NetPlay {
     this.moving = undefined;
     this.squadron = joined.name;
     saveLastSquadron(joined.name);
-    this.options.pickups.regrade(this.viewer);
+    this.regradePickups();
   }
 
   /** Shows a notice in the HUD for a few seconds. */
@@ -1374,7 +1374,7 @@ export class NetPlay {
     if (ours) {
       this.banners.push(missionCompleteBanner(cleared.sector, reward, missionStatsLine(cleared.mission.map(fromPlayerStats))));
     }
-    this.options.pickups.regrade(this.viewer);
+    this.regradePickups();
     this.refit();
   }
 
@@ -1404,7 +1404,7 @@ export class NetPlay {
     if (dropped !== undefined) {
       this.broughtBack(dropped, taken);
     }
-    this.options.pickups.regrade(this.viewer);
+    this.regradePickups();
     this.refit();
   }
 
@@ -1427,7 +1427,7 @@ export class NetPlay {
       return;
     }
     this.unlocks.set(pickup.part, by.tier - 1);
-    this.options.pickups.regrade(this.viewer);
+    this.regradePickups();
     this.refit();
     this.say(droppedNotice(pickup.part, by.tier, (pickup.goneTick - pickup.tick) / this.tickRate));
   }
@@ -1468,7 +1468,7 @@ export class NetPlay {
         d.dropped.squadron = squadron;
       }
     }
-    this.options.pickups.regrade(this.viewer);
+    this.regradePickups();
   }
 
   /** Forgets an emptied squadron kept on the parts of owners who left, as the server does (#413, decision 5). */
@@ -1476,7 +1476,19 @@ export class NetPlay {
     const here = (owner: string): boolean => owner === this.playerId || this.remotes.has(owner);
     const listed = list.squadrons.map((s) => s.name);
     if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), here, listed)) {
-      this.options.pickups.regrade(this.viewer);
+      this.regradePickups();
+    }
+  }
+
+  /**
+   * Redraws the pickups for this player. Who may take a dropped part can
+   * change with it, so one the ship sits on is reported again: the server
+   * may have refused it before (#413).
+   */
+  private regradePickups(): void {
+    this.options.pickups.regrade(this.viewer);
+    for (const id of this.dropped.keys()) {
+      this.collecting.delete(id);
     }
   }
 
@@ -1524,11 +1536,11 @@ export class NetPlay {
       if (remote === undefined) {
         remote = this.add(player.playerId, player.name, player.color, player.squadron);
         // An owner who comes back is in no squadron yet, so the part they dropped is no longer their old squadmates' (#413).
-        this.options.pickups.regrade(this.viewer);
+        this.regradePickups();
       }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
-        this.options.pickups.regrade(this.viewer);
+        this.regradePickups();
         remote.view.setLabel(
           this.options.scene,
           this.options.ships,
