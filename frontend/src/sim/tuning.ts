@@ -216,6 +216,9 @@ export const MINIMAP_REDRAW_MS = 100;
 /** The frame rate V caps rendering at (#143). */
 export const FPS_CAP = 60;
 
+/** The pixels of a 1080p canvas: above it Auto lowers the resolution first, and it lowers it to near this (#601, decisions 3 and 6). */
+export const AUTO_LOW_PIXELS = 1920 * 1080;
+
 /** Touch controls (#180), in CSS pixels unless named otherwise. */
 /** How far a thumb pushes a stick to full deflection. */
 export const TOUCH_STICK_RADIUS_PX = 75;

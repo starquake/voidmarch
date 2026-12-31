@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 395342,
+  "/static/js/main.js": 396275,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -354,6 +354,7 @@ var UI_FONT_NAME = "Exo 2";
 var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
 var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
+var AUTO_LOW_PIXELS = 1920 * 1080;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 
 // src/sim/sectors.ts

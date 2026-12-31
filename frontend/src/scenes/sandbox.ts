@@ -7,7 +7,7 @@ import { wireFormatFrom } from '../net/codec.ts';
 import type { SocketLike } from '../net/connection.ts';
 import { gameSocketUrl } from '../net/early.ts';
 import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
-import { renderRatio } from '../display.ts';
+import { renderSize, type RenderSize } from '../display.ts';
 import {
   loadAudioSettings,
   loadControlMode,
@@ -109,7 +109,7 @@ import {
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
-import { crosshairCell, sceneZoom, textResolution } from '../sim/zoom.ts';
+import { crosshairCell, textResolution } from '../sim/zoom.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -1621,7 +1621,12 @@ export class SandboxScene extends Phaser.Scene {
 
   /** The canvas pixels per CSS pixel. */
   private cssRatio(): number {
-    return renderRatio(window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels);
+    return this.renderSize().ratio;
+  }
+
+  /** The canvas's size and zooms for the window, as main.ts sizes it. */
+  private renderSize(): RenderSize {
+    return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.displaySettings.cssPixels ? 'low' : 'full', this.displaySettings.pixelPerfect);
   }
 
   /** Fits a loadout, each part at the tier this player owns it at. */
@@ -1645,7 +1650,7 @@ export class SandboxScene extends Phaser.Scene {
     const { width, height } = this.scale;
     // At full resolution width and height are device pixels (see display.ts), so a whole zoom makes
     // every art pixel a whole number of device pixels.
-    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
+    const zoom = this.renderSize().cameraZoom;
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();

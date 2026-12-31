@@ -1,150 +1,6 @@
 // src/main.ts
 import Phaser18 from "./vendor/phaser.js";
 
-// src/display.ts
-function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
-  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  return {
-    width: Math.max(1, Math.floor(cssWidth * dpr)),
-    height: Math.max(1, Math.floor(cssHeight * dpr)),
-    zoom: 1 / dpr,
-    dpr
-  };
-}
-function renderRatio(devicePixelRatio, cssPixels) {
-  return cssPixels ? 1 : devicePixelRatio;
-}
-function blankSamples(width, height) {
-  const out = [];
-  for (const fx of [0.3, 0.5, 0.7]) {
-    for (const fy of [0.3, 0.5, 0.7]) {
-      out.push({ x: Math.floor(width * fx), y: Math.floor(height * fy) });
-    }
-  }
-  return out;
-}
-function allBlack(samples) {
-  return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
-}
-function enlargedSize(small, output) {
-  return {
-    width: small.width * Math.max(1, Math.round(output.width / small.width)),
-    height: small.height * Math.max(1, Math.round(output.height / small.height))
-  };
-}
-
-// src/net/download.ts
-async function download(url, received, fetcher = fetch) {
-  const response = await fetcher(url);
-  if (!response.ok) {
-    throw new Error(`error downloading ${url}: ${String(response.status)}`);
-  }
-  const reader = response.body?.getReader();
-  if (reader === void 0) {
-    return new Uint8Array(await response.arrayBuffer());
-  }
-  const chunks = [];
-  let length = 0;
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    chunks.push(chunk.value);
-    length += chunk.value.byteLength;
-    received(length);
-  }
-  const body = new Uint8Array(length);
-  let at2 = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, at2);
-    at2 += chunk.byteLength;
-  }
-  return body;
-}
-async function orDownload(early, url, received, fetcher = fetch) {
-  return await early ?? download(url, received, fetcher);
-}
-
-// src/net/early.ts
-function gameSocketUrl(location) {
-  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
-}
-var EarlySocket = class {
-  socket;
-  taken = false;
-  /** token resolves once the downloads are done and the name is known; undefined to play alone, which opens nothing. */
-  constructor(token, open) {
-    void token.then((t) => {
-      if (t !== void 0 && !this.taken) {
-        this.socket = open();
-      }
-    });
-  }
-  /** The socket, once, if it was opened by now; later it opens none. */
-  take() {
-    this.taken = true;
-    const socket = this.socket;
-    this.socket = void 0;
-    return socket;
-  }
-};
-
-// src/net/static.ts
-var STATIC = "/static/";
-function fileUrls(importMap) {
-  if (importMap === null || importMap === void 0) {
-    return /* @__PURE__ */ new Map();
-  }
-  try {
-    const { imports } = JSON.parse(importMap);
-    if (typeof imports === "object" && imports !== null) {
-      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
-    }
-  } catch {
-  }
-  return /* @__PURE__ */ new Map();
-}
-var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
-function versioned(url, urls = PAGE) {
-  return urls.get(url) ?? url;
-}
-
-// src/net/versionlabel.ts
-var VERSION_READ_MS = 1e4;
-function text(value) {
-  return typeof value === "string" && value !== "" ? value : void 0;
-}
-function versionLabel(info) {
-  if (typeof info !== "object" || info === null) {
-    return void 0;
-  }
-  const { deployEnv, prNumber, releaseTag, version, commit } = info;
-  const shortCommit = text(commit);
-  switch (deployEnv) {
-    case "production":
-    case "staging": {
-      const tag = text(releaseTag);
-      if (tag !== void 0) {
-        return tag;
-      }
-      const release = text(version);
-      return release === void 0 ? shortCommit : `v${release}`;
-    }
-    case "preview":
-      return typeof prNumber === "number" && shortCommit !== void 0 ? `pr-${String(prNumber)} ${shortCommit}` : shortCommit;
-    default:
-      return shortCommit;
-  }
-}
-async function readVersionLabel(fetcher = fetch, timeoutMs = VERSION_READ_MS) {
-  try {
-    const response = await fetcher("/version", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-    if (!response.ok) {
-      return void 0;
-    }
-    return versionLabel(await response.json());
-  } catch {
-    return void 0;
-  }
-}
-
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
 var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
@@ -328,37 +184,6 @@ var LAYOUT = {
   scratchSize: 1024
 };
 
-// src/sim/enemies.ts
-var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
-
-// src/sim/loading.ts
-var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
-var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
-var SPACE_KEYS = ["planet", "asteroid"];
-function loadCategory(key) {
-  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
-    return "enemies";
-  }
-  if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
-    return "ships";
-  }
-  if (key.startsWith("background-") || SPACE_KEYS.includes(key)) {
-    return "space";
-  }
-  if (key.startsWith("sfx-")) {
-    return "sounds";
-  }
-  if (key.startsWith("music-")) {
-    return "music";
-  }
-  return void 0;
-}
-function loadRank(key) {
-  const category = loadCategory(key);
-  return category === void 0 ? LOAD_CATEGORIES.length : LOAD_CATEGORIES.indexOf(category);
-}
-
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
 var VIEW_HEIGHT = 360;
@@ -470,6 +295,7 @@ var RING_TINTS = [16777215, 16777215, 9429168, 9417983];
 var RING_TINT_FADE_MS = 1500;
 var MINIMAP_REDRAW_MS = 100;
 var FPS_CAP = 60;
+var AUTO_LOW_PIXELS = 1920 * 1080;
 var TOUCH_STICK_RADIUS_PX = 75;
 var TOUCH_DEAD_ZONE = 0.2;
 var TOUCH_AIM_REACH = 150;
@@ -500,6 +326,213 @@ var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var VERSION_LABEL_CSS = "#8f84ad";
 var VERSION_LABEL_GAP_PX = 12;
+
+// src/sim/zoom.ts
+function viewZoom(width, height, pixelPerfect) {
+  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
+  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
+}
+function autoLowZoom(width, height) {
+  const pixels = width * height;
+  const full = Math.floor(Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT));
+  if (pixels <= AUTO_LOW_PIXELS || full < 2) {
+    return void 0;
+  }
+  let zoom = full - 1;
+  for (let z = full - 2; z >= 1; z--) {
+    if (Math.abs(pixels * z * z / (full * full) - AUTO_LOW_PIXELS) < Math.abs(pixels * zoom * zoom / (full * full) - AUTO_LOW_PIXELS)) {
+      zoom = z;
+    }
+  }
+  return { zoom, full };
+}
+function crosshairCell(zoom, ratio) {
+  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
+}
+function textResolution(zoom) {
+  return Math.max(1, Math.ceil(zoom));
+}
+
+// src/display.ts
+function renderSize(cssWidth, cssHeight, devicePixelRatio, resolution, pixelPerfect) {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const fullWidth = Math.max(1, Math.floor(cssWidth * dpr));
+  const fullHeight = Math.max(1, Math.floor(cssHeight * dpr));
+  const fullZoom = viewZoom(fullWidth, fullHeight, pixelPerfect);
+  const lower = resolution === "autoLow" ? autoLowZoom(fullWidth, fullHeight) : void 0;
+  if (resolution === "low") {
+    return sized(cssWidth, cssHeight, 1, fullZoom / dpr);
+  }
+  if (lower === void 0) {
+    return { width: fullWidth, height: fullHeight, zoom: 1 / dpr, ratio: dpr, cameraZoom: fullZoom };
+  }
+  return sized(cssWidth, cssHeight, dpr * lower.zoom / lower.full, pixelPerfect ? lower.zoom : fullZoom * lower.zoom / lower.full);
+}
+function sized(cssWidth, cssHeight, ratio, cameraZoom) {
+  const fit = (css) => Math.max(1, Math.floor(css * ratio + 1e-6));
+  return { width: fit(cssWidth), height: fit(cssHeight), zoom: 1 / ratio, ratio, cameraZoom };
+}
+function blankSamples(width, height) {
+  const out = [];
+  for (const fx of [0.3, 0.5, 0.7]) {
+    for (const fy of [0.3, 0.5, 0.7]) {
+      out.push({ x: Math.floor(width * fx), y: Math.floor(height * fy) });
+    }
+  }
+  return out;
+}
+function allBlack(samples) {
+  return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
+}
+function enlargedSize(small, output) {
+  return {
+    width: small.width * Math.max(1, Math.round(output.width / small.width)),
+    height: small.height * Math.max(1, Math.round(output.height / small.height))
+  };
+}
+
+// src/net/download.ts
+async function download(url, received, fetcher = fetch) {
+  const response = await fetcher(url);
+  if (!response.ok) {
+    throw new Error(`error downloading ${url}: ${String(response.status)}`);
+  }
+  const reader = response.body?.getReader();
+  if (reader === void 0) {
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const chunks = [];
+  let length = 0;
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    chunks.push(chunk.value);
+    length += chunk.value.byteLength;
+    received(length);
+  }
+  const body = new Uint8Array(length);
+  let at2 = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, at2);
+    at2 += chunk.byteLength;
+  }
+  return body;
+}
+async function orDownload(early, url, received, fetcher = fetch) {
+  return await early ?? download(url, received, fetcher);
+}
+
+// src/net/early.ts
+function gameSocketUrl(location) {
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+}
+var EarlySocket = class {
+  socket;
+  taken = false;
+  /** token resolves once the downloads are done and the name is known; undefined to play alone, which opens nothing. */
+  constructor(token, open) {
+    void token.then((t) => {
+      if (t !== void 0 && !this.taken) {
+        this.socket = open();
+      }
+    });
+  }
+  /** The socket, once, if it was opened by now; later it opens none. */
+  take() {
+    this.taken = true;
+    const socket = this.socket;
+    this.socket = void 0;
+    return socket;
+  }
+};
+
+// src/net/static.ts
+var STATIC = "/static/";
+function fileUrls(importMap) {
+  if (importMap === null || importMap === void 0) {
+    return /* @__PURE__ */ new Map();
+  }
+  try {
+    const { imports } = JSON.parse(importMap);
+    if (typeof imports === "object" && imports !== null) {
+      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
+    }
+  } catch {
+  }
+  return /* @__PURE__ */ new Map();
+}
+var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
+function versioned(url, urls = PAGE) {
+  return urls.get(url) ?? url;
+}
+
+// src/net/versionlabel.ts
+var VERSION_READ_MS = 1e4;
+function text(value) {
+  return typeof value === "string" && value !== "" ? value : void 0;
+}
+function versionLabel(info) {
+  if (typeof info !== "object" || info === null) {
+    return void 0;
+  }
+  const { deployEnv, prNumber, releaseTag, version, commit } = info;
+  const shortCommit = text(commit);
+  switch (deployEnv) {
+    case "production":
+    case "staging": {
+      const tag = text(releaseTag);
+      if (tag !== void 0) {
+        return tag;
+      }
+      const release = text(version);
+      return release === void 0 ? shortCommit : `v${release}`;
+    }
+    case "preview":
+      return typeof prNumber === "number" && shortCommit !== void 0 ? `pr-${String(prNumber)} ${shortCommit}` : shortCommit;
+    default:
+      return shortCommit;
+  }
+}
+async function readVersionLabel(fetcher = fetch, timeoutMs = VERSION_READ_MS) {
+  try {
+    const response = await fetcher("/version", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      return void 0;
+    }
+    return versionLabel(await response.json());
+  } catch {
+    return void 0;
+  }
+}
+
+// src/sim/enemies.ts
+var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
+
+// src/sim/loading.ts
+var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
+var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
+var SPACE_KEYS = ["planet", "asteroid"];
+function loadCategory(key) {
+  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
+    return "enemies";
+  }
+  if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+    return "ships";
+  }
+  if (key.startsWith("background-") || SPACE_KEYS.includes(key)) {
+    return "space";
+  }
+  if (key.startsWith("sfx-")) {
+    return "sounds";
+  }
+  if (key.startsWith("music-")) {
+    return "music";
+  }
+  return void 0;
+}
+function loadRank(key) {
+  const category = loadCategory(key);
+  return category === void 0 ? LOAD_CATEGORIES.length : LOAD_CATEGORIES.indexOf(category);
+}
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -4355,24 +4388,6 @@ function asteroidField(seed = ASTEROID_SEED, count = ASTEROID_COUNT) {
 function worldReach(x, y) {
   const slant = y * Math.sqrt(3) / 2;
   return Math.max(Math.abs(x), Math.abs(x / 2 + slant), Math.abs(-x / 2 + slant));
-}
-
-// src/sim/zoom.ts
-function viewZoom(width, height, pixelPerfect) {
-  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
-  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
-}
-function sceneZoom(width, height, devicePixelRatio, cssPixels, pixelPerfect) {
-  if (!cssPixels) {
-    return viewZoom(width, height, pixelPerfect);
-  }
-  return viewZoom(Math.floor(width * devicePixelRatio), Math.floor(height * devicePixelRatio), pixelPerfect) / devicePixelRatio;
-}
-function crosshairCell(zoom, ratio) {
-  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
-}
-function textResolution(zoom) {
-  return Math.max(1, Math.ceil(zoom));
 }
 
 // src/squadrons.ts
@@ -10070,7 +10085,11 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   /** The canvas pixels per CSS pixel. */
   cssRatio() {
-    return renderRatio(window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels);
+    return this.renderSize().ratio;
+  }
+  /** The canvas's size and zooms for the window, as main.ts sizes it. */
+  renderSize() {
+    return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.displaySettings.cssPixels ? "low" : "full", this.displaySettings.pixelPerfect);
   }
   /** Fits a loadout, each part at the tier this player owns it at. */
   fit(loadout) {
@@ -10089,7 +10108,7 @@ var SandboxScene = class extends Phaser17.Scene {
   resize() {
     this.stutters.mark("resize");
     const { width, height } = this.scale;
-    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
+    const zoom = this.renderSize().cameraZoom;
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();
     if (this.touchOn) {
@@ -10851,7 +10870,7 @@ function start({ door, intro, token, rules }) {
     () => new WebSocket(gameSocketUrl(window.location))
   );
   const display = loadDisplaySettings();
-  const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, display.cssPixels));
+  const size = windowSize();
   const boot = new BootScene({
     loading: (key, fraction) => {
       door.advance(key, fraction);
@@ -10890,9 +10909,13 @@ function start({ door, intro, token, rules }) {
   });
   fitToWindow(game);
 }
+function windowSize() {
+  const display = loadDisplaySettings();
+  return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, display.cssPixels ? "low" : "full", display.pixelPerfect);
+}
 function fitToWindow(game) {
   const fit = () => {
-    const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
+    const size = windowSize();
     game.scale.resize(size.width, size.height);
     game.scale.setZoom(size.zoom);
   };

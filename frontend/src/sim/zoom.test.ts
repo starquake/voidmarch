@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deviceSize, renderRatio } from '../display.ts';
-import { crosshairCell, sceneZoom, textResolution, viewZoom } from './zoom.ts';
+import { renderSize } from '../display.ts';
+import { autoLowZoom, crosshairCell, textResolution, viewZoom } from './zoom.ts';
 
 const VIEW = { width: 640, height: 360 };
 
@@ -35,9 +35,9 @@ function shown(width: number, height: number, zoom: number): { width: number; he
 
 /** The canvas and the zoom for screen at a resolution. */
 function scene(screen: Screen, low: boolean, pixelPerfect: boolean): { canvas: { width: number; height: number }; zoom: number } {
-  const canvas = deviceSize(screen.css.width, screen.css.height, renderRatio(screen.ratio, low));
+  const size = renderSize(screen.css.width, screen.css.height, screen.ratio, low ? 'low' : 'full', pixelPerfect);
 
-  return { canvas, zoom: sceneZoom(canvas.width, canvas.height, screen.ratio, low, pixelPerfect) };
+  return { canvas: { width: size.width, height: size.height }, zoom: size.cameraZoom };
 }
 
 const close = (a: number, b: number, within: number): boolean => Math.abs(a - b) <= within;
@@ -118,4 +118,19 @@ test('the crosshair keeps its size on screen at both resolutions, within a canva
 
 test('world text renders at a whole resolution of at least 1', () => {
   assert.deepEqual([0.6, 1, 1.5, 2, 3.25].map(textResolution), [1, 1, 2, 2, 4]);
+});
+
+test('Auto\'s lower zoom is the lower whole zoom whose canvas comes nearest to 1080p (#601, decision 6)', () => {
+  assert.deepEqual(autoLowZoom(3840, 2160), { zoom: 3, full: 6 });
+  assert.deepEqual(autoLowZoom(2560, 1440), { zoom: 3, full: 4 });
+  assert.deepEqual(autoLowZoom(3440, 1440), { zoom: 3, full: 4 });
+  assert.deepEqual(autoLowZoom(2280, 1423), { zoom: 2, full: 3 });
+  assert.deepEqual(autoLowZoom(5120, 2880), { zoom: 3, full: 8 }, '5K');
+});
+
+test('Auto has no lower zoom at 1080p or lower, or below zoom 2 (#601, decision 5)', () => {
+  assert.equal(autoLowZoom(1920, 1080), undefined);
+  assert.equal(autoLowZoom(1920, 912), undefined);
+  assert.equal(autoLowZoom(1280, 720), undefined);
+  assert.equal(autoLowZoom(4000, 700), undefined, 'very wide, at zoom 1');
 });

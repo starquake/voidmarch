@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { deviceSize, renderRatio } from './display.ts';
+import { renderSize, type RenderSize } from './display.ts';
 import type { FrontDoor } from './frontdoor.ts';
 import type { IntroScreen } from './introscreen.ts';
 import { orDownload } from './net/download.ts';
@@ -59,7 +59,7 @@ export function start({ door, intro, token, rules }: Handover): void {
     () => new WebSocket(gameSocketUrl(window.location)),
   );
   const display = loadDisplaySettings();
-  const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, display.cssPixels));
+  const size = windowSize();
   const boot = new BootScene({
     loading: (key, fraction) => {
       door.advance(key, fraction);
@@ -100,10 +100,17 @@ export function start({ door, intro, token, rules }: Handover): void {
   fitToWindow(game);
 }
 
+/** The canvas for the window, at the resolution the settings ask for. */
+function windowSize(): RenderSize {
+  const display = loadDisplaySettings();
+
+  return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, display.cssPixels ? 'low' : 'full', display.pixelPerfect);
+}
+
 /** Keeps the canvas matched to the window's device pixels, also across screens and when the Resolution setting changes. */
 function fitToWindow(game: Phaser.Game): void {
   const fit = (): void => {
-    const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
+    const size = windowSize();
     game.scale.resize(size.width, size.height);
     // Zoom last: Phaser's resize leaves the canvas's CSS size stale at zoom 1, and setZoom sets it from the new size (#444).
     game.scale.setZoom(size.zoom);
