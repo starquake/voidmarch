@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allBlack, blankSamples, enlargedSize, renderSize, type RenderSize } from './display.ts';
+import { allBlack, blankSamples, drawnResolution, enlargedSize, renderSize, type RenderSize } from './display.ts';
 
 const RESOLUTIONS = ['full', 'low', 'autoLow'] as const;
 
@@ -82,6 +82,16 @@ test('at 1080p or lower, Auto\'s lower resolution is the full one (#601, decisio
   ] as const) {
     assert.deepEqual(renderSize(width, height, dpr, 'autoLow', true), renderSize(width, height, dpr, 'full', true), `${String(width)}x${String(height)} at ${String(dpr)}`);
   }
+});
+
+test('the canvas draws the player\'s pick, or on Auto its lower resolution once Auto took that step (#601)', () => {
+  const none = { resolution: false, effects: false };
+  const lowered = { resolution: true, effects: false };
+  assert.equal(drawnResolution('auto', none), 'full');
+  assert.equal(drawnResolution('auto', lowered), 'autoLow');
+  assert.equal(drawnResolution('full', lowered), 'full');
+  assert.equal(drawnResolution('low', lowered), 'low');
+  assert.equal(drawnResolution('low', none), 'low');
 });
 
 test('a black world is told by a grid of pure black samples across the middle', () => {

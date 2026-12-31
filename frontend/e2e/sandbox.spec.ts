@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 import { ticksPass } from './hunt.ts';
-import { changeOption } from './settings.ts';
+import { changeOption, pickOption } from './settings.ts';
 
 import type { DebugState } from '../src/debug.ts';
 
@@ -240,7 +240,7 @@ test('the settings cap the frame rate and lower the resolution, and both are rem
   test.setTimeout(60_000);
   expect(await state(page)).toMatchObject({ fpsCap: false, cssPixels: false });
   await changeOption(page, 'Frame rate');
-  await changeOption(page, 'Resolution');
+  await pickOption(page, 'Resolution', 'low');
   await expect.poll(async () => await state(page)).toMatchObject({ fpsCap: true, cssPixels: true });
 
   await page.reload();

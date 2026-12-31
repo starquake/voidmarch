@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { state, thrustSeen, ticksPass } from './hunt.ts';
-import { changeOption } from './settings.ts';
+import { changeOption, pickOption } from './settings.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -20,7 +20,8 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
     'Rotationfree',
     'Effectson',
     'Frame ratethe display\'s own',
-    'Resolutionfull',
+    // Auto lowers it only above 1080p (#601).
+    'Resolutionauto (full)',
     'Pixel-perfecton',
     // The specs keep the mouse free and the hints off (fixtures.ts).
     'Mousefree',
@@ -168,7 +169,7 @@ test.describe('with the game\'s own default effects', () => {
     await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     expect((await state(page)).effects, 'saving the rotation leaves the default to the renderer').toBe(!softwareRenderer);
 
-    await changeOption(page, 'Effects');
+    await pickOption(page, 'Effects', softwareRenderer ? 'on' : 'off');
     await expect.poll(async () => (await state(page)).effects).toBe(softwareRenderer);
     await page.reload();
     await page.waitForFunction(() => window.voidmarch?.net.status === 'online');

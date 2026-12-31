@@ -1,3 +1,5 @@
+import type { ResolutionSetting } from './settings.ts';
+import type { AutoSteps } from './sim/autoquality.ts';
 import { autoLowZoom, viewZoom } from './sim/zoom.ts';
 
 /**
@@ -5,6 +7,15 @@ import { autoLowZoom, viewZoom } from './sim/zoom.ts';
  * pixel (the player's low, #143), or Auto's lower one (#601, decision 6).
  */
 export type DrawnResolution = 'full' | 'low' | 'autoLow';
+
+/** The resolution the canvas draws at for the setting: the player's pick, or on Auto, its lower one once Auto took that step (#601). */
+export function drawnResolution(setting: ResolutionSetting, steps: AutoSteps): DrawnResolution {
+  if (setting === 'low') {
+    return 'low';
+  }
+
+  return setting === 'auto' && steps.resolution ? 'autoLow' : 'full';
+}
 
 /** The canvas's size and the zooms that show it. */
 export interface RenderSize {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { renderSize, type RenderSize } from './display.ts';
+import { drawnResolution, renderSize, type DrawnResolution, type RenderSize } from './display.ts';
 import type { FrontDoor } from './frontdoor.ts';
 import type { IntroScreen } from './introscreen.ts';
 import { orDownload } from './net/download.ts';
@@ -10,7 +10,7 @@ import { readVersionLabel } from './net/versionlabel.ts';
 import { FONTS } from './preload.ts';
 import { BootScene } from './scenes/boot.ts';
 import { SandboxScene } from './scenes/sandbox.ts';
-import { loadDisplaySettings } from './settings.ts';
+import { loadAutoSteps, loadDisplaySettings } from './settings.ts';
 import { loadSim } from './simwasm.ts';
 import { RULES } from './sim/loading.ts';
 import { FPS_CAP } from './sim/tuning.ts';
@@ -59,7 +59,8 @@ export function start({ door, intro, token, rules }: Handover): void {
     () => new WebSocket(gameSocketUrl(window.location)),
   );
   const display = loadDisplaySettings();
-  const size = windowSize();
+  let sandbox: SandboxScene | undefined;
+  const size = windowSize(undefined);
   const boot = new BootScene({
     loading: (key, fraction) => {
       door.advance(key, fraction);
@@ -69,14 +70,14 @@ export function start({ door, intro, token, rules }: Handover): void {
     },
     go: Promise.all([assets, version, token]).then(([, , t]) => t),
     game: () =>
-      new SandboxScene({
+      (sandbox = new SandboxScene({
         intro,
         ready: () => {
           door.start();
         },
         early: () => early.take(),
         versionLabel,
-      }),
+      })),
   });
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -97,20 +98,22 @@ export function start({ door, intro, token, rules }: Handover): void {
     // V caps it at 60 (#143); 0 follows the display. Phaser's smoothing would cap frames at 1/60 s around a focus change (#322).
     fps: { limit: display.fpsCap ? FPS_CAP : 0, smoothStep: false },
   });
-  fitToWindow(game);
+  fitToWindow(game, () => sandbox?.drawn);
 }
 
-/** The canvas for the window, at the resolution the settings ask for. */
-function windowSize(): RenderSize {
+/** The canvas for the window, at the resolution the scene draws, or at boot the one the settings ask for. */
+function windowSize(drawn: DrawnResolution | undefined): RenderSize {
   const display = loadDisplaySettings();
+  // Before the scene is made, Auto's steps count on any graphics card; the scene checks the card.
+  const resolution = drawn ?? drawnResolution(display.resolution, loadAutoSteps(Date.now(), undefined));
 
-  return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, display.cssPixels ? 'low' : 'full', display.pixelPerfect);
+  return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, resolution, display.pixelPerfect);
 }
 
 /** Keeps the canvas matched to the window's device pixels, also across screens and when the Resolution setting changes. */
-function fitToWindow(game: Phaser.Game): void {
+function fitToWindow(game: Phaser.Game, drawn: () => DrawnResolution | undefined): void {
   const fit = (): void => {
-    const size = windowSize();
+    const size = windowSize(drawn());
     game.scale.resize(size.width, size.height);
     // Zoom last: Phaser's resize leaves the canvas's CSS size stale at zoom 1, and setZoom sets it from the new size (#444).
     game.scale.setZoom(size.zoom);

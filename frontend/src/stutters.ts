@@ -87,7 +87,8 @@ export interface ReportContext {
   canvas: string;
   window: string;
   renderer: string;
-  resolution: 'low' | 'full';
+  /** The Resolution row as the settings show it, such as `auto (low)` (#601). */
+  resolution: string;
   pixelPerfect: boolean;
   effects: boolean;
   fpsCap: boolean;

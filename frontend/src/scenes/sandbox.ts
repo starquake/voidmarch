@@ -7,9 +7,11 @@ import { wireFormatFrom } from '../net/codec.ts';
 import type { SocketLike } from '../net/connection.ts';
 import { gameSocketUrl } from '../net/early.ts';
 import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
-import { renderSize, type RenderSize } from '../display.ts';
+import { drawnResolution, renderSize, type DrawnResolution, type RenderSize } from '../display.ts';
 import {
+  forgetAutoStep,
   loadAudioSettings,
+  loadAutoSteps,
   loadControlMode,
   loadDisplaySettings,
   loadHints,
@@ -109,7 +111,8 @@ import {
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
-import { crosshairCell, textResolution } from '../sim/zoom.ts';
+import { autoLowZoom, crosshairCell, textResolution } from '../sim/zoom.ts';
+import type { AutoStep, AutoSteps } from '../sim/autoquality.ts';
 import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
@@ -314,6 +317,12 @@ export class SandboxScene extends Phaser.Scene {
   private effectsPicked: boolean | undefined;
   /** Whether WebGL draws in software, where effects start off (#234). */
   private softwareRenderer = false;
+  /** The graphics card, as WebGL names it, or `canvas` without WebGL: Auto's steps hold for one card (#601, decision 11). */
+  private rendererLabel = 'canvas';
+  /** The steps Auto took in this browser (#601). */
+  private autoSteps: AutoSteps = { resolution: false, effects: false };
+  /** The resolution the canvas draws at, for the window fit in main.ts; undefined until the scene is made. */
+  drawn: DrawnResolution | undefined;
   /** WebGL's limits and the page's errors in the HUD, with `?diag=1` (#180). */
   private diagnostics: Diagnostics | undefined;
   private shotsFired = 0;
@@ -400,10 +409,18 @@ export class SandboxScene extends Phaser.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.rendererLabel = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : 'canvas';
+    this.softwareRenderer = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
+    // main.ts sized the canvas before the graphics card was known, so a step taken on another card is undone here.
+    const sizedFor = drawnResolution(this.displaySettings.resolution, loadAutoSteps(Date.now(), undefined));
+    this.autoSteps = loadAutoSteps(Date.now(), this.rendererLabel);
+    this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
+    if (this.drawn !== sizedFor) {
+      window.dispatchEvent(new Event('resize'));
+    }
     // ?effects=0 is for this visit only, so it isn't saved.
-    if (!(view.effects ?? !this.softwareRenderer) || asked.get('effects') === '0') {
+    if (!this.effectsShown() || asked.get('effects') === '0') {
       this.setEffects(false);
     }
     if (asked.get('diag') === '1') {
@@ -454,6 +471,9 @@ export class SandboxScene extends Phaser.Scene {
       debugReport: undefined,
       fpsCap: false,
       cssPixels: false,
+      resolution: 'auto',
+      autoLow: false,
+      autoSteps: { resolution: false, effects: false },
       pixelPerfect: true,
       gpuMs: undefined,
       weaponFrame: 0,
@@ -1452,9 +1472,9 @@ export class SandboxScene extends Phaser.Scene {
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
-      effects: this.effects,
+      effects: { picked: this.effectsPicked, auto: this.autoEffects() },
       fpsCap: this.displaySettings.fpsCap,
-      lowResolution: this.displaySettings.cssPixels,
+      resolution: { picked: this.displaySettings.resolution === 'auto' ? undefined : this.displaySettings.resolution, auto: this.autoLowShown() ? 'low' : 'full' },
       pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
       hints: this.hints.on,
@@ -1481,18 +1501,25 @@ export class SandboxScene extends Phaser.Scene {
         this.sim.setRotationSnap(next.snapRotation ? ROTATION_SNAP_STEPS : 0);
         break;
       case 'effects':
-        this.effectsPicked = next.effects;
-        this.setEffects(next.effects);
+        this.effectsPicked = next.effects.picked;
+        if (next.effects.picked === undefined) {
+          this.forgetAutoStep('effects');
+        }
+        this.setEffects(this.effectsShown());
         break;
       case 'fpsCap':
         this.displaySettings = { ...this.displaySettings, fpsCap: next.fpsCap };
         saveDisplaySettings(this.displaySettings);
         this.game.loop.setFPSLimit(next.fpsCap ? FPS_CAP : 0);
         break;
-      case 'lowResolution':
-        this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
+      case 'resolution':
+        this.displaySettings = { ...this.displaySettings, resolution: next.resolution.picked ?? 'auto' };
         saveDisplaySettings(this.displaySettings);
-        // The window fit in main.ts reads the setting and resizes the canvas.
+        if (next.resolution.picked === undefined) {
+          this.forgetAutoStep('resolution');
+        }
+        this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
+        // The window fit in main.ts reads the resolution drawn and resizes the canvas.
         window.dispatchEvent(new Event('resize'));
         break;
       case 'pixelPerfect':
@@ -1626,7 +1653,30 @@ export class SandboxScene extends Phaser.Scene {
 
   /** The canvas's size and zooms for the window, as main.ts sizes it. */
   private renderSize(): RenderSize {
-    return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.displaySettings.cssPixels ? 'low' : 'full', this.displaySettings.pixelPerfect);
+    return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.drawn ?? 'full', this.displaySettings.pixelPerfect);
+  }
+
+  /** Whether the effects show: the player's pick, or Auto's (#234, #601). */
+  private effectsShown(): boolean {
+    return this.effectsPicked ?? this.autoEffects();
+  }
+
+  /** Auto's effects: off where WebGL draws in software (#234), or once Auto turned them off (#601). */
+  private autoEffects(): boolean {
+    return !this.softwareRenderer && !this.autoSteps.effects;
+  }
+
+  /** Whether Auto draws its lower resolution now: once it took that step, on a screen above 1080p (#601, decision 6). */
+  private autoLowShown(): boolean {
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+
+    return this.autoSteps.resolution && autoLowZoom(Math.floor(window.innerWidth * dpr), Math.floor(window.innerHeight * dpr)) !== undefined;
+  }
+
+  /** Forgets Auto's step, as when the player picks Auto again (#601, decision 11). */
+  private forgetAutoStep(step: AutoStep): void {
+    this.autoSteps = { ...this.autoSteps, [step]: false };
+    forgetAutoStep(step);
   }
 
   /** Fits a loadout, each part at the tier this player owns it at. */
@@ -2246,7 +2296,7 @@ export class SandboxScene extends Phaser.Scene {
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
       renderer: renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : 'canvas',
-      resolution: this.displaySettings.cssPixels ? 'low' : 'full',
+      resolution: optionRows(this.options()).find((row) => row.id === 'resolution')?.value ?? '',
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
@@ -2360,7 +2410,10 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.controlMode = this.sim.controlMode;
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
-    this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.cssPixels = this.drawn === 'low';
+    this.debug.resolution = this.displaySettings.resolution;
+    this.debug.autoLow = this.drawn === 'autoLow' && this.autoLowShown();
+    this.debug.autoSteps = this.autoSteps;
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };

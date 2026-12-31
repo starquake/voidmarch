@@ -1,6 +1,8 @@
 import type { BossBar } from './net/boss.ts';
 import type { NoticeLog } from './net/noticelog.ts';
 import type { DerelictDebug, EnemyDebug, EnemyGone, NetStatus, RemoteDebug } from './scenes/netplay.ts';
+import type { ResolutionSetting } from './settings.ts';
+import type { AutoSteps } from './sim/autoquality.ts';
 import type { ControlMode } from './sim/input.ts';
 import type { DamageState, Loadout } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
@@ -76,9 +78,13 @@ export interface DebugState {
   /** The stutter recorder's events, oldest first (#481), and the last debug report copied, as JSON. */
   stutters: readonly StutterEvent[];
   debugReport: string | undefined;
-  /** Whether the game loop caps the frame rate (V), and whether P picked CSS pixels (#143). */
+  /** Whether the game loop caps the frame rate (V), and whether the player's low resolution draws at CSS pixels (#143). */
   fpsCap: boolean;
   cssPixels: boolean;
+  /** The Resolution setting, whether Auto's lower resolution draws now, and the steps Auto took (#601). */
+  resolution: ResolutionSetting;
+  autoLow: boolean;
+  autoSteps: AutoSteps;
   /** Whether the zoom is a whole number (#475). */
   pixelPerfect: boolean;
   weaponFrame: number;
