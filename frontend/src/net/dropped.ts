@@ -47,9 +47,9 @@ export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: st
 }
 
 /**
- * The pickups among reported to report again after a regrade: the dropped
- * parts, since who may take one can change with it, and the server may have
- * refused it before. A kill's part stays reported (#413).
+ * Which of the reported pickups to report again after a regrade: the dropped
+ * parts. Who may take one can change, and the server may have refused it
+ * before. A kill's part stays reported (#413).
  */
 export function reportAgain(reported: Iterable<number>, isDropped: (id: number) => boolean): number[] {
   return [...reported].filter(isDropped);
