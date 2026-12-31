@@ -70,12 +70,28 @@ for (const { name, viewport, touch } of [
     fresh.use({ viewport, hasTouch: touch });
 
     fresh('the short intro fits without scrolling, while the game loads and after (#606)', async ({ page }) => {
+      // The enemies' sheets wait, so the loading strip stays up under the screen.
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/static\/assets\/(klaed|nairan|nautolan)\//, async (route) => {
+        await held;
+        await route.continue();
+      });
       await page.goto(touch ? '/?touch=1' : '/');
       await page.getByLabel('Pick a name').fill('Newcomer');
       await page.getByRole('button', { name: 'Play', exact: true }).click();
+      const strip = page.locator('#loading-strip');
       await expect(page.locator('#intro-basics')).toBeVisible();
+      await expect(strip).toBeVisible();
       await expect(page.locator('#intro-more')).toHaveText(touch ? 'Help, top left, explains more.' : 'F1 shows all the keys.');
-      expect(await scrolls(page), 'while the game loads, above the strip').toBe(false);
+      expect(await scrolls(page), 'while the game loads').toBe(false);
+      const introBox = await page.locator('#intro-form').boundingBox();
+      const stripBox = await strip.boundingBox();
+      expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
+      release();
+      await expect(strip).toBeHidden();
       await online(page);
       await expect(page.locator('#intro-play')).toBeEnabled();
       expect(await scrolls(page), 'once the game is up').toBe(false);
