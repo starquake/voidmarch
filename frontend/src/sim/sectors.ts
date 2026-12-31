@@ -229,9 +229,13 @@ export function missionArrow(
   return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
 
-/** The sector the gold mission arrow points at: none while the mission is the sector under attack, whose red arrow points there (#409). */
-export function goldArrowSector(mission: string | undefined, attack: string | undefined): string | undefined {
-  return mission === attack ? undefined : mission;
+/**
+ * The sector the gold mission arrow points at: none while the arrow of the
+ * event shown points there too, red for an attack to defend (#409) or blue
+ * for a ship that needs help (#606), so two labels never sit on one spot.
+ */
+export function goldArrowSector(mission: string | undefined, event: { sector: string } | undefined): string | undefined {
+  return mission === event?.sector ? undefined : mission;
 }
 
 /** The faction holding a sector, by its ring (#136); the Kla'ed off the grid. */
