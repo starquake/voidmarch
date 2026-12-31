@@ -76,7 +76,7 @@ import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } fro
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
-import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
+import { AttackReminder, EventAnnouncer, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
@@ -481,7 +481,10 @@ export class NetPlay {
           if (event.kind === WorldEventKind.ATTACK && !ended.won) {
             this.clearedSectors.delete(event.sector);
           }
-          this.banners.push(eventEndBanner(event, ended.won));
+          const banner = this.eventAnnouncer.ended(event, ended.won);
+          if (banner !== undefined) {
+            this.banners.push(banner);
+          }
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
@@ -615,8 +618,8 @@ export class NetPlay {
    * says it already (#606, decision 13). Call it only while the game shows.
    */
   play(ms: number): void {
-    const banner = this.eventAnnouncer.step(ms, this.worldEvent);
-    if (banner !== undefined && !this.defending) {
+    const banner = this.eventAnnouncer.step(ms, this.worldEvent, this.defending);
+    if (banner !== undefined) {
       this.banners.push(banner);
     }
   }

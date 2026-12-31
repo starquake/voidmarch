@@ -102,6 +102,35 @@ test('a new event is announced, and a moved end is not (#411)', () => {
   assert.equal(announcer.joined(freed), undefined, 'a reconnect after that');
 });
 
+test('the end of an event this page never told of is no news, except a sector lost, which changes the map (#606)', () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(attack);
+  assert.equal(announcer.ended(attack, true), undefined, 'won during the wait after the join');
+  assert.deepEqual(announcer.ended(attack, false), ['We lost sector D3']);
+  assert.equal(announcer.ended(distress, true), undefined);
+  assert.equal(announcer.ended(distress, false), undefined);
+});
+
+test('the end of an event this page told of is news, also after its end moved', () => {
+  const announcer = joinedLongAgo();
+  announcer.started(distress, false);
+  announcer.started({ ...distress, endsTick: 3000 }, true);
+  assert.deepEqual(announcer.ended({ ...distress, endsTick: 3000 }, true), ['The ship in sector C4 is saved']);
+  const late = new EventAnnouncer();
+  late.joined(attack);
+  late.step(JOIN_EVENT_WAIT_MS, attack);
+  assert.deepEqual(late.ended(attack, true), ['Sector D3 is safe!'], 'told once the wait ended');
+});
+
+test("a mission to defend the sector under attack is the news: the attack's own never comes, also when the wait ends (#606, decision 13)", () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(attack);
+  assert.equal(announcer.step(JOIN_EVENT_WAIT_MS, attack, true), undefined);
+  assert.equal(announcer.holding, false);
+  assert.equal(announcer.joined(attack), undefined, 'nor after a reconnect');
+  assert.deepEqual(announcer.ended(attack, true), ['Sector D3 is safe!'], 'the mission told of it');
+});
+
 test('an arrow says what it points at: red for an attack, light blue for a ship that needs help (#606, decisions 10 and 11)', () => {
   assert.deepEqual(eventArrow(attack), { label: 'Attack D3', color: EVENT_COLOR });
   assert.deepEqual(eventArrow(distress), { label: 'Help C4', color: HELP_COLOR });
