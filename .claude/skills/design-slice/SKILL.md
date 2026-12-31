@@ -115,8 +115,6 @@ maintainer's.
   - [ ] ⭐ **Per player**: everyone sees what they did.
   - [ ] **The team total only**: no one is last.
   - [ ] **Something else**, see my comment.
-
-  Do you want to add something? Write it as a normal comment.
   ```
 
   The advice belongs **on its box**, not in prose under it: a bare menu
