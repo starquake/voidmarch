@@ -48,10 +48,20 @@ test('the owner reads what they dropped and how long they have (#413, decision 9
 });
 
 test('who brought it back, as each player reads it (#413, decision 10)', () => {
-  assert.equal(savedNotice('zapper', 2, 'Mira', 'Sanne'), "Mira got Sanne's Mega Zapper back");
-  assert.equal(savedNotice('zapper', 2, 'Mira', undefined), 'Mira got your Mega Zapper back');
-  assert.equal(savedNotice('zapper', 2, undefined, 'Sanne'), "You got Sanne's Mega Zapper back");
-  assert.equal(savedNotice('zapper', 2, undefined, undefined), 'You got your Mega Zapper back');
+  const mira = { id: 'p2', name: 'Mira' };
+  const owner = { id: 'p1', name: 'Sanne' };
+  assert.equal(savedNotice('zapper', 2, 'p3', mira, owner), "Mira got Sanne's Mega Zapper back", 'a squadmate');
+  assert.equal(savedNotice('zapper', 2, 'p1', mira, owner), 'Mira got your Mega Zapper back', 'the owner');
+  assert.equal(savedNotice('zapper', 2, 'p2', mira, owner), "You got Sanne's Mega Zapper back", 'the saver');
+  assert.equal(savedNotice('zapper', 2, 'p1', owner, owner), 'You got your Mega Zapper back', 'the owner, who saved it');
+  assert.equal(savedNotice('zapper', 2, 'p3', owner, owner), 'Sanne got their Mega Zapper back', "a squadmate, when the owner saved it");
+});
+
+test('who saved it is told by player id, not by name: two players can share one (#413)', () => {
+  const otherSanne = { id: 'p2', name: 'Sanne' };
+  const owner = { id: 'p1', name: 'Sanne' };
+  assert.equal(savedNotice('zapper', 2, 'p3', otherSanne, owner), "Sanne got Sanne's Mega Zapper back");
+  assert.equal(savedNotice('zapper', 2, 'p3', owner, owner), 'Sanne got their Mega Zapper back');
 });
 
 test('when the time is up, the owner reads the tier they have now (#413, decision 10)', () => {

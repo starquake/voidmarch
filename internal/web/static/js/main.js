@@ -6607,9 +6607,14 @@ function reportAgain(reported, isDropped) {
 function droppedNotice(part, tier, seconds) {
   return `You dropped your ${partLabel(part, tier)}. Get it back within ${duration(seconds)}`;
 }
-function savedNotice(part, tier, collector, owner) {
-  const who = collector ?? "You";
-  const whose = owner === void 0 ? "your" : `${owner}'s`;
+function savedNotice(part, tier, me, collector, owner) {
+  const who = collector.id === me ? "You" : collector.name;
+  let whose = `${owner.name}'s`;
+  if (owner.id === me) {
+    whose = "your";
+  } else if (owner.id === collector.id) {
+    whose = "their";
+  }
   return `${who} got ${whose} ${partLabel(part, tier)} back`;
 }
 function lostNotice(part, tier) {
@@ -7735,8 +7740,8 @@ var NetPlay = class {
     }
     const gain = taken.gains.find((g) => g.playerId === by.owner);
     const tier = gain?.unlock === void 0 ? by.tier : tierOf(gain.unlock.tier);
-    const collector = taken.playerId === this.playerId ? void 0 : this.remotes.get(taken.playerId)?.name ?? "A squadmate";
-    this.say(savedNotice(dropped.part, tier, collector, by.owner === this.playerId ? void 0 : by.name));
+    const collector = { id: taken.playerId, name: this.remotes.get(taken.playerId)?.name ?? "A squadmate" };
+    this.say(savedNotice(dropped.part, tier, this.playerId ?? "", collector, { id: by.owner, name: by.name }));
   }
   /** Forgets the dropped parts whose time is up at tick; the owner reads the tier their part has now (#413). */
   expireDropped(tick) {

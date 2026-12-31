@@ -60,12 +60,23 @@ export function droppedNotice(part: PartId, tier: number, seconds: number): stri
   return `You dropped your ${partLabel(part, tier)}. Get it back within ${duration(seconds)}`;
 }
 
-/** Who brought the part back to whom; undefined for this player. */
-export function savedNotice(part: PartId, tier: number, collector: string | undefined, owner: string | undefined): string {
-  const who = collector ?? 'You';
-  const whose = owner === undefined ? 'your' : `${owner}'s`;
+/** Who brought the part back to whom, as player me reads it; told by id, since two players can share a name. */
+export function savedNotice(part: PartId, tier: number, me: string, collector: Player, owner: Player): string {
+  const who = collector.id === me ? 'You' : collector.name;
+  let whose = `${owner.name}'s`;
+  if (owner.id === me) {
+    whose = 'your';
+  } else if (owner.id === collector.id) {
+    whose = 'their';
+  }
 
   return `${who} got ${whose} ${partLabel(part, tier)} back`;
+}
+
+/** A player, by id, and the name others read. */
+export interface Player {
+  id: string;
+  name: string;
 }
 
 /** What the owner reads when the time is up, with the tier the part has now. */

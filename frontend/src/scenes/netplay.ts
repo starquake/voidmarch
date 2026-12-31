@@ -1441,8 +1441,8 @@ export class NetPlay {
     }
     const gain = taken.gains.find((g) => g.playerId === by.owner);
     const tier = gain?.unlock === undefined ? by.tier : tierOf(gain.unlock.tier);
-    const collector = taken.playerId === this.playerId ? undefined : (this.remotes.get(taken.playerId)?.name ?? 'A squadmate');
-    this.say(savedNotice(dropped.part, tier, collector, by.owner === this.playerId ? undefined : by.name));
+    const collector = { id: taken.playerId, name: this.remotes.get(taken.playerId)?.name ?? 'A squadmate' };
+    this.say(savedNotice(dropped.part, tier, this.playerId ?? '', collector, { id: by.owner, name: by.name }));
   }
 
   /** Forgets the dropped parts whose time is up at tick; the owner reads the tier their part has now (#413). */
