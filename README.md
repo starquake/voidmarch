@@ -60,7 +60,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | C (when down) | The squadron screen, to move to another squadron or start one; C or Esc closes it and keeps you where you are |
 | O | Victory screen, once the season is won: everyone's kills, hit rate, deaths, rescues and sectors; O or Esc closes it |
 | F2 | Settings, when no other screen is open; F2 or Esc closes it |
-| F1 | The intro screen: what the game is, the controls, the sectors and the link to share; F1 or Esc closes it |
+| F1 | The intro screen: the goal, all the controls, how the game works and the link to share; F1 or Esc closes it |
 | F9 | Copies a debug report of the last stutters, for a bug report; the settings' *Copy debug report* button does the same |
 
 The settings screen holds the options: the sound and music volumes, controls
@@ -127,10 +127,11 @@ the weapon, engine and shield, locked parts too.
 ## Playing together
 
 Everyone connected to the same server plays in the same world. On the first
-visit you pick a name; your browser remembers it. An intro screen follows, once
-per browser: what the game is, its controls, the sectors, and the game's link
-with a Copy link button (and Share on a phone or tablet) to send to friends.
-**F1**, or **Help** on touch, brings it back. Other players show up with
+visit you pick a name; your browser remembers it. A short intro screen follows, once
+per browser: the goal, and how to move, aim and fire. The game explains the
+rest with hints while you play. **F1**, or **Help** on touch, opens the long
+intro screen: all the controls, how the game works, and the game's link with
+a Copy link button (and Share on a phone or tablet) to send to friends. Other players show up with
 their name under their ship, in their own colour. Up to 16 players fit; the
 17th sees "the frontier is full, try again soon". Without a connection the
 game keeps running on its own and reconnects when it can. The game plays in
@@ -178,14 +179,15 @@ it, and destroying all
 of it clears the sector for good. Its losses stay, so you can wear it down
 over several visits. Every cleared sector gives
 everyone online a part. Your squadron has a mission, the nearest uncleared
-sector: the HUD names it, and a gold arrow at the screen's edge points the
-way. The minimap in the top right shows every sector's state, the Frigates,
+sector: the HUD names it, and a gold arrow at the screen's edge, named
+"Mission" and the sector, points the way. The minimap in the top right shows every sector's state, the Frigates,
 each squadron's mission and your squadmates; **M** opens the full map, where
 a click sends your squadron to another sector. Every few minutes a world
 event calls everyone somewhere. It might be an
 attack on a cleared sector, to beat within 10 minutes or lose the sector, or a
 derelict's distress call: destroy its guard, then rescue it within the 10
-minutes. A red arrow points to it. While nobody is online,
+minutes. A red arrow points to an attack, and a light blue one to a ship
+that needs help. While nobody is online,
 the enemy takes a sector back every 4 hours. Scouts, fast and erratic, go down in two hits;
 Fighters strafe around you and take six. Their weapons animate just before they fire at anyone within range, and
 they leave once nobody is near. Your shield takes hits from the side it
