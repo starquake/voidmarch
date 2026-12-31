@@ -6575,6 +6575,15 @@ function logNotice(log, text2) {
   }
 }
 
+// src/sim/duration.ts
+function duration(seconds) {
+  if (seconds % 60 !== 0) {
+    return `${String(seconds)} seconds`;
+  }
+  const minutes = seconds / 60;
+  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
+}
+
 // src/net/dropped.ts
 function droppedBy(d) {
   return d.ownerId === "" ? void 0 : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
@@ -6594,13 +6603,6 @@ function forgetGoneSquadrons(parts, here, listed) {
 }
 function reportAgain(reported, isDropped) {
   return [...reported].filter(isDropped);
-}
-function duration(seconds) {
-  if (seconds % 60 !== 0) {
-    return `${String(seconds)} seconds`;
-  }
-  const minutes = seconds / 60;
-  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
 }
 function droppedNotice(part, tier, seconds) {
   return `You dropped your ${partLabel(part, tier)}. Get it back within ${duration(seconds)}`;

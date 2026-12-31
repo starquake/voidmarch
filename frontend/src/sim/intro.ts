@@ -1,5 +1,5 @@
 import { DROPPED_PART_LIFETIME, GRID_RINGS, MAX_DAMAGE, MAX_RESPAWN_CHARGES, RESPAWN_DELAY } from './rules.gen.ts';
-import { duration } from '../net/dropped.ts';
+import { duration } from './duration.ts';
 import { HOME_SECTOR, SECTOR_NAMES } from './sectors.ts';
 
 /** How a run of text stands out: a gold, blue or red word, or a key's name. */

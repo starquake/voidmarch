@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 394763,
+  "/static/js/main.js": 394787,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -330,9 +330,6 @@ var FrontDoor = class {
 };
 
 // src/sim/rules.gen.ts
-var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
-var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
-var SHIELDS = ["front", "frontAndSide", "round", "invincibility"];
 var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
 var TICK_RATE = 60;
 var TICK_SECONDS = 1 / TICK_RATE;
@@ -343,17 +340,7 @@ var RESPAWN_DELAY = 3;
 var MAX_RESPAWN_CHARGES = 3;
 var DROPPED_PART_LIFETIME = 60;
 
-// src/sim/tuning.ts
-var UI_FONT_NAME = "Exo 2";
-var HEADING_FONT_NAME = "Orbitron";
-var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
-var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
-var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
-
-// src/sim/parts.ts
-var PARTS = [...WEAPONS, ...ENGINES, ...SHIELDS];
-
-// src/net/dropped.ts
+// src/sim/duration.ts
 function duration(seconds) {
   if (seconds % 60 !== 0) {
     return `${String(seconds)} seconds`;
@@ -361,6 +348,13 @@ function duration(seconds) {
   const minutes = seconds / 60;
   return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
 }
+
+// src/sim/tuning.ts
+var UI_FONT_NAME = "Exo 2";
+var HEADING_FONT_NAME = "Orbitron";
+var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
+var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
+var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 
 // src/sim/sectors.ts
 var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

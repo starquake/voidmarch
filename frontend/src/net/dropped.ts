@@ -1,4 +1,5 @@
 /** Parts a ship dropped as it went down (#413): whose they are, who can bring them back, and what players read about them. */
+import { duration } from '../sim/duration.ts';
 import { PART_NAMES, partLabel, type PartId } from '../sim/parts.ts';
 import { TIER_NAMES } from '../sim/rules.gen.ts';
 
@@ -52,16 +53,6 @@ export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: st
  */
 export function reportAgain(reported: Iterable<number>, isDropped: (id: number) => boolean): number[] {
   return [...reported].filter(isDropped);
-}
-
-/** "1 minute", "2 minutes" or "45 seconds". */
-export function duration(seconds: number): string {
-  if (seconds % 60 !== 0) {
-    return `${String(seconds)} seconds`;
-  }
-  const minutes = seconds / 60;
-
-  return minutes === 1 ? '1 minute' : `${String(minutes)} minutes`;
 }
 
 /** What the owner reads as their ship drops the part, at the tier it goes back to. */
