@@ -27,6 +27,7 @@ const context: ReportContext = {
   resolution: 'full',
   pixelPerfect: false,
   effects: true,
+  look: 'crt',
   fpsCap: false,
   touch: false,
   online: true,

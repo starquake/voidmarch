@@ -90,6 +90,7 @@ export interface ReportContext {
   resolution: 'low' | 'full';
   pixelPerfect: boolean;
   effects: boolean;
+  look: string;
   fpsCap: boolean;
   touch: boolean;
   online: boolean;

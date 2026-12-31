@@ -9,13 +9,14 @@ const OPTIONS: Options = {
   controls: 'screen',
   snapRotation: false,
   effects: true,
+  look: 'crt',
   fpsCap: false,
   lowResolution: false,
   pixelPerfect: true,
   mouseLock: true,
 };
 
-test('the rows list all nine options, with their values as text', () => {
+test('the rows list all ten options, with their values as text', () => {
   assert.deepEqual(
     optionRows(OPTIONS).map((r) => `${r.label}: ${r.value}`),
     [
@@ -24,6 +25,7 @@ test('the rows list all nine options, with their values as text', () => {
       'Controls: screen-relative',
       'Rotation: free',
       'Effects: on',
+      'Retro look: CRT',
       'Frame rate: the display\'s own',
       'Resolution: full',
       'Pixel-perfect: on',
@@ -33,7 +35,7 @@ test('the rows list all nine options, with their values as text', () => {
   const changed = OPTION_IDS.reduce(changeOption, OPTIONS);
   assert.deepEqual(
     optionRows(changed).map((r) => r.value),
-    ['95%', '95%', 'ship-relative', '16 directions', 'off', 'capped at 60', 'low', 'off', 'free'],
+    ['95%', '95%', 'ship-relative', '16 directions', 'off', 'scanlines', 'capped at 60', 'low', 'off', 'free'],
   );
 });
 
@@ -42,8 +44,26 @@ const VOLUMES: readonly OptionId[] = ['sound', 'music'];
 /** The volumes in steps of 5% (#438), from 100 down to 5. */
 const STEPS_DOWN = Array.from({ length: 20 }, (_, i) => 100 - 5 * i);
 
+test('the screen steps through its three looks, and the arrows step both ways (#600)', () => {
+  const looks = (step: (o: Options) => Options): string[] => {
+    const seen: string[] = [];
+    let options = OPTIONS;
+    for (let i = 0; i < 4; i++) {
+      seen.push(optionRows(options).find((row) => row.id === 'look')?.value ?? '');
+      const next = step(options);
+      assert.deepEqual({ ...next, look: options.look }, options, 'only the look changes');
+      options = next;
+    }
+
+    return seen;
+  };
+  assert.deepEqual(looks((o) => changeOption(o, 'look')), ['CRT', 'scanlines', 'off', 'CRT']);
+  assert.deepEqual(looks((o) => stepOption(o, 'look', 1)), ['CRT', 'scanlines', 'off', 'CRT']);
+  assert.deepEqual(looks((o) => stepOption(o, 'look', -1)), ['CRT', 'off', 'scanlines', 'CRT']);
+});
+
 test('changing an option turns it to its next value, and back', () => {
-  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option))) {
+  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option) && option !== 'look')) {
     const once = changeOption(OPTIONS, id);
     assert.notDeepEqual(once[id], OPTIONS[id], id);
     assert.deepEqual({ ...once, [id]: OPTIONS[id] }, OPTIONS, `only ${id} changes`);
@@ -85,7 +105,7 @@ test('the arrows raise and lower a volume, stopping at 100% and at off (#437)', 
 });
 
 test('the arrows change the other options as a click does', () => {
-  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option))) {
+  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option) && option !== 'look')) {
     assert.deepEqual(stepOption(OPTIONS, id, 1), changeOption(OPTIONS, id), `${id} right`);
     assert.deepEqual(stepOption(OPTIONS, id, -1), changeOption(OPTIONS, id), `${id} left`);
   }
@@ -114,7 +134,7 @@ test('the volume rows carry their percent for the slider, and the others none (#
   const rows = optionRows({ ...OPTIONS, sound: 0, music: 35 });
   assert.deepEqual(
     rows.map((row) => row.volume),
-    [0, 35, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+    [0, 35, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
   );
   assert.equal(rows[0]?.value, 'off');
   assert.ok(rows.slice(2).every((row) => !('volume' in row)), 'no volume key on the other rows');

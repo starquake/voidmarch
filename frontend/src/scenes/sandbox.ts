@@ -7,6 +7,7 @@ import { wireFormatFrom } from '../net/codec.ts';
 import type { SocketLike } from '../net/connection.ts';
 import { gameSocketUrl } from '../net/early.ts';
 import { CROSSHAIR_CELLS, edgeCells } from '../crosshair.ts';
+import { cornerOffset, defaultLook, drawnAt, glassFor, glassInset, lineDepth, linePeriod, lookToRetry, strongLineDepth, strongLineFloor, panelDrop, seenAt, topMiddleOffset, topRowInset, type CanvasPoint, type Glass, type ScreenLook } from '../sim/crt.ts';
 import { renderRatio } from '../display.ts';
 import {
   loadAudioSettings,
@@ -74,6 +75,7 @@ import {
   CROSSHAIR_COLOR,
   CROSSHAIR_DEPTH,
   EDGE_ARROW_DEPTH,
+  CRT_MASK_PX,
   CROSSHAIR_EDGE_ALPHA,
   FPS_CAP,
   TOUCH_AIM_REACH,
@@ -110,7 +112,7 @@ import { bossBar } from '../net/boss.ts';
 import { delayLine } from '../net/timeline.ts';
 import { NEW_VERSION_BANNER, VersionCheck } from '../net/version.ts';
 import { ShipAudio } from './audio.ts';
-import { BossBarView } from './bossbar.ts';
+import { BOSS_BAR_TOP_PX, BossBarView } from './bossbar.ts';
 import { FieldGlow } from './fieldglow.ts';
 import { NetPlay, type NetFrame } from './netplay.ts';
 import { PickupsView } from './pickups.ts';
@@ -118,9 +120,10 @@ import { Resample, registerResample } from './resample.ts';
 import { vignetteImage } from '../vignette.ts';
 import { SPRITE_FACING, ShipView } from './shipview.ts';
 import { TouchView } from './touchview.ts';
+import { Crt, GlowCrt, registerCrt } from './crt.ts';
 import { registerSmallBlend } from './blend.ts';
-import { allBlack, blankSamples } from '../display.ts';
-import { loadBloomBroken, saveBloomBroken } from '../settings.ts';
+import { allBlack, blankSamples, filterVerdict } from '../display.ts';
+import { clearCrtBroken, loadBloomBroken, loadCrtBroken, saveBloomBroken, saveCrtBroken } from '../settings.ts';
 import { fullscreenState, switchFullscreen } from '../fullscreen.ts';
 import { Diagnostics } from '../diag.ts';
 import { isSoftwareRenderer, rendererName } from '../renderer.ts';
@@ -162,13 +165,19 @@ const HIT_SPARKS = 5;
 const SHARD_TINT = 0xffd27a;
 const HUD_FONT_PX = 12;
 const HUD_MARGIN_PX = 8;
+/** The top of the panel under the top row in CSS pixels, as `.hud-top` has it in style.css, and the least gap the row keeps above it on a curved glass. */
+const PANEL_TOP_PX = 96;
+const PANEL_GAP_PX = 12;
+/** The gauge's margin in CSS pixels, as `.hud-gauge` has it in style.css. */
+const GAUGE_MARGIN_PX = 12;
+/** The safe area of a screen without a notch. */
 /** The "You're down" panel (#47): its text size, padding and height on screen, in CSS pixels and a fraction of the height. */
 const DOWN_PANEL_FONT_PX = 14;
 const DOWN_PANEL_PADDING_X = 12;
 const DOWN_PANEL_PADDING_Y = 8;
 const DOWN_PANEL_Y = 0.8;
-/** How many frames in the bloom is checked for drawing the world black, once things have settled (#180). */
-const BLOOM_CHECK_FRAME = 30;
+/** How many frames in a filter is checked for drawing the world black, once things have settled (#180). */
+const FILTER_CHECK_FRAME = 30;
 /** Bottom right: the keys to the intro screen, which lists the rest (#193), and the settings. */
 const KEY_HINT = 'F1 help · F2 settings';
 /** The gauge slot each part key switches, and whose list it shows (#191, #259). */
@@ -247,6 +256,8 @@ export class SandboxScene extends Phaser.Scene {
   private switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** How far the top left buttons move in and down to stay on a curved screen's glass (#600), in canvas pixels, on top of the safe area. */
+  private glassShift = { left: 0, top: 0 };
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -268,6 +279,11 @@ export class SandboxScene extends Phaser.Scene {
   private bloomBlur: Phaser.Filters.Blur | undefined;
   /** Set where the bloom draws the world black, so it stays off (#180). */
   private bloomBroken = false;
+  /** The CRT filter drew the world black here (#600), and whether it is off only to see if it is the one. */
+  private crtBroken = false;
+  private crtSuspected = false;
+  /** Has the black-screen check read the CRT filter again; set by checkFilters. */
+  private recheckCrt: (() => void) | undefined;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
   private vignette!: Phaser.GameObjects.Image;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
@@ -306,6 +322,17 @@ export class SandboxScene extends Phaser.Scene {
   private effectsPicked: boolean | undefined;
   /** Whether WebGL draws in software, where effects start off (#234). */
   private softwareRenderer = false;
+  /** The screen's look (#600), the one the player picked in the settings, or undefined to leave it to the renderer, and its filter. */
+  private look: ScreenLook = 'off';
+  private lookPicked: ScreenLook | undefined;
+  private crt: Crt | undefined;
+  /** The glass the picture is seen through, and how far the HUD's corners move in to stay on it, in canvas pixels. */
+  private glass: Glass = glassFor('off', 1, 1);
+  private glassInsetPx = 0;
+  /** Where the aim's point is drawn, and where that is in the world: kept, so aiming makes no objects. */
+  private readonly aimDrawn: CanvasPoint = { x: 0, y: 0 };
+  private readonly aimWorld = new Phaser.Math.Vector2();
+  private readonly shipSeen: CanvasPoint = { x: 0, y: 0 };
   /** WebGL's limits and the page's errors in the HUD, with `?diag=1` (#180). */
   private diagnostics: Diagnostics | undefined;
   private shotsFired = 0;
@@ -366,7 +393,7 @@ export class SandboxScene extends Phaser.Scene {
     this.createParticles();
     this.createCameras();
     this.timeGpu();
-    this.checkBloom();
+    this.checkFilters();
     this.createInput();
     if (this.touchOn) {
       this.createTouch();
@@ -387,6 +414,9 @@ export class SandboxScene extends Phaser.Scene {
     if (!(view.effects ?? !this.softwareRenderer) || asked.get('effects') === '0') {
       this.setEffects(false);
     }
+    this.lookPicked = view.look;
+    // Without WebGL, or where the filter draws black, the look counts as off; the saved one stays for a browser that has it.
+    this.look = !this.lookShows() ? 'off' : (view.look ?? defaultLook(this.softwareRenderer));
     if (asked.get('diag') === '1') {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? renderer.gl : undefined, this.game.canvas);
     }
@@ -412,7 +442,12 @@ export class SandboxScene extends Phaser.Scene {
       rotationSnap: 0,
       controlMode: this.sim.controlMode,
       effects: this.effects,
+      look: this.look,
+      aim: { x: 0, y: 0 },
       softwareRenderer: this.softwareRenderer,
+      webgl: renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer,
+      strongLook: this.crt instanceof GlowCrt,
+      screenReads: 0,
       projectiles: 0,
       ownShards: 0,
       shakes: 0,
@@ -507,19 +542,40 @@ export class SandboxScene extends Phaser.Scene {
    * Ends the loading strip, and says hello to the server (#560), once the
    * GPU has drawn the first frame (#471): it builds the shaders of all that
    * is on screen from the start, so play doesn't. The bloom draws in it even
-   * with Effects off, so turning them on builds nothing.
+   * with Effects off, and the screen's filter with the look off, so turning
+   * them on builds nothing.
    */
   private readyAfterFirstFrame(): void {
-    if (this.bloom !== undefined) {
-      this.bloom.active = !this.bloomBroken;
-    }
-    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
-      finishDrawing(this.renderer);
-      this.setEffects(this.effects);
-      this.ready();
-      this.net?.start();
-      this.stutters.start(performance.now());
-    });
+    // The last filter draws to the screen and the others to a texture, so each order of them draws once: both, the bloom alone, the CRT alone.
+    const ways = this.crt === undefined || this.crtBroken ? [[true, false]] : [[true, true], [true, false], [false, true]];
+    const draw = (way: number): void => {
+      const [bloom, crt] = ways[way] ?? [];
+      if (bloom === undefined || crt === undefined) {
+        finishDrawing(this.renderer);
+        this.setEffects(this.effects);
+        this.shapeGlass();
+        this.ready();
+        this.net?.start();
+        this.stutters.start(performance.now());
+
+        return;
+      }
+      if (this.bloom !== undefined) {
+        this.bloom.active = bloom && !this.bloomBroken;
+      }
+      if (this.crt !== undefined) {
+        this.crt.active = crt;
+      }
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        draw(way + 1);
+      });
+    };
+    draw(0);
+  }
+
+  /** Whether the screen's look can be drawn here: with WebGL, and where the filter didn't draw the world black. */
+  private lookShows(): boolean {
+    return this.crt !== undefined && !this.crtBroken;
   }
 
   override update(time: number, deltaMs: number): void {
@@ -615,7 +671,7 @@ export class SandboxScene extends Phaser.Scene {
     const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
+    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr + this.glassInsetPx, this.insets);
     label.setVisible(at !== undefined);
     if (at === undefined || mission === undefined) {
       return undefined;
@@ -796,6 +852,40 @@ export class SandboxScene extends Phaser.Scene {
     this.bloom = bloom;
   }
 
+  /** The screen's filter (#600), last on the world's camera: the bloom is part of the picture on the glass, and the HUD camera's layer stays flat and sharp over it. */
+  private createCrt(main: Phaser.Cameras.Scene2D.Camera): void {
+    if (!(this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
+      return;
+    }
+    registerCrt(this.renderer);
+    // Without touch controls the look is stronger and has a glow (decision 12); with them it stays light, for phones.
+    this.crt = this.touchOn ? new Crt(main) : new GlowCrt(main);
+    main.filters.external.add(this.crt);
+  }
+
+  /**
+   * Shapes the glass for the look and the screen's size: the filter, the
+   * aim, and the HUD's corners, which move in to stay on the glass.
+   */
+  private shapeGlass(): void {
+    const { width, height } = this.scale;
+    const ratio = this.cssRatio();
+    this.glass = glassFor(this.look, width, height);
+    this.glassInsetPx = glassInset(this.glass);
+    if (this.crt !== undefined) {
+      const zoom = this.cameras.main.zoom;
+      const maskPx = Math.max(3, Math.round(CRT_MASK_PX * ratio));
+      if (this.crt instanceof GlowCrt) {
+        this.crt.shape(this.glass, linePeriod(zoom), strongLineDepth(zoom), maskPx, strongLineFloor(zoom));
+      } else {
+        this.crt.shape(this.glass, linePeriod(zoom), lineDepth(zoom), maskPx);
+      }
+      this.crt.active = this.look !== 'off' && !this.crtSuspected;
+    }
+    // The gauge's own margin, in CSS pixels, is in style.css.
+    document.body.style.setProperty('--glass-inset', `${String(cornerOffset(this.glass, GAUGE_MARGIN_PX * ratio) / ratio - GAUGE_MARGIN_PX)}px`);
+  }
+
   /**
    * The vignette the camera's filter used to draw, as one stretched image of
    * black at its darkness: the same look without a pass over every pixel.
@@ -818,6 +908,7 @@ export class SandboxScene extends Phaser.Scene {
     main.startFollow(this.ship.root, true, CAMERA_LERP, CAMERA_LERP);
     main.setRoundPixels(true);
     this.createBloom(main);
+    this.createCrt(main);
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
 
@@ -1348,6 +1439,7 @@ export class SandboxScene extends Phaser.Scene {
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
       effects: this.effects,
+      look: this.look,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
       pixelPerfect: this.displaySettings.pixelPerfect,
@@ -1378,6 +1470,23 @@ export class SandboxScene extends Phaser.Scene {
         this.effectsPicked = next.effects;
         this.setEffects(next.effects);
         break;
+      case 'look':
+        if (this.crt === undefined) {
+          break;
+        }
+        if (this.crtBroken) {
+          // One black moment may have passed: the row tries the filter again, and a screen that is still black turns it off again.
+          this.crtBroken = false;
+          clearCrtBroken();
+          this.look = lookToRetry(this.lookPicked, this.softwareRenderer, next.look);
+          this.recheckCrt?.();
+        } else {
+          this.look = next.look;
+        }
+        this.lookPicked = this.look;
+        // The HUD's corners follow the glass.
+        this.resize();
+        break;
       case 'fpsCap':
         this.displaySettings = { ...this.displaySettings, fpsCap: next.fpsCap };
         saveDisplaySettings(this.displaySettings);
@@ -1400,8 +1509,8 @@ export class SandboxScene extends Phaser.Scene {
         saveDisplaySettings(this.displaySettings);
         break;
     }
-    if (id === 'snapRotation' || id === 'effects') {
-      saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked });
+    if (id === 'snapRotation' || id === 'effects' || id === 'look') {
+      saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked, look: this.lookPicked });
     }
     this.settingsScreen.update(optionRows(this.options()));
     this.updateHud();
@@ -1535,10 +1644,9 @@ export class SandboxScene extends Phaser.Scene {
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
+    this.shapeGlass();
     this.insets = this.safeInsets();
-    if (this.touchOn) {
-      this.publishTouchLayout();
-    }
+    this.layoutTopRow();
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== undefined) {
       this.bloomBlur.x = BLOOM_BLUR * effectScale * BLOOM_SCALE;
@@ -1555,7 +1663,7 @@ export class SandboxScene extends Phaser.Scene {
     this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
     this.layoutHud();
     this.maps.resize(width, height, dpr);
-    this.bossBar.resize(width, dpr);
+    this.bossBar.resize(width, dpr, topMiddleOffset(this.glass, BOSS_BAR_TOP_PX * dpr));
     this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
     this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr);
     this.layoutDownPanel();
@@ -1624,13 +1732,25 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** Tells the page's stylesheet where the touch buttons sit, so the boxes over the game keep clear of them (#549). */
-  private publishTouchLayout(): void {
-    const { edge, topRowBottom, respawnTop } = touchLayout(this.scale.height, this.cssRatio());
+  /**
+   * Moves the top left buttons onto a curved screen's glass (#600), and tells the page's stylesheet
+   * where the touch buttons sit, so the boxes over the game keep clear of them (#549).
+   */
+  private layoutTopRow(): void {
+    const ratio = this.cssRatio();
+    const layout = touchLayout(this.scale.height, ratio);
+    const edge = layout.edge * ratio;
+    const left = this.glassInsetPx;
+    const top = topRowInset(this.glass, edge + this.insets.left + left, edge);
+    this.glassShift = { left, top };
+    document.body.style.setProperty('--glass-top', `${String(panelDrop(this.glass, layout.topRowBottom * ratio + top, PANEL_TOP_PX * ratio, PANEL_GAP_PX * ratio) / ratio)}px`);
+    if (!this.touchOn) {
+      return;
+    }
     const root = document.documentElement.style;
-    root.setProperty('--touch-edge', `${String(edge)}px`);
-    root.setProperty('--touch-top-row', `${String(topRowBottom)}px`);
-    root.setProperty('--touch-respawn-row', `${String(respawnTop)}px`);
+    root.setProperty('--touch-edge', `${String(layout.edge + left / ratio)}px`);
+    root.setProperty('--touch-top-row', `${String(layout.topRowBottom + top / ratio)}px`);
+    root.setProperty('--touch-respawn-row', `${String(layout.respawnTop)}px`);
   }
 
   /** The safe area's insets (the notch, the round corners, the home bar), in canvas pixels, from the page's safe-area probe. */
@@ -1745,7 +1865,7 @@ export class SandboxScene extends Phaser.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       // A hand over the switch, as over the page's buttons; the page's CSS gives the crosshair elsewhere.
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === undefined ? '' : 'pointer';
@@ -1767,17 +1887,17 @@ export class SandboxScene extends Phaser.Scene {
           charges: this.net?.respawnCharges ?? 0,
           squadron: this.net?.canSwitchSquadron === true,
           fullscreen: fullscreenState(),
-          insetLeft: this.insets.left,
+          insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top,
         });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
 
   private readInput(): InputSnapshot {
     const pointer = this.input.activePointer;
-    const aim =
-      this.crosshair === undefined
-        ? (pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2)
-        : this.cameras.main.getWorldPoint(this.crosshair.x, this.crosshair.y);
+    // The crosshair and the cursor are flat on the screen; what shows under them is drawn elsewhere on a curved glass (#600).
+    const seen = this.crosshair ?? pointer;
+    const drawn = drawnAt(this.glass, seen.x, seen.y, this.aimDrawn);
+    const aim = this.cameras.main.getWorldPoint(drawn.x, drawn.y, this.aimWorld);
     if (this.touchOn && !this.screenOpen) {
       return this.readTouch();
     }
@@ -2029,47 +2149,100 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   /**
-   * Turns the bloom off for good in this browser if it draws the world black,
+   * Turns a filter off for good in this browser if it draws the world black,
    * as Phaser's parallel filters do on some phones' GPUs (a PowerVR D-Series,
-   * #180): a moment after the start, if every sample across the middle of the
-   * screen is pure black, which the world's background never is.
+   * #180): a moment after the start, or after a filter first comes on, if
+   * every sample across the middle of the screen is pure black, which the
+   * world's background never is. The screen that is read has both filters in
+   * it, so the CRT goes off first and the screen is read again (#600).
    */
-  private checkBloom(): void {
+  private checkFilters(): void {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || this.bloom === undefined) {
+    if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
-    if (loadBloomBroken()) {
+    if (this.bloom !== undefined && loadBloomBroken()) {
       this.bloomBroken = true;
       this.bloom.active = false;
-
-      return;
     }
+    this.crtBroken = loadCrtBroken();
+    // A filter is read once it draws; one that is off waits for its turn.
+    let bloomRead = this.bloom === undefined || this.bloomBroken;
+    let crtRead = this.crt === undefined || this.crtBroken;
     let frames = 0;
     const check = (): void => {
       frames++;
-      if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
+      const bloom = this.bloom?.active === true;
+      const crt = this.crt?.active === true;
+      // A lost context reads black whatever the filters do, so the read waits for it to come back.
+      if (frames < FILTER_CHECK_FRAME || !((bloom && !bloomRead) || (crt && !crtRead) || this.crtSuspected) || renderer.gl.isContextLost()) {
         return;
       }
-      renderer.off(Phaser.Renderer.Events.POST_RENDER, check);
-      const gl = renderer.gl;
-      // The screen's own buffer, whatever Phaser has bound, put back after.
-      const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const samples = blankSamples(gl.drawingBufferWidth, gl.drawingBufferHeight).map(({ x, y }) => {
-        const pixel = new Uint8Array(4);
-        gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-
-        return pixel;
-      });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
-      if (allBlack(samples)) {
-        this.bloomBroken = true;
-        this.bloom.active = false;
-        saveBloomBroken();
+      frames = 0;
+      this.debug.screenReads++;
+      const verdict = filterVerdict(this.screenIsBlack(renderer.gl), { bloom, crt: crt || this.crtSuspected, crtSuspected: this.crtSuspected });
+      switch (verdict) {
+        case 'suspectCrt':
+          this.crtSuspected = true;
+          break;
+        case 'crtBroken':
+          this.crtBroken = true;
+          saveCrtBroken();
+          this.look = 'off';
+          crtRead = true;
+          bloomRead ||= bloom;
+          break;
+        case 'bloomBroken':
+          this.bloomBroken = true;
+          if (this.bloom !== undefined) {
+            this.bloom.active = false;
+          }
+          saveBloomBroken();
+          bloomRead = true;
+          break;
+        case 'fine':
+          bloomRead ||= bloom;
+          crtRead ||= crt || this.crtSuspected;
+          break;
+      }
+      const changed = verdict !== 'fine' || this.crtSuspected;
+      if (verdict !== 'suspectCrt') {
+        this.crtSuspected = false;
+      }
+      if (changed) {
+        // The glass and the HUD's corners follow a CRT that went off or came back.
+        this.resize();
+        if (this.settingsScreen.open) {
+          this.settingsScreen.update(optionRows(this.options()));
+        }
+      }
+      if (bloomRead && crtRead) {
+        renderer.off(Phaser.Renderer.Events.POST_RENDER, check);
       }
     };
     renderer.on(Phaser.Renderer.Events.POST_RENDER, check);
+    this.recheckCrt = (): void => {
+      crtRead = false;
+      frames = 0;
+      renderer.off(Phaser.Renderer.Events.POST_RENDER, check);
+      renderer.on(Phaser.Renderer.Events.POST_RENDER, check);
+    };
+  }
+
+  /** Whether every sample across the middle of the finished screen is pure black. */
+  private screenIsBlack(gl: WebGLRenderingContext): boolean {
+    // The screen's own buffer, whatever Phaser has bound, put back after.
+    const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const samples = blankSamples(gl.drawingBufferWidth, gl.drawingBufferHeight).map(({ x, y }) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+
+      return pixel;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+
+    return allBlack(samples);
   }
 
   /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
@@ -2130,6 +2303,7 @@ export class SandboxScene extends Phaser.Scene {
       resolution: this.displaySettings.cssPixels ? 'low' : 'full',
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
+      look: this.look,
       fpsCap: this.displaySettings.fpsCap,
       touch: this.touchOn,
       online: this.net?.status === 'online',
@@ -2159,7 +2333,8 @@ export class SandboxScene extends Phaser.Scene {
 
   private layoutHud(): void {
     const dpr = this.dpr();
-    this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
+    const corner = cornerOffset(this.glass, HUD_MARGIN_PX * dpr);
+    this.hud.setPosition(this.scale.width - corner, this.scale.height - corner);
     this.layoutVersionLabel();
   }
 
@@ -2257,7 +2432,10 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
     this.debug.versionLabel = this.versionLabel === undefined ? undefined : { text: this.versionLabel.text, box: canvasBox(this.versionLabel) };
     this.debug.hudText = canvasBox(this.hud);
-    this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
+    const shipSeen = seenAt(this.glass, (this.ship.root.x - worldView.x) * zoom, (this.ship.root.y - worldView.y) * zoom, this.shipSeen);
+    this.debug.shipOnCanvas = { x: shipSeen.x, y: shipSeen.y };
+    this.debug.look = this.look;
+    this.debug.aim = { x: this.aimWorld.x, y: this.aimWorld.y };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gameMs = this.gameMs;

@@ -975,11 +975,11 @@ body.touch .standings-float {
   padding: 8px 10px;
 }
 
-/* The panel and the player cards under it (#526), inset like the minimap. */
+/* The panel and the player cards under it (#526), inset like the minimap; --glass-top lowers them under a top row that moved down onto a curved glass (#600). */
 .hud-top {
   position: absolute;
   left: 96px;
-  top: 96px;
+  top: calc(96px + var(--glass-top, 0px));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1007,9 +1007,10 @@ body.touch .standings-float {
 }
 
 .hud-gauge {
-  left: 12px;
+  /* On the CRT look's curved glass the corner moves in, to stay off the bezel (#600). */
+  left: calc(12px + var(--glass-inset, 0px));
   /* Above the home bar. The camera island stays in the middle of the side, so the left needs no inset. */
-  bottom: max(12px, var(--safe-bottom));
+  bottom: calc(max(12px, var(--safe-bottom)) + var(--glass-inset, 0px));
   display: flex;
   gap: 14px;
   align-items: center;

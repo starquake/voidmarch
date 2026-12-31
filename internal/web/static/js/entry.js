@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 369895,
+  "/static/js/main.js": 392782,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -345,6 +345,7 @@ var HEADING_FONT_NAME = "Orbitron";
 var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
 var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
 var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
+var CRT_BEND_ZONE = 16 / 9;
 
 // src/sim/sectors.ts
 var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

@@ -17,6 +17,8 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
     'Controlsship-relative',
     'Rotationfree',
     'Effectson',
+    // The specs' pages start with the plain screen (fixtures.ts).
+    'Retro lookoff',
     'Frame ratethe display\'s own',
     'Resolutionfull',
     'Pixel-perfecton',

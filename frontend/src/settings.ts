@@ -1,3 +1,4 @@
+import { isScreenLook, type ScreenLook } from './sim/crt.ts';
 import { CONTROL_MODES, type ControlMode } from './sim/input.ts';
 import { snapVolume } from './sim/options.ts';
 
@@ -135,17 +136,19 @@ const VIEW_KEY = 'voidmarch.view';
 
 /**
  * How the ship turns and whether effects show (#145): remembered like the
- * rest since the settings screen. Effects stay undefined until the player
- * picks them, so the renderer decides their default (#234).
+ * rest since the settings screen. Effects, and the screen's look (#600),
+ * stay undefined until the player picks them, so the renderer decides their
+ * default (#234).
  */
 export interface ViewSettings {
   snapRotation: boolean;
   effects: boolean | undefined;
+  look: ScreenLook | undefined;
 }
 
-const DEFAULT_VIEW: Readonly<ViewSettings> = { snapRotation: false, effects: undefined };
+const DEFAULT_VIEW: Readonly<ViewSettings> = { snapRotation: false, effects: undefined, look: undefined };
 
-/** The saved view preferences, or free rotation with effects unpicked when none are saved. */
+/** The saved view preferences, or free rotation with effects and the look unpicked when none are saved. */
 export function loadViewSettings(store: Store | undefined = browserStorage()): ViewSettings {
   try {
     const parsed: unknown = JSON.parse(store?.getItem(VIEW_KEY) ?? 'null');
@@ -157,6 +160,7 @@ export function loadViewSettings(store: Store | undefined = browserStorage()): V
     return {
       snapRotation: typeof saved.snapRotation === 'boolean' ? saved.snapRotation : DEFAULT_VIEW.snapRotation,
       effects: typeof saved.effects === 'boolean' ? saved.effects : DEFAULT_VIEW.effects,
+      look: isScreenLook(saved.look) ? saved.look : DEFAULT_VIEW.look,
     };
   } catch {
     return { ...DEFAULT_VIEW };
@@ -303,6 +307,35 @@ export function saveIntroSeen(store: Store | undefined = browserStorage()): void
     store?.setItem(INTRO_SEEN_KEY, '1');
   } catch {
     // Private windows can refuse storage; the screen then shows again next visit.
+  }
+}
+
+const CRT_BROKEN_KEY = 'voidmarch.crtBroken.1';
+
+/** Whether this browser found the CRT filter draws the world black (#600). */
+export function loadCrtBroken(store: Store | undefined = browserStorage()): boolean {
+  try {
+    return store?.getItem(CRT_BROKEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers that the CRT filter draws the world black here, so the next start goes without it; a denied write is ignored. */
+export function saveCrtBroken(store: Store | undefined = browserStorage()): void {
+  try {
+    store?.setItem(CRT_BROKEN_KEY, '1');
+  } catch {
+    // Without storage the check runs again next time, after a moment of black.
+  }
+}
+
+/** Forgets that the CRT filter drew black here, so it is tried again; a denied write is ignored. */
+export function clearCrtBroken(store: Store | undefined = browserStorage()): void {
+  try {
+    store?.removeItem(CRT_BROKEN_KEY);
+  } catch {
+    // Without storage nothing was remembered.
   }
 }
 

@@ -26,6 +26,13 @@ export type Controls = 'ship' | 'game';
 export type Effects = 'on' | 'game';
 
 /**
+ * The screen's look a spec's pages start with (#600): off, since the specs
+ * point the mouse by the flat picture, or a look, or the game's own default,
+ * which is the tube except on CI's software WebGL.
+ */
+export type Look = 'off' | 'crt' | 'scanlines' | 'game';
+
+/**
  * Keeps the mouse free on every page of target (#408), unless a page already
  * saved its display settings: headless Chromium never locks the mouse, and
  * headless Firefox does but reports wrong movement.
@@ -41,22 +48,22 @@ export async function keepMouseFree(target: Page | BrowserContext): Promise<void
 /**
  * Signs every page of target in as the player with token, past the intro
  * screen (#193). With `ship` controls it also saves ship-relative, unless a
- * page already saved a mode, and with effects `on` it saves them on, unless
- * a page already saved its view.
+ * page already saved a mode, and with effects `on` or a look it saves them,
+ * unless a page already saved its view.
  */
-export async function signIn(target: Page | BrowserContext, token: string, controls: Controls = 'ship', effects: Effects = 'on'): Promise<void> {
+export async function signIn(target: Page | BrowserContext, token: string, controls: Controls = 'ship', effects: Effects = 'on', look: Look = 'off'): Promise<void> {
   await target.addInitScript(
-    ([t, c, e]) => {
+    ([t, c, e, l]) => {
       localStorage.setItem('voidmarch.token', t);
       localStorage.setItem('voidmarch.introSeen', '1');
       if (c === 'ship' && localStorage.getItem('voidmarch.controlMode') === null) {
         localStorage.setItem('voidmarch.controlMode', 'ship');
       }
-      if (e === 'on' && localStorage.getItem('voidmarch.view') === null) {
-        localStorage.setItem('voidmarch.view', JSON.stringify({ snapRotation: false, effects: true }));
+      if ((e === 'on' || l !== 'game') && localStorage.getItem('voidmarch.view') === null) {
+        localStorage.setItem('voidmarch.view', JSON.stringify({ snapRotation: false, ...(e === 'on' ? { effects: true } : {}), ...(l === 'game' ? {} : { look: l }) }));
       }
     },
-    [token, controls, effects] as const,
+    [token, controls, effects, look] as const,
   );
   await keepMouseFree(target);
 }
@@ -142,15 +149,17 @@ export const fresh = base.extend<object, { server: string }>({
 /**
  * Every page starts as a registered player, so the game skips the name screen;
  * a spec testing the name screen uses `fresh`. A spec testing the game's own
- * control or effects default sets `controls` or `effects` to `game`.
+ * control, effects or look default sets `controls`, `effects` or `look` to
+ * `game`.
  */
-export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects }>({
+export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects; look: Look }>({
   controls: ['ship', { option: true }],
   effects: ['on', { option: true }],
+  look: ['off', { option: true }],
   token: [
-    async ({ page, request, controls, effects }, use) => {
+    async ({ page, request, controls, effects, look }, use) => {
       const token = await registerPlayer(request, 'Tester');
-      await signIn(page, token, controls, effects);
+      await signIn(page, token, controls, effects, look);
       await use(token);
     },
     { auto: true },

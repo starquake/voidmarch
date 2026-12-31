@@ -1,6 +1,7 @@
 import type { BossBar } from './net/boss.ts';
 import type { NoticeLog } from './net/noticelog.ts';
 import type { DerelictDebug, EnemyDebug, EnemyGone, NetStatus, RemoteDebug } from './scenes/netplay.ts';
+import type { ScreenLook } from './sim/crt.ts';
 import type { ControlMode } from './sim/input.ts';
 import type { DamageState, Loadout } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
@@ -26,8 +27,11 @@ export interface DebugState {
   ready: boolean;
   scene: string;
   ship: { x: number; y: number; angle: number; thrusting: boolean };
-  /** Where the main camera draws the ship, in canvas pixels (#444). */
+  /** Where the ship is seen, in canvas pixels (#444): where the main camera draws it, through the screen's glass (#600). */
   shipOnCanvas: { x: number; y: number };
+  /** The screen's look (#600), and the world point the mouse aims at. */
+  look: ScreenLook;
+  aim: { x: number; y: number };
   /** The build the bottom right shows, and where, and the text HUD's box, whose top line is the key hint, in canvas pixels (#442). */
   versionLabel: { text: string; box: CanvasBox } | undefined;
   hudText: CanvasBox;
@@ -41,6 +45,12 @@ export interface DebugState {
   effects: boolean;
   /** Whether WebGL draws in software, so effects start off unless the player picked them (#234). */
   softwareRenderer: boolean;
+  /** Whether WebGL draws the game; on a plain canvas there are no filters, so the screen's look is off (#600). */
+  webgl: boolean;
+  /** Whether the screen's look is the strong one with a glow, as play without touch controls gets it (#600, decision 12). */
+  strongLook: boolean;
+  /** How many times the game read the finished screen for a filter that draws black (#180, #600). */
+  screenReads: number;
   /** Whether enemy bullets glow (#36); it follows the effects toggle. */
   enemyFireGlow: boolean;
   /**

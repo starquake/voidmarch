@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser18 from "./vendor/phaser.js";
+import Phaser19 from "./vendor/phaser.js";
 
 // src/display.ts
 function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
@@ -25,6 +25,15 @@ function blankSamples(width, height) {
 }
 function allBlack(samples) {
   return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
+}
+function filterVerdict(black, filters) {
+  if (!black) {
+    return filters.crtSuspected ? "crtBroken" : "fine";
+  }
+  if (filters.crt && !filters.crtSuspected) {
+    return "suspectCrt";
+  }
+  return filters.bloom ? "bloomBroken" : "fine";
 }
 function enlargedSize(small, output) {
   return {
@@ -491,6 +500,26 @@ var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var VERSION_LABEL_CSS = "#8f84ad";
 var VERSION_LABEL_GAP_PX = 12;
+var CRT_BOW = 0.03;
+var CRT_BEZEL = 0.026;
+var CRT_CORNER = 0.07;
+var CRT_BEND_ZONE = 16 / 9;
+var CRT_LINE_DEPTH = 0.45;
+var CRT_LINE_DEPTH_OFF_GRID = 0.3;
+var CRT_STRONG_GAP = 0.35;
+var CRT_STRONG_FLOOR = 0.25;
+var CRT_GLOW_HALVINGS = 3;
+var CRT_GLOW_THRESHOLD = 0.5;
+var CRT_GLOW_BLUR = 1;
+var CRT_GLOW_STEPS = 4;
+var CRT_GLOW_AMOUNT = 1;
+var CRT_MASK_DEPTH = 0.05;
+var CRT_MASK_PX = 3;
+var CRT_EDGE_DARK = 0.04;
+var CRT_SHADOW = 0.02;
+var CRT_BEZEL_RGB = [0.12, 0.112, 0.14];
+var CRT_BEZEL_LIP_RGB = [0.3, 0.285, 0.35];
+var CRT_SHADOW_DARK = 0.3;
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1262,7 +1291,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser17 from "./vendor/phaser.js";
+import Phaser18 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -1493,6 +1522,127 @@ function edgeCells(cells) {
   return [...edge.values()];
 }
 
+// src/sim/crt.ts
+var SCREEN_LOOKS = ["crt", "scanlines", "off"];
+function isScreenLook(value) {
+  return SCREEN_LOOKS.some((look) => look === value);
+}
+function defaultLook(softwareRenderer) {
+  return softwareRenderer ? "off" : "crt";
+}
+function lookToRetry(picked, softwareRenderer, next) {
+  const before = picked ?? defaultLook(softwareRenderer);
+  return before === "off" ? next : before;
+}
+function glassFor(look, width, height) {
+  const unit = Math.max(1, Math.min(width, height)) / 2;
+  const halfX = Math.max(1, width) / 2 / unit;
+  const halfY = Math.max(1, height) / 2 / unit;
+  const curved = look === "crt";
+  return {
+    curved,
+    unit,
+    halfX,
+    halfY,
+    zoneX: Math.min(halfX, CRT_BEND_ZONE),
+    zoneY: Math.min(halfY, CRT_BEND_ZONE),
+    bow: curved ? CRT_BOW : 0,
+    growX: curved ? halfX / (halfX - CRT_BEZEL) : 1,
+    growY: curved ? halfY / (halfY - CRT_BEZEL) : 1
+  };
+}
+function glassInset(glass) {
+  return glass.curved ? Math.ceil((CRT_BEZEL + glass.bow) * glass.unit) : 0;
+}
+function cornerOffset(glass, margin) {
+  if (!glass.curved) {
+    return margin;
+  }
+  const round = Math.ceil((CRT_BEZEL + glass.bow + CRT_CORNER * (1 - Math.SQRT1_2)) * glass.unit);
+  return Math.max(margin + glassInset(glass), round);
+}
+function topMiddleOffset(glass, margin) {
+  return glass.curved ? margin + Math.ceil(CRT_BEZEL * glass.unit) : margin;
+}
+function topRowInset(glass, x, margin) {
+  const inset = glassInset(glass);
+  const half = Math.ceil(inset / 2);
+  return offGlass(glass, x, margin + half) <= -half / 4 ? half : inset;
+}
+function panelDrop(glass, rowBottom, panelTop, gap) {
+  return glass.curved ? Math.max(0, rowBottom + gap - panelTop) : 0;
+}
+var SCRATCH = { x: 0, y: 0 };
+function offGlass(glass, x, y) {
+  const edgeX = glass.halfX * glass.unit;
+  const edgeY = glass.halfY * glass.unit;
+  if (!glass.curved) {
+    return Math.max(Math.abs(x - edgeX) - edgeX, Math.abs(y - edgeY) - edgeY);
+  }
+  const drawn = drawnAt(glass, x, y, SCRATCH);
+  const corner = CRT_CORNER * glass.unit;
+  const ex = Math.abs(drawn.x - edgeX) - (edgeX - corner);
+  const ey = Math.abs(drawn.y - edgeY) - (edgeY - corner);
+  return Math.hypot(Math.max(ex, 0), Math.max(ey, 0)) + Math.min(Math.max(ex, ey), 0) - corner;
+}
+function bend(at2, half, zone) {
+  const into = (Math.abs(at2) - (half - zone)) / zone;
+  return into <= 0 ? 0 : Math.sign(at2) * into;
+}
+function drawnAt(glass, x, y, out) {
+  if (!glass.curved) {
+    out.x = x;
+    out.y = y;
+    return out;
+  }
+  const qx = (x / glass.unit - glass.halfX) * glass.growX;
+  const qy = (y / glass.unit - glass.halfY) * glass.growY;
+  const tx = bend(qx, glass.halfX, glass.zoneX);
+  const ty = bend(qy, glass.halfY, glass.zoneY);
+  out.x = (qx + glass.bow * tx * ty * ty + glass.halfX) * glass.unit;
+  out.y = (qy + glass.bow * ty * tx * tx + glass.halfY) * glass.unit;
+  return out;
+}
+var SEEN_STEPS = 8;
+function seenAt(glass, x, y, out) {
+  if (!glass.curved) {
+    out.x = x;
+    out.y = y;
+    return out;
+  }
+  const sx = x / glass.unit - glass.halfX;
+  const sy = y / glass.unit - glass.halfY;
+  let qx = sx;
+  let qy = sy;
+  for (let i = 0; i < SEEN_STEPS; i++) {
+    const tx = bend(qx, glass.halfX, glass.zoneX);
+    const ty = bend(qy, glass.halfY, glass.zoneY);
+    qx = sx - glass.bow * tx * ty * ty;
+    qy = sy - glass.bow * ty * tx * tx;
+  }
+  out.x = (qx / glass.growX + glass.halfX) * glass.unit;
+  out.y = (qy / glass.growY + glass.halfY) * glass.unit;
+  return out;
+}
+function linePeriod(zoom) {
+  return Math.max(2, Math.round(zoom));
+}
+function lineDepth(zoom) {
+  return linePeriod(zoom) === zoom ? CRT_LINE_DEPTH : CRT_LINE_DEPTH * CRT_LINE_DEPTH_OFF_GRID;
+}
+function strongLineDepth(zoom) {
+  const period = linePeriod(zoom);
+  let darkest = 0;
+  for (let row = 0; row < period; row++) {
+    darkest = Math.min(darkest, Math.cos(2 * Math.PI * row / period));
+  }
+  const depth = (1 - CRT_STRONG_GAP) / -darkest;
+  return period === zoom ? depth : depth * CRT_LINE_DEPTH_OFF_GRID;
+}
+function strongLineFloor(zoom) {
+  return linePeriod(zoom) === zoom ? CRT_STRONG_FLOOR : CRT_STRONG_FLOOR * CRT_LINE_DEPTH_OFF_GRID;
+}
+
 // src/sim/math.ts
 var TAU = Math.PI * 2;
 function wrapAngle(angle) {
@@ -1543,7 +1693,7 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "look", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock"];
 var onOff = (on) => on ? "on" : "off";
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
@@ -1556,6 +1706,9 @@ function stepVolume(volume, direction) {
   const steps = clampVolume(volume) / VOLUME_STEP;
   return clampVolume((direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * VOLUME_STEP);
 }
+function stepLook(look, direction) {
+  return SCREEN_LOOKS[moveSelection(SCREEN_LOOKS.indexOf(look), direction, SCREEN_LOOKS.length)] ?? look;
+}
 function optionRows(options) {
   const values = {
     sound: ["Sound", volumeText(options.sound)],
@@ -1563,6 +1716,7 @@ function optionRows(options) {
     controls: ["Controls", options.controls === "ship" ? "ship-relative" : "screen-relative"],
     snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
     effects: ["Effects", onOff(options.effects)],
+    look: ["Retro look", options.look === "crt" ? "CRT" : options.look],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
     lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
     pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
@@ -1581,9 +1735,15 @@ function changeOption(options, id) {
     const next = CONTROL_MODES[(CONTROL_MODES.indexOf(options.controls) + 1) % CONTROL_MODES.length] ?? options.controls;
     return { ...options, controls: next };
   }
+  if (id === "look") {
+    return { ...options, look: stepLook(options.look, 1) };
+  }
   return { ...options, [id]: !options[id] };
 }
 function stepOption(options, id, direction) {
+  if (id === "look") {
+    return { ...options, look: stepLook(options.look, direction) };
+  }
   return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
 }
 function slideOption(options, id, volume) {
@@ -1673,7 +1833,7 @@ function saveDisplaySettings(settings, store = browserStorage()) {
   }
 }
 var VIEW_KEY = "voidmarch.view";
-var DEFAULT_VIEW = { snapRotation: false, effects: void 0 };
+var DEFAULT_VIEW = { snapRotation: false, effects: void 0, look: void 0 };
 function loadViewSettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(VIEW_KEY) ?? "null");
@@ -1683,7 +1843,8 @@ function loadViewSettings(store = browserStorage()) {
     const saved = parsed;
     return {
       snapRotation: typeof saved.snapRotation === "boolean" ? saved.snapRotation : DEFAULT_VIEW.snapRotation,
-      effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULT_VIEW.effects
+      effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULT_VIEW.effects,
+      look: isScreenLook(saved.look) ? saved.look : DEFAULT_VIEW.look
     };
   } catch {
     return { ...DEFAULT_VIEW };
@@ -1756,6 +1917,26 @@ function loadSeenSeason(store = browserStorage()) {
 function saveSeenSeason(season, store = browserStorage()) {
   try {
     store?.setItem(SEEN_SEASON_KEY, season);
+  } catch {
+  }
+}
+var CRT_BROKEN_KEY = "voidmarch.crtBroken.1";
+function loadCrtBroken(store = browserStorage()) {
+  try {
+    return store?.getItem(CRT_BROKEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveCrtBroken(store = browserStorage()) {
+  try {
+    store?.setItem(CRT_BROKEN_KEY, "1");
+  } catch {
+  }
+}
+function clearCrtBroken(store = browserStorage()) {
+  try {
+    store?.removeItem(CRT_BROKEN_KEY);
   } catch {
   }
 }
@@ -3809,7 +3990,7 @@ function touchLayout(height, dpr) {
 }
 function touchButtons(screen) {
   const dpr = touchUnit(screen.height, screen.dpr);
-  const small = { y: TOUCH_EDGE_PX * dpr, height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE, gold: false };
+  const small = { y: TOUCH_EDGE_PX * dpr + (screen.insetTop ?? 0), height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE, gold: false };
   const settings = {
     ...small,
     button: "settings",
@@ -3824,14 +4005,14 @@ function touchButtons(screen) {
     x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr,
     width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE
   };
-  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
+  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, small.y, dpr);
   return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
 function mouseButtons(screen) {
   const dpr = touchUnit(screen.height, screen.dpr);
-  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), dpr);
+  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), TOUCH_EDGE_PX * dpr + (screen.insetTop ?? 0), dpr);
 }
-function fullscreenSwitch(fullscreen, x, dpr) {
+function fullscreenSwitch(fullscreen, x, y, dpr) {
   if (fullscreen === void 0) {
     return [];
   }
@@ -3840,7 +4021,7 @@ function fullscreenSwitch(fullscreen, x, dpr) {
       button: "fullscreen",
       label: fullscreen ? "Windowed" : "Fullscreen",
       x,
-      y: TOUCH_EDGE_PX * dpr,
+      y,
       width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
       height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
       gold: false
@@ -4812,7 +4993,7 @@ var SHIELD_FILL = 9427199;
 var TRACK = 328458;
 var TRACK_ALPHA = 0.8;
 var WIDTH_SHARE = 0.3;
-var TOP_PX = 8;
+var BOSS_BAR_TOP_PX = 8;
 var FONT_PX2 = 12;
 var HEALTH_PX = 10;
 var SHIELD_PX = 3;
@@ -4838,12 +5019,12 @@ var BossBarView = class {
   get current() {
     return this.shown;
   }
-  /** Lays the bar out for a screen width in device pixels at dpr. */
-  resize(width, dpr) {
+  /** Lays the bar out for a screen width in device pixels at dpr, its name top pixels down. */
+  resize(width, dpr, top) {
     this.width = Math.round(width * WIDTH_SHARE);
     this.scale = dpr;
     const x = width / 2;
-    this.name.setFontSize(FONT_PX2 * dpr).setPosition(x, TOP_PX * dpr);
+    this.name.setFontSize(FONT_PX2 * dpr).setPosition(x, top);
     this.bars.setPosition(Math.round(x - this.width / 2), this.name.y + this.name.height + GAP_PX * dpr);
     this.text.setFontSize(FONT_PX2 * dpr).setPosition(x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX) * dpr);
     this.draw();
@@ -7441,6 +7622,7 @@ var FRAGMENT = [
   "uniform sampler2D uMainSampler;",
   "uniform vec2 inputSize;",
   "uniform float threshold;",
+  "uniform float linear;",
   "varying vec2 outTexCoord;",
   "#pragma phaserTemplate(fragmentHeader)",
   "void main ()",
@@ -7453,14 +7635,19 @@ var FRAGMENT = [
   "    vec4 c = texture2D(uMainSampler, (i + vec2(0.5, 1.5)) / inputSize);",
   "    vec4 d = texture2D(uMainSampler, (i + vec2(1.5, 1.5)) / inputSize);",
   "    vec4 color = floor(mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.0 + 0.5) / 255.0;",
-  "    gl_FragColor = clamp((color - threshold) / (1.0 - threshold), 0.0, 1.0);",
+  "    vec4 bright = clamp((color - threshold) / (1.0 - threshold), 0.0, 1.0);",
+  // Squared into linear light where the reader wants to blur light, not its gamma value (the CRT's glow, #600).
+  "    gl_FragColor = mix(bright, bright * bright, linear);",
   "}"
 ].join("\n");
 var Resample = class extends Phaser13.Filters.Controller {
   scale;
   threshold;
-  constructor(camera, scale, threshold = 0) {
+  /** Whether the image comes out in linear light, squared, for a blur of light itself. */
+  linear;
+  constructor(camera, scale, threshold = 0, linear = false) {
     super(camera, RESAMPLE_NODE);
+    this.linear = linear;
     this.scale = scale;
     this.threshold = threshold;
   }
@@ -7468,6 +7655,7 @@ var Resample = class extends Phaser13.Filters.Controller {
 var ResampleNode = class extends Phaser13.Renderer.WebGL.RenderNodes.BaseFilterShader {
   inputSize = [1, 1];
   threshold = 0;
+  linear = 0;
   constructor(manager) {
     super(RESAMPLE_NODE, manager, void 0, FRAGMENT);
   }
@@ -7475,6 +7663,7 @@ var ResampleNode = class extends Phaser13.Renderer.WebGL.RenderNodes.BaseFilterS
     const resample = controller instanceof Resample ? controller : void 0;
     const scale = resample?.scale ?? 1;
     this.threshold = resample?.threshold ?? 0;
+    this.linear = resample?.linear === true ? 1 : 0;
     this.inputSize = [inputDrawingContext.width, inputDrawingContext.height];
     const output = outputDrawingContext ?? this.manager.renderer.drawingContextPool.get(
       Math.max(1, Math.round(inputDrawingContext.width * scale)),
@@ -7485,6 +7674,7 @@ var ResampleNode = class extends Phaser13.Renderer.WebGL.RenderNodes.BaseFilterS
   setupUniforms() {
     this.programManager.setUniform("inputSize", this.inputSize);
     this.programManager.setUniform("threshold", this.threshold);
+    this.programManager.setUniform("linear", this.linear);
   }
 };
 function registerResample(renderer) {
@@ -7567,9 +7757,234 @@ var TouchView = class {
   }
 };
 
-// src/scenes/blend.ts
+// src/scenes/crt.ts
 import Phaser14 from "./vendor/phaser.js";
-var FRAGMENT2 = [
+var CRT_NODE = "FilterCrt";
+var CRT_GLOW_NODE = "FilterCrtGlow";
+var FRAGMENT_LINES = [
+  "#pragma phaserTemplate(shaderName)",
+  // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+  "precision highp float;",
+  "#else",
+  "precision mediump float;",
+  "#endif",
+  "uniform sampler2D uMainSampler;",
+  "uniform vec2 inputSize;",
+  "uniform float unit;",
+  "uniform vec2 half_;",
+  "uniform vec2 zone;",
+  "uniform vec2 grow;",
+  "uniform float bow;",
+  "uniform float corner;",
+  "uniform float shadow;",
+  "uniform float shadowDark;",
+  "uniform float edgeDark;",
+  "uniform vec2 period;",
+  "uniform vec2 depth;",
+  "varying vec2 outTexCoord;",
+  "#pragma phaserTemplate(fragmentHeader)",
+  "void main ()",
+  "{",
+  "    vec2 px = outTexCoord * inputSize;",
+  "    vec2 q = (px / unit - half_) * grow;",
+  "    vec2 t = sign(q) * max((abs(q) - (half_ - zone)) / zone, 0.0);",
+  "    vec2 s = q + bow * t * t.yx * t.yx;",
+  "    vec2 p = clamp((s + half_) * unit, vec2(0.5), inputSize - 0.5) - 0.5;",
+  "    vec2 f = fract(p);",
+  "    vec2 i = floor(p);",
+  "    vec3 a = texture2D(uMainSampler, (i + vec2(0.5, 0.5)) / inputSize).rgb;",
+  "    vec3 b = texture2D(uMainSampler, (i + vec2(1.5, 0.5)) / inputSize).rgb;",
+  "    vec3 c = texture2D(uMainSampler, (i + vec2(0.5, 1.5)) / inputSize).rgb;",
+  "    vec3 d = texture2D(uMainSampler, (i + vec2(1.5, 1.5)) / inputSize).rgb;",
+  // In linear light, where a square and a root are close enough to the real curve: a small bright thing between pixels keeps its light.
+  "    vec3 plain = mix(mix(a * a, b * b, f.x), mix(c * c, d * d, f.x), f.y);",
+  "    vec2 cell = floor(px);",
+  "    vec3 light = max(plain, 0.001);",
+  "    vec3 maskSwing = min(vec3(depth.y), 1.0 / light - 1.0);",
+  "    vec3 lineSwing = clamp(1.0 / (light * (1.0 + maskSwing)) - 1.0, 0.0, depth.x);",
+  "    float line = cos(6.2831853 * fract(cell.y / period.y));",
+  "    vec3 stripe = cos(6.2831853 * (fract(cell.x / period.x) + vec3(0.0, 0.3333333, 0.6666667)));",
+  "    vec3 color = sqrt(plain * (1.0 + lineSwing * line) * (1.0 + maskSwing * stripe));",
+  "    vec2 e = abs(s) * unit - (half_ * unit - corner);",
+  "    float dist = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - corner;",
+  "    vec2 t2 = t * t;",
+  "    color *= 1.0 - edgeDark * dot(t2, t2);",
+  "    if (shadow > 0.0) {",
+  "        color *= mix(1.0 - shadowDark, 1.0, smoothstep(0.0, shadow, -dist));",
+  `        vec3 bezel = mix(vec3(${CRT_BEZEL_LIP_RGB.join(", ")}), vec3(${CRT_BEZEL_RGB.join(", ")}), smoothstep(0.0, shadow * 0.5, dist));`,
+  "        color = mix(bezel, color, clamp(0.5 - dist, 0.0, 1.0));",
+  "    }",
+  "    gl_FragColor = vec4(color, 1.0);",
+  "}"
+];
+var FRAGMENT2 = FRAGMENT_LINES.join("\n");
+var SWING_LINE = "    vec3 lineSwing = clamp(1.0 / (light * (1.0 + maskSwing)) - 1.0, 0.0, depth.x);";
+var COLOR_LINE = "    vec3 color = sqrt(plain * (1.0 + lineSwing * line) * (1.0 + maskSwing * stripe));";
+var HEADER_LINE = "varying vec2 outTexCoord;";
+var GLOW_FRAGMENT = FRAGMENT_LINES.flatMap((line) => {
+  switch (line) {
+    case HEADER_LINE:
+      return ["uniform sampler2D uMainSampler2;", "uniform vec2 glowSize;", "uniform float lineFloor;", "uniform float glowAmount;", line];
+    case SWING_LINE:
+      return ["    vec3 lineSwing = clamp(1.0 / (light * (1.0 + maskSwing)) - 1.0, lineFloor, depth.x);"];
+    case COLOR_LINE:
+      return [
+        "    vec3 lit = min(plain * (1.0 + lineSwing * line) * (1.0 + maskSwing * stripe), 1.0);",
+        "    vec2 gp = clamp((s + half_) * unit / inputSize, 0.0, 1.0) * glowSize - 0.5;",
+        "    vec2 gf = fract(gp);",
+        "    vec2 gi = floor(gp);",
+        "    vec3 ga = texture2D(uMainSampler2, (gi + vec2(0.5, 0.5)) / glowSize).rgb;",
+        "    vec3 gb = texture2D(uMainSampler2, (gi + vec2(1.5, 0.5)) / glowSize).rgb;",
+        "    vec3 gc = texture2D(uMainSampler2, (gi + vec2(0.5, 1.5)) / glowSize).rgb;",
+        "    vec3 gd = texture2D(uMainSampler2, (gi + vec2(1.5, 1.5)) / glowSize).rgb;",
+        "    vec3 glow = mix(mix(ga, gb, gf.x), mix(gc, gd, gf.x), gf.y);",
+        "    vec3 color = sqrt(1.0 - (1.0 - lit) * (1.0 - min(glowAmount * glow, 1.0)));"
+      ];
+    default:
+      return [line];
+  }
+}).join("\n");
+if ([HEADER_LINE, SWING_LINE, COLOR_LINE].some((line) => !FRAGMENT_LINES.includes(line))) {
+  throw new Error("the strong look's shader lines are not in the screen shader");
+}
+var Crt = class extends Phaser14.Filters.Controller {
+  unit = 1;
+  half = [1, 1];
+  zone = [1, 1];
+  grow = [1, 1];
+  bow = 0;
+  corner = 0;
+  shadow = 0;
+  edgeDark = 0;
+  /** The mask's and the scanlines' periods, in canvas pixels. */
+  period = [3, 2];
+  /** How far the scanlines and the mask swing a dim pixel's light: lineSwing and maskSwing in sim/crt.ts. */
+  depth = [CRT_LINE_DEPTH, CRT_MASK_DEPTH];
+  /** The least a line swings however bright the pixel; only the strong look's shader reads it. */
+  lineFloor = 0;
+  constructor(camera, node = CRT_NODE) {
+    super(camera, node);
+  }
+  /** Takes glass's shape, the scanlines' period in canvas pixels and their depth, the mask's period, and the least a line swings, which only the strong look has. */
+  shape(glass, linePx, lineDepth2, maskPx, lineFloor = 0) {
+    this.depth[0] = lineDepth2;
+    this.lineFloor = Math.min(lineFloor, lineDepth2);
+    this.unit = glass.unit;
+    this.half[0] = glass.halfX;
+    this.half[1] = glass.halfY;
+    this.zone[0] = glass.zoneX;
+    this.zone[1] = glass.zoneY;
+    this.grow[0] = glass.growX;
+    this.grow[1] = glass.growY;
+    this.bow = glass.bow;
+    this.corner = glass.curved ? CRT_CORNER * glass.unit : 0;
+    this.shadow = glass.curved ? CRT_SHADOW * glass.unit : 0;
+    this.edgeDark = glass.curved ? CRT_EDGE_DARK : 0;
+    this.period[0] = maskPx;
+    this.period[1] = linePx;
+  }
+};
+var GlowCrt = class extends Crt {
+  /** The halvings that shrink the picture: each averages 2x2 pixels, so nothing small is skipped and the glow doesn't flicker as things move. */
+  halvings;
+  blur;
+  /** How strongly the glow is laid over the lines. */
+  glowAmount = CRT_GLOW_AMOUNT;
+  constructor(camera) {
+    super(camera, CRT_GLOW_NODE);
+    this.halvings = Array.from({ length: CRT_GLOW_HALVINGS }, (_, i) => i === 0 ? new Resample(camera, 0.5, CRT_GLOW_THRESHOLD, true) : new Resample(camera, 0.5));
+    this.blur = new Phaser14.Filters.Blur(camera, 0, CRT_GLOW_BLUR, CRT_GLOW_BLUR, 1, 16777215, CRT_GLOW_STEPS);
+  }
+};
+var CrtNode = class extends Phaser14.Renderer.WebGL.RenderNodes.BaseFilterShader {
+  inputSize = [1, 1];
+  constructor(manager, name = CRT_NODE, fragment = FRAGMENT2) {
+    super(name, manager, void 0, fragment);
+  }
+  run(controller, inputDrawingContext, outputDrawingContext, padding) {
+    this.inputSize[0] = inputDrawingContext.width;
+    this.inputSize[1] = inputDrawingContext.height;
+    return super.run(controller, inputDrawingContext, outputDrawingContext, padding);
+  }
+  setupUniforms(controller) {
+    if (!(controller instanceof Crt)) {
+      return;
+    }
+    const set = this.programManager;
+    set.setUniform("inputSize", this.inputSize);
+    set.setUniform("unit", controller.unit);
+    set.setUniform("half_", controller.half);
+    set.setUniform("zone", controller.zone);
+    set.setUniform("grow", controller.grow);
+    set.setUniform("bow", controller.bow);
+    set.setUniform("corner", controller.corner);
+    set.setUniform("shadow", controller.shadow);
+    set.setUniform("shadowDark", CRT_SHADOW_DARK);
+    set.setUniform("edgeDark", controller.edgeDark);
+    set.setUniform("period", controller.period);
+    set.setUniform("depth", controller.depth);
+  }
+};
+var NO_PADDING = new Phaser14.Geom.Rectangle();
+var GlowCrtNode = class extends CrtNode {
+  glow;
+  glowSize = [1, 1];
+  constructor(manager) {
+    super(manager, CRT_GLOW_NODE, GLOW_FRAGMENT);
+  }
+  run(controller, inputDrawingContext, outputDrawingContext, padding) {
+    if (!(controller instanceof GlowCrt)) {
+      return super.run(controller, inputDrawingContext, outputDrawingContext, padding);
+    }
+    inputDrawingContext.lock(this);
+    let small = inputDrawingContext;
+    for (const halving of controller.halvings) {
+      small = this.filterNode(halving).run(halving, small, void 0, NO_PADDING);
+    }
+    const glow = this.filterNode(controller.blur).run(controller.blur, small, void 0, NO_PADDING);
+    inputDrawingContext.unlock(this);
+    this.glow = glow.texture ?? void 0;
+    this.glowSize[0] = glow.width;
+    this.glowSize[1] = glow.height;
+    const output = super.run(controller, inputDrawingContext, outputDrawingContext, padding);
+    glow.release();
+    return output;
+  }
+  /** The node that draws filter, as Phaser's own filter lists look it up. */
+  filterNode(filter) {
+    return this.manager.getNode(filter.renderNode);
+  }
+  setupTextures(_controller, textures) {
+    if (this.glow !== void 0) {
+      textures[1] = this.glow;
+    }
+  }
+  setupUniforms(controller) {
+    super.setupUniforms(controller);
+    if (!(controller instanceof GlowCrt)) {
+      return;
+    }
+    const set = this.programManager;
+    set.setUniform("uMainSampler2", 1);
+    set.setUniform("glowSize", this.glowSize);
+    set.setUniform("lineFloor", controller.lineFloor);
+    set.setUniform("glowAmount", controller.glowAmount);
+  }
+};
+function registerCrt(renderer) {
+  registerResample(renderer);
+  if (renderer.renderNodes.getNode(CRT_NODE) === null) {
+    renderer.renderNodes.addNodeConstructor(CRT_NODE, CrtNode);
+  }
+  if (renderer.renderNodes.getNode(CRT_GLOW_NODE) === null) {
+    renderer.renderNodes.addNodeConstructor(CRT_GLOW_NODE, GlowCrtNode);
+  }
+}
+
+// src/scenes/blend.ts
+import Phaser15 from "./vendor/phaser.js";
+var FRAGMENT3 = [
   "#pragma phaserTemplate(shaderName)",
   // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
   "#ifdef GL_FRAGMENT_PRECISION_HIGH",
@@ -7615,14 +8030,14 @@ var FRAGMENT2 = [
   "}"
 ].join("\n");
 function modeOf(blendMode) {
-  if (blendMode === Phaser14.BlendModes.COPY) {
+  if (blendMode === Phaser15.BlendModes.COPY) {
     return 2;
   }
-  return blendMode === Phaser14.BlendModes.ADD ? 1 : 0;
+  return blendMode === Phaser15.BlendModes.ADD ? 1 : 0;
 }
-var SmallBlendNode = class extends Phaser14.Renderer.WebGL.RenderNodes.BaseFilterShader {
+var SmallBlendNode = class extends Phaser15.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager) {
-    super("FilterBlend", manager, void 0, FRAGMENT2);
+    super("FilterBlend", manager, void 0, FRAGMENT3);
   }
   setupTextures(controller, textures) {
     textures[1] = controller.glTexture;
@@ -7746,7 +8161,7 @@ function isSoftwareRenderer(name) {
 }
 
 // src/scenes/warmup.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser16 from "./vendor/phaser.js";
 
 // src/warmup.ts
 function warmUpDraws(texturesPerBatch) {
@@ -7794,7 +8209,7 @@ function warmUp(scene) {
   warmUpGlyphs();
   measureLabelFont(scene);
   const renderer = scene.renderer;
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const draws = warmUpDraws(renderer.renderNodes.maxParallelTextureUnits);
@@ -7818,7 +8233,7 @@ function warmUp(scene) {
   }
 }
 function finishDrawing(renderer) {
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const gl = renderer.gl;
@@ -8106,7 +8521,7 @@ async function copyText(text2, clipboard) {
 }
 
 // src/scenes/stutterhooks.ts
-import Phaser16 from "./vendor/phaser.js";
+import Phaser17 from "./vendor/phaser.js";
 var textRecorder;
 function hookTexts(recorder) {
   const hooked = textRecorder !== void 0;
@@ -8114,7 +8529,7 @@ function hookTexts(recorder) {
   if (hooked) {
     return;
   }
-  const proto = Phaser16.GameObjects.Text.prototype;
+  const proto = Phaser17.GameObjects.Text.prototype;
   const updateText = Reflect.get(proto, "updateText");
   proto.updateText = function() {
     const text2 = updateText.call(this);
@@ -8141,14 +8556,14 @@ function hookGl(gl, recorder) {
 function hookStutters(scene, recorder) {
   hookTexts(recorder);
   const renderer = scene.renderer;
-  if (renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer) {
+  if (renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer) {
     hookGl(renderer.gl, recorder);
   }
-  scene.sys.events.on(Phaser16.Scenes.Events.ADDED_TO_SCENE, (object) => {
+  scene.sys.events.on(Phaser17.Scenes.Events.ADDED_TO_SCENE, (object) => {
     recorder.mark(`add ${object.type}`);
   });
-  scene.textures.on(Phaser16.Textures.Events.ADD, (key, texture) => {
-    recorder.mark(`texture ${textureName(key, texture instanceof Phaser16.Textures.CanvasTexture)}`);
+  scene.textures.on(Phaser17.Textures.Events.ADD, (key, texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser17.Textures.CanvasTexture)}`);
   });
   document.addEventListener("visibilitychange", () => {
     recorder.setHidden(document.hidden);
@@ -8181,18 +8596,21 @@ var HIT_SPARKS = 5;
 var SHARD_TINT = 16765562;
 var HUD_FONT_PX = 12;
 var HUD_MARGIN_PX = 8;
+var PANEL_TOP_PX = 96;
+var PANEL_GAP_PX = 12;
+var GAUGE_MARGIN_PX = 12;
 var DOWN_PANEL_FONT_PX = 14;
 var DOWN_PANEL_PADDING_X = 12;
 var DOWN_PANEL_PADDING_Y = 8;
 var DOWN_PANEL_Y = 0.8;
-var BLOOM_CHECK_FRAME = 30;
+var FILTER_CHECK_FRAME = 30;
 var KEY_HINT = "F1 help \xB7 F2 settings";
 var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit1", "weapon"],
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser17.Scene {
+var SandboxScene = class extends Phaser18.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -8241,6 +8659,8 @@ var SandboxScene = class extends Phaser17.Scene {
   switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** How far the top left buttons move in and down to stay on a curved screen's glass (#600), in canvas pixels, on top of the safe area. */
+  glassShift = { left: 0, top: 0 };
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -8262,6 +8682,11 @@ var SandboxScene = class extends Phaser17.Scene {
   bloomBlur;
   /** Set where the bloom draws the world black, so it stays off (#180). */
   bloomBroken = false;
+  /** The CRT filter drew the world black here (#600), and whether it is off only to see if it is the one. */
+  crtBroken = false;
+  crtSuspected = false;
+  /** Has the black-screen check read the CRT filter again; set by checkFilters. */
+  recheckCrt;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
   vignette;
   hudCamera;
@@ -8300,6 +8725,17 @@ var SandboxScene = class extends Phaser17.Scene {
   effectsPicked;
   /** Whether WebGL draws in software, where effects start off (#234). */
   softwareRenderer = false;
+  /** The screen's look (#600), the one the player picked in the settings, or undefined to leave it to the renderer, and its filter. */
+  look = "off";
+  lookPicked;
+  crt;
+  /** The glass the picture is seen through, and how far the HUD's corners move in to stay on it, in canvas pixels. */
+  glass = glassFor("off", 1, 1);
+  glassInsetPx = 0;
+  /** Where the aim's point is drawn, and where that is in the world: kept, so aiming makes no objects. */
+  aimDrawn = { x: 0, y: 0 };
+  aimWorld = new Phaser18.Math.Vector2();
+  shipSeen = { x: 0, y: 0 };
   /** WebGL's limits and the page's errors in the HUD, with `?diag=1` (#180). */
   diagnostics;
   shotsFired = 0;
@@ -8357,7 +8793,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.createParticles();
     this.createCameras();
     this.timeGpu();
-    this.checkBloom();
+    this.checkFilters();
     this.createInput();
     if (this.touchOn) {
       this.createTouch();
@@ -8372,17 +8808,19 @@ var SandboxScene = class extends Phaser17.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.softwareRenderer = renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
     this.effectsPicked = view.effects;
     if (!(view.effects ?? !this.softwareRenderer) || asked.get("effects") === "0") {
       this.setEffects(false);
     }
+    this.lookPicked = view.look;
+    this.look = !this.lookShows() ? "off" : view.look ?? defaultLook(this.softwareRenderer);
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.resize();
-    this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser18.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -8401,7 +8839,12 @@ var SandboxScene = class extends Phaser17.Scene {
       rotationSnap: 0,
       controlMode: this.sim.controlMode,
       effects: this.effects,
+      look: this.look,
+      aim: { x: 0, y: 0 },
       softwareRenderer: this.softwareRenderer,
+      webgl: renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer,
+      strongLook: this.crt instanceof GlowCrt,
+      screenReads: 0,
       projectiles: 0,
       ownShards: 0,
       shakes: 0,
@@ -8495,19 +8938,37 @@ var SandboxScene = class extends Phaser17.Scene {
    * Ends the loading strip, and says hello to the server (#560), once the
    * GPU has drawn the first frame (#471): it builds the shaders of all that
    * is on screen from the start, so play doesn't. The bloom draws in it even
-   * with Effects off, so turning them on builds nothing.
+   * with Effects off, and the screen's filter with the look off, so turning
+   * them on builds nothing.
    */
   readyAfterFirstFrame() {
-    if (this.bloom !== void 0) {
-      this.bloom.active = !this.bloomBroken;
-    }
-    this.game.events.once(Phaser17.Core.Events.POST_RENDER, () => {
-      finishDrawing(this.renderer);
-      this.setEffects(this.effects);
-      this.ready();
-      this.net?.start();
-      this.stutters.start(performance.now());
-    });
+    const ways = this.crt === void 0 || this.crtBroken ? [[true, false]] : [[true, true], [true, false], [false, true]];
+    const draw = (way) => {
+      const [bloom, crt] = ways[way] ?? [];
+      if (bloom === void 0 || crt === void 0) {
+        finishDrawing(this.renderer);
+        this.setEffects(this.effects);
+        this.shapeGlass();
+        this.ready();
+        this.net?.start();
+        this.stutters.start(performance.now());
+        return;
+      }
+      if (this.bloom !== void 0) {
+        this.bloom.active = bloom && !this.bloomBroken;
+      }
+      if (this.crt !== void 0) {
+        this.crt.active = crt;
+      }
+      this.game.events.once(Phaser18.Core.Events.POST_RENDER, () => {
+        draw(way + 1);
+      });
+    };
+    draw(0);
+  }
+  /** Whether the screen's look can be drawn here: with WebGL, and where the filter didn't draw the world black. */
+  lookShows() {
+    return this.crt !== void 0 && !this.crtBroken;
   }
   update(time, deltaMs) {
     this.frameTimes.add(deltaMs, time);
@@ -8593,7 +9054,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at2 = mission === void 0 ? void 0 : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
+    const at2 = mission === void 0 ? void 0 : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr + this.glassInsetPx, this.insets);
     label.setVisible(at2 !== void 0);
     if (at2 === void 0 || mission === void 0) {
       return void 0;
@@ -8611,7 +9072,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser17.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser18.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -8622,7 +9083,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser17.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser18.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -8650,7 +9111,7 @@ var SandboxScene = class extends Phaser17.Scene {
       after: (ms, callback) => window.setTimeout(callback, ms),
       noticeMs: NEW_VERSION_NOTICE_MS
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser18.Scenes.Events.SHUTDOWN, () => {
       version.stop();
     });
     this.net = new NetPlay({
@@ -8677,7 +9138,7 @@ var SandboxScene = class extends Phaser17.Scene {
       pickups: this.pickups,
       stutters: this.stutters
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser18.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -8687,7 +9148,7 @@ var SandboxScene = class extends Phaser17.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser18.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -8720,7 +9181,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser18.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -8729,7 +9190,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser18.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -8741,7 +9202,7 @@ var SandboxScene = class extends Phaser17.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
@@ -8749,9 +9210,39 @@ var SandboxScene = class extends Phaser17.Scene {
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser17.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser18.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
+  }
+  /** The screen's filter (#600), last on the world's camera: the bloom is part of the picture on the glass, and the HUD camera's layer stays flat and sharp over it. */
+  createCrt(main) {
+    if (!(this.renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer)) {
+      return;
+    }
+    registerCrt(this.renderer);
+    this.crt = this.touchOn ? new Crt(main) : new GlowCrt(main);
+    main.filters.external.add(this.crt);
+  }
+  /**
+   * Shapes the glass for the look and the screen's size: the filter, the
+   * aim, and the HUD's corners, which move in to stay on the glass.
+   */
+  shapeGlass() {
+    const { width, height } = this.scale;
+    const ratio = this.cssRatio();
+    this.glass = glassFor(this.look, width, height);
+    this.glassInsetPx = glassInset(this.glass);
+    if (this.crt !== void 0) {
+      const zoom = this.cameras.main.zoom;
+      const maskPx = Math.max(3, Math.round(CRT_MASK_PX * ratio));
+      if (this.crt instanceof GlowCrt) {
+        this.crt.shape(this.glass, linePeriod(zoom), strongLineDepth(zoom), maskPx, strongLineFloor(zoom));
+      } else {
+        this.crt.shape(this.glass, linePeriod(zoom), lineDepth(zoom), maskPx);
+      }
+      this.crt.active = this.look !== "off" && !this.crtSuspected;
+    }
+    document.body.style.setProperty("--glass-inset", `${String(cornerOffset(this.glass, GAUGE_MARGIN_PX * ratio) / ratio - GAUGE_MARGIN_PX)}px`);
   }
   /**
    * The vignette the camera's filter used to draw, as one stretched image of
@@ -8763,7 +9254,7 @@ var SandboxScene = class extends Phaser17.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser17.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser18.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -8773,6 +9264,7 @@ var SandboxScene = class extends Phaser17.Scene {
     main.startFollow(this.ship.root, true, CAMERA_LERP, CAMERA_LERP);
     main.setRoundPixels(true);
     this.createBloom(main);
+    this.createCrt(main);
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
     this.hud = this.add.text(8, 8, "", { fontFamily: UI_FONT, fontSize: "12px", color: "#d8f8ff", align: "right" }).setOrigin(1, 1).setShadow(1, 1, "#000000", 0);
@@ -8822,7 +9314,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser17.Input.Keyboard.KeyCodes;
+    const codes = Phaser18.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -8888,7 +9380,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser17.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser18.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -8904,7 +9396,7 @@ var SandboxScene = class extends Phaser17.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser17.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser18.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -8918,7 +9410,7 @@ var SandboxScene = class extends Phaser17.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser18.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -9230,6 +9722,7 @@ var SandboxScene = class extends Phaser17.Scene {
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
       effects: this.effects,
+      look: this.look,
       fpsCap: this.displaySettings.fpsCap,
       lowResolution: this.displaySettings.cssPixels,
       pixelPerfect: this.displaySettings.pixelPerfect,
@@ -9259,6 +9752,21 @@ var SandboxScene = class extends Phaser17.Scene {
         this.effectsPicked = next.effects;
         this.setEffects(next.effects);
         break;
+      case "look":
+        if (this.crt === void 0) {
+          break;
+        }
+        if (this.crtBroken) {
+          this.crtBroken = false;
+          clearCrtBroken();
+          this.look = lookToRetry(this.lookPicked, this.softwareRenderer, next.look);
+          this.recheckCrt?.();
+        } else {
+          this.look = next.look;
+        }
+        this.lookPicked = this.look;
+        this.resize();
+        break;
       case "fpsCap":
         this.displaySettings = { ...this.displaySettings, fpsCap: next.fpsCap };
         saveDisplaySettings(this.displaySettings);
@@ -9279,8 +9787,8 @@ var SandboxScene = class extends Phaser17.Scene {
         saveDisplaySettings(this.displaySettings);
         break;
     }
-    if (id === "snapRotation" || id === "effects") {
-      saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked });
+    if (id === "snapRotation" || id === "effects" || id === "look") {
+      saveViewSettings({ snapRotation: next.snapRotation, effects: this.effectsPicked, look: this.lookPicked });
     }
     this.settingsScreen.update(optionRows(this.options()));
     this.updateHud();
@@ -9397,10 +9905,9 @@ var SandboxScene = class extends Phaser17.Scene {
     const { width, height } = this.scale;
     const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
+    this.shapeGlass();
     this.insets = this.safeInsets();
-    if (this.touchOn) {
-      this.publishTouchLayout();
-    }
+    this.layoutTopRow();
     const effectScale = zoom / EFFECT_ZOOM;
     if (this.bloomBlur !== void 0) {
       this.bloomBlur.x = BLOOM_BLUR * effectScale * BLOOM_SCALE;
@@ -9417,7 +9924,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
     this.layoutHud();
     this.maps.resize(width, height, dpr);
-    this.bossBar.resize(width, dpr);
+    this.bossBar.resize(width, dpr, topMiddleOffset(this.glass, BOSS_BAR_TOP_PX * dpr));
     this.downPanel.setFontSize(DOWN_PANEL_FONT_PX * dpr).setPosition(width / 2, height * DOWN_PANEL_Y);
     this.downPanelHint.setFontSize(DOWN_PANEL_FONT_PX * dpr);
     this.layoutDownPanel();
@@ -9473,7 +9980,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser18.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -9482,13 +9989,25 @@ var SandboxScene = class extends Phaser17.Scene {
       victory?.removeEventListener("click", closeVictory);
     });
   }
-  /** Tells the page's stylesheet where the touch buttons sit, so the boxes over the game keep clear of them (#549). */
-  publishTouchLayout() {
-    const { edge, topRowBottom, respawnTop } = touchLayout(this.scale.height, this.cssRatio());
+  /**
+   * Moves the top left buttons onto a curved screen's glass (#600), and tells the page's stylesheet
+   * where the touch buttons sit, so the boxes over the game keep clear of them (#549).
+   */
+  layoutTopRow() {
+    const ratio = this.cssRatio();
+    const layout = touchLayout(this.scale.height, ratio);
+    const edge = layout.edge * ratio;
+    const left = this.glassInsetPx;
+    const top = topRowInset(this.glass, edge + this.insets.left + left, edge);
+    this.glassShift = { left, top };
+    document.body.style.setProperty("--glass-top", `${String(panelDrop(this.glass, layout.topRowBottom * ratio + top, PANEL_TOP_PX * ratio, PANEL_GAP_PX * ratio) / ratio)}px`);
+    if (!this.touchOn) {
+      return;
+    }
     const root = document.documentElement.style;
-    root.setProperty("--touch-edge", `${String(edge)}px`);
-    root.setProperty("--touch-top-row", `${String(topRowBottom)}px`);
-    root.setProperty("--touch-respawn-row", `${String(respawnTop)}px`);
+    root.setProperty("--touch-edge", `${String(layout.edge + left / ratio)}px`);
+    root.setProperty("--touch-top-row", `${String(layout.topRowBottom + top / ratio)}px`);
+    root.setProperty("--touch-respawn-row", `${String(layout.respawnTop)}px`);
   }
   /** The safe area's insets (the notch, the round corners, the home bar), in canvas pixels, from the page's safe-area probe. */
   safeInsets() {
@@ -9590,7 +10109,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const ratio = this.cssRatio();
     if (!this.touchOn) {
       const covered = this.screenOpen || this.squadronScreen.open || this.pointerLocked;
-      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left });
+      this.touchButtonRects = covered ? [] : mouseButtons({ height: this.scale.height, dpr: ratio, fullscreen: fullscreenState(), insetLeft: this.insets.left + this.glassShift.left, insetTop: this.glassShift.top });
       this.touchView.draw(this.touch, this.touchButtonRects, touchUnit(this.scale.height, ratio));
       const cursor = buttonAt(this.touchButtonRects, this.input.activePointer.x, this.input.activePointer.y) === void 0 ? "" : "pointer";
       if (this.game.canvas.style.cursor !== cursor) {
@@ -9608,13 +10127,16 @@ var SandboxScene = class extends Phaser17.Scene {
       charges: this.net?.respawnCharges ?? 0,
       squadron: this.net?.canSwitchSquadron === true,
       fullscreen: fullscreenState(),
-      insetLeft: this.insets.left
+      insetLeft: this.insets.left + this.glassShift.left,
+      insetTop: this.glassShift.top
     });
     this.touchView.draw(this.touch, this.touchButtonRects, this.dpr());
   }
   readInput() {
     const pointer = this.input.activePointer;
-    const aim = this.crosshair === void 0 ? pointer.positionToCamera(this.cameras.main) : this.cameras.main.getWorldPoint(this.crosshair.x, this.crosshair.y);
+    const seen = this.crosshair ?? pointer;
+    const drawn = drawnAt(this.glass, seen.x, seen.y, this.aimDrawn);
+    const aim = this.cameras.main.getWorldPoint(drawn.x, drawn.y, this.aimWorld);
     if (this.touchOn && !this.screenOpen) {
       return this.readTouch();
     }
@@ -9818,7 +10340,7 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -9826,10 +10348,10 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser17.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser18.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser18.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
@@ -9843,44 +10365,93 @@ var SandboxScene = class extends Phaser17.Scene {
     this.updateHud();
   }
   /**
-   * Turns the bloom off for good in this browser if it draws the world black,
+   * Turns a filter off for good in this browser if it draws the world black,
    * as Phaser's parallel filters do on some phones' GPUs (a PowerVR D-Series,
-   * #180): a moment after the start, if every sample across the middle of the
-   * screen is pure black, which the world's background never is.
+   * #180): a moment after the start, or after a filter first comes on, if
+   * every sample across the middle of the screen is pure black, which the
+   * world's background never is. The screen that is read has both filters in
+   * it, so the CRT goes off first and the screen is read again (#600).
    */
-  checkBloom() {
+  checkFilters() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
-    if (loadBloomBroken()) {
+    if (this.bloom !== void 0 && loadBloomBroken()) {
       this.bloomBroken = true;
       this.bloom.active = false;
-      return;
     }
+    this.crtBroken = loadCrtBroken();
+    let bloomRead = this.bloom === void 0 || this.bloomBroken;
+    let crtRead = this.crt === void 0 || this.crtBroken;
     let frames = 0;
     const check = () => {
       frames++;
-      if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
+      const bloom = this.bloom?.active === true;
+      const crt = this.crt?.active === true;
+      if (frames < FILTER_CHECK_FRAME || !(bloom && !bloomRead || crt && !crtRead || this.crtSuspected) || renderer.gl.isContextLost()) {
         return;
       }
-      renderer.off(Phaser17.Renderer.Events.POST_RENDER, check);
-      const gl = renderer.gl;
-      const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const samples = blankSamples(gl.drawingBufferWidth, gl.drawingBufferHeight).map(({ x, y }) => {
-        const pixel = new Uint8Array(4);
-        gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-        return pixel;
-      });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
-      if (allBlack(samples)) {
-        this.bloomBroken = true;
-        this.bloom.active = false;
-        saveBloomBroken();
+      frames = 0;
+      this.debug.screenReads++;
+      const verdict = filterVerdict(this.screenIsBlack(renderer.gl), { bloom, crt: crt || this.crtSuspected, crtSuspected: this.crtSuspected });
+      switch (verdict) {
+        case "suspectCrt":
+          this.crtSuspected = true;
+          break;
+        case "crtBroken":
+          this.crtBroken = true;
+          saveCrtBroken();
+          this.look = "off";
+          crtRead = true;
+          bloomRead ||= bloom;
+          break;
+        case "bloomBroken":
+          this.bloomBroken = true;
+          if (this.bloom !== void 0) {
+            this.bloom.active = false;
+          }
+          saveBloomBroken();
+          bloomRead = true;
+          break;
+        case "fine":
+          bloomRead ||= bloom;
+          crtRead ||= crt || this.crtSuspected;
+          break;
+      }
+      const changed = verdict !== "fine" || this.crtSuspected;
+      if (verdict !== "suspectCrt") {
+        this.crtSuspected = false;
+      }
+      if (changed) {
+        this.resize();
+        if (this.settingsScreen.open) {
+          this.settingsScreen.update(optionRows(this.options()));
+        }
+      }
+      if (bloomRead && crtRead) {
+        renderer.off(Phaser18.Renderer.Events.POST_RENDER, check);
       }
     };
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser18.Renderer.Events.POST_RENDER, check);
+    this.recheckCrt = () => {
+      crtRead = false;
+      frames = 0;
+      renderer.off(Phaser18.Renderer.Events.POST_RENDER, check);
+      renderer.on(Phaser18.Renderer.Events.POST_RENDER, check);
+    };
+  }
+  /** Whether every sample across the middle of the finished screen is pure black. */
+  screenIsBlack(gl) {
+    const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const samples = blankSamples(gl.drawingBufferWidth, gl.drawingBufferHeight).map(({ x, y }) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+    return allBlack(samples);
   }
   /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
   markFrame() {
@@ -9930,10 +10501,11 @@ var SandboxScene = class extends Phaser17.Scene {
       dpr: window.devicePixelRatio,
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
-      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas",
+      renderer: renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas",
       resolution: this.displaySettings.cssPixels ? "low" : "full",
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
+      look: this.look,
       fpsCap: this.displaySettings.fpsCap,
       touch: this.touchOn,
       online: this.net?.status === "online",
@@ -9959,7 +10531,8 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   layoutHud() {
     const dpr = this.dpr();
-    this.hud.setPosition(this.scale.width - HUD_MARGIN_PX * dpr, this.scale.height - HUD_MARGIN_PX * dpr);
+    const corner = cornerOffset(this.glass, HUD_MARGIN_PX * dpr);
+    this.hud.setPosition(this.scale.width - corner, this.scale.height - corner);
     this.layoutVersionLabel();
   }
   /**
@@ -10053,7 +10626,10 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.view = { x: worldView.x, y: worldView.y, width: worldView.width, height: worldView.height };
     this.debug.versionLabel = this.versionLabel === void 0 ? void 0 : { text: this.versionLabel.text, box: canvasBox(this.versionLabel) };
     this.debug.hudText = canvasBox(this.hud);
-    this.debug.shipOnCanvas = { x: (this.ship.root.x - worldView.x) * zoom, y: (this.ship.root.y - worldView.y) * zoom };
+    const shipSeen = seenAt(this.glass, (this.ship.root.x - worldView.x) * zoom, (this.ship.root.y - worldView.y) * zoom, this.shipSeen);
+    this.debug.shipOnCanvas = { x: shipSeen.x, y: shipSeen.y };
+    this.debug.look = this.look;
+    this.debug.aim = { x: this.aimWorld.x, y: this.aimWorld.y };
     this.debug.fps = this.game.loop.actualFps;
     this.debug.frameMs = { average: this.frameTimes.average, worst: this.frameTimes.worst };
     this.debug.gameMs = this.gameMs;
@@ -10170,8 +10746,8 @@ function start({ door, intro, token, rules }) {
       versionLabel: versionLabel2
     })
   });
-  const game = new Phaser18.Game({
-    type: Phaser18.AUTO,
+  const game = new Phaser19.Game({
+    type: Phaser19.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -10180,7 +10756,7 @@ function start({ door, intro, token, rules }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser18.Scale.NONE,
+      mode: Phaser19.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom

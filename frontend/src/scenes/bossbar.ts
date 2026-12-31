@@ -12,7 +12,7 @@ const TRACK = 0x05030a;
 const TRACK_ALPHA = 0.8;
 /** Its width as a share of the screen, and its sizes in CSS pixels. */
 const WIDTH_SHARE = 0.3;
-const TOP_PX = 8;
+export const BOSS_BAR_TOP_PX = 8;
 const FONT_PX = 12;
 const HEALTH_PX = 10;
 const SHIELD_PX = 3;
@@ -43,12 +43,12 @@ export class BossBarView {
     return this.shown;
   }
 
-  /** Lays the bar out for a screen width in device pixels at dpr. */
-  resize(width: number, dpr: number): void {
+  /** Lays the bar out for a screen width in device pixels at dpr, its name top pixels down. */
+  resize(width: number, dpr: number, top: number): void {
     this.width = Math.round(width * WIDTH_SHARE);
     this.scale = dpr;
     const x = width / 2;
-    this.name.setFontSize(FONT_PX * dpr).setPosition(x, TOP_PX * dpr);
+    this.name.setFontSize(FONT_PX * dpr).setPosition(x, top);
     this.bars.setPosition(Math.round(x - this.width / 2), this.name.y + this.name.height + GAP_PX * dpr);
     this.text.setFontSize(FONT_PX * dpr).setPosition(x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX) * dpr);
     this.draw();

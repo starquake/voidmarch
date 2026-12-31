@@ -72,6 +72,8 @@ export interface TouchScreen {
   fullscreen: boolean | undefined;
   /** The notch's safe area on the left, in device pixels, which the buttons keep clear of. */
   insetLeft?: number;
+  /** How far the top row moves down to stay on a curved screen's glass (#600), in device pixels. */
+  insetTop?: number;
 }
 
 /**
@@ -81,7 +83,7 @@ export interface TouchScreen {
  */
 export function touchButtons(screen: TouchScreen): ButtonRect[] {
   const dpr = touchUnit(screen.height, screen.dpr);
-  const small = { y: TOUCH_EDGE_PX * dpr, height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE, gold: false };
+  const small = { y: TOUCH_EDGE_PX * dpr + (screen.insetTop ?? 0), height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE, gold: false };
   const settings: ButtonRect = {
     ...small,
     button: 'settings',
@@ -97,7 +99,7 @@ export function touchButtons(screen: TouchScreen): ButtonRect[] {
     x: settings.x + settings.width + TOUCH_BUTTON_GAP_PX * dpr,
     width: TOUCH_BUTTON_WIDTH_PX * dpr * TOUCH_SMALL_SHARE,
   };
-  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, dpr);
+  const switcher = fullscreenSwitch(screen.fullscreen, help.x + help.width + TOUCH_BUTTON_GAP_PX * dpr, small.y, dpr);
 
   return [...downButtons(screen, dpr), settings, help, ...switcher];
 }
@@ -106,14 +108,14 @@ export function touchButtons(screen: TouchScreen): ButtonRect[] {
  * The buttons with a mouse while it is free (#408): only the fullscreen
  * switch, in the top left where touch has Settings, sized as on touch.
  */
-export function mouseButtons(screen: Pick<TouchScreen, 'height' | 'dpr' | 'fullscreen' | 'insetLeft'>): ButtonRect[] {
+export function mouseButtons(screen: Pick<TouchScreen, 'height' | 'dpr' | 'fullscreen' | 'insetLeft' | 'insetTop'>): ButtonRect[] {
   const dpr = touchUnit(screen.height, screen.dpr);
 
-  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), dpr);
+  return fullscreenSwitch(screen.fullscreen, TOUCH_EDGE_PX * dpr + (screen.insetLeft ?? 0), TOUCH_EDGE_PX * dpr + (screen.insetTop ?? 0), dpr);
 }
 
-/** The fullscreen switch at x, where the browser can switch. */
-function fullscreenSwitch(fullscreen: boolean | undefined, x: number, dpr: number): ButtonRect[] {
+/** The fullscreen switch at x, y, where the browser can switch. */
+function fullscreenSwitch(fullscreen: boolean | undefined, x: number, y: number, dpr: number): ButtonRect[] {
   if (fullscreen === undefined) {
     return [];
   }
@@ -123,7 +125,7 @@ function fullscreenSwitch(fullscreen: boolean | undefined, x: number, dpr: numbe
       button: 'fullscreen',
       label: fullscreen ? 'Windowed' : 'Fullscreen',
       x,
-      y: TOUCH_EDGE_PX * dpr,
+      y,
       width: TOUCH_WIDE_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
       height: TOUCH_BUTTON_PX * dpr * TOUCH_SMALL_SHARE,
       gold: false,

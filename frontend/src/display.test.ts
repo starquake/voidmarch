@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allBlack, blankSamples, deviceSize, enlargedSize, renderRatio } from './display.ts';
+import { allBlack, blankSamples, deviceSize, enlargedSize, filterVerdict, renderRatio } from './display.ts';
 
 test('the canvas is as large as the device pixels it covers', () => {
   assert.deepEqual(deviceSize(1280, 720, 1.5), { width: 1920, height: 1080, zoom: 1 / 1.5, dpr: 1.5 });
@@ -49,4 +49,17 @@ test('the half-size glow of the bloom enlarges by whole numbers, a pixel past an
   assert.deepEqual(enlargedSize({ width: 641, height: 361 }, { width: 1281, height: 721 }), { width: 1282, height: 722 });
   assert.deepEqual(enlargedSize({ width: 1266, height: 585 }, { width: 2532, height: 1170 }), { width: 2532, height: 1170 });
   assert.deepEqual(enlargedSize({ width: 800, height: 600 }, { width: 800, height: 600 }), { width: 800, height: 600 }, 'the same size stays');
+});
+
+test('a black screen blames the CRT first, and the bloom only if the screen stays black without it (#600)', () => {
+  const both = { bloom: true, crt: true, crtSuspected: false };
+  assert.equal(filterVerdict(false, both), 'fine');
+  assert.equal(filterVerdict(true, both), 'suspectCrt');
+  assert.equal(filterVerdict(false, { ...both, crtSuspected: true }), 'crtBroken', 'the screen came back without the CRT');
+  assert.equal(filterVerdict(true, { ...both, crtSuspected: true }), 'bloomBroken', 'still black without the CRT');
+  assert.equal(filterVerdict(true, { bloom: false, crt: true, crtSuspected: false }), 'suspectCrt', 'the CRT alone is checked too');
+  assert.equal(filterVerdict(false, { bloom: false, crt: true, crtSuspected: true }), 'crtBroken');
+  assert.equal(filterVerdict(true, { bloom: false, crt: true, crtSuspected: true }), 'fine', 'black with no filter drawing is not a filter');
+  assert.equal(filterVerdict(true, { bloom: true, crt: false, crtSuspected: false }), 'bloomBroken');
+  assert.equal(filterVerdict(true, { bloom: false, crt: false, crtSuspected: false }), 'fine');
 });

@@ -51,6 +51,34 @@ export function allBlack(samples: readonly Uint8Array[]): boolean {
   return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
 }
 
+/** The filters that drew the screen that was read: the bloom, the CRT (#600), and whether the CRT is off only to see if it is the one. */
+export interface FiltersDrawn {
+  bloom: boolean;
+  crt: boolean;
+  crtSuspected: boolean;
+}
+
+/**
+ * What a read of the screen says about its filters (#180, #600):
+ * - `fine`: nothing to blame; a CRT that was off on suspicion comes back.
+ * - `suspectCrt`: the screen is black with the CRT on, so it goes off and the screen is read again.
+ * - `crtBroken`: the screen came back without the CRT.
+ * - `bloomBroken`: the screen is black without the CRT and with the bloom; a suspected CRT comes back, to be read again.
+ */
+export type FilterVerdict = 'fine' | 'suspectCrt' | 'crtBroken' | 'bloomBroken';
+
+/** The verdict for a screen that read black or not, drawn by filters. */
+export function filterVerdict(black: boolean, filters: FiltersDrawn): FilterVerdict {
+  if (!black) {
+    return filters.crtSuspected ? 'crtBroken' : 'fine';
+  }
+  if (filters.crt && !filters.crtSuspected) {
+    return 'suspectCrt';
+  }
+
+  return filters.bloom ? 'bloomBroken' : 'fine';
+}
+
 /**
  * The whole-number enlargement of small that covers output, per side: the
  * size the bloom doubled its half-size glow to before #234, which can be a

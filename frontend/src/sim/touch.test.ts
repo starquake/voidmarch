@@ -236,6 +236,9 @@ test('with a mouse, only the fullscreen switch shows, in the top left where touc
   assert.equal(mouseButtons({ ...screen, fullscreen: true })[0]?.label, 'Windowed');
   assert.deepEqual(mouseButtons(screen), [], 'nothing where the browser cannot switch');
   assert.equal((mouseButtons({ ...screen, fullscreen: false, insetLeft: 40 })[0]?.x ?? 0) - (corner[0]?.x ?? 0), 40, 'it keeps clear of a notch');
+  assert.equal((mouseButtons({ ...screen, fullscreen: false, insetTop: 9 })[0]?.y ?? 0) - (corner[0]?.y ?? 0), 9, 'and moves down onto a curved glass (#600)');
+  const lowered = touchButtons({ ...screen, fullscreen: false, insetTop: 9 }).filter((b) => ['settings', 'help', 'fullscreen'].includes(b.button));
+  assert.deepEqual(lowered.map((b) => b.y - (corner[0]?.y ?? 0)), [9, 9, 9], 'as the whole top row does on touch');
 });
 
 test("the page learns where the touch buttons sit, in CSS pixels, so its boxes can keep clear of them (#549)", () => {

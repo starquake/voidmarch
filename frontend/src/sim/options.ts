@@ -1,3 +1,4 @@
+import { SCREEN_LOOKS, type ScreenLook } from './crt.ts';
 import { CONTROL_MODES, type ControlMode } from './input.ts';
 import { FPS_CAP, ROTATION_SNAP_STEPS, VOLUME_STEP } from './tuning.ts';
 
@@ -9,6 +10,8 @@ export interface Options {
   controls: ControlMode;
   snapRotation: boolean;
   effects: boolean;
+  /** The retro look of the screen (#600). */
+  look: ScreenLook;
   fpsCap: boolean;
   lowResolution: boolean;
   /** A whole-number zoom at full resolution, so every art pixel is the same size there (#475). */
@@ -19,7 +22,7 @@ export interface Options {
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'look', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock'];
 
 /** One row of the settings screen: the option, its name and its value, as text, and a volume's percent for its slider (#438). */
 export interface OptionRow {
@@ -53,6 +56,11 @@ function stepVolume(volume: number, direction: -1 | 1): number {
   return clampVolume((direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * VOLUME_STEP);
 }
 
+/** The look after or before look, wrapping round. */
+function stepLook(look: ScreenLook, direction: -1 | 1): ScreenLook {
+  return SCREEN_LOOKS[moveSelection(SCREEN_LOOKS.indexOf(look), direction, SCREEN_LOOKS.length)] ?? look;
+}
+
 /** The screen's rows for options. */
 export function optionRows(options: Options): OptionRow[] {
   const values: Record<OptionId, [string, string]> = {
@@ -61,6 +69,7 @@ export function optionRows(options: Options): OptionRow[] {
     controls: ['Controls', options.controls === 'ship' ? 'ship-relative' : 'screen-relative'],
     snapRotation: ['Rotation', options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : 'free'],
     effects: ['Effects', onOff(options.effects)],
+    look: ['Retro look', options.look === 'crt' ? 'CRT' : options.look],
     fpsCap: ['Frame rate', options.fpsCap ? `capped at ${String(FPS_CAP)}` : 'the display\'s own'],
     lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
     pixelPerfect: ['Pixel-perfect', onOff(options.pixelPerfect)],
@@ -84,12 +93,19 @@ export function changeOption(options: Options, id: OptionId): Options {
 
     return { ...options, controls: next };
   }
+  if (id === 'look') {
+    return { ...options, look: stepLook(options.look, 1) };
+  }
 
   return { ...options, [id]: !options[id] };
 }
 
-/** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, and the rest change as a click does. */
+/** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, the screen's look steps that way round, and the rest change as a click does. */
 export function stepOption(options: Options, id: OptionId, direction: -1 | 1): Options {
+  if (id === 'look') {
+    return { ...options, look: stepLook(options.look, direction) };
+  }
+
   return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
 }
 

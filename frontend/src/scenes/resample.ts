@@ -21,6 +21,7 @@ const FRAGMENT = [
   'uniform sampler2D uMainSampler;',
   'uniform vec2 inputSize;',
   'uniform float threshold;',
+  'uniform float linear;',
   'varying vec2 outTexCoord;',
   '#pragma phaserTemplate(fragmentHeader)',
   'void main ()',
@@ -33,7 +34,9 @@ const FRAGMENT = [
   '    vec4 c = texture2D(uMainSampler, (i + vec2(0.5, 1.5)) / inputSize);',
   '    vec4 d = texture2D(uMainSampler, (i + vec2(1.5, 1.5)) / inputSize);',
   '    vec4 color = floor(mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.0 + 0.5) / 255.0;',
-  '    gl_FragColor = clamp((color - threshold) / (1.0 - threshold), 0.0, 1.0);',
+  '    vec4 bright = clamp((color - threshold) / (1.0 - threshold), 0.0, 1.0);',
+  // Squared into linear light where the reader wants to blur light, not its gamma value (the CRT's glow, #600).
+  '    gl_FragColor = mix(bright, bright * bright, linear);',
   '}',
 ].join('\n');
 
@@ -45,9 +48,12 @@ const FRAGMENT = [
 export class Resample extends Phaser.Filters.Controller {
   readonly scale: number;
   readonly threshold: number;
+  /** Whether the image comes out in linear light, squared, for a blur of light itself. */
+  readonly linear: boolean;
 
-  constructor(camera: Phaser.Cameras.Scene2D.Camera, scale: number, threshold = 0) {
+  constructor(camera: Phaser.Cameras.Scene2D.Camera, scale: number, threshold = 0, linear = false) {
     super(camera, RESAMPLE_NODE);
+    this.linear = linear;
     this.scale = scale;
     this.threshold = threshold;
   }
@@ -57,6 +63,7 @@ export class Resample extends Phaser.Filters.Controller {
 class ResampleNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   private inputSize: [number, number] = [1, 1];
   private threshold = 0;
+  private linear = 0;
 
   constructor(manager: Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager) {
     super(RESAMPLE_NODE, manager, undefined, FRAGMENT);
@@ -70,6 +77,7 @@ class ResampleNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
     const resample = controller instanceof Resample ? controller : undefined;
     const scale = resample?.scale ?? 1;
     this.threshold = resample?.threshold ?? 0;
+    this.linear = resample?.linear === true ? 1 : 0;
     this.inputSize = [inputDrawingContext.width, inputDrawingContext.height];
     const output =
       outputDrawingContext ??
@@ -85,6 +93,7 @@ class ResampleNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   override setupUniforms(): void {
     this.programManager.setUniform('inputSize', this.inputSize);
     this.programManager.setUniform('threshold', this.threshold);
+    this.programManager.setUniform('linear', this.linear);
   }
 }
 

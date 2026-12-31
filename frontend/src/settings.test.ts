@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import {
   MAX_OLD_TOKENS,
   loadAudioSettings,
+  clearCrtBroken,
   loadBloomBroken,
+  loadCrtBroken,
   loadControlMode,
   loadDisplaySettings,
   loadIntroSeen,
@@ -15,6 +17,7 @@ import {
   loadViewSettings,
   saveAudioSettings,
   saveBloomBroken,
+  saveCrtBroken,
   saveControlMode,
   saveDisplaySettings,
   saveIntroSeen,
@@ -144,21 +147,24 @@ test('the display runs at its own rate, at full resolution, pixel-perfect, with 
   assert.deepEqual(loadDisplaySettings(brokenStore), defaults);
 });
 
-test('rotation is free and effects are unpicked by default, and both are remembered (#145, #234)', () => {
-  assert.deepEqual(loadViewSettings(memoryStore()), { snapRotation: false, effects: undefined });
+test('rotation is free, and effects and the look are unpicked by default, and all are remembered (#145, #234, #600)', () => {
+  const defaults = { snapRotation: false, effects: undefined, look: undefined };
+  assert.deepEqual(loadViewSettings(memoryStore()), defaults);
   const store = memoryStore();
-  saveViewSettings({ snapRotation: true, effects: false }, store);
-  assert.deepEqual(loadViewSettings(store), { snapRotation: true, effects: false });
-  saveViewSettings({ snapRotation: true, effects: undefined }, store);
-  assert.deepEqual(loadViewSettings(store), { snapRotation: true, effects: undefined }, 'effects the player never picked stay unpicked');
-  store.setItem('voidmarch.view', '{"snapRotation": "yes", "effects": false}');
-  assert.deepEqual(loadViewSettings(store), { snapRotation: false, effects: false }, 'damaged fields fall back one by one');
+  saveViewSettings({ snapRotation: true, effects: false, look: 'scanlines' }, store);
+  assert.deepEqual(loadViewSettings(store), { snapRotation: true, effects: false, look: 'scanlines' });
+  saveViewSettings({ snapRotation: true, effects: undefined, look: undefined }, store);
+  assert.deepEqual(loadViewSettings(store), { snapRotation: true, effects: undefined, look: undefined }, 'what the player never picked stays unpicked');
+  store.setItem('voidmarch.view', '{"snapRotation": "yes", "effects": false, "look": "sepia"}');
+  assert.deepEqual(loadViewSettings(store), { snapRotation: false, effects: false, look: undefined }, 'damaged fields fall back one by one');
+  store.setItem('voidmarch.view', '{"snapRotation": true, "effects": true}');
+  assert.deepEqual(loadViewSettings(store), { snapRotation: true, effects: true, look: undefined }, 'a view saved before #600 has no look picked');
   store.setItem('voidmarch.view', 'not json');
-  assert.deepEqual(loadViewSettings(store), { snapRotation: false, effects: undefined });
+  assert.deepEqual(loadViewSettings(store), defaults);
   assert.doesNotThrow(() => {
-    saveViewSettings({ snapRotation: true, effects: false }, brokenStore);
+    saveViewSettings({ snapRotation: true, effects: false, look: 'off' }, brokenStore);
   });
-  assert.deepEqual(loadViewSettings(brokenStore), { snapRotation: false, effects: undefined });
+  assert.deepEqual(loadViewSettings(brokenStore), defaults);
 });
 
 test('the token is kept, loaded and set aside rather than forgotten (#581)', () => {
@@ -254,6 +260,21 @@ test('a bloom found broken is remembered', () => {
     saveBloomBroken(brokenStore);
   });
   assert.equal(loadBloomBroken(brokenStore), false);
+});
+
+test('a CRT filter found broken is remembered, apart from the bloom (#600)', () => {
+  const store = memoryStore();
+  assert.equal(loadCrtBroken(store), false);
+  saveCrtBroken(store);
+  assert.equal(loadCrtBroken(store), true);
+  assert.equal(loadBloomBroken(store), false);
+  clearCrtBroken(store);
+  assert.equal(loadCrtBroken(store), false, 'and forgotten, to try it again');
+  assert.doesNotThrow(() => {
+    saveCrtBroken(brokenStore);
+    clearCrtBroken(brokenStore);
+  });
+  assert.equal(loadCrtBroken(brokenStore), false);
 });
 
 test('the intro screen, once closed, is remembered as seen (#193)', () => {

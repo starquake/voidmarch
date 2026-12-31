@@ -65,10 +65,13 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 
 The settings screen holds the options: the sound and music volumes, controls
 (screen- or ship-relative, where W flies toward the mouse), rotation (free or
-16 directions), effects, a 60 fps frame rate cap and a lower render resolution
+16 directions), effects, the retro look (a curved CRT screen with scanlines and
+a bezel, scanlines alone, or off; stronger and with a glow when played
+without touch controls), a 60 fps frame rate cap and a lower render resolution
 (CSS pixels), the last two for slower graphics, pixel-perfect (a whole-number
 zoom at full resolution, so every art pixel is the same size there; on by
-default), and whether the
+default, though the CRT look bends the picture, so the sizes are even only
+with scanlines or with the look off), and whether the
 mouse is kept in the window. Every screen shows the same 640x360 part of the
 world, centered, and more around it where the screen has room. Pick a row
 with the up and down arrows and change it with Enter, Space, left or right, or

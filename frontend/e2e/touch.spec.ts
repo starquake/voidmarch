@@ -14,6 +14,7 @@ test('the touch controls move the ship, aim and fire, and their buttons work', a
   const view = page.viewportSize() ?? { width: 640, height: 360 };
   await expect.poll(async () => (await state(page)).touchButtons).toEqual(['settings', 'help', 'fullscreen']);
   expect((await state(page)).touch).toBe(true);
+  expect((await state(page)).strongLook, 'with touch controls the screen\'s look stays the light one, with one pass (#600)').toBe(false);
 
   // The left stick: a thumb down on the left half, pushed up.
   const startY = (await state(page)).ship.y;

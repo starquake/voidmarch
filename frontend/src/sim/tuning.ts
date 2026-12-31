@@ -259,3 +259,56 @@ export const CROSSHAIR_EDGE_ALPHA = 0.55;
 export const VERSION_LABEL_CSS = '#8f84ad';
 /** The room between the build and the key hint, in CSS pixels (#442). */
 export const VERSION_LABEL_GAP_PX = 12;
+
+/**
+ * The CRT look's glass (#600), in units of half the screen's short side, so
+ * a wide window gets the same bow, bezel and corners in pixels as a 16:9 one
+ * of the same height: how far the picture's edges bow in at the corners, the
+ * bezel's width where the picture comes closest to the screen's edge, and
+ * the radius of the glass's corners.
+ */
+export const CRT_BOW = 0.03;
+export const CRT_BEZEL = 0.026;
+export const CRT_CORNER = 0.07;
+/** How far from an edge the glass bends, in the same units: half of a 16:9 screen, so a wider one stays flat in its middle, like a curved monitor. */
+export const CRT_BEND_ZONE = 16 / 9;
+/**
+ * How far a dim scanline's light swings round its own level, in linear
+ * light: its middle is that much brighter and its gap that much darker, so
+ * the line gives as much light as the plain pixel did. A brighter pixel
+ * swings less, since its peak can't pass full light: bright lines widen
+ * until they join, as a tube's beam does. The mask swings the same way.
+ */
+export const CRT_LINE_DEPTH = 0.45;
+/** The share of that depth left where a scanline can't be one row of art pixels, so stars don't twinkle as the camera scrolls. */
+export const CRT_LINE_DEPTH_OFF_GRID = 0.3;
+/**
+ * The stronger look without touch controls (#600, decision 12). The share
+ * of its linear light a dim line keeps in its gap, and the least a line
+ * swings however bright it is: a bright line's peak then clips, and the
+ * glow gives that light back around it.
+ */
+export const CRT_STRONG_GAP = 0.35;
+export const CRT_STRONG_FLOOR = 0.25;
+/**
+ * The glow round bright things on the strong look, light spreading in the
+ * glass: the picture is halved this many times, keeping what is brighter
+ * than the threshold, in linear light. That small image is blurred by this
+ * many of its own pixels, this many times over, and laid over the lines
+ * this strongly.
+ */
+export const CRT_GLOW_HALVINGS = 3;
+export const CRT_GLOW_THRESHOLD = 0.5;
+export const CRT_GLOW_BLUR = 1;
+export const CRT_GLOW_STEPS = 4;
+export const CRT_GLOW_AMOUNT = 1.0;
+export const CRT_MASK_DEPTH = 0.05;
+/** The mask's stripes repeat every this many CSS pixels. */
+export const CRT_MASK_PX = 3;
+/** How much darker the glass is at its edge's middle, the width of the shadow the bezel casts on it, in the glass's units, and how dark that shadow is at the bezel. */
+export const CRT_EDGE_DARK = 0.04;
+export const CRT_SHADOW = 0.02;
+/** The bezel's color, as red, green and blue from 0 to 1, and its lighter lip at the glass's edge. */
+export const CRT_BEZEL_RGB = [0.12, 0.112, 0.14] as const;
+export const CRT_BEZEL_LIP_RGB = [0.3, 0.285, 0.35] as const;
+export const CRT_SHADOW_DARK = 0.3;
