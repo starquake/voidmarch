@@ -382,6 +382,34 @@ func TestDroppedParts_ASquadronNameUsedAgainIsNotTheOwners(t *testing.T) {
 	}
 }
 
+func TestDroppedParts_AnOwnerWhoRejoinsHasNoSquadmatesYet(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t)
+	a, _ := joinWith(t, hub, "a", megaZapper())
+	b, _ := join(t, hub, "b")
+	squadron := chooseAndWait(t, a, "").GetName()
+	chooseAndWait(t, b, squadron)
+	goDown(a, 0, 400)
+	dropped := droppedSince(t, b, tick)
+	if len(dropped) != 1 {
+		t.Fatalf("b was told of %d dropped parts, want 1", len(dropped))
+	}
+
+	// a leaves and comes back, in no squadron until they choose one.
+	a.Leave()
+	tick(1)
+	a, _ = joinWith(t, hub, "a", megaZapper())
+	b.Send(collect(dropped[0].GetId()))
+	a.Send(collect(dropped[0].GetId()))
+	if got := nextPickupTaken(t, b).GetPlayerId(); got != "a" {
+		t.Errorf(
+			"taken by %q, want a: b isn't a's squadmate until a chooses the squadron again",
+			got,
+		)
+	}
+}
+
 func TestDroppedParts_PlayersWithNoSquadronSaveOnlyTheirOwn(t *testing.T) {
 	t.Parallel()
 

@@ -1520,8 +1520,12 @@ export class NetPlay {
     this.timeline.snapshot(snapshot.tick, at);
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      const remote =
-        this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      let remote = this.remotes.get(player.playerId);
+      if (remote === undefined) {
+        remote = this.add(player.playerId, player.name, player.color, player.squadron);
+        // An owner who comes back is in no squadron yet, so the part they dropped is no longer their old squadmates' (#413).
+        this.options.pickups.regrade(this.viewer);
+      }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
         this.options.pickups.regrade(this.viewer);

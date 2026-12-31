@@ -7802,7 +7802,11 @@ var NetPlay = class {
     this.timeline.snapshot(snapshot.tick, at2);
     this.latestSnapshot = snapshot.tick;
     for (const player of snapshot.players) {
-      const remote = this.remotes.get(player.playerId) ?? this.add(player.playerId, player.name, player.color, player.squadron);
+      let remote = this.remotes.get(player.playerId);
+      if (remote === void 0) {
+        remote = this.add(player.playerId, player.name, player.color, player.squadron);
+        this.options.pickups.regrade(this.viewer);
+      }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
         this.options.pickups.regrade(this.viewer);
