@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { AutoQuality, DisplayRate, autoCandidates, autoNotice, autoStep, calmMoment, frameCounts, framesPerSecond, restartsAuto, targetFps, type AutoCandidates, type AutoSettings, type PlayFrame } from './autoquality.ts';
 import { OPTION_IDS } from './options.ts';
+import { AUTO_RESIZE_PAUSE_MS } from './tuning.ts';
 
 const BOTH: AutoCandidates = { resolution: true, effects: true };
 const EFFECTS: AutoCandidates = { resolution: false, effects: true };
@@ -225,6 +226,21 @@ test('the time after a resize doesn\'t count, and what counted before stays (#60
   assert.equal(tracker.full, false, 'the 2 seconds after it');
   now = play(tracker, now, 1.1, 25);
   assert.equal(tracker.check(now, 60, BOTH), 'resolution');
+});
+
+test('a frame that spans a whole resize pause is a hitch, so it doesn\'t count', () => {
+  const tracker = new AutoQuality();
+  tracker.start();
+  let now = play(tracker, 0, 10.1, 25);
+  now = play(tracker, now, 14.8, 25);
+  const fps = tracker.fps;
+  tracker.pause(now, AUTO_RESIZE_PAUSE_MS);
+  now += AUTO_RESIZE_PAUSE_MS + 1;
+  tracker.frame(AUTO_RESIZE_PAUSE_MS + 1, LAPTOP_CPU_MS, now, true);
+  assert.equal(tracker.full, false, 'the frame over the pause');
+  assert.equal(tracker.fps, fps);
+  play(tracker, now, 0.2, 25);
+  assert.equal(tracker.full, true, 'the frames after it count again, on top of the window before the pause');
 });
 
 test('Auto doesn\'t judge in a pause', () => {

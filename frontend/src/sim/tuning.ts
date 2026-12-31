@@ -231,7 +231,7 @@ export const AUTO_HITCH_MS = 1000;
 export const AUTO_CPU_SHARE = 0.75;
 /** What doesn't count: the start of play, and the time after a resize (decision 9). */
 export const AUTO_WARMUP_MS = 10_000;
-export const AUTO_RESIZE_PAUSE_MS = 2000;
+export const AUTO_RESIZE_PAUSE_MS = 2000; // At least AUTO_HITCH_MS, so a frame over the whole pause is a hitch: pinned by the autoquality test of a frame that spans it.
 /** How long this browser remembers a step (decision 11). */
 export const AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1000;
 /** How near an enemy is, in world pixels, for the moment to be too busy to change the resolution (decision 12). */
