@@ -75,7 +75,8 @@ board.
 ## Commands
 
 ```bash
-make check      # lint, ascii, proto lint/drift, ts check/lint/test, bundle drift, build, Go tests + coverage: before every PR
+make gate       # before every PR: check, or only test-scripts for a docs-only change
+make check      # lint, ascii, proto lint/drift, ts check/lint/test, bundle drift, build, Go tests + coverage
 make test       # fast Go tests (integration tests skip under -short)
 make test-e2e   # Playwright, chromium + firefox, against the embedded client
 make js         # rebuild the committed bundle after any frontend/ change
@@ -274,11 +275,7 @@ process Claude didn't start.
   waits. Run `.claude/scripts/board.sh waiting` before you say what waits
   or act on an approval. Before work the other session could start too,
   say on GitHub who does it (`.claude/skills/work-the-board/waiting.md`,
-  #613). Every hour a
-  scheduled task (`.claude/scheduled-tasks/voidmarch-board-check/`) asks the
-  board session to start a loop that is down, and if that didn't help an
-  hour later, it tells the Assistant session once. "Stop the board" leaves a
-  marker, so it leaves a loop that was stopped on purpose alone.
+  #613). An hourly task asks to restart a loop that is down (`board` skill).
 - **New feedback during other work goes in the queue** (#527): the wiki
   page [Feedback-queue](https://github.com/starquake/voidmarch/wiki/Feedback-queue),
   as a checklist item with @starquake's words. Claude says in one line that
@@ -299,8 +296,9 @@ process Claude didn't start.
   (`build-slice`, *The PR*). **Dependabot's pull requests are the one
   exception**: no issue and no card, and most merge themselves. Claude never
   approves one (`merge-pr`, *Dependabot's PRs*).
-- **The gate is `make check`** (lint, the TypeScript check, lint and tests,
-  bundle drift, the build, the Go tests with coverage), plus `make test-e2e`
+- **The gate is `make gate`**: `make check` (lint, the TypeScript check, lint
+  and tests, bundle drift, the build, the Go tests with coverage), or only
+  `make test-scripts` for a docs-only change (#619), plus `make test-e2e`
   for anything touching the client, on every commit (a clean rebase is the
   exception: `merge-pr`, Step 4). The ruleset (*CI required checks*) asks
   for squash only, signed commits, linear history, a code owner's approval
@@ -481,8 +479,9 @@ for looking, never for assuring behaviour.
 - **Coverage**: CI fails the Go total below 80% (`threshold-total` in
   `ci.yml`, which overrides `.testcoverage.yml`). Aim well above it.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
-  cause first: when a combined ticket for flaky tests is open, its build
-  hasn't started, and the new test may share its cause, the new test still gets a ticket, which is then closed as a duplicate of the combined one, with its evidence added to that ticket's body (as #550 did).
+  cause first: when a combined flaky-test ticket is open, not yet building,
+  and the new test may share its cause, the new test's ticket is closed as
+  its duplicate, with its evidence added to the combined ticket (as #550 did).
   Otherwise it gets its own ticket (#551).
 
 ## CI required checks
@@ -500,7 +499,9 @@ RID=$(gh api repos/starquake/voidmarch/rulesets --jq '.[] | select(.name=="main"
 gh api -X PUT repos/starquake/voidmarch/rulesets/$RID --input .github/rulesets/main.json
 ```
 
-A required context that no job produces blocks every PR.
+A required context that no job produces blocks every PR. So a docs-only
+change (`.github/scripts/docs-only.sh`, #619) skips the steps of these jobs,
+never the jobs; `publish` still runs.
 
 ## Deployment
 

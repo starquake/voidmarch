@@ -284,12 +284,12 @@ PRs*, below). Otherwise, if `mergeStateStatus` is `BEHIND`/`DIRTY` or
 ```bash
 gh pr view <n> --json mergeable,mergeStateStatus
 git fetch origin --quiet && git checkout <branch> && git rebase origin/main
-make check          # the combined result must be green
+make gate           # the combined result must be green
 git push --force-with-lease
 ```
 
 - **A clean rebase** has no conflict, and Claude changes no code in it: it
-  runs `make check` locally and leaves E2E to CI.
+  runs `make gate` locally and leaves E2E to CI.
 - **A rebase with a source conflict** also runs `make test-e2e`.
 - **After any conflict, even one only in docs**, the PR gets a new review,
   since the merge gate accepts only a clean replay of the reviewed work

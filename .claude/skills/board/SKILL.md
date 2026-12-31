@@ -24,6 +24,13 @@ it; this file only decides *which form* to run and *with what defaults*.
 a maintainer comment, an approving review or a card move within about a minute;
 the timed tick is only a backstop for things no event announces.
 
+## The hourly check
+
+Every hour a scheduled task (`.claude/scheduled-tasks/voidmarch-board-check/`)
+asks the board session to start a loop that is down. If that didn't help an
+hour later, it tells the Assistant session once. "Stop the board" leaves a
+marker, so the task leaves a loop that was stopped on purpose alone.
+
 ## Starting a loop session
 
 1. **Run `bash .claude/scripts/board-loop-check.sh start`.** It removes the

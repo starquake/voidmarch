@@ -329,7 +329,8 @@ Each environment is one step more stable than the one before:
 
 | Target | What it does |
 |---|---|
-| `make check` | Lint, type-check, unit and integration tests with coverage, bundle drift check. Run before every PR. |
+| `make gate` | Run before every PR: `make check`, or only `make test-scripts` when every change is docs, as CI does. |
+| `make check` | Lint, type-check, unit and integration tests with coverage, bundle drift check. |
 | `make test-e2e` | Browser tests in Chromium and Firefox (`make e2e-install` first). |
 | `make js-watch` + `make server-dev` | Rebundle the client on change and serve it from disk. |
 | `make docker` | Build the image as `voidmarch:dev`. |

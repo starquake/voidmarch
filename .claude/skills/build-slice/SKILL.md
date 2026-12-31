@@ -6,7 +6,7 @@ description: >
   `Build` on the board, or a `go` / `approved` comment on a `Your sign-off`
   ticket. Also for bugs and tweaks small enough to need no plan, once they
   have the go. Executes the plan task by task on ONE PR: branch
-  `<issue>-<slug>`, failing tests first, `make check` (and `make test-e2e`
+  `<issue>-<slug>`, failing tests first, `make gate` (and `make test-e2e`
   for the client) green per signed one-line commit, CI watched after every
   push, a separate agent's review, then
   `merge-pr` merges it. When players can see it or its ticket has a test
@@ -84,11 +84,14 @@ exception (above).
 3. **Gate on the exit code, never on grepped output:**
 
    ```bash
-   if make check > "$TMPDIR/check.log" 2>&1; then echo "GATE PASS"; else echo "GATE FAIL"; tail -40 "$TMPDIR/check.log"; fi
+   if make gate > "$TMPDIR/check.log" 2>&1; then echo "GATE PASS"; else echo "GATE FAIL"; tail -40 "$TMPDIR/check.log"; fi
    ```
 
-   `make check` is lint, the TypeScript check, lint and tests, bundle drift,
-   the build and the Go tests with coverage. Anything touching the client
+   `make gate` runs `make check`: lint, the TypeScript check, lint and tests,
+   bundle drift, the build and the Go tests with coverage. For a docs-only
+   change (every file in `docs/` or `.claude/`, or a top-folder `.md` other
+   than `THIRD-PARTY.md`) it runs only `make test-scripts`, as CI does
+   (#619). Anything touching the client
    (`frontend/`, the bundle, `internal/web/`, or what the server sends it) also
    runs `make test-e2e` the same way, since `e2e (chromium)` and
    `e2e (firefox)` are required checks. The tool shell is zsh: never pipe the

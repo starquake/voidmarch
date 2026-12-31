@@ -77,7 +77,7 @@ about: A feature or change that is designed in this issue before it is built
 
 ## Plan
 
-<!-- Tasks in landing order; each ends green (`make check`, plus
+<!-- Tasks in landing order; each ends green (`make gate`, plus
      `make test-e2e` for anything touching the client) and is one commit on
      the implementation PR. Failing tests first where practical. Ticked as
      they land: the ticks and the branch are the progress record. -->
