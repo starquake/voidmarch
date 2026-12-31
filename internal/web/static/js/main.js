@@ -2808,6 +2808,76 @@ var HintView = class _HintView {
   }
 };
 
+// src/sim/hintmoments.ts
+var NO_HINT_MEMO = { collected: 0, hullHits: 0, charges: 0, shotIn: void 0, kills: 0 };
+function hintMoments(frame, memo) {
+  const due = [];
+  const done = [];
+  const mission = missionMoments(frame, memo, due, done);
+  if (frame.playMs >= MAP_HINT_AFTER_MS) {
+    due.push("map");
+  }
+  if (frame.mapOpen) {
+    done.push("map");
+  }
+  if (frame.pickupOnScreen) {
+    due.push("pickup");
+  }
+  if (frame.partsCollected !== memo.collected) {
+    done.push("pickup");
+  }
+  if (frame.hullHitsPastShield !== memo.hullHits) {
+    due.push("frontShield");
+  }
+  if (frame.downedOnScreen) {
+    due.push("revive");
+  }
+  if (frame.nearDowned) {
+    done.push("revive");
+  }
+  if (frame.helpOnScreen) {
+    due.push("rescue");
+  }
+  if (frame.nearFreeShip) {
+    done.push("rescue");
+  }
+  if (frame.chargesEarned !== memo.charges) {
+    due.push("respawn");
+  }
+  if (frame.respawnsBeside > 0) {
+    done.push("respawn");
+  }
+  if (frame.zapping) {
+    due.push("forceField");
+  }
+  return {
+    due,
+    done,
+    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, charges: frame.chargesEarned }
+  };
+}
+function missionMoments(frame, memo, due, done) {
+  const { here, mission } = frame;
+  if (frame.missionArrow) {
+    due.push("arrow");
+  }
+  if (mission === void 0 || here !== mission) {
+    const left = memo.shotIn;
+    if (left !== void 0 && here !== left && !frame.cleared.has(left)) {
+      due.push("comeBack");
+    }
+    return { shotIn: void 0, kills: frame.enemiesDestroyed };
+  }
+  done.push("arrow");
+  if (!frame.cleared.has(mission)) {
+    due.push("clear");
+  }
+  return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
+}
+function gunMoment(fireHeld, downed, weapon) {
+  return fireHeld && !downed && weapon === "bigSpaceGun";
+}
+
 // src/announcement.ts
 var px = (n) => `${String(n)}px`;
 function bannerStyle(size, scale) {
@@ -9047,19 +9117,14 @@ var SandboxScene = class extends Phaser17.Scene {
   hintView;
   /** The slot the callout showing points at. */
   calloutSlot;
-  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
+  /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   playMs = 0;
-  hintCharges = 0;
-  /** The mission's sector the ship destroyed enemies in, and the kills when it came in (#606). */
-  hintShotIn;
-  hintKills = 0;
+  hintMemo = NO_HINT_MEMO;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
   fireHeld = false;
   zapping = false;
   /** The news shown on this page, for the E2E tests. */
   bannersShown = [];
-  hintCollected = 0;
-  hintHullHits = 0;
   constructor(options) {
     super("sandbox");
     this.introScreen = options.intro;
@@ -9339,12 +9404,13 @@ var SandboxScene = class extends Phaser17.Scene {
     const net = this.net;
     const blocked = net !== void 0 && net.status !== "online" || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
     if (net?.status === "online") {
-      this.hintMoments(net, blocked, deltaMs);
+      this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== void 0) {
-      this.hintHullHits = net.hullHitsPastShield;
-      this.hintCharges = net.chargesEarned;
+      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
     }
-    this.gunMoment();
+    if (gunMoment(this.fireHeld, this.sim.downed, this.sim.ship.loadout.weapon)) {
+      this.hints.due("gun");
+    }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
     const slot = shown === void 0 ? void 0 : calloutKind(shown.id);
@@ -9354,54 +9420,46 @@ var SandboxScene = class extends Phaser17.Scene {
     }
   }
   /** Tells the hints what came and what the player did this frame. */
-  hintMoments(net, blocked, deltaMs) {
+  reportHintMoments(net, blocked, deltaMs) {
     const { ship } = this.sim;
     const view = this.cameras.main.worldView;
     if (!blocked) {
       this.playMs += deltaMs;
     }
-    this.missionMoments(net);
-    if (this.playMs >= MAP_HINT_AFTER_MS) {
-      this.hints.due("map");
-    }
-    if (this.maps.open) {
-      this.hints.done("map");
-    }
-    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
-      this.hints.due("pickup");
-    }
-    if (net.partsCollected !== this.hintCollected) {
-      this.hintCollected = net.partsCollected;
-      this.hints.done("pickup");
-    }
-    if (net.hullHitsPastShield !== this.hintHullHits) {
-      this.hintHullHits = net.hullHitsPastShield;
-      this.hints.due("frontShield");
-    }
     const near = (p) => !this.sim.downed && Math.hypot(p.x - ship.x, p.y - ship.y) <= REVIVE_RADIUS;
     const downed = net.downedShips;
-    if (anyOnScreen(downed, view)) {
-      this.hints.due("revive");
+    const ships = net.derelictList;
+    const moments = hintMoments(
+      {
+        playMs: this.playMs,
+        mapOpen: this.maps.open,
+        pickupOnScreen: anyOnScreen(
+          this.pickups.items.filter((p) => net.canTake(p)),
+          view
+        ),
+        partsCollected: net.partsCollected,
+        hullHitsPastShield: net.hullHitsPastShield,
+        downedOnScreen: anyOnScreen(downed, view),
+        nearDowned: downed.some(near),
+        helpOnScreen: anyOnScreen(ships, view),
+        nearFreeShip: ships.some((d) => !d.held && near(d)),
+        chargesEarned: net.chargesEarned,
+        respawnsBeside: net.respawnsBeside,
+        zapping: this.zapping,
+        missionArrow: this.missionArrowTip !== void 0,
+        here: sectorName(ship.x, ship.y),
+        mission: net.mission,
+        cleared: net.clearedSectors,
+        enemiesDestroyed: net.enemiesDestroyed
+      },
+      this.hintMemo
+    );
+    this.hintMemo = moments.memo;
+    for (const id of moments.due) {
+      this.hints.due(id);
     }
-    if (downed.some(near)) {
-      this.hints.done("revive");
-    }
-    const derelicts = net.derelictList;
-    if (anyOnScreen(derelicts, view)) {
-      this.hints.due("rescue");
-    }
-    if (derelicts.some((d) => !d.held && near(d))) {
-      this.hints.done("rescue");
-    }
-    if (net.chargesEarned !== this.hintCharges) {
-      this.hintCharges = net.chargesEarned;
-      this.hints.due("respawn");
-    }
-    if (net.respawnsBeside > 0) {
-      this.hints.done("respawn");
-    }
-    if (this.zapping) {
-      this.hints.due("forceField");
+    for (const id of moments.done) {
+      this.hints.done(id);
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);
@@ -9412,41 +9470,6 @@ var SandboxScene = class extends Phaser17.Scene {
     const open = this.hudView.dropOpen;
     if (open !== void 0) {
       this.hints.done(calloutFor(open));
-    }
-  }
-  /**
-   * The hints about the mission (#606): the gold arrow while it shows, which
-   * the news of the mission comes before; clearing the sector, once in it;
-   * and coming back for the rest, on leaving it after destroying enemies there.
-   */
-  missionMoments(net) {
-    const { ship } = this.sim;
-    const here = sectorName(ship.x, ship.y);
-    const mission = net.mission;
-    if (this.missionArrowTip !== void 0) {
-      this.hints.due("arrow");
-    }
-    if (mission === void 0 || here !== mission) {
-      const left = this.hintShotIn;
-      if (left !== void 0 && here !== left && !net.clearedSectors.has(left)) {
-        this.hints.due("comeBack");
-      }
-      this.hintShotIn = void 0;
-      this.hintKills = net.enemiesDestroyed;
-      return;
-    }
-    this.hints.done("arrow");
-    if (!net.clearedSectors.has(mission)) {
-      this.hints.due("clear");
-    }
-    if (net.enemiesDestroyed > this.hintKills) {
-      this.hintShotIn = mission;
-    }
-  }
-  /** The Big Space Gun's hint, while the fire button is held with it fitted. */
-  gunMoment() {
-    if (this.fireHeld && !this.sim.downed && this.sim.ship.loadout.weapon === "bigSpaceGun") {
-      this.hints.due("gun");
     }
   }
   /**
@@ -9578,7 +9601,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const events = this.sim.advance(deltaMs / 1e3, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
-    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
+    this.hintMemo = { ...this.hintMemo, hullHits: this.net?.hullHitsPastShield ?? this.hintMemo.hullHits };
     this.refreshDebug();
   }
   createProjectiles() {
