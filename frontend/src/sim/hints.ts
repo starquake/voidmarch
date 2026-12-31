@@ -4,12 +4,41 @@
  */
 import { ENGINES, SHIELDS, WEAPONS } from './rules.gen.ts';
 import { ownedParts, partLabel, type PartId, type Unlocks } from './parts.ts';
-import { HINT_MS, HINT_RETURN_MS } from './tuning.ts';
+import { HINT_GAP_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
-/** A hint below the ship, or a new part's callout above its slot. */
-export type HintId = 'map' | 'pickup' | 'frontShield' | 'revive' | 'newWeapon' | 'newEngine' | 'newShield';
+/** A hint below the ship, or a new part's callout above its slot (#410); #606 has the full list. */
+export type HintId =
+  | 'arrow'
+  | 'clear'
+  | 'map'
+  | 'pickup'
+  | 'frontShield'
+  | 'newWeapon'
+  | 'newEngine'
+  | 'newShield'
+  | 'gun'
+  | 'revive'
+  | 'rescue'
+  | 'respawn'
+  | 'forceField'
+  | 'comeBack';
 
-export const HINT_IDS: readonly HintId[] = ['map', 'pickup', 'frontShield', 'revive', 'newWeapon', 'newEngine', 'newShield'];
+export const HINT_IDS: readonly HintId[] = [
+  'arrow',
+  'clear',
+  'map',
+  'pickup',
+  'frontShield',
+  'newWeapon',
+  'newEngine',
+  'newShield',
+  'gun',
+  'revive',
+  'rescue',
+  'respawn',
+  'forceField',
+  'comeBack',
+];
 
 /** A gauge slot's kind, which a callout points at. */
 export type PartKind = 'weapon' | 'engine' | 'shield';
@@ -44,18 +73,38 @@ export interface HintText {
   line: readonly HintPiece[];
 }
 
-const LINES: Readonly<Record<'map' | 'pickup' | 'frontShield' | 'revive', { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
-  map: { keys: ['Press ', { key: 'M' }, ' for the map of all sectors'], touch: ['Tap the small map to open the big one'] },
-  pickup: { keys: ['Fly over a part to take it'], touch: ['Fly over a part to take it'] },
-  frontShield: { keys: ['Your front shield stops shots from where you aim'], touch: ['Your front shield stops shots from where you aim'] },
-  revive: { keys: ['Stay close to a downed friend to revive them'], touch: ['Stay close to a downed friend to revive them'] },
+/** A hint below the ship: its id is no callout's. */
+type BelowShip = Exclude<HintId, 'newWeapon' | 'newEngine' | 'newShield'>;
+
+/** A line that is the same with keys and on touch. */
+const both = (line: readonly HintPiece[]): { keys: readonly HintPiece[]; touch: readonly HintPiece[] } => ({ keys: line, touch: line });
+
+// The words are #606's decision 12, in simple English (decision 7).
+const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
+  arrow: both(['Follow the gold arrow to your mission.']),
+  clear: both(['Destroy all enemies here to clear the sector.']),
+  map: {
+    keys: ['Press ', { key: 'M' }, ' to open the map. You can choose another mission there.'],
+    touch: ['Tap the small map to open it. You can choose another mission there.'],
+  },
+  pickup: both(['Fly over a part to take it.']),
+  frontShield: both(['Aim at the enemy. Your shield only protects the front of your ship.']),
+  gun: { keys: ['Hold the button to charge. Let go to shoot.'], touch: ['Push the stick to charge. Let go to shoot.'] },
+  revive: both(['Stay next to your friend to bring them back.']),
+  rescue: both(['Destroy the guards. Then stay next to the ship to save it.']),
+  respawn: {
+    keys: ['You can now respawn next to a friend. Press ', { key: 'J' }, ' when your ship is down.'],
+    touch: ['Tap Respawn beside when your ship is down.'],
+  },
+  forceField: both(['Destroy the Dreadnought of this ring to open the force field.']),
+  comeBack: both(['The enemies you destroyed stay gone. Come back later for the rest.']),
 };
 
 /** What hint id says to a player with input; part names a callout's new part. */
 export function hintText(id: HintId, input: HintInput, part = ''): HintText {
   const kind = calloutKind(id);
   if (kind === undefined) {
-    const lines = LINES[id as keyof typeof LINES];
+    const lines = LINES[id as BelowShip];
 
     return { title: undefined, line: input === 'touch' ? lines.touch : lines.keys };
   }
@@ -108,7 +157,10 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
 }
 
 /** The hints for a moment: they wait for their turn only while the moment lasts. */
-const MOMENTS: ReadonlySet<HintId> = new Set(['pickup', 'frontShield', 'revive']);
+const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'forceField']);
+
+/** The hints that help only right then, so they skip the pause between hints (#606, decision 16). */
+const AT_ONCE: ReadonlySet<HintId> = new Set(['newWeapon', 'newEngine', 'newShield', 'gun', 'forceField']);
 
 /** What the browser keeps: whether hints are on, and the ones seen; read back, an id may be one this version doesn't know. */
 export interface HintsSaved<Id extends string = HintId> {
@@ -130,7 +182,9 @@ export interface ShownHint {
  * seen too, but a callout only once it is due: before the second part, its
  * slot has nothing to switch to. A hint for a moment (a part on screen, a
  * hit, a downed ship) waits only while it is due every step: once the part
- * is gone, it has nothing left to say.
+ * is gone, it has nothing left to say. After a hint, the next one waits
+ * HINT_GAP_MS, so they don't become a stream, unless it helps only right
+ * then: a callout, the gun's and the force field's (#606, decision 16).
  */
 export class Hints {
   private enabled: boolean;
@@ -141,6 +195,8 @@ export class Hints {
   /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
   private showing: { hint: ShownHint; ms: number; shownMs: number; hidden: boolean } | undefined;
   private visible: ShownHint | undefined;
+  /** The time since the last hint went. */
+  private sinceLastMs = Infinity;
   private readonly save: (saved: HintsSaved) => void;
 
   constructor(saved: HintsSaved<string>, save: (saved: HintsSaved) => void) {
@@ -168,6 +224,7 @@ export class Hints {
     this.waiting.length = 0;
     this.showing = undefined;
     this.visible = undefined;
+    this.sinceLastMs = Infinity;
     if (on) {
       this.seenIds.clear();
     }
@@ -207,6 +264,7 @@ export class Hints {
     if (this.showing?.hint.id === id) {
       this.showing = undefined;
       this.visible = undefined;
+      this.sinceLastMs = 0;
     }
     this.seenIds.add(id);
     this.persist();
@@ -229,18 +287,23 @@ export class Hints {
         // Barely seen: a later moment may bring it again.
         this.seenIds.delete(shownId);
         this.persist();
+      } else {
+        this.sinceLastMs = 0;
       }
       this.showing = undefined;
     }
-    if (this.showing !== undefined) {
+    if (this.showing === undefined) {
+      this.sinceLastMs += ms;
+    } else {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
       if (this.showing.ms >= HINT_MS) {
         this.showing = undefined;
+        this.sinceLastMs = 0;
       }
     }
-    const next = this.showing === undefined && !blocked ? this.waiting.shift() : undefined;
+    const next = this.showing === undefined && !blocked ? this.next() : undefined;
     if (next !== undefined) {
       this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
       this.seenIds.add(next.id);
@@ -249,6 +312,14 @@ export class Hints {
     this.visible = blocked ? undefined : this.showing?.hint;
 
     return this.visible;
+  }
+
+  /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */
+  private next(): ShownHint | undefined {
+    const atOnce = this.waiting.findIndex((h) => AT_ONCE.has(h.id));
+    const at = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? 0 : -1;
+
+    return at < 0 ? undefined : this.waiting.splice(at, 1)[0];
   }
 
   private pending(id: HintId): boolean {

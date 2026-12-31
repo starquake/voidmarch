@@ -256,6 +256,9 @@ export class NetPlay {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
+  /** The respawn charges a rescue earned on this page, and the respawns beside a squadmate, for the hints (#606). */
+  chargesEarned = 0;
+  respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   private chargeEarned = false;
   /** Every notice said, for the E2E specs. */
@@ -464,6 +467,9 @@ export class NetPlay {
         respawnCharges: (charges) => {
           // Only a rescue adds one, and the server sends it just before the rescue.
           this.chargeEarned = charges > this.respawnCharges;
+          if (this.chargeEarned) {
+            this.chargesEarned++;
+          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -768,11 +774,12 @@ export class NetPlay {
 
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside(): void {
+    this.respawnsBeside++;
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
     this.connection.sendRespawnBeside();
   }
 
-  /** The derelicts waiting to be rescued, for the E2E tests (#52). */
+  /** The derelicts waiting to be rescued, for the hints (#606) and the E2E tests (#52). */
   get derelictList(): DerelictDebug[] {
     return [...this.derelicts.entries()].map(([id, d]) => ({
       id,

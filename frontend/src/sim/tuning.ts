@@ -124,6 +124,8 @@ export const NEW_VERSION_NOTICE_MS = 2000;
 /** The one-time hints (#410): how long a hint or a new part's callout shows, long enough to finish a fight first, and how long into play the map's hint comes. */
 export const HINT_MS = 20_000;
 export const MAP_HINT_AFTER_MS = 20_000;
+/** The least time between two hints, so they never become a stream (#606, decision 16). */
+export const HINT_GAP_MS = 20_000;
 /** The least a hint shows again after a banner or a screen hid it, so it never comes back for a single frame. */
 export const HINT_RETURN_MS = 2000;
 /** The hint's top edge below the screen's middle, where the ship is, in world pixels (#410, decision 11). */

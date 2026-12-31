@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { collectAPart, state } from './hunt.ts';
 import { changeOption } from './settings.ts';
+import { HINT_IDS } from '../src/sim/hints.ts';
 import { HINT_BELOW_SHIP, MAP_HINT_AFTER_MS } from '../src/sim/tuning.ts';
 
 /** What the browser saved about the hints (#410), the seen ones sorted. */
@@ -26,8 +27,9 @@ async function upAgain(page: Page): Promise<Awaited<ReturnType<typeof state>>> {
   return s;
 }
 
-/** Turns the hints on, with seen already seen, and plays again: the fixtures turn them off. */
-async function hintsOn(page: Page, seen: string[] = []): Promise<void> {
+/** Turns on only the hints in left, the others already seen, and plays again: the fixtures turn them off. */
+async function hintsOn(page: Page, left: readonly string[]): Promise<void> {
+  const seen = HINT_IDS.filter((id) => !left.includes(id));
   await page.evaluate((s) => {
     localStorage.setItem('voidmarch.hints', JSON.stringify({ on: true, seen: s }));
   }, seen);
@@ -45,7 +47,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   test.setTimeout(90_000);
   await play(page);
   // Earlier tests on this server leave parts and downed ships about: only the map's hint is left to show.
-  await hintsOn(page, ['pickup', 'frontShield', 'revive']);
+  await hintsOn(page, ['map']);
   const hint = page.locator('#hud-hints .hud-hint:not([hidden])');
   const canvas = await page.locator('#game canvas').boundingBox();
   const canvasPx = await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game canvas')?.width ?? 0);
@@ -57,7 +59,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
       async () => {
         const s = await state(page);
         const box = (await hint.count()) === 1 ? await hint.boundingBox() : null;
-        if (s.hint !== 'Press M for the map of all sectors' || box === null || canvas === null) {
+        if (s.hint !== 'Press M to open the map. You can choose another mission there.' || box === null || canvas === null) {
           return 'no hint';
         }
         const ship = { x: canvas.x + s.shipOnCanvas.x * cssPerCanvasPx, y: canvas.y + s.shipOnCanvas.y * cssPerCanvasPx };
@@ -78,7 +80,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
   expect((await state(page)).hintsShown).toEqual(['map']);
-  const seen = ['frontShield', 'map', 'pickup', 'revive'];
+  const seen = [...HINT_IDS].sort();
   expect(await savedHints(page)).toEqual({ on: true, seen });
 
   await page.keyboard.press('F2');
@@ -92,6 +94,17 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   expect(await savedHints(page), 'on again, every hint shows once more').toEqual({ on: true, seen: [] });
 });
 
+test('the first hint comes right after the news of the mission, and points at the gold arrow (#606)', async ({ page }) => {
+  await hintsOn(page, ['arrow']);
+  const arrow = 'Follow the gold arrow to your mission.';
+  await expect.poll(async () => (await state(page)).hint, { message: 'the gold arrow hint shows', timeout: 20_000 }).toBe(arrow);
+  const s = await state(page);
+  expect(s.missionBanner, 'never with the news').toBeUndefined();
+  expect(s.bannersShown[0], 'the news of the mission came first').toMatch(/^Your squadron's mission: clear sector /);
+  expect(s.edgeArrows, 'the arrow it means').toContain(`Mission ${s.mission ?? ''}`);
+  await expect(page.locator('#hud-hints .hud-hint:not([hidden])')).toContainText(arrow);
+});
+
 const SLOT_KEYS: Readonly<Record<string, string>> = { weapon: '1', engine: '2', shield: '3' };
 
 // The E2E server sets DROP_CHANCE=1, so every kill drops a part (#77).
@@ -99,7 +112,7 @@ test('a new part gets a callout above its slot, and a click on it opens the slot
   test.setTimeout(420_000);
   await play(page);
   // The hunt can take hits and meet downed ships: only the part's hints are left to show.
-  await hintsOn(page, ['map', 'frontShield', 'revive']);
+  await hintsOn(page, ['newWeapon', 'newEngine', 'newShield']);
   await collectAPart(page, Object.keys((await state(page)).unlocks).length);
 
   const callout = /^New (weapon|engine|shield): .+\n(Press [123] or click here to switch\.)$/;

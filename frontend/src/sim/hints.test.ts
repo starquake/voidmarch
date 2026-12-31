@@ -17,7 +17,7 @@ import {
   type HintsSaved,
 } from './hints.ts';
 import { defaultUnlocks, type PartId } from './parts.ts';
-import { HINT_MS, HINT_RETURN_MS } from './tuning.ts';
+import { HINT_GAP_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A queue of hints with what it saved last. */
 function hints(saved: HintsSaved<string> = { on: true, seen: [] }): { hints: Hints; saved: () => HintsSaved | undefined } {
@@ -31,16 +31,33 @@ function hints(saved: HintsSaved<string> = { on: true, seen: [] }): { hints: Hin
 
 const FRAME_MS = 100;
 
-test('each hint has its words, and the touch words where a key would be wrong', () => {
+test("each hint has #606's words, and the touch words where a key would be wrong (decision 12)", () => {
   const words = (id: HintId, input: HintInput, part = ''): string => hintPlain(hintText(id, input, part));
-  assert.equal(words('map', 'mouseKept'), 'Press M for the map of all sectors');
-  assert.equal(words('map', 'mouseFree'), 'Press M for the map of all sectors');
-  assert.equal(words('map', 'touch'), 'Tap the small map to open the big one');
-  assert.equal(words('pickup', 'mouseKept'), 'Fly over a part to take it');
-  assert.equal(words('frontShield', 'mouseFree'), 'Your front shield stops shots from where you aim');
-  assert.equal(words('revive', 'touch'), 'Stay close to a downed friend to revive them');
+  const expected: readonly [HintId, string, string][] = [
+    ['arrow', 'Follow the gold arrow to your mission.', 'Follow the gold arrow to your mission.'],
+    ['clear', 'Destroy all enemies here to clear the sector.', 'Destroy all enemies here to clear the sector.'],
+    ['map', 'Press M to open the map. You can choose another mission there.', 'Tap the small map to open it. You can choose another mission there.'],
+    ['pickup', 'Fly over a part to take it.', 'Fly over a part to take it.'],
+    [
+      'frontShield',
+      'Aim at the enemy. Your shield only protects the front of your ship.',
+      'Aim at the enemy. Your shield only protects the front of your ship.',
+    ],
+    ['gun', 'Hold the button to charge. Let go to shoot.', 'Push the stick to charge. Let go to shoot.'],
+    ['revive', 'Stay next to your friend to bring them back.', 'Stay next to your friend to bring them back.'],
+    ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
+    ['respawn', 'You can now respawn next to a friend. Press J when your ship is down.', 'Tap Respawn beside when your ship is down.'],
+    ['forceField', 'Destroy the Dreadnought of this ring to open the force field.', 'Destroy the Dreadnought of this ring to open the force field.'],
+    ['comeBack', 'The enemies you destroyed stay gone. Come back later for the rest.', 'The enemies you destroyed stay gone. Come back later for the rest.'],
+  ];
+  for (const [id, keys, touch] of expected) {
+    assert.equal(words(id, 'mouseKept'), keys, id);
+    assert.equal(words(id, 'mouseFree'), keys, id);
+    assert.equal(words(id, 'touch'), touch, `${id} on touch`);
+  }
   assert.equal(words('newShield', 'touch', 'Round Shield'), 'New shield: Round Shield\nTap here to switch.');
-  assert.deepEqual(hintText('map', 'mouseKept').line, ['Press ', { key: 'M' }, ' for the map of all sectors']);
+  assert.deepEqual(hintText('map', 'mouseKept').line, ['Press ', { key: 'M' }, ' to open the map. You can choose another mission there.']);
+  assert.deepEqual(hintText('respawn', 'mouseFree').line, ['You can now respawn next to a friend. Press ', { key: 'J' }, ' when your ship is down.']);
   for (const id of HINT_IDS) {
     for (const input of HINT_INPUTS) {
       assert.match(words(id, input, 'Rockets'), /^[\x20-\x7e\n]+$/, `${id} stays ASCII, so the fonts have every glyph`);
@@ -99,9 +116,10 @@ test('every hint and callout shows for 20 s, time to finish a fight and read it 
 test('one at a time: the next waits until the one showing is gone', () => {
   const { hints: h } = hints();
   h.due('pickup');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup');
   h.due('newEngine', 'Burst Engine');
   h.due('pickup');
-  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'pickup', 'even a callout waits for the one showing');
   h.step(HINT_MS, false);
   assert.equal(h.shown?.id, 'newEngine', 'the callout follows');
   h.step(HINT_MS, false);
@@ -274,4 +292,66 @@ test('a point is on screen inside the view', () => {
   assert.equal(anyOnScreen([{ x: 99, y: 60 }], view), false);
   assert.equal(anyOnScreen([{ x: 99, y: 60 }, { x: 740, y: 410 }], view), true);
   assert.equal(anyOnScreen([{ x: 300, y: 411 }], view), false);
+});
+
+/** What each hint is (#606, decision 16): a moment's waits only while it lasts, and one that helps only right then skips the pause. */
+const KINDS: Readonly<Record<HintId, { moment: boolean; atOnce: boolean }>> = {
+  arrow: { moment: true, atOnce: false },
+  clear: { moment: true, atOnce: false },
+  map: { moment: false, atOnce: false },
+  pickup: { moment: true, atOnce: false },
+  frontShield: { moment: true, atOnce: false },
+  newWeapon: { moment: false, atOnce: true },
+  newEngine: { moment: false, atOnce: true },
+  newShield: { moment: false, atOnce: true },
+  gun: { moment: true, atOnce: true },
+  revive: { moment: true, atOnce: false },
+  rescue: { moment: true, atOnce: false },
+  respawn: { moment: false, atOnce: false },
+  forceField: { moment: true, atOnce: true },
+  comeBack: { moment: false, atOnce: false },
+};
+
+test('a moment\'s hint waits only while its moment lasts; any other waits until its turn', () => {
+  for (const id of HINT_IDS) {
+    const { hints: h } = hints();
+    h.due(id, 'Rockets');
+    h.step(FRAME_MS, true);
+    assert.equal(h.step(FRAME_MS, false)?.id, KINDS[id].moment ? undefined : id, id);
+  }
+});
+
+test('at least HINT_GAP_MS between two hints, so they never become a stream (#606, decision 16)', () => {
+  const { hints: h } = hints();
+  h.due('map');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'map');
+  h.due('respawn');
+  h.step(HINT_MS, false);
+  assert.equal(h.shown, undefined, 'the map hint went');
+  for (let ms = FRAME_MS; ms < HINT_GAP_MS; ms += FRAME_MS) {
+    assert.equal(h.step(FRAME_MS, false), undefined, `still waiting ${String(ms)} ms after it`);
+  }
+  assert.equal(h.step(FRAME_MS, false)?.id, 'respawn');
+});
+
+test('the pause starts again when a hint is done, but not after one barely seen', () => {
+  const { hints: h } = hints();
+  h.due('map');
+  h.step(FRAME_MS, false);
+  h.done('map');
+  h.due('respawn');
+  assert.equal(h.step(HINT_GAP_MS - FRAME_MS, false), undefined);
+  assert.equal(h.step(FRAME_MS, false)?.id, 'respawn');
+});
+
+test('a callout, the gun\'s and the force field\'s hints skip the pause and the queue: they help only right then', () => {
+  for (const id of HINT_IDS) {
+    const { hints: h } = hints();
+    h.due('map');
+    h.step(FRAME_MS, false);
+    h.step(HINT_MS, false);
+    h.due('comeBack');
+    h.due(id, 'Rockets');
+    assert.equal(h.step(FRAME_MS, false)?.id, KINDS[id].atOnce ? id : undefined, id);
+  }
 });
