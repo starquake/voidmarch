@@ -228,7 +228,7 @@ test('a newly fitted weapon waits out the swap before it fires (#191)', async ({
   await page.mouse.up();
 });
 
-test('in a small window the HUD keeps off every screen, and a screen closes an open drop-up (#221)', async ({ page, browser, baseURL }) => {
+test('in a small window the HUD keeps off every screen, and a screen closes an open drop-up (#221)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(60_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -265,7 +265,7 @@ test('in a small window the HUD keeps off every screen, and a screen closes an o
   }
 
   // A second player in a window as small meets the join screen: the first page's squadron has room.
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: page.viewportSize() ?? { width: 640, height: 360 } });
+  const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: page.viewportSize() ?? { width: 640, height: 360 } });
   await signIn(context, await registerPlayer(context.request, 'Joiner'));
   const joiner = await context.newPage();
   await joiner.goto('/');

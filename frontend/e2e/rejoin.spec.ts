@@ -42,7 +42,7 @@ test('a new player has three empty REJOIN blocks and no kills; a kill adds one, 
   }
 });
 
-test('a rescue fills a REJOIN block, and respawning beside a squadmate empties one (#525)', async ({ page, browser, baseURL }) => {
+test('a rescue fills a REJOIN block, and respawning beside a squadmate empties one (#525)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(420_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online' && window.voidmarch.squadron !== '');
@@ -65,7 +65,7 @@ test('a rescue fills a REJOIN block, and respawning beside a squadmate empties o
     .toBe(true);
 
   // A squadmate joins and stays at home.
-  const mo = await otherPlayer(browser, baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
+  const mo = await otherPlayer(await ownBrowser(), baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
   try {
     const mine = (await state(page)).squadron;
     await expect.poll(async () => (await state(mo)).squadronScreen).toBe(true);

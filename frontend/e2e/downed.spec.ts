@@ -117,7 +117,7 @@ test('a downed player switches squadron with C, stays down, then respawns at hom
 
 test('a downed player joins a friend\'s squadron, J waits for a respawn charge, and a revive closes the screen (#45)', async ({
   page,
-  browser,
+  ownBrowser,
   baseURL,
 }) => {
   test.setTimeout(240_000);
@@ -134,7 +134,7 @@ test('a downed player joins a friend\'s squadron, J waits for a respawn charge, 
   await goDown(page);
 
   // Mo starts a squadron of their own, and the downed player moves into it.
-  const mo = await otherPlayer(browser, baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
+  const mo = await otherPlayer(await ownBrowser(), baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
   try {
     await expect.poll(async () => (await state(mo)).squadronScreen).toBe(true);
     await mo.locator('#squadron-start').click();

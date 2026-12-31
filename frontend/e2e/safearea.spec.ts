@@ -99,7 +99,7 @@ fresh('the name screen, the first intro and the loading strip keep clear of the 
   expect(await outsideSafeArea(page)).toEqual([]);
 });
 
-test('help, settings, the victory screen and the squadron screen keep clear of the camera island (#516)', async ({ page, browser, baseURL }) => {
+test('help, settings, the victory screen and the squadron screen keep clear of the camera island (#516)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(60_000);
   await withInsets(page);
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -118,7 +118,7 @@ test('help, settings, the victory screen and the squadron screen keep clear of t
   }
 
   // A second player meets the join screen: the first page's squadron has room.
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: IPHONE });
+  const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: IPHONE });
   await signIn(context, await registerPlayer(context.request, 'Joiner'));
   const joiner = await context.newPage();
   await withInsets(joiner);
@@ -183,13 +183,13 @@ test('a new part\'s callout moves up with the gauge, so its arrow stays clear of
   await expect(page.locator('#hud-hints .hud-callout').first(), 'with no home bar, where it always was').toHaveCSS('bottom', '84px');
 });
 
-test('on touch, the squadron screen keeps clear of the top left buttons (#549)', async ({ page, browser, baseURL }) => {
+test('on touch, the squadron screen keeps clear of the top left buttons (#549)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(60_000);
   await withInsets(page, INSETS, '/?touch=1');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 
   // A second player meets the join screen: the first page's squadron has room.
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: IPHONE, hasTouch: true });
+  const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: IPHONE, hasTouch: true });
   await signIn(context, await registerPlayer(context.request, 'Thumb'));
   const joiner = await context.newPage();
   await withInsets(joiner, INSETS, '/?touch=1');

@@ -1,6 +1,6 @@
 import { test as base, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
-import { claimFirefoxHome } from './firefox.ts';
+import { claimFirefoxHome, type FirefoxHome } from './firefox.ts';
 import { RUN_DIR, startServer } from './server.ts';
 
 export { expect } from '@playwright/test';
@@ -75,8 +75,9 @@ export async function signIn(target: Page | BrowserContext, token: string, contr
 }
 
 /**
- * A second registered player in their own browser context, online. The
- * viewport is small, since two pages render WebGL in software at once in CI (#22).
+ * A second registered player, online, in the given browser: a browser of
+ * their own from `ownBrowser()` (#625). The viewport is small, since two
+ * pages render WebGL in software at once in CI (#22).
  */
 export async function otherPlayer(browser: Browser, baseURL: string, name: string): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: { width: 480, height: 270 } });
@@ -157,10 +158,47 @@ export const fresh = base.extend<object, { server: string }>({
  * Every page starts as a registered player, so the game skips the name screen;
  * a spec testing the name screen uses `fresh`. A spec testing the game's own
  * control or effects default sets `controls` or `effects` to `game`.
+ * Every other player gets a browser of their own from `ownBrowser()` (#625).
  */
-export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects }>({
+export const test = fresh.extend<{ token: string; controls: Controls; effects: Effects; ownBrowser: () => Promise<Browser> }>({
   controls: ['ship', { option: true }],
   effects: ['on', { option: true }],
+  // Pages in one browser share its GPU process: one player's boot can stall
+  // another's main thread past the server's 10 s silence, as no real
+  // player's browser does (#625).
+  ownBrowser: async ({ playwright, browserName, launchOptions }, use) => {
+    const launched: { browser: Browser; home: FirefoxHome | undefined }[] = [];
+    await use(async () => {
+      const home = browserName === 'firefox' && process.platform === 'darwin' ? claimFirefoxHome() : undefined;
+      const options = home === undefined ? launchOptions : { ...launchOptions, env: { ...launchOptions.env, CFFIXED_USER_HOME: home.path } };
+      try {
+        const browser = await playwright[browserName].launch(options);
+        launched.push({ browser, home });
+
+        return browser;
+      } catch (err) {
+        home?.release();
+        throw err;
+      }
+    });
+    const errors: unknown[] = [];
+    for (const { browser, home } of launched) {
+      try {
+        // Contexts first: Playwright saves a context's trace when it closes, not when its browser does.
+        for (const context of browser.contexts()) {
+          await context.close().catch((err: unknown) => errors.push(err));
+        }
+        await browser.close();
+      } catch (err) {
+        errors.push(err);
+      } finally {
+        home?.release();
+      }
+    }
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  },
   token: [
     async ({ page, request, controls, effects }, use) => {
       const token = await registerPlayer(request, 'Tester');

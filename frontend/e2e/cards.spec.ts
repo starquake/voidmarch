@@ -90,7 +90,7 @@ async function other(browser: Browser, baseURL: string, name: string, squadron: 
 /** The card of the player named, on page. */
 const cardOf = (page: Page, name: string): Locator => page.locator('#hud-cards .hud-card', { has: page.locator('.name', { hasText: name }) });
 
-test('a squadmate gets a card that follows their hull, shield and revive, and a player in another squadron gets none (#526)', async ({ page, browser, baseURL }) => {
+test('a squadmate gets a card that follows their hull, shield and revive, and a player in another squadron gets none (#526)', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(120_000);
   const hullRequests: string[] = [];
   page.on('request', (request) => {
@@ -103,8 +103,8 @@ test('a squadmate gets a card that follows their hull, shield and revive, and a 
   const squadron = await intoSquadron(page, undefined);
   const booted = hullRequests.length;
   const suffix = String(Date.now() % 100000);
-  const mate = await other(browser, baseURL ?? '', `Mate${suffix}`, squadron);
-  const outsider = await other(browser, baseURL ?? '', `Out${suffix}`, undefined);
+  const mate = await other(await ownBrowser(), baseURL ?? '', `Mate${suffix}`, squadron);
+  const outsider = await other(await ownBrowser(), baseURL ?? '', `Out${suffix}`, undefined);
   try {
     expect((await state(outsider.page)).squadron).not.toBe(squadron);
     const card = cardOf(page, `Mate${suffix}`);
@@ -179,13 +179,13 @@ test('a squadmate gets a card that follows their hull, shield and revive, and a 
   }
 });
 
-test("a squadmate's card goes when they leave (#526)", async ({ page, browser, baseURL }) => {
+test("a squadmate's card goes when they leave (#526)", async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(90_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   const squadron = await intoSquadron(page, undefined);
   const name = `Leaver${String(Date.now() % 100000)}`;
-  const mate = await other(browser, baseURL ?? '', name, squadron);
+  const mate = await other(await ownBrowser(), baseURL ?? '', name, squadron);
   try {
     await expect(cardOf(page, name)).toBeVisible();
   } finally {
@@ -194,7 +194,7 @@ test("a squadmate's card goes when they leave (#526)", async ({ page, browser, b
   await expect(cardOf(page, name)).toHaveCount(0);
 });
 
-test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, baseURL, browserName }) => {
+test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, ownBrowser, baseURL, browserName }) => {
   test.setTimeout(150_000);
   const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 667, height: 375 }, hasTouch: true });
   await signIn(context, await registerPlayer(context.request, 'Phone'));
@@ -209,7 +209,7 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
     const suffix = String(Date.now() % 100000).padStart(5, '0');
     // The longest name there is, 16 characters (decision 11).
     for (const name of [`Captain Nau${suffix}`, `Bo${suffix}`, `Cy${suffix}`]) {
-      mates.push(await other(browser, baseURL ?? '', name, squadron));
+      mates.push(await other(await ownBrowser(), baseURL ?? '', name, squadron));
     }
     await expect(page.locator('#hud-cards .hud-card')).toHaveCount(3);
     const down = mates[1];

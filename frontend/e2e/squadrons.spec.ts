@@ -14,7 +14,7 @@ const state = (page: Page): Promise<DebugState> =>
     return structuredClone(window.voidmarch);
   });
 
-test('a second player joins the first one\'s squadron from the screen', async ({ page, browser, baseURL }) => {
+test('a second player joins the first one\'s squadron from the screen', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(90_000);
   // Alone, there's nothing to choose: the first player starts a squadron straight away.
   await page.goto('/');
@@ -27,7 +27,7 @@ test('a second player joins the first one\'s squadron from the screen', async ({
   await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(0);
   await page.mouse.up();
 
-  const mo = await otherPlayer(browser, baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
+  const mo = await otherPlayer(await ownBrowser(), baseURL ?? '', `Mo${String(Date.now() % 100000)}`);
   try {
     // The second player picks it on the join screen, under the season so far: Enter joins the picked one.
     await expect.poll(async () => (await state(mo)).squadronScreen).toBe(true);
