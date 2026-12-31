@@ -846,7 +846,6 @@ export class NetPlay {
         }
       }
     }
-    // A disconnect syncs to tick 0: the next connection's first derelicts aren't news.
   }
 
   /** The bosses as drawn, with their health (#89). */
