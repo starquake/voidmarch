@@ -21,23 +21,26 @@ export function droppedBy(d: Pick<PickupDropped, 'ownerId' | 'ownerName' | 'owne
 
 /**
  * Whether player me, in squadron, can bring the part back: it is theirs, or
- * a squadmate's. ownerSquadron is the owner's squadron now, undefined when
- * they left, which counts the one they had.
+ * a squadmate's. ownerSquadron is the owner's squadron now: undefined when
+ * they left, or '' when they came back in none yet, counts the one they had.
  */
 export function canSave(d: DroppedBy, me: string, squadron: string, ownerSquadron: string | undefined): boolean {
-  return d.owner === me || (squadron !== '' && (ownerSquadron ?? d.squadron) === squadron);
+  const theirs = ownerSquadron === undefined || ownerSquadron === '' ? d.squadron : ownerSquadron;
+
+  return d.owner === me || (squadron !== '' && theirs === squadron);
 }
 
 /**
- * Forgets, on the parts of owners who left (here is false), a kept squadron
- * that listed no longer has, as the server does: a new squadron may get its
- * name, and its players are strangers to the owner. Reports whether any
- * part changed.
+ * Forgets a kept squadron that listed no longer has, as the server does: a
+ * new squadron may get its name, and its players are strangers to the
+ * owner. An owner in a squadron now counts in that one, so it matters only
+ * for an owner who left or came back in none yet. Reports whether any part
+ * changed.
  */
-export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: string) => boolean, listed: readonly string[]): boolean {
+export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, listed: readonly string[]): boolean {
   let changed = false;
   for (const d of parts) {
-    if (d.squadron !== '' && !here(d.owner) && !listed.includes(d.squadron)) {
+    if (d.squadron !== '' && !listed.includes(d.squadron)) {
       d.squadron = '';
       changed = true;
     }

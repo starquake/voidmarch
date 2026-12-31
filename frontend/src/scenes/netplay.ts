@@ -1461,7 +1461,8 @@ export class NetPlay {
   /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
   private keepDroppedSquadron(playerId: string): void {
     const squadron = this.remotes.get(playerId)?.squadron;
-    if (squadron === undefined) {
+    // Leaving from no squadron keeps the one kept before, as the server does.
+    if (squadron === undefined || squadron === '') {
       return;
     }
     for (const d of this.dropped.values()) {
@@ -1472,11 +1473,10 @@ export class NetPlay {
     this.regradePickups();
   }
 
-  /** Forgets an emptied squadron kept on the parts of owners who left, as the server does (#413, decision 5). */
+  /** Forgets an emptied squadron kept on the dropped parts, as the server does (#413, decision 5). */
   private forgetGoneSquadrons(list: Squadrons): void {
-    const here = (owner: string): boolean => owner === this.playerId || this.remotes.has(owner);
     const listed = list.squadrons.map((s) => s.name);
-    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), here, listed)) {
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), listed)) {
       this.regradePickups();
     }
   }

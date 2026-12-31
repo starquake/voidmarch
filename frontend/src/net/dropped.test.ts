@@ -17,22 +17,24 @@ test('the owner and their squadmates can bring it back, nobody else (#413, decis
   assert.equal(canSave(sanne, 'p2', '', 'Alpha'), false, 'no squadron');
   assert.equal(canSave(sanne, 'p2', 'Alpha', undefined), true, 'an owner who left counts in the squadron they had');
   assert.equal(canSave(sanne, 'p2', 'Alpha', 'Beta'), false, 'an owner who moved on counts in their new squadron');
+  assert.equal(canSave(sanne, 'p2', 'Alpha', ''), true, 'an owner back in no squadron yet counts in the one they had');
+  assert.equal(canSave(sanne, 'p2', 'Beta', ''), false, 'and only in that one');
   assert.equal(canSave({ ...sanne, squadron: '' }, 'p2', '', undefined), false, 'no squadron on either side is not a squadron');
 });
 
-test('a squadron gone from the list is forgotten for an owner who left: a new one may get its name (#413, decision 5)', () => {
+test('a kept squadron gone from the list is forgotten, as the server does: a new one may get its name (#413, decision 5)', () => {
   const left = { ...sanne };
-  const here = { ...sanne, owner: 'p2' };
+  const backInNone = { ...sanne, owner: 'p2' };
   const stillListed = { ...sanne, owner: 'p3', squadron: 'Beta' };
-  const away = new Set(['p1', 'p3']);
-  assert.equal(forgetGoneSquadrons([left, here, stillListed], (owner) => !away.has(owner), ['Beta']), true);
+  assert.equal(forgetGoneSquadrons([left, backInNone, stillListed], ['Beta']), true);
   assert.deepEqual(
-    [left.squadron, here.squadron, stillListed.squadron],
-    ['', 'Alpha', 'Beta'],
-    'only the owner who left loses the squadron that is gone',
+    [left.squadron, backInNone.squadron, stillListed.squadron],
+    ['', '', 'Beta'],
+    'an owner who left, or came back in no squadron yet, loses the squadron that is gone',
   );
   assert.equal(canSave(left, 'p4', 'Alpha', undefined), false, "a new Alpha's player can't bring it back");
-  assert.equal(forgetGoneSquadrons([left, here, stillListed], (owner) => !away.has(owner), ['Beta']), false, 'nothing more to forget');
+  assert.equal(canSave(backInNone, 'p4', 'Alpha', ''), false, "nor for an owner back in no squadron");
+  assert.equal(forgetGoneSquadrons([left, backInNone, stillListed], ['Beta']), false, 'nothing more to forget');
 });
 
 test("after a regrade the dropped parts are reported again, and a kill's part is not (#413)", () => {

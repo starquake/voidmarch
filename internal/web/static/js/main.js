@@ -6589,12 +6589,13 @@ function droppedBy(d) {
   return d.ownerId === "" ? void 0 : { owner: d.ownerId, name: d.ownerName, color: d.ownerColor, squadron: d.ownerSquadron, tier: d.tier };
 }
 function canSave(d, me, squadron, ownerSquadron) {
-  return d.owner === me || squadron !== "" && (ownerSquadron ?? d.squadron) === squadron;
+  const theirs = ownerSquadron === void 0 || ownerSquadron === "" ? d.squadron : ownerSquadron;
+  return d.owner === me || squadron !== "" && theirs === squadron;
 }
-function forgetGoneSquadrons(parts, here, listed) {
+function forgetGoneSquadrons(parts, listed) {
   let changed = false;
   for (const d of parts) {
-    if (d.squadron !== "" && !here(d.owner) && !listed.includes(d.squadron)) {
+    if (d.squadron !== "" && !listed.includes(d.squadron)) {
       d.squadron = "";
       changed = true;
     }
@@ -7758,7 +7759,7 @@ var NetPlay = class {
   /** Keeps the squadron of a player who left on the part their ship dropped, as the server does: its players can still bring it back (#413). */
   keepDroppedSquadron(playerId) {
     const squadron = this.remotes.get(playerId)?.squadron;
-    if (squadron === void 0) {
+    if (squadron === void 0 || squadron === "") {
       return;
     }
     for (const d of this.dropped.values()) {
@@ -7768,11 +7769,10 @@ var NetPlay = class {
     }
     this.regradePickups();
   }
-  /** Forgets an emptied squadron kept on the parts of owners who left, as the server does (#413, decision 5). */
+  /** Forgets an emptied squadron kept on the dropped parts, as the server does (#413, decision 5). */
   forgetGoneSquadrons(list) {
-    const here = (owner) => owner === this.playerId || this.remotes.has(owner);
     const listed = list.squadrons.map((s) => s.name);
-    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), here, listed)) {
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), listed)) {
       this.regradePickups();
     }
   }

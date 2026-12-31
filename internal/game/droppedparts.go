@@ -13,8 +13,8 @@ const droppedPartTicks = sim.DroppedPartLifetime * TickRate
 type droppedBy struct {
 	owner, name string
 	color       uint32
-	// squadron is the owner's squadron while they are away: whoever is in it
-	// can still bring the part back, until it empties.
+	// squadron is the owner's squadron while they are away, or back in none
+	// yet: whoever is in it can still bring the part back, until it empties.
 	squadron string
 	tier     sim.Tier
 }
@@ -129,9 +129,10 @@ func (h *Hub) unlocksOf(id string) sim.Unlocks {
 }
 
 // ownerSquadron is the squadron whose players can bring a dropped part
-// back: its owner's, or the one they were in when they left.
+// back: its owner's, or, while they are away or back in none yet, the one
+// they were in when they left.
 func (h *Hub) ownerSquadron(d *droppedBy) string {
-	if m, ok := h.members[d.owner]; ok {
+	if m, ok := h.members[d.owner]; ok && m.squadron != "" {
 		return m.squadron
 	}
 
@@ -139,9 +140,10 @@ func (h *Hub) ownerSquadron(d *droppedBy) string {
 }
 
 // keepDroppedSquadron keeps the squadron of id, who is leaving, on the part
-// their ship dropped, if one is still lying there.
+// their ship dropped, if one is still lying there. Leaving from no squadron
+// keeps the one kept before.
 func (h *Hub) keepDroppedSquadron(id string, m *member) {
-	if p, ok := h.pickups[h.droppedOf(id)]; ok {
+	if p, ok := h.pickups[h.droppedOf(id)]; ok && m.squadron != "" {
 		p.dropped.squadron = m.squadron
 	}
 }

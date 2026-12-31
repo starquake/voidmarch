@@ -382,31 +382,97 @@ func TestDroppedParts_ASquadronNameUsedAgainIsNotTheOwners(t *testing.T) {
 	}
 }
 
-func TestDroppedParts_AnOwnerWhoRejoinsHasNoSquadmatesYet(t *testing.T) {
+func TestDroppedParts_AnOwnerWhoRejoinsKeepsTheirSquadronUntilTheyPick(t *testing.T) {
 	t.Parallel()
 
-	hub, tick := testHub(t)
-	a, _ := joinWith(t, hub, "a", megaZapper())
-	b, _ := join(t, hub, "b")
-	squadron := chooseAndWait(t, a, "").GetName()
-	chooseAndWait(t, b, squadron)
-	goDown(a, 0, 400)
-	dropped := droppedSince(t, b, tick)
-	if len(dropped) != 1 {
-		t.Fatalf("b was told of %d dropped parts, want 1", len(dropped))
-	}
+	// then runs after a reloads, in no squadron, and returns who tries to
+	// take the part, and a's session.
+	type then func(t *testing.T, hub *Hub, tick func(int), a, b *Session, squadron string) (*Session, *Session)
+	for _, tc := range []struct {
+		name string
+		then then
+		want string
+	}{
+		{
+			"before a picks, b still can",
+			func(_ *testing.T, _ *Hub, _ func(int), a, b *Session, _ string) (*Session, *Session) {
+				return b, a
+			},
+			"b",
+		},
+		{
+			"a picks the same squadron",
+			func(t *testing.T, _ *Hub, _ func(int), a, b *Session, squadron string) (*Session, *Session) {
+				t.Helper()
+				chooseAndWait(t, a, squadron)
 
-	// a leaves and comes back, in no squadron until they choose one.
-	a.Leave()
-	tick(1)
-	a, _ = joinWith(t, hub, "a", megaZapper())
-	b.Send(collect(dropped[0].GetId()))
-	a.Send(collect(dropped[0].GetId()))
-	if got := nextPickupTaken(t, b).GetPlayerId(); got != "a" {
-		t.Errorf(
-			"taken by %q, want a: b isn't a's squadmate until a chooses the squadron again",
-			got,
-		)
+				return b, a
+			},
+			"b",
+		},
+		{
+			"a picks another squadron",
+			func(t *testing.T, _ *Hub, _ func(int), a, b *Session, _ string) (*Session, *Session) {
+				t.Helper()
+				chooseAndWait(t, a, "")
+
+				return b, a
+			},
+			"a",
+		},
+		{
+			"a reloads again before picking",
+			func(t *testing.T, hub *Hub, tick func(int), a, b *Session, _ string) (*Session, *Session) {
+				t.Helper()
+				a.Leave()
+				tick(1)
+				again, _ := joinWith(t, hub, "a", megaZapper())
+
+				return b, again
+			},
+			"b",
+		},
+		{
+			"the squadron empties and a stranger's gets its name",
+			func(t *testing.T, hub *Hub, tick func(int), a, b *Session, squadron string) (*Session, *Session) {
+				t.Helper()
+				b.Leave()
+				tick(1)
+				stranger, _ := join(t, hub, "c")
+				if got := chooseAndWait(t, stranger, "").GetName(); got != squadron {
+					t.Fatalf("the new squadron is %q, want %q again", got, squadron)
+				}
+
+				return stranger, a
+			},
+			"a",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			hub, tick := testHub(t)
+			a, _ := joinWith(t, hub, "a", megaZapper())
+			b, _ := join(t, hub, "b")
+			squadron := chooseAndWait(t, a, "").GetName()
+			chooseAndWait(t, b, squadron)
+			goDown(a, 0, 400)
+			dropped := droppedSince(t, b, tick)
+			if len(dropped) != 1 {
+				t.Fatalf("b was told of %d dropped parts, want 1", len(dropped))
+			}
+
+			// a reloads: the hub drops them, and they come back in no squadron.
+			a.Leave()
+			tick(1)
+			a, _ = joinWith(t, hub, "a", megaZapper())
+			taker, owner := tc.then(t, hub, tick, a, b, squadron)
+			taker.Send(collect(dropped[0].GetId()))
+			owner.Send(collect(dropped[0].GetId()))
+			if got := nextPickupTaken(t, owner).GetPlayerId(); got != tc.want {
+				t.Errorf("taken by %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
