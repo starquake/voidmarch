@@ -4,6 +4,7 @@ import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 import { TRIES, aimAt, fitRockets, nearest, state } from './hunt.ts';
 
 import { sectorName } from '../src/sim/sectors.ts';
+import { JOIN_EVENT_WAIT_MS } from '../src/sim/tuning.ts';
 
 /** E4's center in the world, beside home's sector. */
 const E4 = { x: 1485, y: 857 };
@@ -82,8 +83,8 @@ async function clear(page: Page, sector: string): Promise<'cleared' | 'down'> {
 
 // The e2e map gives E4 a garrison of 2. The short attack at the end takes E4 back, with that garrison.
 test('destroying a sector\'s garrison clears it, and its clear gives this player a part', async ({ page, ownBrowser, baseURL }) => {
-  // Clearing can take a few tries, and the attack at the end runs 45 s.
-  test.setTimeout(330_000);
+  // Clearing can take a few tries, a joiner waits 30 s of play, and the attack at the end runs 45 s.
+  test.setTimeout(420_000);
   const sector = 'E4';
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -115,6 +116,38 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   const last = (await state(page)).lastClear;
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
+
+  await test.step('a joiner with a mission of its own hears of an attack running after 30 s of play, its arrow too (#606, decision 8)', async () => {
+    const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
+    await signIn(context, await registerPlayer(context.request, `Ki${String(Date.now() % 100000)}`));
+    const joiner = await context.newPage();
+    try {
+      // K on a development server sends an attack of the usual length at the cleared sector (#176); Shift+K below replaces it.
+      await page.keyboard.press('k');
+      await expect.poll(async () => (await state(page)).worldEvent).toMatch(new RegExp(`^${sector} under attack`));
+      await joiner.goto('/');
+      await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      // A new squadron keeps a mission of its own, so the attack is not its mission.
+      await expect.poll(async () => (await state(joiner)).squadronScreen).toBe(true);
+      await joiner.locator('#squadron-start').click();
+      await expect.poll(async () => (await state(joiner)).squadronScreen).toBe(false);
+      const playing = Date.now();
+      await expect.poll(async () => (await state(joiner)).mission).toMatch(/^[A-Z]\d$/);
+      const mission = (await state(joiner)).mission ?? '';
+      expect(mission).not.toBe(sector);
+      // First only the mission: its arrow, and no news of the attack, though the panel names it.
+      await expect.poll(async () => (await state(joiner)).edgeArrows).toEqual([`Mission ${mission}`]);
+      expect((await state(joiner)).worldEvent).toMatch(new RegExp(`^${sector} under attack`));
+      const attackNews = (b: string): boolean => b.startsWith(`Enemies attack sector ${sector}!`);
+      expect((await state(joiner)).bannersShown.filter(attackNews), 'no news of the attack yet').toEqual([]);
+      // After 30 s of play, the attack's arrow and its news come.
+      await expect.poll(async () => (await state(joiner)).edgeArrows, { timeout: 90_000 }).toContain(`Attack ${sector}`);
+      expect(Date.now() - playing, 'not before 30 s of play').toBeGreaterThanOrEqual(JOIN_EVENT_WAIT_MS);
+      await expect.poll(async () => (await state(joiner)).bannersShown.filter(attackNews).length).toBe(1);
+    } finally {
+      await context.close();
+    }
+  });
 
   await test.step('an attack nobody fights takes it back, and a joiner sent to defend it hears only of the mission (#606); the squadron keeps the mission (#409)', async () => {
     // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
