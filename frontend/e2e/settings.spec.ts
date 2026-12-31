@@ -8,6 +8,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('F2 opens the settings, the ship holds still, and changes apply and are remembered', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   // The specs' pages fly ship-relative (fixtures.ts).
@@ -45,7 +47,7 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
   await page.keyboard.up('w');
 
   await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await expect.poll(async () => (await state(page)).effects).toBe(false);
   expect((await state(page)).rotationSnap).toBe(16);
 });
@@ -156,18 +158,20 @@ test.describe('with the game\'s own default effects', () => {
   test.use({ effects: 'game' });
 
   test('effects start off on a software renderer and on with a GPU, until the player picks them (#234)', async ({ page }) => {
+    // Three boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+    test.setTimeout(90_000);
     const { effects, softwareRenderer } = await state(page);
     expect(effects).toBe(!softwareRenderer);
 
     await changeOption(page, 'Rotation');
     await page.reload();
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     expect((await state(page)).effects, 'saving the rotation leaves the default to the renderer').toBe(!softwareRenderer);
 
     await changeOption(page, 'Effects');
     await expect.poll(async () => (await state(page)).effects).toBe(softwareRenderer);
     await page.reload();
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+    await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     expect((await state(page)).effects, 'the picked effects win over the default').toBe(softwareRenderer);
   });
 });

@@ -21,7 +21,8 @@ test('at 150% scaling the canvas has one pixel per device pixel', async ({ page 
 
 test('at 150% scaling low resolution shows the same view, at the full zoom over 1.5 (#475)', async ({ page }) => {
   await page.goto('/');
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  // Online comes after the boot's first frame, which waits for the GPU (#471): slow on a busy machine, so only the test's time bounds it.
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   const view = async () => {
     const s = await state(page);
 
