@@ -17,8 +17,10 @@ thing that waits for @starquake:
 - `START`: a card in `Your sign-off`, which waits for the go.
 
 Each pull request's line says whether @starquake approved its head, whether
-it has a conflict, and which session merges it (`merge-pr`, #533). A card in
-`Your test` or `Your review` with no open pull request gets a line too.
+it has a conflict, and which session merges it (`merge-pr`, #533): a record
+from chat makes it the Assistant's for a day. A card in `Your test` or
+`Your review` gets a line of its own when no open pull request closes it or
+one of its sub-issues.
 When nothing waits, it prints `NOTHING waits for @starquake.`
 
 **A failed read is not an empty list.** The script then prints an error and

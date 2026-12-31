@@ -92,6 +92,12 @@ def record:
     | (.body | split("\n")[0]) as $first
     | .body | capture("^Tested and (?<kind>approved by @starquake|judged by Claude) at `?(?<sha>[0-9a-f]{40})")
     | . + {chat: ($first | test(" \\(in chat\\)\\s*$"))}] | last;
+def record_at:
+  [(.comments.nodes // [])[]
+    | select(.author.__typename == "User" and .author.login == "starquake-bot"
+        and (.editor == null or .editor.login == "starquake-bot"))
+    | select(.body | test("^Tested and (approved by @starquake|judged by Claude) at `?[0-9a-f]{40}"))
+    | .createdAt] | last;
 def approval:
   .headRefOid as $head | (.reviews.nodes[0] // null) as $r | record as $rec
   | (if $r == null then "no review by @starquake"
@@ -107,7 +113,11 @@ def conflict:
   if .mergeable == "CONFLICTING" then "a conflict"
   elif .mergeable == "MERGEABLE" then "no conflict"
   else "conflict not known yet" end;
-def merger: if (record.chat // false) then "the Assistant merges it (approved in chat)" else "the board session merges it" end;
+# A record from chat is the Assistant'"'"'s for a day (merge-pr, #533).
+def merger:
+  if (record.chat // false) | not then "the board session merges it"
+  elif ($now | fromdateiso8601) - (record_at | fromdateiso8601) < 86400 then "the Assistant merges it (approved in chat)"
+  else "the board session merges it (approved in chat over a day ago)" end;
 def latest: [(.comments.nodes[]?.createdAt), (.reviews.nodes[]?.submittedAt)] | map(select(. != null)) | max // "";
 # What a Dependabot pull request changes that only @starquake approves:
 # CODEOWNERS paths and the bundle (merge-pr, Dependabot). More files than
@@ -119,7 +129,8 @@ def owners_only:
 
 ($board | map(.data.user.projectV2.items.nodes[]) | map(select(.content.number != null and .content.state == "OPEN"))
   | map({n: .content.number, title: .content.title, url: .content.url, lane: (.fieldValueByName.name // ""),
-         last: (.content.comments.nodes[-1].createdAt // "")})) as $cards
+         last: (.content.comments.nodes[-1].createdAt // ""),
+         subs: [.content.subIssues.nodes[]?.number]})) as $cards
 | ($pulls.data.repository.pullRequests.nodes) as $prs
 | ($questions | split("\n") | map(select(length > 0)
     | capture("^(REVIEW )?(?<kind>ANSWER|TWO TICKS|WAITING|SETTLING) on #(?<n>[0-9]+)(?<rest>.*) (?<url>\\S+)$")
@@ -141,8 +152,8 @@ def owners_only:
            else [.closingIssuesReferences.nodes[] | "#\(.number)"] | join(", ") end)
         + "): \(approval); \(conflict); \(merger). \(.url)");
   def bare_cards($kind; $laneName):
-    $cards[] | select(.lane == $laneName and (.n as $n | $covered | index([$n]) | not))
-    | out("\($kind | ascii_downcase):\(.n)::\(.last)"; card_text($kind) + ": no open pull request. \(.url)");
+    $cards[] | select(.lane == $laneName and (all(.n, .subs[]; . as $n | $covered | index([$n]) | not)))
+    | out("\($kind | ascii_downcase):\(.n)::\(.last)"; card_text($kind) + ": no pull request closes it. \(.url)");
   [ pr_lines("TEST"), bare_cards("TEST"; "Your test"),
     pr_lines("REVIEW"), bare_cards("REVIEW"; "Your review"),
     ($qs[] | select(.kind == "WAITING")
@@ -167,6 +178,10 @@ waiting() {
     -*) echo "usage: board.sh waiting [--keys] [NOW]" >&2; exit 2 ;;
   esac
   now="${1:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+  if [ $# -gt 1 ] || ! [[ "$now" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+    echo "usage: board.sh waiting [--keys] [NOW], with NOW as GitHub writes it (2026-12-31T12:00:00Z)" >&2
+    exit 2
+  fi
   here="$(cd "$(dirname "$0")" && pwd)"
   tmp="$(mktemp -d)"
   # shellcheck disable=SC2064 # expand now: tmp is local
@@ -175,7 +190,8 @@ waiting() {
   if ! gh api graphql --paginate -f query="query Board(\$endCursor: String) { user(login:\"$PROJECT_OWNER\"){ projectV2(number: $PROJECT_NUMBER){
       items(first:100, after:\$endCursor, orderBy:{field:POSITION, direction:ASC}){ pageInfo{ hasNextPage endCursor } nodes{
       fieldValueByName(name:\"Status\"){ ... on ProjectV2ItemFieldSingleSelectValue { name } }
-      content{ ... on Issue { number title url state comments(last:1){ nodes{ createdAt } } } } } } } } }" \
+      content{ ... on Issue { number title url state comments(last:1){ nodes{ createdAt } }
+        subIssues(first:50){ nodes{ number } } } } } } } } }" \
       > "$tmp/board" 2> /dev/null ||
     ! jq -se 'length > 0 and all(.[]; .data.user.projectV2.items.nodes | type == "array")' \
       "$tmp/board" > /dev/null 2>&1; then
@@ -200,7 +216,7 @@ waiting() {
     echo "board.sh waiting: could not read the open questions" >&2
     exit 1
   fi
-  if ! jq -nr --argjson keys "$keys" --slurpfile board "$tmp/board" --slurpfile pulls "$tmp/pulls" \
+  if ! jq -nr --argjson keys "$keys" --arg now "$now" --slurpfile board "$tmp/board" --slurpfile pulls "$tmp/pulls" \
     --rawfile questions "$tmp/questions" '$pulls[0] as $pulls | '"$WAITING_JQ" > "$tmp/out" 2> "$tmp/jq.err"; then
     echo "board.sh waiting: could not read the answers: $(cat "$tmp/jq.err")" >&2
     exit 1

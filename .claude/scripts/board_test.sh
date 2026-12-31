@@ -55,12 +55,14 @@ teardown() {
   rm -rf "$stub"
 }
 
-# card N LANE [LAST]: issue N sits in LANE, its last comment at LAST.
+# card N LANE [LAST] [SUBS]: issue N sits in LANE, its last comment at LAST,
+# with the sub-issues SUBS, a JSON array of numbers.
 card() {
-  jq -cn --argjson n "$1" --arg lane "$2" --arg last "${3:-2026-12-30T09:00:00Z}" '{
+  jq -cn --argjson n "$1" --arg lane "$2" --arg last "${3:-2026-12-30T09:00:00Z}" --argjson subs "${4:-[]}" '{
     fieldValueByName: {name: $lane},
     content: {number: $n, title: "Ticket \($n)", url: "https://github.com/starquake/voidmarch/issues/\($n)",
-      state: "OPEN", comments: {nodes: [{createdAt: $last}]}}}' >> "$stub/cards"
+      state: "OPEN", comments: {nodes: [{createdAt: $last}]},
+      subIssues: {nodes: [$subs[] | {number: .}]}}}' >> "$stub/cards"
 }
 
 # pull N CLOSES [OVERRIDES]: an open pull request N by starquake-bot that
@@ -188,6 +190,19 @@ TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it
 TEST #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; the board session merges it. $U/pull/604"
 teardown
 
+# After a day, a pass merges a PR approved in chat (merge-pr, #533).
+setup
+card 413 "Your test"
+pull 602 413 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" 2026-12-30T11:59:00Z)"
+card 414 "Your test"
+pull 603 414 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" 2026-12-30T12:01:00Z)"
+fixtures
+waiting
+want "a record from chat, more and less than a day old" \
+  "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the board session merges it (approved in chat over a day ago). $U/pull/602
+TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the Assistant merges it (approved in chat). $U/pull/603"
+teardown
+
 # A record by anyone but starquake-bot, or edited by someone else, is no record.
 setup
 card 413 "Your test"
@@ -206,7 +221,20 @@ pull 601 600
 fixtures
 waiting
 want "a card with no open pull request, and one in Build" \
-  "TEST #413 Ticket 413: no open pull request. $U/issues/413"
+  "TEST #413 Ticket 413: no pull request closes it. $U/issues/413"
+teardown
+
+# A parent whose sub-issue's pull request is listed has no line of its own.
+setup
+card 584 "Your review" "" "[594, 598]"
+card 594 "Your review"
+pull 593 594
+card 481 "Your test" "" "[543]"
+fixtures
+waiting
+want "a parent with a sub-issue's pull request" \
+  "TEST #481 Ticket 481: no pull request closes it. $U/issues/481
+REVIEW #593 Change 593 (#594): no review by @starquake; no conflict; the board session merges it. $U/pull/593"
 teardown
 
 setup
@@ -250,7 +278,7 @@ card 413 "Your test"
 fixtures
 waiting
 want "a board on two pages" \
-  "TEST #413 Ticket 413: no open pull request. $U/issues/413
+  "TEST #413 Ticket 413: no pull request closes it. $U/issues/413
 START #630 Ticket 630. $U/issues/630"
 if ! grep -q -- '--paginate' "$stub/calls"; then
   fail "the board read doesn't page: $(cat "$stub/calls")"
@@ -269,7 +297,7 @@ fixtures
 waiting --keys
 want "keys" \
   "test:602:$HEAD:2026-12-31T11:00:00Z	TEST #602 Change 602 (#413): @starquake approved its head; no conflict; the board session merges it. $U/pull/602
-review:414::2026-12-29T08:00:00Z	REVIEW #414 Ticket 414: no open pull request. $U/issues/414
+review:414::2026-12-29T08:00:00Z	REVIEW #414 Ticket 414: no pull request closes it. $U/issues/414
 answer:611:https://example.test/IC_611:	ANSWER #611: Who gets a card? https://example.test/IC_611
 start:630::2026-12-30T07:00:00Z	START #630 Ticket 630. $U/issues/630"
 teardown
@@ -323,10 +351,13 @@ teardown
 
 setup
 fixtures
-STUB="$stub" PATH="$stub:$PATH" bash "$script" waiting --nope "$NOW" > /dev/null 2>&1
-if [[ $? -ne 2 ]]; then
-  fail "a bad option: want exit 2"
-fi
+for args in "--nope $NOW" "yesterday" "$NOW $NOW"; do
+  # shellcheck disable=SC2086 # split on purpose
+  STUB="$stub" PATH="$stub:$PATH" bash "$script" waiting $args > /dev/null 2>&1
+  if [[ $? -ne 2 ]]; then
+    fail "bad arguments '$args': want exit 2"
+  fi
+done
 teardown
 
 if [[ "$failed" -ne 0 ]]; then
