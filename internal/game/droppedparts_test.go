@@ -349,6 +349,39 @@ func TestDroppedParts_APlayerWhoLeftKeepsTheSquadronTheyWereIn(t *testing.T) {
 	}
 }
 
+func TestDroppedParts_ASquadronNameUsedAgainIsNotTheOwners(t *testing.T) {
+	t.Parallel()
+
+	hub, tick := testHub(t)
+	a, _ := joinWith(t, hub, "a", megaZapper())
+	b, _ := join(t, hub, "b")
+	squadron := chooseAndWait(t, a, "").GetName()
+	chooseAndWait(t, b, squadron)
+	goDown(a, 0, 400)
+	dropped := droppedSince(t, a, tick)
+	if len(dropped) != 1 {
+		t.Fatalf("a was told of %d dropped parts, want 1", len(dropped))
+	}
+
+	// Both leave, so the squadron is gone, and a stranger's new one gets its name.
+	a.Leave()
+	b.Leave()
+	tick(1)
+	stranger, w := join(t, hub, "c")
+	if got := w.GetPickups(); len(got) != 1 || got[0].GetOwnerSquadron() != "" {
+		t.Errorf("welcome pickups = %v, want a's part with no squadron kept", got)
+	}
+	if got := chooseAndWait(t, stranger, "").GetName(); got != squadron {
+		t.Fatalf("the new squadron is %q, want %q again", got, squadron)
+	}
+	stranger.Send(collect(dropped[0].GetId()))
+	a, _ = joinWith(t, hub, "a", megaZapper())
+	a.Send(collect(dropped[0].GetId()))
+	if got := nextPickupTaken(t, a).GetPlayerId(); got != "a" {
+		t.Errorf("taken by %q, want a: c's squadron only has the name of a's", got)
+	}
+}
+
 func TestDroppedParts_PlayersWithNoSquadronSaveOnlyTheirOwn(t *testing.T) {
 	t.Parallel()
 

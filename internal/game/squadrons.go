@@ -140,5 +140,6 @@ func (h *Hub) leaveSquadron(id string, m *member) {
 	sq.members = slices.DeleteFunc(sq.members, func(other string) bool { return other == id })
 	if len(sq.members) == 0 {
 		delete(h.squadrons, sq.name)
+		h.forgetDroppedSquadron(sq.name)
 	}
 }

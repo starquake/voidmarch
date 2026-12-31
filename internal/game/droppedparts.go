@@ -14,7 +14,7 @@ type droppedBy struct {
 	owner, name string
 	color       uint32
 	// squadron is the owner's squadron while they are away: whoever is in it
-	// can still bring the part back.
+	// can still bring the part back, until it empties.
 	squadron string
 	tier     sim.Tier
 }
@@ -143,6 +143,17 @@ func (h *Hub) ownerSquadron(d *droppedBy) string {
 func (h *Hub) keepDroppedSquadron(id string, m *member) {
 	if p, ok := h.pickups[h.droppedOf(id)]; ok {
 		p.dropped.squadron = m.squadron
+	}
+}
+
+// forgetDroppedSquadron clears name, a squadron that just emptied, from the
+// dropped parts that kept it: a new squadron may get the name, and its
+// players are strangers to the owner (#413, decision 5).
+func (h *Hub) forgetDroppedSquadron(name string) {
+	for _, p := range h.pickups {
+		if p.dropped != nil && p.dropped.squadron == name {
+			p.dropped.squadron = ""
+		}
 	}
 }
 

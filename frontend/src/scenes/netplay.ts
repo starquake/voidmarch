@@ -78,7 +78,7 @@ import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
-import { canSave, droppedBy, droppedNotice, lostNotice, savedNotice, type DroppedBy } from '../net/dropped.ts';
+import { canSave, droppedBy, droppedNotice, forgetGoneSquadrons, lostNotice, savedNotice, type DroppedBy } from '../net/dropped.ts';
 import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
 
@@ -408,6 +408,7 @@ export class NetPlay {
         },
         squadrons: (list) => {
           this.squadrons = list;
+          this.forgetGoneSquadrons(list);
           if (options.squadronScreen.open) {
             options.squadronScreen.update(list);
           }
@@ -1468,6 +1469,15 @@ export class NetPlay {
       }
     }
     this.options.pickups.regrade(this.viewer);
+  }
+
+  /** Forgets an emptied squadron kept on the parts of owners who left, as the server does (#413, decision 5). */
+  private forgetGoneSquadrons(list: Squadrons): void {
+    const here = (owner: string): boolean => owner === this.playerId || this.remotes.has(owner);
+    const listed = list.squadrons.map((s) => s.name);
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), here, listed)) {
+      this.options.pickups.regrade(this.viewer);
+    }
   }
 
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */

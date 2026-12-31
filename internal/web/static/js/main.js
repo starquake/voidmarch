@@ -6582,6 +6582,16 @@ function droppedBy(d) {
 function canSave(d, me, squadron, ownerSquadron) {
   return d.owner === me || squadron !== "" && (ownerSquadron ?? d.squadron) === squadron;
 }
+function forgetGoneSquadrons(parts, here, listed) {
+  let changed = false;
+  for (const d of parts) {
+    if (d.squadron !== "" && !here(d.owner) && !listed.includes(d.squadron)) {
+      d.squadron = "";
+      changed = true;
+    }
+  }
+  return changed;
+}
 function duration(seconds) {
   if (seconds % 60 !== 0) {
     return `${String(seconds)} seconds`;
@@ -6791,6 +6801,7 @@ var NetPlay = class {
         },
         squadrons: (list) => {
           this.squadrons = list;
+          this.forgetGoneSquadrons(list);
           if (options.squadronScreen.open) {
             options.squadronScreen.update(list);
           }
@@ -7746,6 +7757,14 @@ var NetPlay = class {
       }
     }
     this.options.pickups.regrade(this.viewer);
+  }
+  /** Forgets an emptied squadron kept on the parts of owners who left, as the server does (#413, decision 5). */
+  forgetGoneSquadrons(list) {
+    const here = (owner) => owner === this.playerId || this.remotes.has(owner);
+    const listed = list.squadrons.map((s) => s.name);
+    if (forgetGoneSquadrons([...this.dropped.values()].map((d) => d.dropped), here, listed)) {
+      this.options.pickups.regrade(this.viewer);
+    }
   }
   /** Whether this player can bring a dropped part back: it's theirs or a squadmate's (#413). */
   canSave(by) {

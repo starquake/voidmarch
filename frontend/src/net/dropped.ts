@@ -27,6 +27,24 @@ export function canSave(d: DroppedBy, me: string, squadron: string, ownerSquadro
   return d.owner === me || (squadron !== '' && (ownerSquadron ?? d.squadron) === squadron);
 }
 
+/**
+ * Forgets, on the parts of owners who left (here is false), a kept squadron
+ * that listed no longer has, as the server does: a new squadron may get its
+ * name, and its players are strangers to the owner. Reports whether any
+ * part changed.
+ */
+export function forgetGoneSquadrons(parts: Iterable<DroppedBy>, here: (owner: string) => boolean, listed: readonly string[]): boolean {
+  let changed = false;
+  for (const d of parts) {
+    if (d.squadron !== '' && !here(d.owner) && !listed.includes(d.squadron)) {
+      d.squadron = '';
+      changed = true;
+    }
+  }
+
+  return changed;
+}
+
 /** "1 minute", "2 minutes" or "45 seconds". */
 function duration(seconds: number): string {
   if (seconds % 60 !== 0) {
