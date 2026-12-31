@@ -17,10 +17,21 @@ thing that waits for @starquake:
 - `START`: a card in `Your sign-off`, which waits for the go.
 
 Each pull request's line says whether @starquake approved its head, whether
-it has a conflict, and which session merges it (`merge-pr`, #533): a record
-from chat makes it the Assistant's for a day. A card in `Your test` or
-`Your review` gets a line of its own when no open pull request closes it or
-one of its sub-issues.
+it has a conflict, and which session merges it (`merge-pr`, #533):
+
+- A record from chat makes it the Assistant's, until the record is more than
+  a day old.
+- An approving review of its head on GitHub, or a record of its head that
+  isn't from chat, makes it the board session's.
+- With neither, it is "not approved yet": an approval on GitHub will make it
+  the board session's, and one in chat the Assistant's.
+- A pull request that touches `.github/` or `deployments/`, and a Dependabot
+  one, waits for an approving review on GitHub. A record never counts there.
+
+**`merge-pr`'s rules win over this line** when the two disagree.
+
+A card in `Your test` or `Your review` gets a line of its own when no open
+pull request closes it or one of its sub-issues.
 When nothing waits, it prints `NOTHING waits for @starquake.`
 
 **A failed read is not an empty list.** The script then prints an error and

@@ -16,6 +16,9 @@ NOW=2026-12-31T12:00:00Z
 HEAD=1111111111111111111111111111111111111111
 OLD=2222222222222222222222222222222222222222
 U=https://github.com/starquake/voidmarch
+# What the merge part of a line says for a pull request that is not approved yet.
+NA="not approved yet: an approval on GitHub makes it the board session's, one in chat the Assistant's"
+GH="not approved yet: only an approving review on GitHub counts here, and the board session merges it"
 
 # setup: a stub gh answering from files in $stub, with an empty board, no
 # pull requests and no questions. A file holding ERROR makes that call fail.
@@ -157,7 +160,7 @@ pull 602 413 "$(review APPROVED "$OLD")"
 fixtures
 waiting
 want "an approval of an older commit" \
-  "TEST #602 Change 602 (#413): @starquake approved an older commit, 2222222, not its head 1111111; no conflict; the board session merges it. $U/pull/602"
+  "TEST #602 Change 602 (#413): @starquake approved an older commit, 2222222, not its head 1111111; no conflict; $NA. $U/pull/602"
 teardown
 
 setup
@@ -170,9 +173,9 @@ pull 604 415 "$(review CHANGES_REQUESTED "$HEAD")"
 fixtures
 waiting
 want "a conflict, a dismissed review, changes asked for" \
-  "REVIEW #602 Change 602 (#413): no review by @starquake; a conflict; the board session merges it. $U/pull/602
-REVIEW #603 Change 603 (#414): @starquake's review was dismissed; conflict not known yet; the board session merges it. $U/pull/603
-REVIEW #604 Change 604 (#415): @starquake asked for changes; no conflict; the board session merges it. $U/pull/604"
+  "REVIEW #602 Change 602 (#413): no review by @starquake; a conflict; $NA. $U/pull/602
+REVIEW #603 Change 603 (#414): @starquake's review was dismissed; conflict not known yet; $NA. $U/pull/603
+REVIEW #604 Change 604 (#415): @starquake asked for changes; no conflict; $NA. $U/pull/604"
 teardown
 
 setup
@@ -186,7 +189,7 @@ fixtures
 waiting
 want "a recorded approval decides who merges" \
   "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the Assistant merges it (approved in chat). $U/pull/602
-TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at 2222222, not its head; no conflict; the board session merges it. $U/pull/603
+TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at 2222222, not its head; no conflict; $NA. $U/pull/603
 TEST #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; the board session merges it. $U/pull/604"
 teardown
 
@@ -195,12 +198,31 @@ setup
 card 413 "Your test"
 pull 602 413 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" 2026-12-30T11:59:00Z)"
 card 414 "Your test"
-pull 603 414 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" 2026-12-30T12:01:00Z)"
+pull 603 414 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" 2026-12-30T12:00:00Z)"
 fixtures
 waiting
-want "a record from chat, more and less than a day old" \
+want "a record from chat, more than and exactly a day old" \
   "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the board session merges it (approved in chat over a day ago). $U/pull/602
 TEST #603 Change 603 (#414): no review by @starquake, but @starquake approved it after a test at its head; no conflict; the Assistant merges it (approved in chat). $U/pull/603"
+teardown
+
+# A PR that touches .github/ or deployments/ needs a review on GitHub:
+# a record from chat or after a test doesn't count there.
+setup
+card 413 "Your test"
+pull 602 413 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (in chat)" |
+  jq -c '. + {files: {nodes: [{path: ".github/workflows/ci.yml"}]}}')"
+card 414 "Your review"
+pull 603 414 "$(review APPROVED "$HEAD" | jq -c '. + {files: {nodes: [{path: "deployments/podman/deploy.sh"}]}}')"
+card 415 "Your review"
+pull 604 415 "$(record "Tested and judged by Claude at $HEAD: nothing for @starquake." |
+  jq -c '. + {changedFiles: 101}')"
+fixtures
+waiting
+want "a PR only a review on GitHub clears" \
+  "TEST #602 Change 602 (#413): no review by @starquake, but @starquake approved it after a test at its head; no conflict; $GH. $U/pull/602
+REVIEW #603 Change 603 (#414): @starquake approved its head; no conflict; the board session merges it. $U/pull/603
+REVIEW #604 Change 604 (#415): no review by @starquake, but Claude judged it after a test at its head; no conflict; $GH. $U/pull/604"
 teardown
 
 # A record by anyone but starquake-bot, or edited by someone else, is no record.
@@ -211,7 +233,7 @@ pull 602 413 "$(record "Tested and approved by @starquake at $HEAD: \"works\" (i
 fixtures
 waiting
 want "an edited record" \
-  "TEST #602 Change 602 (#413): no review by @starquake; no conflict; the board session merges it. $U/pull/602"
+  "TEST #602 Change 602 (#413): no review by @starquake; no conflict; $NA. $U/pull/602"
 teardown
 
 setup
@@ -234,7 +256,7 @@ fixtures
 waiting
 want "a parent with a sub-issue's pull request" \
   "TEST #481 Ticket 481: no pull request closes it. $U/issues/481
-REVIEW #593 Change 593 (#594): no review by @starquake; no conflict; the board session merges it. $U/pull/593"
+REVIEW #593 Change 593 (#594): no review by @starquake; no conflict; $NA. $U/pull/593"
 teardown
 
 setup
@@ -245,9 +267,9 @@ pull 575 0 '{"author": {"login": "dependabot"}, "closingIssuesReferences": {"nod
 fixtures
 waiting
 want "Dependabot's pull requests that wait for an approving review" \
-  "REVIEW #572 Change 572 (Dependabot): no review by @starquake; no conflict; the board session merges it. $U/pull/572
-REVIEW #574 Change 574 (Dependabot): no review by @starquake; no conflict; the board session merges it. $U/pull/574
-REVIEW #575 Change 575 (Dependabot): no review by @starquake; no conflict; the board session merges it. $U/pull/575"
+  "REVIEW #572 Change 572 (Dependabot): no review by @starquake; no conflict; $GH. $U/pull/572
+REVIEW #574 Change 574 (Dependabot): no review by @starquake; no conflict; $GH. $U/pull/574
+REVIEW #575 Change 575 (Dependabot): no review by @starquake; no conflict; $GH. $U/pull/575"
 teardown
 
 setup

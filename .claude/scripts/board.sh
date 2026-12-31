@@ -113,11 +113,25 @@ def conflict:
   if .mergeable == "CONFLICTING" then "a conflict"
   elif .mergeable == "MERGEABLE" then "no conflict"
   else "conflict not known yet" end;
-# A record from chat is the Assistant'"'"'s for a day (merge-pr, #533).
+# Only an approving review on GitHub clears these (merge-pr, Step 1):
+# CODEOWNERS paths, more files than one read shows, and Dependabot.
+def github_only:
+  .author.login == "dependabot" or .changedFiles > (.files.nodes | length)
+  or any(.files.nodes[].path; startswith(".github/") or startswith("deployments/"));
+# merge-pr, #533: a record from chat makes it the Assistant'"'"'s until it is
+# more than a day old (the same test as merge-pr'"'"'s day_old).
 def merger:
-  if (record.chat // false) | not then "the board session merges it"
-  elif ($now | fromdateiso8601) - (record_at | fromdateiso8601) < 86400 then "the Assistant merges it (approved in chat)"
-  else "the board session merges it (approved in chat over a day ago)" end;
+  .headRefOid as $head | record as $rec | (.reviews.nodes[0] // null) as $r
+  | ($r != null and $r.state == "APPROVED" and $r.commit.oid == $head) as $approved
+  | if github_only then
+      (if $approved then "the board session merges it"
+       else "not approved yet: only an approving review on GitHub counts here, and the board session merges it" end)
+    elif ($rec.chat // false) then
+      (if ($now | fromdateiso8601) - (record_at | fromdateiso8601) > 86400
+       then "the board session merges it (approved in chat over a day ago)"
+       else "the Assistant merges it (approved in chat)" end)
+    elif $approved or ($rec != null and $rec.sha == $head) then "the board session merges it"
+    else "not approved yet: an approval on GitHub makes it the board session'"'"'s, one in chat the Assistant'"'"'s" end;
 def latest: [(.comments.nodes[]?.createdAt), (.reviews.nodes[]?.submittedAt)] | map(select(. != null)) | max // "";
 # What a Dependabot pull request changes that only @starquake approves:
 # CODEOWNERS paths and the bundle (merge-pr, Dependabot). More files than
