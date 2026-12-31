@@ -38,6 +38,7 @@ import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
 import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
+import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
 import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
@@ -91,7 +92,6 @@ import {
   NOTICE_MS,
   VERSION_LABEL_CSS,
   VERSION_LABEL_GAP_PX,
-  MAP_HINT_AFTER_MS,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
@@ -377,19 +377,14 @@ export class SandboxScene extends Phaser.Scene {
   private hintView!: HintView;
   /** The slot the callout showing points at. */
   private calloutSlot: SlotKind | undefined;
-  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
+  /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   private playMs = 0;
-  private hintCharges = 0;
-  /** The mission's sector the ship destroyed enemies in, and the kills when it came in (#606). */
-  private hintShotIn: string | undefined;
-  private hintKills = 0;
+  private hintMemo: HintMemo = NO_HINT_MEMO;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
   private fireHeld = false;
   private zapping = false;
   /** The news shown on this page, for the E2E tests. */
   private readonly bannersShown: string[] = [];
-  private hintCollected = 0;
-  private hintHullHits = 0;
 
   constructor(options: SandboxOptions) {
     super('sandbox');
@@ -711,13 +706,14 @@ export class SandboxScene extends Phaser.Scene {
       this.standingsHeld ||
       (this.touchOn && this.portrait.matches);
     if (net?.status === 'online') {
-      this.hintMoments(net, blocked, deltaMs);
+      this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== undefined) {
-      this.hintHullHits = net.hullHitsPastShield;
-      this.hintCharges = net.chargesEarned;
+      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
     }
     // Playing alone, only the gun's hint has its moment: there are no enemies to hit the hull (#606, decision 20).
-    this.gunMoment();
+    if (gunMoment(this.fireHeld, this.sim.downed, this.sim.ship.loadout.weapon)) {
+      this.hints.due('gun');
+    }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
     const slot = shown === undefined ? undefined : calloutKind(shown.id);
@@ -728,54 +724,46 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   /** Tells the hints what came and what the player did this frame. */
-  private hintMoments(net: NetPlay, blocked: boolean, deltaMs: number): void {
+  private reportHintMoments(net: NetPlay, blocked: boolean, deltaMs: number): void {
     const { ship } = this.sim;
     const view = this.cameras.main.worldView;
     if (!blocked) {
       this.playMs += deltaMs;
     }
-    this.missionMoments(net);
-    if (this.playMs >= MAP_HINT_AFTER_MS) {
-      this.hints.due('map');
-    }
-    if (this.maps.open) {
-      this.hints.done('map');
-    }
-    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
-      this.hints.due('pickup');
-    }
-    if (net.partsCollected !== this.hintCollected) {
-      this.hintCollected = net.partsCollected;
-      this.hints.done('pickup');
-    }
-    if (net.hullHitsPastShield !== this.hintHullHits) {
-      this.hintHullHits = net.hullHitsPastShield;
-      this.hints.due('frontShield');
-    }
     const near = (p: { x: number; y: number }): boolean => !this.sim.downed && Math.hypot(p.x - ship.x, p.y - ship.y) <= REVIVE_RADIUS;
     const downed = net.downedShips;
-    if (anyOnScreen(downed, view)) {
-      this.hints.due('revive');
+    const ships = net.derelictList;
+    const moments = hintMoments(
+      {
+        playMs: this.playMs,
+        mapOpen: this.maps.open,
+        pickupOnScreen: anyOnScreen(
+          this.pickups.items.filter((p) => net.canTake(p)),
+          view,
+        ),
+        partsCollected: net.partsCollected,
+        hullHitsPastShield: net.hullHitsPastShield,
+        downedOnScreen: anyOnScreen(downed, view),
+        nearDowned: downed.some(near),
+        helpOnScreen: anyOnScreen(ships, view),
+        nearFreeShip: ships.some((d) => !d.held && near(d)),
+        chargesEarned: net.chargesEarned,
+        respawnsBeside: net.respawnsBeside,
+        zapping: this.zapping,
+        missionArrow: this.missionArrowTip !== undefined,
+        here: sectorName(ship.x, ship.y),
+        mission: net.mission,
+        cleared: net.clearedSectors,
+        enemiesDestroyed: net.enemiesDestroyed,
+      },
+      this.hintMemo,
+    );
+    this.hintMemo = moments.memo;
+    for (const id of moments.due) {
+      this.hints.due(id);
     }
-    if (downed.some(near)) {
-      this.hints.done('revive');
-    }
-    const derelicts = net.derelictList;
-    if (anyOnScreen(derelicts, view)) {
-      this.hints.due('rescue');
-    }
-    if (derelicts.some((d) => !d.held && near(d))) {
-      this.hints.done('rescue');
-    }
-    if (net.chargesEarned !== this.hintCharges) {
-      this.hintCharges = net.chargesEarned;
-      this.hints.due('respawn');
-    }
-    if (net.respawnsBeside > 0) {
-      this.hints.done('respawn');
-    }
-    if (this.zapping) {
-      this.hints.due('forceField');
+    for (const id of moments.done) {
+      this.hints.done(id);
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);
@@ -786,44 +774,6 @@ export class SandboxScene extends Phaser.Scene {
     const open = this.hudView.dropOpen;
     if (open !== undefined) {
       this.hints.done(calloutFor(open));
-    }
-  }
-
-  /**
-   * The hints about the mission (#606): the gold arrow while it shows, which
-   * the news of the mission comes before; clearing the sector, once in it;
-   * and coming back for the rest, on leaving it after destroying enemies there.
-   */
-  private missionMoments(net: NetPlay): void {
-    const { ship } = this.sim;
-    const here = sectorName(ship.x, ship.y);
-    const mission = net.mission;
-    if (this.missionArrowTip !== undefined) {
-      this.hints.due('arrow');
-    }
-    if (mission === undefined || here !== mission) {
-      const left = this.hintShotIn;
-      if (left !== undefined && here !== left && !net.clearedSectors.has(left)) {
-        this.hints.due('comeBack');
-      }
-      this.hintShotIn = undefined;
-      this.hintKills = net.enemiesDestroyed;
-
-      return;
-    }
-    this.hints.done('arrow');
-    if (!net.clearedSectors.has(mission)) {
-      this.hints.due('clear');
-    }
-    if (net.enemiesDestroyed > this.hintKills) {
-      this.hintShotIn = mission;
-    }
-  }
-
-  /** The Big Space Gun's hint, while the fire button is held with it fitted. */
-  private gunMoment(): void {
-    if (this.fireHeld && !this.sim.downed && this.sim.ship.loadout.weapon === 'bigSpaceGun') {
-      this.hints.due('gun');
     }
   }
 
@@ -979,7 +929,7 @@ export class SandboxScene extends Phaser.Scene {
     this.burstExpired(events);
     this.net?.update(events);
     // Only a hit seen in play brings the front shield hint.
-    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
+    this.hintMemo = { ...this.hintMemo, hullHits: this.net?.hullHitsPastShield ?? this.hintMemo.hullHits };
     // The first frame drawn after the tab shows again spans the time it was hidden.
     this.autoQuality.frame(deltaMs, 0, performance.now(), false);
     this.refreshDebug();
