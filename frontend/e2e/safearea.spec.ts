@@ -88,6 +88,8 @@ fresh('the name screen, the first intro and the loading strip keep clear of the 
   expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'the intro sits above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
 
   release();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine.
+  await page.waitForFunction(() => window.voidmarch?.ready === true);
   await expect(strip).toBeHidden();
   expect(await outsideSafeArea(page)).toEqual([]);
 });
