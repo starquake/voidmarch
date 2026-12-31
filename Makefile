@@ -55,10 +55,10 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: check
-check: lint lint-ascii rule-sizes proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; run before every PR
+check: lint lint-ascii rule-sizes proto-lint proto-check sqlc-check third-party-check ts-check ts-lint ts-test js-check wasm-check build test-race test-coverage test-scripts test-tinygo test-wasm-fallback ## Everything CI runs except E2E; make gate runs it before every PR
 
 .PHONY: gate
-gate: ## The local gate: check, or only test-scripts for a docs-only change (#619)
+gate: ## The local gate, before every PR: check, or only test-scripts for a docs-only change (#619)
 	@target="$$(bash .claude/scripts/gate-target.sh)"; echo "make $${target:-check}"; $(MAKE) --no-print-directory "$${target:-check}"
 
 # --- Go -----------------------------------------------------------------------
