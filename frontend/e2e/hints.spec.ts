@@ -140,6 +140,7 @@ test('a callout offers a click only while the mouse is free, with both lines mad
     await expect(line(kind, 'mouseFree')).toHaveText(`Press ${key} or click here to switch.`);
     await expect(line(kind, 'mouseKept'), 'kept in the window, a click fires').toHaveText(`Press ${key} to switch.`);
   }
+  await expect(page.locator('#hud-hints .hud-callout').first(), 'above the gauge, with no home bar').toHaveCSS('bottom', '84px');
   // The fixtures set the mouse free.
   await shows('mouseFree', 'mouseKept');
   await changeOption(page, 'Mouse');

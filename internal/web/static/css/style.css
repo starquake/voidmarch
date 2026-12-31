@@ -1340,7 +1340,8 @@ body.touch .standings-float {
   pointer-events: auto;
   cursor: pointer;
   left: 24px;
-  bottom: 84px;
+  /* 72 px above where the gauge sits, so it moves up with it over a home bar. */
+  bottom: calc(max(12px, var(--safe-bottom)) + 72px);
   display: flex;
   flex-direction: column;
   background: rgb(5 3 10 / 88%);
