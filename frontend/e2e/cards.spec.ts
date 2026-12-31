@@ -194,7 +194,7 @@ test("a squadmate's card goes when they leave (#526)", async ({ page, browser, b
   await expect(cardOf(page, name)).toHaveCount(0);
 });
 
-// With the CRT look the glass lowers the panel and lifts the gauge (#600).
+// With the CRT look the gauge moves up, onto the glass (#600); on these sizes the panel stays where it is.
 for (const look of ['off', 'crt'] as const) {
   test(`on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge, with the look ${look} (#526)`, async ({ browser, baseURL, browserName }) => {
     test.setTimeout(150_000);

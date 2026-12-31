@@ -1009,7 +1009,7 @@ body.touch .standings-float {
 .hud-gauge {
   /* On the CRT look's curved glass the corner moves in, to stay off the bezel (#600). */
   left: calc(12px + var(--glass-inset, 0px));
-  /* Above the home bar, which is on the bezel, so the larger of the two counts. The camera island stays in the middle of the side, so the left needs no inset. */
+  /* Above the home bar. Its area and the glass's inset overlap, so the larger of the two counts. The camera island stays in the middle of the side, so the left needs no inset. */
   bottom: max(calc(12px + var(--glass-inset, 0px)), var(--safe-bottom));
   display: flex;
   gap: 14px;

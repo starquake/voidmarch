@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
-import { state } from './hunt.ts';
+import { state, ticksPass } from './hunt.ts';
 
 import { drawnAt, glassFor, glassInset, offGlass, type Glass } from '../src/sim/crt.ts';
 import { touchLayout } from '../src/sim/touch.ts';
@@ -22,6 +22,8 @@ const GLOW_RING_TO = 60;
 const GLOW_RING_GAIN = 1.2;
 /** How far from its start the ship flies first, in world units: a ship's length and the ring clear of it. */
 const GLOW_AWAY = 250;
+/** The game time between two readings of the ship's place: half a second of ticks. */
+const GLOW_REST_TICKS = 10;
 
 const online = async (page: Page): Promise<void> => {
   await page.goto('/');
@@ -278,6 +280,8 @@ test.describe('the glow', () => {
   }
 
   test('lights the dark sky beside the ship, which the plain picture leaves dark (#600)', async ({ page }) => {
+    // CI's Chromium draws in software and is slow at this size.
+    test.setTimeout(90_000);
     // Without effects, so only the look's own glow can light the sky.
     await page.goto('/?effects=0');
     await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
@@ -289,16 +293,28 @@ test.describe('the glow', () => {
     await page.keyboard.down('d');
     await expect.poll(async () => (await state(page)).ship.x, 'the ship flies right').toBeGreaterThan(GLOW_AWAY);
     await page.keyboard.up('d');
-    // The ship coasts to a stop and the camera eases after it, so its place on the screen is read once it rests.
-    let ship = (await state(page)).shipOnCanvas;
-    await expect
-      .poll(async () => {
-        const before = ship;
-        ship = (await state(page)).shipOnCanvas;
+    // The ship coasts to a stop and the camera eases after it: its place on the screen is read once it rested for three readings in a row.
+    const placed = async (): Promise<{ x: number; y: number; worldX: number; worldY: number }> => {
+      const s = await state(page);
 
-        return Math.hypot(ship.x - before.x, ship.y - before.y);
-      }, { message: 'the ship rests on the screen', intervals: [500] })
-      .toBeLessThan(0.01);
+      return { ...s.shipOnCanvas, worldX: s.ship.x, worldY: s.ship.y };
+    };
+    let ship = await placed();
+    let calm = 0;
+    await expect
+      .poll(
+        async () => {
+          await ticksPass(page, GLOW_REST_TICKS);
+          const before = ship;
+          ship = await placed();
+          const moved = Math.hypot(ship.x - before.x, ship.y - before.y) + Math.hypot(ship.worldX - before.worldX, ship.worldY - before.worldY);
+          calm = moved < 0.01 ? calm + 1 : 0;
+
+          return calm;
+        },
+        { message: 'the ship rests on the screen', intervals: [0], timeout: 30_000 },
+      )
+      .toBeGreaterThanOrEqual(3);
     const plain = await ringLight(page, ship, GLOW_RING_FROM, GLOW_RING_TO);
     await pickLook(page, 'scanlines');
     expect((await state(page)).strongLook).toBe(true);
