@@ -174,7 +174,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   expect(percent).toBeLessThan(100);
   expect((await light(page)).running, 'the light moves during the download too (#521)').toBe(true);
   await expect(play, 'Play waits for the game').toBeDisabled();
-  await expect(page.locator('#intro-hint')).toHaveText('F1 opens and closes this');
+  await expect(page.locator('#intro-more')).toHaveText('F1 shows all the keys.');
   const introBox = await intro.boundingBox();
   const stripBox = await strip.boundingBox();
   expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'the intro sits above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
@@ -193,6 +193,8 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   await page.keyboard.press('F1');
   await expect(page.locator('body'), "F1 keeps the browser's own help closed").toHaveAttribute('data-f1-prevented', 'true');
   await expect(intro, 'F1 leaves it open while loading').toBeVisible();
+  await expect(page.locator('#intro-controls'), 'and shows all the keys (#606)').toContainText('Keyboard');
+  await expect(page.locator('#intro-hint')).toHaveText('F1 opens and closes this');
 
   release();
   // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.

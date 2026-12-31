@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 420734,
+  "/static/js/main.js": 420867,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -270,6 +270,7 @@ var FrontDoor = class {
   keepHelpClosed = (event) => {
     if (event.code === "F1") {
       event.preventDefault();
+      this.intro.expand();
     }
   };
   /** progress: everything loaded before play, the game's code included, by bytes. */
@@ -307,7 +308,7 @@ var FrontDoor = class {
   enter(showIntro, touch) {
     this.entered = true;
     if (showIntro) {
-      this.intro.show(touch, !this.started);
+      this.intro.show(touch, !this.started, "short");
     }
     this.draw();
   }
@@ -329,103 +330,11 @@ var FrontDoor = class {
   }
 };
 
-// src/sim/rules.gen.ts
-var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
-var TICK_RATE = 60;
-var TICK_SECONDS = 1 / TICK_RATE;
-var SECTOR_RADIUS = 990;
-var GRID_RINGS = 3;
-var MAX_DAMAGE = 3;
-var RESPAWN_DELAY = 3;
-var MAX_RESPAWN_CHARGES = 3;
-var DROPPED_PART_LIFETIME = 60;
-
-// src/sim/duration.ts
-function duration(seconds) {
-  if (seconds % 60 !== 0) {
-    return `${String(seconds)} seconds`;
-  }
-  const minutes = seconds / 60;
-  return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
-}
-
-// src/sim/tuning.ts
-var UI_FONT_NAME = "Exo 2";
-var HEADING_FONT_NAME = "Orbitron";
-var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
-var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
-var AUTO_LOW_PIXELS = 1920 * 1080;
-var AUTO_TARGET_FPS = 60;
-var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
-var DISPLAY_RATE_BLOCK_MS = 2e3;
-var DISPLAY_RATE_MIN_FRAMES = 20;
-var DISPLAY_RATE_SHARE = 0.1;
-var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
-
-// src/sim/sectors.ts
-var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-var SQRT3 = Math.sqrt(3);
-function ring({ q, r }) {
-  return (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2;
-}
-function hexName({ q, r }) {
-  const row = r + (q - (q & 1)) / 2 + GRID_RINGS;
-  return `${LETTERS.charAt(q + GRID_RINGS)}${String(row + 1)}`;
-}
-function sectorName(x, y) {
-  const q = 2 / 3 * x / SECTOR_RADIUS;
-  const r = (-x / 3 + SQRT3 * y / 3) / SECTOR_RADIUS;
-  const s = -q - r;
-  let rq = Math.round(q);
-  let rr = Math.round(r);
-  const rs = Math.round(s);
-  const dq = Math.abs(rq - q);
-  const dr = Math.abs(rr - r);
-  const ds = Math.abs(rs - s);
-  if (dq > dr && dq > ds) {
-    rq = -rr - rs;
-  } else if (dr > ds) {
-    rr = -rq - rs;
-  }
-  const hex = { q: rq + 0, r: rr + 0 };
-  return ring(hex) <= GRID_RINGS ? hexName(hex) : void 0;
-}
-var GRID_EXTENT = { x: SECTOR_RADIUS * (1.5 * GRID_RINGS + 1), y: SECTOR_RADIUS * SQRT3 * (GRID_RINGS + 0.5) };
-var SECTOR_NAMES = (() => {
-  const names = [];
-  for (let q = -GRID_RINGS; q <= GRID_RINGS; q++) {
-    for (let r = -GRID_RINGS; r <= GRID_RINGS; r++) {
-      if (ring({ q, r }) <= GRID_RINGS) {
-        names.push(hexName({ q, r }));
-      }
-    }
-  }
-  return names;
-})();
-var HOME_SECTOR = sectorName(0, 0) ?? "";
-
 // src/sim/intro.ts
 var plain = (text) => ({ text });
-var gold = (text) => ({ text, mark: "gold" });
 var blue = (text) => ({ text, mark: "blue" });
-var red = (text) => ({ text, mark: "red" });
 var key = (text) => ({ text, mark: "key" });
-var NUMBER_WORDS = ["no", "one", "two", "three", "four", "five"];
-function numberWord(n, capital = false) {
-  const word = NUMBER_WORDS[n] ?? String(n);
-  return capital ? word.charAt(0).toUpperCase() + word.slice(1) : word;
-}
-var PREMISE = [
-  plain("The "),
-  gold("Kla'ed"),
-  plain(", "),
-  gold("Nairan"),
-  plain(" and "),
-  gold("Nautolan"),
-  plain(
-    " fleets hold the sectors around your home planet. Clear them ring by ring with your friends. Rescue derelict ships, and bring down each ring's Dreadnought to open the next. Win the season together."
-  )
-];
+var GOAL = "Destroy the enemies around your home planet, together with your friends.";
 var KEYBOARD = {
   title: "Keyboard",
   style: "keys",
@@ -473,40 +382,31 @@ var BUTTONS = {
     { keys: ["Help"], text: "this screen" }
   ]
 };
-var SECTORS = [
-  [
-    plain("The world is "),
-    blue(`${String(SECTOR_NAMES.length)} hexagonal sectors`),
-    plain(`: home in ${HOME_SECTOR} and ${numberWord(GRID_RINGS)} rings around it.`)
-  ],
-  [plain("Destroy a sector's whole garrison to "), blue("clear it"), plain(" for good. Its losses stay, so you can wear it down over several visits.")],
-  [
-    plain("Your squadron's "),
-    gold("mission"),
-    plain(" is the nearest uncleared sector: the "),
-    gold("gold arrow"),
-    plain(" at the screen's edge points the way.")
-  ],
-  [plain("A "), red("red force field"), plain(" closes the outer rings until the ring's Dreadnought falls.")]
+var HOW_IT_WORKS = [
+  [blue("Mission:"), plain(" Destroy all enemies in the sector. Reward: a new part for everyone. Destroyed enemies stay gone, so you can come back later.")],
+  [blue("Red arrow:"), plain(" Enemies attack a sector. Stop them, or we lose it.")],
+  [blue("Blue arrow:"), plain(" A ship needs help. Destroy the guards and stay next to the ship. Reward: a new part, and 1 respawn next to a friend.")],
+  [blue("Force field:"), plain(" Destroy the Dreadnought of this ring to open it.")],
+  [blue("Parts:"), plain(" Fly over a part to take it. Your whole squadron gets it.")],
+  [blue("Shield:"), plain(" It only protects the front of your ship. Aim at the enemy.")],
+  [blue("Friend down:"), plain(" Stay next to your friend to bring them back.")],
+  [blue("Squadron:"), plain(" A team of up to 4 players with the same mission.")]
 ];
-function extras(touch) {
-  return [
-    [blue("Derelicts"), plain(" are lost ships: they wait beside Frigates, call for help, or drift in when a Dreadnought falls. Hover beside one until its bar fills to rescue it.")],
-    [
-      blue("Parts"),
-      plain(
-        ` drop from enemies: fly over one to take it for your squadron, or raise its tier. Switch anywhere with ${touch ? "the slots bottom left" : "1, 2, 3 or the slots"}.`
-      )
-    ],
-    [
-      blue("Going down:"),
-      plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them. If a part on your ship has a raised tier, one drops and goes down a tier: you or a squadmate have ${duration(DROPPED_PART_LIFETIME)} to fetch it back.`
-      )
-    ],
-    [blue("Squadrons"), plain(" are up to 4 players.")],
-    [blue("The season"), plain(" is won when the Nautolan Dreadnought in ring 3 falls; the victory screen then shows everyone's stats.")]
-  ];
+var BASIC_KEYS = [
+  { keys: ["W", "A", "S", "D"], style: "keys", text: "move" },
+  { keys: ["Mouse"], style: "words", text: "aim" },
+  { keys: ["Hold left button"], style: "words", text: "fire" }
+];
+var BASIC_THUMBS = [
+  { keys: ["Left thumb"], style: "words", text: "move" },
+  { keys: ["Right thumb"], style: "words", text: "aim and fire" }
+];
+function shortIntro(touch) {
+  return {
+    premise: [plain(GOAL)],
+    basics: touch ? BASIC_THUMBS : BASIC_KEYS,
+    more: touch ? [key("Help"), plain(", top left, explains more.")] : [key("F1"), plain(" shows all the keys.")]
+  };
 }
 function hint(touch, loading) {
   if (touch) {
@@ -516,11 +416,10 @@ function hint(touch, loading) {
 }
 function introContent(touch, loading = false) {
   return {
-    premise: PREMISE,
+    premise: [plain(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`)],
     hint: hint(touch, loading),
     controls: touch ? [THUMBS, BUTTONS] : [KEYBOARD, MOUSE],
-    sectors: SECTORS,
-    extras: extras(touch),
+    howItWorks: HOW_IT_WORKS,
     friends: "Everyone with this link plays in the same world, up to 16 ships."
   };
 }
@@ -542,6 +441,7 @@ var IntroScreen = class {
   touch = false;
   /** While the game loads behind it, Play waits and the screen stays (#227, decision 5). */
   loading = false;
+  version = "long";
   constructor(doc = document) {
     this.doc = doc;
     this.form = doc.querySelector("#intro-form");
@@ -563,21 +463,27 @@ var IntroScreen = class {
   get open() {
     return this.form !== null && !this.form.hidden;
   }
+  /** The version showing, or undefined while closed. */
+  get shown() {
+    return this.open ? this.version : void 0;
+  }
   /** listener runs each time the screen closes. */
   onClose(listener) {
     this.closed.push(listener);
   }
   /**
-   * Opens the screen with the controls of the device, keeping the screens
-   * behind it hidden and from taking focus or clicks. While loading, Play
-   * waits until ready.
+   * Opens the screen in its version, with the controls of the device,
+   * keeping the screens behind it hidden and from taking focus or clicks.
+   * While loading, Play waits until ready.
    */
-  show(touch, loading = false) {
+  show(touch, loading = false, version = "long") {
     if (this.form === null) {
       return;
     }
     this.touch = touch;
     this.loading = loading;
+    this.version = version;
+    this.form.dataset.version = version;
     this.fill();
     for (const other of this.doc.querySelectorAll(".name-screen")) {
       other.inert = other !== this.form;
@@ -585,6 +491,12 @@ var IntroScreen = class {
     this.form.hidden = false;
     this.form.scrollTop = 0;
     this.focusPlay();
+  }
+  /** Turns the short screen into the long one, all the keys included, as its last line says F1 does. */
+  expand() {
+    if (this.shown === "short") {
+      this.show(this.touch, this.loading, "long");
+    }
   }
   /** The game is up behind the screen: Play is enabled, and the screen can close. */
   ready() {
@@ -620,7 +532,10 @@ var IntroScreen = class {
     const content = introContent(touch, this.loading);
     const location = this.doc.defaultView?.location;
     this.fillLoading();
-    this.text("#intro-premise", content.premise);
+    const short = shortIntro(touch);
+    this.text("#intro-premise", this.version === "short" ? short.premise : content.premise);
+    this.doc.querySelector("#intro-basics")?.replaceChildren(...short.basics.flatMap((row) => this.basic(row)));
+    this.text("#intro-more", short.more);
     this.doc.querySelector("#intro-friends")?.replaceChildren(content.friends);
     if (this.link !== null && location !== void 0) {
       this.link.value = shareLink(location);
@@ -630,8 +545,7 @@ var IntroScreen = class {
       this.share.hidden = !touch || typeof this.doc.defaultView?.navigator.share !== "function";
     }
     this.doc.querySelector("#intro-controls")?.replaceChildren(...content.controls.map((column) => this.column(column)));
-    this.list("#intro-sectors", content.sectors);
-    this.list("#intro-extras", content.extras);
+    this.list("#intro-how", content.howItWorks);
   }
   /** What changes once the game is up: the hint, and Play. */
   fillLoading() {
@@ -706,6 +620,24 @@ var IntroScreen = class {
       return el;
     });
   }
+  /** A row of the short screen's controls: keycaps or gold words, and what they do. */
+  basic(row) {
+    const keys = this.doc.createElement("span");
+    keys.className = row.style === "words" ? "intro-keys buttons" : "intro-keys";
+    keys.append(
+      ...row.keys.map((k) => {
+        if (row.style === "words") {
+          return k;
+        }
+        const cap = this.doc.createElement("kbd");
+        cap.textContent = k;
+        return cap;
+      })
+    );
+    const text = this.doc.createElement("span");
+    text.textContent = row.text;
+    return [keys, text];
+  }
   column(column) {
     const el = this.doc.createElement("div");
     const title = this.doc.createElement("h3");
@@ -742,6 +674,24 @@ var IntroScreen = class {
 
 // src/sim/math.ts
 var TAU = Math.PI * 2;
+
+// src/sim/rules.gen.ts
+var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
+var TICK_RATE = 60;
+var TICK_SECONDS = 1 / TICK_RATE;
+
+// src/sim/tuning.ts
+var UI_FONT_NAME = "Exo 2";
+var HEADING_FONT_NAME = "Orbitron";
+var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
+var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
+var AUTO_LOW_PIXELS = 1920 * 1080;
+var AUTO_TARGET_FPS = 60;
+var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
+var DISPLAY_RATE_BLOCK_MS = 2e3;
+var DISPLAY_RATE_MIN_FRAMES = 20;
+var DISPLAY_RATE_SHARE = 0.1;
+var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 
 // src/settings.ts
 function browserStorage() {

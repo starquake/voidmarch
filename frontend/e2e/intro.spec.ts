@@ -8,17 +8,33 @@ const online = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 };
 
-fresh('a first visit shows the intro after the name screen, and Play closes it for good', async ({ page }) => {
-  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
-  test.setTimeout(60_000);
+/** The goal, the short screen's whole premise. */
+const GOAL = 'Destroy the enemies around your home planet, together with your friends.';
+
+/** Whether the intro screen scrolls: its content is taller than the screen. */
+const scrolls = (page: Page): Promise<boolean> =>
+  page.locator('#intro-form').evaluate((form) => form.scrollHeight > form.clientHeight || form.getBoundingClientRect().bottom > window.innerHeight);
+
+/** Names the first visit's player, past the name screen, to the short intro. */
+async function firstVisit(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Newcomer');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+}
+
+fresh('a first visit shows the short intro after the name screen, and Play closes it for good (#606)', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
+  await firstVisit(page);
   await online(page);
   const intro = page.locator('#intro-form');
   await expect(intro).toBeVisible();
-  await expect(intro).toContainText("The Kla'ed, Nairan and Nautolan fleets hold the sectors around your home planet.");
-  await expect(page.locator('#intro-controls')).toContainText('Keyboard');
+  await expect(page.locator('#intro-premise')).toHaveText(GOAL);
+  await expect(page.locator('#intro-basics')).toHaveText(/WASDmove\s*Mouseaim\s*Hold left buttonfire/);
+  await expect(page.locator('#intro-more')).toHaveText('F1 shows all the keys.');
+  await expect(page.locator('#intro-controls'), 'not all the keys').toBeHidden();
+  await expect(page.getByText('How it works'), 'nor how it works').toBeHidden();
+  await expect(page.locator('#intro-link'), 'nor the link to share').toBeHidden();
   expect((await state(page)).introScreen).toBe(true);
 
   await page.locator('#intro-play').click();
@@ -31,6 +47,42 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
   expect((await state(page)).introScreen).toBe(false);
   await expect(intro).toBeHidden();
 });
+
+fresh('F1 turns the short intro into the long one, with all the keys and how it works (#606)', async ({ page }) => {
+  await firstVisit(page);
+  await online(page);
+  await expect(page.locator('#intro-basics')).toBeVisible();
+  await page.keyboard.press('F1');
+  await expect(page.locator('#intro-controls')).toContainText('Keyboard');
+  await expect(page.locator('#intro-how')).toContainText('Red arrow:');
+  await expect(page.locator('#intro-link')).toBeVisible();
+  await expect(page.locator('#intro-basics')).toBeHidden();
+  await expect(page.locator('#intro-premise')).toHaveText(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
+  await page.keyboard.press('F1');
+  await expect(page.locator('#intro-form')).toBeHidden();
+});
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  fresh.describe(`on ${name}`, () => {
+    fresh.use({ viewport, hasTouch: touch });
+
+    fresh('the short intro fits without scrolling, while the game loads and after (#606)', async ({ page }) => {
+      await page.goto(touch ? '/?touch=1' : '/');
+      await page.getByLabel('Pick a name').fill('Newcomer');
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await expect(page.locator('#intro-basics')).toBeVisible();
+      await expect(page.locator('#intro-more')).toHaveText(touch ? 'Help, top left, explains more.' : 'F1 shows all the keys.');
+      expect(await scrolls(page), 'while the game loads, above the strip').toBe(false);
+      await online(page);
+      await expect(page.locator('#intro-play')).toBeEnabled();
+      expect(await scrolls(page), 'once the game is up').toBe(false);
+      await expect(page.locator('#intro-play')).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
 
 test('on a first visit with a squadron to join, the join screen waits hidden behind the intro', async ({ page, ownBrowser, baseURL }) => {
   test.setTimeout(60_000);

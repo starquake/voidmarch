@@ -57,23 +57,22 @@
       <button id="settings-report" type="button">Copy debug report</button>
       <p class="loadout-keys"><b>F2</b> opens and closes this · <b>Esc</b> closes · <b>&uarr;&darr;</b> choose · <b>Enter</b>, <b>&larr;&rarr;</b>, <b>click</b> or <b>drag</b> to change · the world keeps playing behind it</p>
     </form>
-    <form id="intro-form" class="name-screen intro-screen" novalidate hidden>
-      <div class="intro-head"><h1>Voidmarch</h1><p id="intro-hint" class="intro-hint"></p></div>
+    <form id="intro-form" class="name-screen intro-screen" data-version="long" novalidate hidden>
+      <div class="intro-head"><h1>Voidmarch</h1><p id="intro-hint" class="intro-hint intro-long"></p></div>
       <p id="intro-premise" class="intro-premise"></p>
+      <div id="intro-basics" class="intro-basics intro-short"></div>
       <section class="intro-friends">
-        <div class="intro-friends-text"><h2>Better with friends</h2><p id="intro-friends"></p></div>
+        <div class="intro-friends-text intro-long"><h2>Better with friends</h2><p id="intro-friends"></p></div>
+        <p id="intro-more" class="intro-hint intro-more intro-short"></p>
         <div class="intro-friends-buttons">
-          <input id="intro-link" readonly aria-label="The game's link" spellcheck="false">
-          <button id="intro-copy" type="button">Copy link</button>
-          <button id="intro-share" type="button" hidden>Share</button>
+          <input id="intro-link" class="intro-long" readonly aria-label="The game's link" spellcheck="false">
+          <button id="intro-copy" class="intro-long" type="button">Copy link</button>
+          <button id="intro-share" class="intro-long" type="button" hidden>Share</button>
           <button id="intro-play" class="intro-play" type="submit">Play</button>
         </div>
       </section>
-      <div class="intro-grid">
-        <section class="intro-panel"><h2>Controls</h2><div id="intro-controls" class="intro-columns"></div></section>
-        <section class="intro-panel"><h2>The sectors</h2><ul id="intro-sectors" class="intro-list"></ul></section>
-      </div>
-      <section class="intro-panel"><h2>Good to know</h2><ul id="intro-extras" class="intro-list intro-extras"></ul></section>
+      <section class="intro-panel intro-long"><h2>Controls</h2><div id="intro-controls" class="intro-columns"></div></section>
+      <section class="intro-panel intro-long"><h2>How it works</h2><ul id="intro-how" class="intro-list intro-how"></ul></section>
     </form>
     <form id="elsewhere-form" class="name-screen elsewhere-screen" novalidate hidden>
       <h1>Voidmarch</h1>
