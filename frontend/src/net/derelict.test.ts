@@ -26,7 +26,7 @@ test('a guarded ship names how many guards hold it, counting only the enemies ne
 test('"The guards are gone" comes when a held ship is freed, not when a new one shows up still held (#114, #606)', () => {
   assert.equal(guardsGone(true, false), true);
   assert.equal(guardsGone(undefined, true), false, 'a new ship, held');
-  assert.equal(guardsGone(undefined, false), false, 'a ship first seen free: its guards left out of sight');
+  assert.equal(guardsGone(undefined, false), false, 'a ship that comes free, or one first seen after a reconnect');
   assert.equal(guardsGone(true, true), false);
   assert.equal(guardsGone(false, false), false);
 });
