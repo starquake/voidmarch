@@ -89,7 +89,7 @@ test('without a respawn charge, the button beside a squadmate is gray and says h
   const charged = play({ ...down, charges: 3 }).find((b) => b.button === 'respawnBeside');
   assert.deepEqual([charged?.label, charged?.dim], ['Respawn beside Mira\n3 left', undefined]);
   const none = play({ ...down, charges: 0 }).find((b) => b.button === 'respawnBeside');
-  assert.deepEqual([none?.label, none?.dim], ['Respawn beside Mira\nrescue a derelict first', true]);
+  assert.deepEqual([none?.label, none?.dim], ['Respawn beside Mira\nsave a ship first', true]);
 });
 
 test('while down in a squadron, a Squadron button sits beside the respawns, or alone before them (#45)', () => {

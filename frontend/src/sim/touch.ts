@@ -147,7 +147,7 @@ function downButtons(screen: TouchScreen, dpr: number): ButtonRect[] {
       row.push(
         screen.charges > 0
           ? { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\n${String(screen.charges)} left`, gold: false, width: wide }
-          : { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\nrescue a derelict first`, gold: false, width: wide, dim: true },
+          : { button: 'respawnBeside', label: `Respawn beside ${screen.beside}\nsave a ship first`, gold: false, width: wide, dim: true },
       );
     }
   }

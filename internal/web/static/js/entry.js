@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 420867,
+  "/static/js/main.js": 420864,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -340,12 +340,12 @@ var KEYBOARD = {
   style: "keys",
   rows: [
     { keys: ["W", "A", "S", "D"], text: "move" },
-    { keys: ["1", "2", "3"], text: "tap to switch weapon, engine, shield; the list shows for 2 s" },
+    { keys: ["1", "2", "3"], text: "tap to change weapon, engine or shield. The list shows for 2 seconds." },
     { keys: ["M"], text: "map" },
-    { keys: ["Tab"], text: "hold for the standings" },
-    { keys: ["H", "J"], text: "when down: respawn home, or by a squadmate" },
-    { keys: ["C"], text: "when down: switch squadrons" },
-    { keys: ["O"], text: "the season's victory screen" },
+    { keys: ["Tab"], text: "hold to see the scores" },
+    { keys: ["H", "J"], text: "when your ship is down: respawn at home, or next to a friend" },
+    { keys: ["C"], text: "when your ship is down: change squadron" },
+    { keys: ["O"], text: "the victory screen, once the season is won" },
     { keys: ["F2"], text: "settings" },
     { keys: ["F1"], text: "this screen" }
   ]
@@ -355,29 +355,29 @@ var MOUSE = {
   style: "plain",
   rows: [
     { keys: ["point"], text: "aim" },
-    { keys: ["hold left"], text: "fire; the big space gun charges, and fires when you let go" },
+    { keys: ["hold left"], text: "fire. The Big Space Gun charges, and shoots when you let go." },
     { keys: ["click"], text: "on the map: send your squadron to a sector" },
-    { keys: ["click a slot"], text: "bottom left: pick another part you own" },
-    { keys: ["click the game"], text: "keep the mouse in; Esc lets it go" }
+    { keys: ["click a slot"], text: "bottom left: choose another part you have" },
+    { keys: ["click the game"], text: "keep the mouse in the window. Esc lets it go." }
   ],
-  note: "W flies up the screen, or toward the mouse with ship-relative controls in the settings."
+  note: "W flies up the screen. In the settings, W can fly toward the mouse instead."
 };
 var THUMBS = {
   title: "Thumbs",
   style: "plain",
   rows: [
-    { keys: ["left half"], text: "a stick where your thumb lands: move that way" },
-    { keys: ["right half"], text: "a stick: aim that way and fire while pushed; the big space gun fires on release" },
-    { keys: ["minimap"], text: "the full map: tap a sector to send your squadron there" },
-    { keys: ["a slot"], text: "bottom left: tap it, then a part you own" }
+    { keys: ["left half"], text: "a stick shows where your thumb lands. Push it to move." },
+    { keys: ["right half"], text: "push the stick to aim and fire. The Big Space Gun shoots when you let go." },
+    { keys: ["small map"], text: "opens the map. Tap a sector to send your squadron there." },
+    { keys: ["a slot"], text: "bottom left: tap it, then choose a part you have" }
   ]
 };
 var BUTTONS = {
   title: "Buttons",
   style: "buttons",
   rows: [
-    { keys: ["Respawn"], text: "when down: at home, or beside a squadmate" },
-    { keys: ["Squadron"], text: "when down: switch squadrons" },
+    { keys: ["Respawn"], text: "when your ship is down: at home, or next to a friend" },
+    { keys: ["Squadron"], text: "when your ship is down: change squadron" },
     { keys: ["Settings"], text: "sound, controls, effects" },
     { keys: ["Help"], text: "this screen" }
   ]
@@ -412,7 +412,7 @@ function hint(touch, loading) {
   if (touch) {
     return [key("Help"), plain(loading ? ", top left, opens this again" : ", top left, opens this again \xB7 tap beside it to close")];
   }
-  return loading ? [key("F1"), plain(" opens and closes this")] : [key("F1"), plain(" opens and closes this \xB7 "), key("Esc"), plain(" closes \xB7 the world keeps playing behind it")];
+  return loading ? [key("F1"), plain(" opens and closes this")] : [key("F1"), plain(" opens and closes this \xB7 "), key("Esc"), plain(" closes it \xB7 the game goes on behind it")];
 }
 function introContent(touch, loading = false) {
   return {

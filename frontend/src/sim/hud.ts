@@ -113,7 +113,7 @@ export function downPanelText(state: DownPanelState): string {
   // The gray J line goes under the panel in place of the blank line, so a short window still fits it.
   const gap = downPanelHint(state) === undefined ? [''] : [];
 
-  return ["You're down", ...gap, choices, 'or stay: a friend close by revives you'].join('\n');
+  return ["You're down", ...gap, choices, 'or wait: a friend next to you brings you back'].join('\n');
 }
 
 /** The gray line under the down panel while J has no respawn charge to use: how to earn one (#433); undefined otherwise. */
@@ -122,7 +122,7 @@ export function downPanelHint(state: DownPanelState): string | undefined {
     return undefined;
   }
 
-  return `[J] respawn beside ${state.beside}: rescue a derelict first`;
+  return `[J] respawn beside ${state.beside}: save a ship first`;
 }
 
 /** The connection's toast, which stays up while the game isn't online; undefined when it is. */
