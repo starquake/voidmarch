@@ -2,27 +2,32 @@
 # board-sent.sh: the list of what the board session told the Assistant
 # session, so nothing is sent twice (#613).
 #
-#   board-sent.sh new < LINES   print the lines whose key was not sent yet
-#   board-sent.sh add < LINES   record the keys of LINES as sent
+#   board-sent.sh new < LINES   print the lines whose key was not sent yet,
+#                               and keep them until `add`
+#   board-sent.sh add           record the lines the last `new` printed as sent
 #
-# Never pipe `board.sh waiting` into it: a failed read would look like
-# nothing new. Save the list first, and go on only when that succeeded:
+# Feed `new` only after `board.sh waiting` succeeded. Never pipe `board.sh
+# waiting` straight into it: a failed read would look like nothing new.
 #
-#   board.sh waiting --keys > waiting && board-sent.sh new < waiting > news
+#   w=$(bash board.sh waiting --keys) && printf '%s\n' "$w" | bash board-sent.sh new
 #
-# A line is KEY<TAB>TEXT, as `board.sh waiting --keys` prints it. Its key
-# changes with a new commit or a new comment, which makes the item new again.
-# `new` records nothing: run `add` with the lines a message carried, only
-# once it was delivered. A line with no key fails the run, with no output.
+# Run `add` only once the message with those lines was delivered. It reads
+# nothing on its input. Each `new` replaces the lines kept before, so a
+# message that failed is sent again on the next pass.
 #
-# The list is `board-sent` in the .git folder of the main checkout, which
-# every worktree shares, as board-loop-check.sh keeps its records. It works
-# on the repository it lives in, or on BOARD_REPO when that is set. It keeps
-# the last 1000 keys.
+# A line is KEY<TAB>TEXT, as `board.sh waiting --keys` prints it, and an
+# empty line is skipped. A key changes with a new commit or a new comment,
+# which makes the item new again. A line with no key fails the run, with no
+# output, and keeps the lines kept before.
+#
+# The list is `board-sent`, and the kept lines `board-sent.pending`, in the
+# .git folder of the main checkout, which every worktree shares, as
+# board-loop-check.sh keeps its records. It works on the repository it lives
+# in, or on BOARD_REPO when that is set. The list keeps the last 1000 keys.
 set -euo pipefail
 
 usage() {
-  echo "usage: board-sent.sh new|add < LINES" >&2
+  echo "usage: board-sent.sh new < LINES | board-sent.sh add" >&2
   exit 2
 }
 
@@ -38,25 +43,31 @@ if ! dir=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2> /
   exit 1
 fi
 list="$dir/board-sent"
+pending="$dir/board-sent.pending"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cat > "$tmp/in"
-if ! awk -F'\t' 'NF < 2 || $1 == "" { bad = 1 } END { exit bad }' "$tmp/in"; then
-  echo "board-sent: a line has no key; want KEY<TAB>TEXT, as board.sh waiting --keys prints" >&2
-  exit 1
-fi
-[ -e "$list" ] || : > "$list"
 
 case "$1" in
   new)
+    grep -v '^$' > "$tmp/in" || true
+    if ! awk -F'\t' 'NF < 2 || $1 == "" { bad = 1 } END { exit bad }' "$tmp/in"; then
+      echo "board-sent: a line has no key; want KEY<TAB>TEXT, as board.sh waiting --keys prints" >&2
+      exit 1
+    fi
+    [ -e "$list" ] || : > "$list"
     awk -F'\t' -v list="$list" '
       BEGIN { while ((getline key < list) > 0) sent[key] = 1 }
-      !($1 in sent)' "$tmp/in"
+      !($1 in sent)' "$tmp/in" > "$tmp/new"
+    cp "$tmp/new" "$pending.tmp"
+    mv "$pending.tmp" "$pending"
+    cat "$tmp/new"
     ;;
   add)
-    cut -f1 "$tmp/in" >> "$list"
+    [ -s "$pending" ] || { rm -f "$pending"; exit 0; }
+    cut -f1 "$pending" >> "$list"
     tail -n 1000 "$list" > "$tmp/list"
     mv "$tmp/list" "$list"
+    rm -f "$pending"
     ;;
 esac

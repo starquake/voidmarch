@@ -49,40 +49,72 @@ want() {
   fi
 }
 
+# want_list NAME KEYS: the list of what was sent holds exactly KEYS.
+want_list() {
+  local got=""
+  [[ ! -e "$vm/.git/board-sent" ]] || got="$(cat "$vm/.git/board-sent")"
+  if [[ "$got" != "$2" ]]; then
+    fail "$1: the list holds '$got', want '$2'"
+  fi
+}
+
 setup
 sent "$vm" new "$TEST"$'\n'"$START"$'\n'
 want "nothing sent yet" "$TEST"$'\n'"$START"
 sent "$vm" new "$TEST"$'\n'"$START"$'\n'
 want "new records nothing" "$TEST"$'\n'"$START"
-sent "$wt" add "$TEST"$'\n'
+want_list "new records nothing" ""
+# Each new replaces what waits to be recorded.
+sent "$wt" new "$TEST"$'\n'
+want "new in a worktree" "$TEST"
+sent "$vm" add ""
 want "add" ""
-if [[ "$(cat "$vm/.git/board-sent")" != "test:602:$HEAD1:2026-12-31T11:00:00Z" ]]; then
-  fail "the list is not in the .git folder of the main checkout: $(ls -a "$vm/.git")"
+want_list "add records what the last new printed, in the main checkout's .git" \
+  "test:602:$HEAD1:2026-12-31T11:00:00Z"
+if [[ -e "$vm/.git/board-sent.pending" ]]; then
+  fail "add leaves the pending lines behind"
 fi
+sent "$vm" add ""
+want "add with nothing pending" ""
+want_list "add with nothing pending" "test:602:$HEAD1:2026-12-31T11:00:00Z"
 sent "$vm" new "$TEST"$'\n'"$START"$'\n'
 want "sent from a worktree, read in the main checkout" "$START"
 sent "$wt" new "${TEST/$HEAD1/$HEAD2}"$'\n'
 want "a new commit makes it new again" "${TEST/$HEAD1/$HEAD2}"
 sent "$wt" new "${TEST/11:00:00Z/12:00:00Z}"$'\n'
 want "a new comment makes it new again" "${TEST/11:00:00Z/12:00:00Z}"
-sent "$vm" new ""
-want "no lines" ""
+# What printf '%s\n' "$w" gives when nothing waits.
+sent "$vm" new $'\n'
+want "an empty line" ""
+sent "$vm" add ""
+want_list "an empty line records nothing" "test:602:$HEAD1:2026-12-31T11:00:00Z"
+teardown
+
+# add reads only what new kept, never its input.
+setup
+sent "$vm" add "$TEST"$'\n'
+want "add with lines on its input" ""
+want_list "add with lines on its input" ""
 teardown
 
 setup
+sent "$vm" new "$START"$'\n'
 sent "$vm" new "$TEST"$'\n'"no key here"$'\n'
 if [[ "$code" -ne 1 || -n "$out" ]]; then
   fail "a line with no key: got '$out' (exit $code), want nothing and exit 1"
 fi
-sent "$vm" add "${TAB}START #630"$'\n'
-if [[ "$code" -ne 1 || -e "$vm/.git/board-sent" ]]; then
-  fail "an empty key: exit $code, want 1 and no list"
+sent "$vm" new "${TAB}START #630"$'\n'
+if [[ "$code" -ne 1 || -n "$out" ]]; then
+  fail "an empty key: got '$out' (exit $code), want nothing and exit 1"
 fi
+sent "$vm" add ""
+want_list "a failed new keeps the lines before it" "start:630::2026-12-30T07:00:00Z"
 teardown
 
 setup
 for i in $(seq 1 1005); do printf 'k%s\tline %s\n' "$i" "$i"; done > "$t/many"
-bash "$vm/.claude/scripts/board-sent.sh" add < "$t/many"
+bash "$vm/.claude/scripts/board-sent.sh" new < "$t/many" > /dev/null
+bash "$vm/.claude/scripts/board-sent.sh" add < /dev/null
 if [[ "$(wc -l < "$vm/.git/board-sent" | tr -d ' ')" != 1000 || "$(head -n 1 "$vm/.git/board-sent")" != k6 ]]; then
   fail "the list keeps the last 1000 keys: $(wc -l < "$vm/.git/board-sent") lines, first $(head -n 1 "$vm/.git/board-sent")"
 fi
@@ -95,10 +127,13 @@ code=$?
 if [[ "$code" -ne 1 || -n "$out" ]]; then
   fail "not in a git checkout: got '$out' (exit $code), want nothing and exit 1"
 fi
-bash "$vm/.claude/scripts/board-sent.sh" < /dev/null > /dev/null 2>&1
-if [[ $? -ne 2 ]]; then
-  fail "no command: want exit 2"
-fi
+for args in "" "add extra"; do
+  # shellcheck disable=SC2086 # split on purpose
+  bash "$vm/.claude/scripts/board-sent.sh" $args < /dev/null > /dev/null 2>&1
+  if [[ $? -ne 2 ]]; then
+    fail "bad arguments '$args': want exit 2"
+  fi
+done
 teardown
 
 if [[ "$failed" -ne 0 ]]; then
