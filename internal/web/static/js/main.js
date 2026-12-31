@@ -3346,8 +3346,8 @@ function missionArrow(ship, target, width, height, margin, insets = NO_INSETS) {
   const scale = Math.min(reachX / Math.max(Math.abs(cos), 1e-9), reachY / Math.max(Math.abs(sin), 1e-9));
   return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
-function goldArrowSector(mission, attack) {
-  return mission === attack ? void 0 : mission;
+function goldArrowSector(mission, event) {
+  return mission === event?.sector ? void 0 : mission;
 }
 function missionArrowLabel(sector) {
   return `Mission ${sector}`;
@@ -9766,14 +9766,14 @@ var SandboxScene = class extends Phaser17.Scene {
    * The arrows at the screen's edge, each saying what it points at (#606):
    * gold toward the squadron's mission (#101), red toward an attack and
    * light blue toward a ship that needs help (#102), each while the ship is
-   * elsewhere; only the red one toward a mission to defend the sector under
-   * attack (#409).
+   * elsewhere; only the event's toward an event in the mission's sector
+   * (#409).
    */
   drawMissionArrow() {
     const g = this.missionArrow.clear();
-    const mission = goldArrowSector(this.net?.mission, this.net?.attackSector);
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === void 0 ? void 0 : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
     const event = this.net?.shownEvent;
+    const mission = goldArrowSector(this.net?.mission, event);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === void 0 ? void 0 : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
     const arrow = event === void 0 ? void 0 : { sector: event.sector, ...eventArrow(event) };
     this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : void 0);
     this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : void 0);

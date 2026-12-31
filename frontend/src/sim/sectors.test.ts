@@ -163,11 +163,12 @@ test("the gold arrow's label says it points at the mission (#606, decision 10)",
   assert.equal(missionArrowLabel('C3'), 'Mission C3');
 });
 
-test('the gold arrow stays away while the mission is the sector under attack, whose red arrow points there (#409)', () => {
+test("the gold arrow stays away while an event's arrow points at the mission's sector (#409, #606)", () => {
   assert.equal(goldArrowSector('D3', undefined), 'D3');
-  assert.equal(goldArrowSector('D3', 'E4'), 'D3');
-  assert.equal(goldArrowSector('E4', 'E4'), undefined);
-  assert.equal(goldArrowSector(undefined, 'E4'), undefined);
+  assert.equal(goldArrowSector('D3', { sector: 'E4' }), 'D3');
+  assert.equal(goldArrowSector('E4', { sector: 'E4' }), undefined, 'a mission to defend the sector under attack: only the red arrow');
+  assert.equal(goldArrowSector('C4', { sector: 'C4' }), undefined, 'a ship needs help in the mission\'s sector: only the blue arrow');
+  assert.equal(goldArrowSector(undefined, { sector: 'E4' }), undefined);
 });
 
 test("a sector's faction is its ring's", () => {

@@ -831,14 +831,14 @@ export class SandboxScene extends Phaser.Scene {
    * The arrows at the screen's edge, each saying what it points at (#606):
    * gold toward the squadron's mission (#101), red toward an attack and
    * light blue toward a ship that needs help (#102), each while the ship is
-   * elsewhere; only the red one toward a mission to defend the sector under
-   * attack (#409).
+   * elsewhere; only the event's toward an event in the mission's sector
+   * (#409).
    */
   private drawMissionArrow(): void {
     const g = this.missionArrow.clear();
-    const mission = goldArrowSector(this.net?.mission, this.net?.attackSector);
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
     const event = this.net?.shownEvent;
+    const mission = goldArrowSector(this.net?.mission, event);
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
     const arrow = event === undefined ? undefined : { sector: event.sector, ...eventArrow(event) };
     // Each color has a label of its own, made at boot, so a label never redraws for its color.
     this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : undefined);
