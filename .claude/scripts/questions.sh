@@ -170,7 +170,7 @@ open_questions() {
 
   # A new question comment replaces the ones before it, so a ticket with the
   # question label counts only its latest. Any other ticket counts one only
-  # while it is the ticket's last comment: a mockup's boxes, until Claude acts.
+  # while it is the ticket's last comment: an old mockup's boxes (#608).
   jq -r --arg now "$now" "$LIB"'
     def mine: select(.author.login == "starquake-bot") | select((.body | questions | length) > 0);
     def show($n):

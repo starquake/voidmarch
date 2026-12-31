@@ -157,9 +157,10 @@ request, and they are named as exceptions.
    `bash .claude/scripts/questions.sh open "$(date -u +%Y-%m-%dT%H:%M:%SZ)"`:
    it prints the state of the latest question comment on every open ticket
    with the `question` label, of any other ticket whose last comment is your
-   question (a mockup's boxes), and of every open review thread that is your
-   question (`ANSWER`, `TWO TICKS`, `WAITING`, or `SETTLING` for a tick less
-   than a minute old, which you leave for the next pass). Scope the read of
+   question (an old mockup's boxes, #608), and of every open review thread
+   that is your question (`ANSWER`, `TWO TICKS`, `WAITING`, or `SETTLING`
+   for a tick less than a minute old, which you leave for the next pass).
+   Scope the read of
    comments by your last comment, never by a wall-clock window. Which
    comments are yours: CLAUDE.md, *Claude's account*.
 
