@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   HINT_IDS,
+  HINT_INPUTS,
   Hints,
   anyOnScreen,
   calloutFor,
@@ -12,6 +13,7 @@ import {
   hullHitPastShield,
   newPartCallout,
   type HintId,
+  type HintInput,
   type HintsSaved,
 } from './hints.ts';
 import { defaultUnlocks, type PartId } from './parts.ts';
@@ -30,21 +32,29 @@ function hints(saved: HintsSaved<string> = { on: true, seen: [] }): { hints: Hin
 const FRAME_MS = 100;
 
 test('each hint has its words, and the touch words where a key would be wrong', () => {
-  const words = (id: HintId, touch: boolean, part = ''): string => hintPlain(hintText(id, touch, part));
-  assert.equal(words('map', false), 'Press M for the map of all sectors');
-  assert.equal(words('map', true), 'Tap the small map to open the big one');
-  assert.equal(words('pickup', false), 'Fly over a part to take it');
-  assert.equal(words('frontShield', false), 'Your front shield stops shots from where you aim');
-  assert.equal(words('revive', true), 'Stay close to a downed friend to revive them');
-  assert.equal(words('newWeapon', false, 'Rockets'), 'New weapon: Rockets\nPress 1 or click here to switch.');
-  assert.equal(words('newEngine', false, 'Burst Engine'), 'New engine: Burst Engine\nPress 2 or click here to switch.');
-  assert.equal(words('newShield', true, 'Round Shield'), 'New shield: Round Shield\nTap here to switch.');
-  assert.deepEqual(hintText('map', false).line, ['Press ', { key: 'M' }, ' for the map of all sectors']);
+  const words = (id: HintId, input: HintInput, part = ''): string => hintPlain(hintText(id, input, part));
+  assert.equal(words('map', 'mouseKept'), 'Press M for the map of all sectors');
+  assert.equal(words('map', 'mouseFree'), 'Press M for the map of all sectors');
+  assert.equal(words('map', 'touch'), 'Tap the small map to open the big one');
+  assert.equal(words('pickup', 'mouseKept'), 'Fly over a part to take it');
+  assert.equal(words('frontShield', 'mouseFree'), 'Your front shield stops shots from where you aim');
+  assert.equal(words('revive', 'touch'), 'Stay close to a downed friend to revive them');
+  assert.equal(words('newShield', 'touch', 'Round Shield'), 'New shield: Round Shield\nTap here to switch.');
+  assert.deepEqual(hintText('map', 'mouseKept').line, ['Press ', { key: 'M' }, ' for the map of all sectors']);
   for (const id of HINT_IDS) {
-    for (const touch of [false, true]) {
-      assert.match(words(id, touch, 'Rockets'), /^[\x20-\x7e\n]+$/, `${id} stays ASCII, so the fonts have every glyph`);
+    for (const input of HINT_INPUTS) {
+      assert.match(words(id, input, 'Rockets'), /^[\x20-\x7e\n]+$/, `${id} stays ASCII, so the fonts have every glyph`);
     }
   }
+});
+
+test('a callout offers a click on it only while the mouse is free: kept in the window, a click fires', () => {
+  const words = (id: HintId, input: HintInput, part: string): string => hintPlain(hintText(id, input, part));
+  assert.equal(words('newWeapon', 'mouseFree', 'Rockets'), 'New weapon: Rockets\nPress 1 or click here to switch.');
+  assert.equal(words('newEngine', 'mouseFree', 'Burst Engine'), 'New engine: Burst Engine\nPress 2 or click here to switch.');
+  assert.equal(words('newWeapon', 'mouseKept', 'Rockets'), 'New weapon: Rockets\nPress 1 to switch.');
+  assert.equal(words('newShield', 'mouseKept', 'Round Shield'), 'New shield: Round Shield\nPress 3 to switch.');
+  assert.deepEqual(hintText('newEngine', 'mouseKept').line, ['Press ', { key: '2' }, ' to switch.']);
 });
 
 test('a hint shows once its moment comes, for HINT_MS, and is remembered as seen', () => {

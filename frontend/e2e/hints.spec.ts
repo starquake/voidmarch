@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 import { collectAPart, state } from './hunt.ts';
+import { changeOption } from './settings.ts';
 import { HINT_BELOW_SHIP, MAP_HINT_AFTER_MS } from '../src/sim/tuning.ts';
 
 /** What the browser saved about the hints (#410), the seen ones sorted. */
@@ -115,6 +116,9 @@ test('a new part gets a callout above its slot, and a click on it opens the slot
     )
     .toBe(true);
 
+  await expect(page.locator(`#hud-hints .hud-callout[data-callout="${kind}"] .line:not([hidden])`), 'the mouse is free, so a click may switch').toHaveText(
+    `Press ${SLOT_KEYS[kind] ?? ''} or click here to switch.`,
+  );
   await page.locator(`#hud-hints .hud-callout[data-callout="${kind}"]`).click();
   await expect.poll(async () => (await state(page)).hint).toBeUndefined();
   await expect(page.locator('#hud-gauge .hud-drop'), 'the slot\'s list is open').toBeVisible();
@@ -122,4 +126,24 @@ test('a new part gets a callout above its slot, and a click on it opens the slot
   const id = `new${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
   expect((await state(page)).hintsShown).toContain(id);
   expect((await savedHints(page))?.seen).toContain(id);
+});
+
+test('a callout offers a click only while the mouse is free, with both lines made at boot (#410)', async ({ page }) => {
+  const line = (kind: string, input: string) => page.locator(`#hud-hints .hud-callout[data-callout="${kind}"] .line[data-input="${input}"]`);
+  const shows = async (input: string, other: string): Promise<void> => {
+    for (const kind of Object.keys(SLOT_KEYS)) {
+      await expect(line(kind, input)).not.toHaveAttribute('hidden');
+      await expect(line(kind, other)).toHaveAttribute('hidden', '');
+    }
+  };
+  for (const [kind, key] of Object.entries(SLOT_KEYS)) {
+    await expect(line(kind, 'mouseFree')).toHaveText(`Press ${key} or click here to switch.`);
+    await expect(line(kind, 'mouseKept'), 'kept in the window, a click fires').toHaveText(`Press ${key} to switch.`);
+  }
+  // The fixtures set the mouse free.
+  await shows('mouseFree', 'mouseKept');
+  await changeOption(page, 'Mouse');
+  await shows('mouseKept', 'mouseFree');
+  await changeOption(page, 'Mouse');
+  await shows('mouseFree', 'mouseKept');
 });

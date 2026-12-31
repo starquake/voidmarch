@@ -30,6 +30,11 @@ export function calloutKind(id: HintId): PartKind | undefined {
   return (Object.keys(CALLOUTS) as PartKind[]).find((kind) => CALLOUTS[kind].id === id);
 }
 
+/** How the player plays: by touch, or with keys and the mouse kept in the window or free (#408). */
+export type HintInput = 'touch' | 'mouseKept' | 'mouseFree';
+
+export const HINT_INPUTS: readonly HintInput[] = ['touch', 'mouseKept', 'mouseFree'];
+
 /** A piece of a hint's line: words, or a key drawn as a key cap. */
 export type HintPiece = string | { key: string };
 
@@ -46,19 +51,28 @@ const LINES: Readonly<Record<'map' | 'pickup' | 'frontShield' | 'revive', { keys
   revive: { keys: ['Stay close to a downed friend to revive them'], touch: ['Stay close to a downed friend to revive them'] },
 };
 
-/** What hint id says, on a touch screen or with keys; part names a callout's new part. */
-export function hintText(id: HintId, touch: boolean, part = ''): HintText {
+/** What hint id says to a player with input; part names a callout's new part. */
+export function hintText(id: HintId, input: HintInput, part = ''): HintText {
   const kind = calloutKind(id);
   if (kind === undefined) {
     const lines = LINES[id as keyof typeof LINES];
 
-    return { title: undefined, line: touch ? lines.touch : lines.keys };
+    return { title: undefined, line: input === 'touch' ? lines.touch : lines.keys };
   }
 
-  return {
-    title: `New ${kind}: ${part}`,
-    line: touch ? ['Tap here to switch.'] : ['Press ', { key: CALLOUTS[kind].key }, ' or click here to switch.'],
-  };
+  return { title: `New ${kind}: ${part}`, line: calloutLine(input, CALLOUTS[kind].key) };
+}
+
+/** How a callout says to switch: a mouse kept in the window fires on a click, so the click goes unmentioned. */
+function calloutLine(input: HintInput, key: string): readonly HintPiece[] {
+  switch (input) {
+    case 'touch':
+      return ['Tap here to switch.'];
+    case 'mouseKept':
+      return ['Press ', { key }, ' to switch.'];
+    case 'mouseFree':
+      return ['Press ', { key }, ' or click here to switch.'];
+  }
 }
 
 /** A hint's words as plain text, the title on a line of its own. */

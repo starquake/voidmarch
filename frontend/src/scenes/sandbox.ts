@@ -410,7 +410,7 @@ export class SandboxScene extends Phaser.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? renderer.gl : undefined, this.game.canvas);
     }
     this.applyLoadout();
-    this.hintView = new HintView(this.touchOn, (kind) => {
+    this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
     this.resize();
@@ -1501,6 +1501,7 @@ export class SandboxScene extends Phaser.Scene {
       case 'mouseLock':
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
+        this.hintView.setMouseKept(next.mouseLock);
         break;
       case 'hints':
         this.hints.setOn(next.hints);

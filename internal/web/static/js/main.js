@@ -2487,16 +2487,23 @@ var LINES = {
   frontShield: { keys: ["Your front shield stops shots from where you aim"], touch: ["Your front shield stops shots from where you aim"] },
   revive: { keys: ["Stay close to a downed friend to revive them"], touch: ["Stay close to a downed friend to revive them"] }
 };
-function hintText(id, touch, part = "") {
+function hintText(id, input, part = "") {
   const kind = calloutKind(id);
   if (kind === void 0) {
     const lines = LINES[id];
-    return { title: void 0, line: touch ? lines.touch : lines.keys };
+    return { title: void 0, line: input === "touch" ? lines.touch : lines.keys };
   }
-  return {
-    title: `New ${kind}: ${part}`,
-    line: touch ? ["Tap here to switch."] : ["Press ", { key: CALLOUTS[kind].key }, " or click here to switch."]
-  };
+  return { title: `New ${kind}: ${part}`, line: calloutLine(input, CALLOUTS[kind].key) };
+}
+function calloutLine(input, key) {
+  switch (input) {
+    case "touch":
+      return ["Tap here to switch."];
+    case "mouseKept":
+      return ["Press ", { key }, " to switch."];
+    case "mouseFree":
+      return ["Press ", { key }, " or click here to switch."];
+  }
 }
 function hintPlain(text2) {
   const line = text2.line.map((piece) => typeof piece === "string" ? piece : piece.key).join("");
@@ -2638,19 +2645,21 @@ var Hints = class {
 var HintView = class _HintView {
   root;
   boxes = /* @__PURE__ */ new Map();
-  touch;
+  input;
   shown;
   /** The ids of the hints shown on this page, in order, for the E2E tests. */
   history = [];
-  /** pick opens the slot a callout points at, as a click or tap on the callout does. */
-  constructor(touch, pick, doc = document) {
-    this.touch = touch;
+  /** pick opens the slot a callout points at, as a click or tap on the callout does; mouseKept is the Mouse setting (#408). */
+  constructor(touch, mouseKept, pick, doc = document) {
+    this.input = touch ? "touch" : "mouseFree";
     this.root = doc.querySelector("#hud-hints");
+    const inputs = touch ? ["touch"] : ["mouseKept", "mouseFree"];
     for (const id of HINT_IDS) {
-      const box = _HintView.box(doc, id, touch);
+      const box = _HintView.box(doc, id, inputs);
       this.root?.append(box.el);
       this.boxes.set(id, box);
     }
+    this.setMouseKept(mouseKept);
     this.root?.addEventListener("pointerdown", (event) => {
       const callout = event.target instanceof Element ? event.target.closest("[data-callout]") : null;
       const kind = callout?.dataset.callout;
@@ -2664,6 +2673,18 @@ var HintView = class _HintView {
   /** Places the hint below the ship, which sits in the middle: cssPerWorld is CSS pixels per world pixel. */
   layout(cssPerWorld) {
     this.root?.style.setProperty("--hint-below", `${String(Math.round(HINT_BELOW_SHIP * cssPerWorld))}px`);
+  }
+  /** Follows the Mouse setting: while the mouse is kept in the window, a click fires, so a callout offers only its key. */
+  setMouseKept(kept) {
+    if (this.input === "touch") {
+      return;
+    }
+    this.input = kept ? "mouseKept" : "mouseFree";
+    for (const box of this.boxes.values()) {
+      for (const [input, line] of box.lines) {
+        line.hidden = box.lines.size > 1 && input !== this.input;
+      }
+    }
   }
   /** Shows hint, or none. */
   show(hint) {
@@ -2694,32 +2715,40 @@ var HintView = class _HintView {
   }
   /** The words of the hint showing, for the E2E tests. */
   get text() {
-    return this.shown === void 0 ? void 0 : hintPlain(hintText(this.shown.id, this.touch, this.shown.part));
+    return this.shown === void 0 ? void 0 : hintPlain(hintText(this.shown.id, this.input, this.shown.part));
   }
-  /** A hint's box: "HINT" and its line below the ship, or a callout's title and line above its slot. */
-  static box(doc, id, touch) {
-    const text2 = hintText(id, touch);
+  /**
+   * A hint's box: "HINT" and its line below the ship, or a callout's title
+   * and line above its slot. A hint says the same with either mouse
+   * setting, so it gets one line; a callout gets one for each of inputs.
+   */
+  static box(doc, id, inputs) {
     const kind = calloutKind(id);
     const el = doc.createElement("div");
     el.hidden = true;
     el.dataset.hint = id;
-    const line = doc.createElement("span");
-    line.className = "line";
-    line.append(...text2.line.map((piece) => _HintView.piece(doc, piece)));
+    const lines = /* @__PURE__ */ new Map();
+    for (const input of kind === void 0 ? inputs.slice(0, 1) : inputs) {
+      const line = doc.createElement("span");
+      line.className = "line";
+      line.dataset.input = input;
+      line.append(...hintText(id, input).line.map((piece) => _HintView.piece(doc, piece)));
+      lines.set(input, line);
+    }
     if (kind === void 0) {
       el.className = "hud-hint";
       const label = doc.createElement("i");
       label.textContent = "HINT";
-      el.append(label, line);
-      return { el, part: void 0 };
+      el.append(label, ...lines.values());
+      return { el, part: void 0, lines };
     }
     el.className = "hud-callout";
     el.dataset.callout = kind;
     const title = doc.createElement("b");
     const part = doc.createElement("span");
-    title.append(text2.title ?? "", part);
-    el.append(title, line);
-    return { el, part };
+    title.append(hintText(id, inputs[0] ?? "mouseFree").title ?? "", part);
+    el.append(title, ...lines.values());
+    return { el, part, lines };
   }
   static piece(doc, piece) {
     if (typeof piece === "string") {
@@ -8715,7 +8744,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
-    this.hintView = new HintView(this.touchOn, (kind) => {
+    this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
     this.resize();
@@ -9683,6 +9712,7 @@ var SandboxScene = class extends Phaser17.Scene {
       case "mouseLock":
         this.displaySettings = { ...this.displaySettings, pointerLock: next.mouseLock };
         saveDisplaySettings(this.displaySettings);
+        this.hintView.setMouseKept(next.mouseLock);
         break;
       case "hints":
         this.hints.setOn(next.hints);
