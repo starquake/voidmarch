@@ -12,12 +12,22 @@ func TestDownDrop_OnlyAPartAbovePlain(t *testing.T) {
 
 	l := DefaultLoadout()
 	u := DefaultUnlocks()
-	if part, ok := DownDrop(l, u, 1); ok {
-		t.Errorf("DownDrop() = %q with three plain parts, want nothing", part)
+	asked := false
+	ask := func() uint32 {
+		asked = true
+
+		return 1
+	}
+	if part, ok := DownDrop(l, u, ask); ok || asked {
+		t.Errorf(
+			"DownDrop() = %q, asked for a seed %t, with three plain parts; want nothing, and no seed",
+			part,
+			asked,
+		)
 	}
 	u[Part(l.Engine)] = TierMega
 	for seed := range uint32(50) {
-		part, ok := DownDrop(l, u, seed)
+		part, ok := DownDrop(l, u, seedOf(seed))
 		if !ok || part != Part(l.Engine) {
 			t.Fatalf(
 				"seed %d: DownDrop() = %q, %t, want the only fitted part above plain, %q",
@@ -42,7 +52,7 @@ func TestDownDrop_AnyFittedPartAbovePlain(t *testing.T) {
 	u[Part(WeaponZapper)] = TierHyper
 	seen := map[Part]bool{}
 	for seed := range uint32(200) {
-		part, ok := DownDrop(l, u, seed)
+		part, ok := DownDrop(l, u, seedOf(seed))
 		if !ok {
 			t.Fatalf("seed %d dropped nothing with three parts above plain", seed)
 		}
@@ -58,8 +68,8 @@ func TestDownDrop_AnyFittedPartAbovePlain(t *testing.T) {
 		}
 	}
 	// The same seed drops the same part.
-	first, _ := DownDrop(l, u, 7)
-	if again, _ := DownDrop(l, u, 7); again != first {
+	first, _ := DownDrop(l, u, seedOf(7))
+	if again, _ := DownDrop(l, u, seedOf(7)); again != first {
 		t.Errorf("seed 7 dropped %q, then %q", first, again)
 	}
 }
@@ -72,7 +82,7 @@ func TestDownDrop_SkipsAPartNotOwned(t *testing.T) {
 	l := DefaultLoadout()
 	l.Weapon, l.WeaponTier = WeaponZapper, TierHyper
 	u := DefaultUnlocks()
-	if part, ok := DownDrop(l, u, 1); ok {
+	if part, ok := DownDrop(l, u, seedOf(1)); ok {
 		t.Errorf("DownDrop() = %q for a fitted part the player doesn't own, want nothing", part)
 	}
 }
@@ -180,4 +190,9 @@ func TestDownDropSpot_StaysWhereAShipCanReach(t *testing.T) {
 			ey,
 		)
 	}
+}
+
+// seedOf is a seed source that always gives n.
+func seedOf(n uint32) func() uint32 {
+	return func() uint32 { return n }
 }

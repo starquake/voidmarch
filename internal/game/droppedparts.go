@@ -27,7 +27,7 @@ func (h *Hub) dropOnDown(id string, m *member, state *pb.ShipState) {
 	if h.droppedOf(id) != 0 {
 		return
 	}
-	part, ok := sim.DownDrop(simLoadout(state.GetLoadout()), m.unlocks, h.rng.Uint32())
+	part, ok := sim.DownDrop(simLoadout(state.GetLoadout()), m.unlocks, h.rng.Uint32)
 	if !ok {
 		return
 	}

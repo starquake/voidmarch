@@ -4,8 +4,10 @@ import "math"
 
 // DownDrop is the part a ship drops when it goes down (#413), pure and
 // seeded: one of its fitted weapon, engine and shield, by chance, among
-// those the player owns above plain. Three plain parts drop nothing.
-func DownDrop(l Loadout, u Unlocks, seed uint32) (Part, bool) {
+// those the player owns above plain. Three plain parts drop nothing. seed
+// is asked for only when a part drops, so a fall that drops nothing leaves
+// the caller's random numbers as they were.
+func DownDrop(l Loadout, u Unlocks, seed func() uint32) (Part, bool) {
 	var candidates []Part
 	for _, p := range []Part{Part(l.Weapon), Part(l.Engine), Part(l.Shield)} {
 		if tier, owned := u[p]; owned && tier > TierPlain {
@@ -16,7 +18,7 @@ func DownDrop(l Loadout, u Unlocks, seed uint32) (Part, bool) {
 		return "", false
 	}
 
-	return candidates[int(NewRandom(seed).Next()*float64(len(candidates)))], true
+	return candidates[int(NewRandom(seed()).Next()*float64(len(candidates)))], true
 }
 
 // Lower takes part down one tier, and reports whether it changed: a plain
