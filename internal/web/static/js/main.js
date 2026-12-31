@@ -7815,11 +7815,12 @@ var NetPlay = class {
     this.options.stutters.snapshot(at2, 1e3 / this.tickRate);
     this.timeline.snapshot(snapshot.tick, at2);
     this.latestSnapshot = snapshot.tick;
+    let added = false;
     for (const player of snapshot.players) {
       let remote = this.remotes.get(player.playerId);
       if (remote === void 0) {
         remote = this.add(player.playerId, player.name, player.color, player.squadron);
-        this.regradePickups();
+        added = true;
       }
       if (remote.squadron !== player.squadron) {
         remote.squadron = player.squadron;
@@ -7833,6 +7834,9 @@ var NetPlay = class {
         );
       }
       remote.buffer.push(snapshot.tick, player.ship);
+    }
+    if (added) {
+      this.regradePickups();
     }
     this.syncDerelicts(snapshot.derelicts, snapshot.tick);
     for (const state of snapshot.enemies) {
