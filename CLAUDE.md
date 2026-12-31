@@ -275,7 +275,7 @@ process Claude didn't start.
   waits. Run `.claude/scripts/board.sh waiting` before you say what waits
   or act on an approval. Before work the other session could start too,
   say on GitHub who does it (`.claude/skills/work-the-board/waiting.md`,
-  #613). An hourly task restarts a loop that is down (`board` skill).
+  #613). An hourly task asks to restart a loop that is down (`board` skill).
 - **New feedback during other work goes in the queue** (#527): the wiki
   page [Feedback-queue](https://github.com/starquake/voidmarch/wiki/Feedback-queue),
   as a checklist item with @starquake's words. Claude says in one line that
@@ -481,7 +481,7 @@ for looking, never for assuring behaviour.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
   cause first: when a combined flaky-test ticket is open, not yet building,
   and the new test may share its cause, the new test's ticket is closed as
-  its duplicate, with its evidence added to its body (as #550 did).
+  its duplicate, with its evidence added to the combined ticket (as #550 did).
   Otherwise it gets its own ticket (#551).
 
 ## CI required checks
