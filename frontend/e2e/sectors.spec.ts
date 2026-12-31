@@ -129,9 +129,10 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
       // A new squadron keeps a mission of its own, so the attack is not its mission.
       await expect.poll(async () => (await state(joiner)).squadronScreen).toBe(true);
+      // Play starts as the screen closes, and the first frame after it may count a little from before: the click comes first.
+      const playing = Date.now();
       await joiner.locator('#squadron-start').click();
       await expect.poll(async () => (await state(joiner)).squadronScreen).toBe(false);
-      const playing = Date.now();
       await expect.poll(async () => (await state(joiner)).mission).toMatch(/^[A-Z]\d$/);
       const mission = (await state(joiner)).mission ?? '';
       expect(mission).not.toBe(sector);
