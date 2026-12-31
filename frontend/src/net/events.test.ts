@@ -134,17 +134,19 @@ test("a mission to defend the sector under attack is the news: the attack's own 
   assert.deepEqual(announcer.ended(attack, true), ['Sector D3 is safe!'], 'the mission told of it');
 });
 
-test('a mission to defend the attack running tells of it, so its end and its last minute are news during the wait too (#606)', () => {
+test('a mission to defend the attack running tells of it, so its arrow, its end and its last minute show during the wait too, also once the mission changes (#606)', () => {
   const announcer = new EventAnnouncer();
   announcer.joined(attack);
-  assert.equal(announcer.mayRemind(attack), false, 'held back while untold');
+  assert.equal(announcer.mayShow(attack), false, 'held back while untold');
   announcer.told(attack);
   assert.equal(announcer.holding, true, 'the wait goes on for the rest');
-  assert.equal(announcer.mayRemind(attack), true);
-  assert.equal(announcer.mayRemind(distress), false);
+  assert.equal(announcer.mayShow(attack), true);
+  assert.equal(announcer.mayShow(distress), false);
+  assert.equal(announcer.step(1000, attack, false), undefined, 'no longer defending: still told, so no news of its start');
+  assert.equal(announcer.mayShow(attack), true, 'and its arrow stays');
   assert.deepEqual(announcer.ended(attack, true), ['Sector D3 is safe!']);
   assert.equal(announcer.step(JOIN_EVENT_WAIT_MS, attack), undefined, 'its start is no news after the mission told of it');
-  assert.equal(joinedLongAgo().mayRemind(attack), true, 'after the wait, any attack');
+  assert.equal(joinedLongAgo().mayShow(attack), true, 'after the wait, any attack');
 });
 
 test('an arrow says what it points at: red for an attack, light blue for a ship that needs help (#606, decisions 10 and 11)', () => {

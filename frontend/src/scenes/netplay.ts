@@ -603,11 +603,11 @@ export class NetPlay {
 
   /**
    * The world event whose arrow shows: none while the wait after the join
-   * holds it back (#606, decision 8), unless it is the mission to defend,
-   * which has no gold arrow.
+   * holds it back (#606, decision 8), unless this page told of it, as the
+   * news of a mission to defend it does; it stays if the mission changes.
    */
   get shownEvent(): WorldEvent | undefined {
-    return this.eventAnnouncer.holding && !this.defending ? undefined : this.worldEvent;
+    return this.eventAnnouncer.mayShow(this.worldEvent) ? this.worldEvent : undefined;
   }
 
   /**
@@ -916,7 +916,7 @@ export class NetPlay {
       return frame;
     }
     // Its last minute is no news to a player who hasn't heard of it yet.
-    const reminder = this.eventAnnouncer.mayRemind(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : undefined;
+    const reminder = this.eventAnnouncer.mayShow(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : undefined;
     if (reminder !== undefined) {
       this.banners.push(reminder);
     }
