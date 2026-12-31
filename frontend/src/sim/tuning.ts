@@ -115,9 +115,8 @@ export const MISSION_BANNER_ALPHA = 0.6;
 export const MISSION_BANNER_BORDER_PX = 1;
 /** How long a new version's banner shows before the page reloads (#462). */
 export const NEW_VERSION_NOTICE_MS = 2000;
-/** The one-time hints (#410): how long a hint and a new part's callout show, and how long into play the map's hint comes. */
-export const HINT_MS = 8000;
-export const CALLOUT_MS = 10_000;
+/** The one-time hints (#410): how long a hint or a new part's callout shows, long enough to finish a fight first, and how long into play the map's hint comes. */
+export const HINT_MS = 20_000;
 export const MAP_HINT_AFTER_MS = 20_000;
 /** The least a hint shows again after a banner or a screen hid it, so it never comes back for a single frame. */
 export const HINT_RETURN_MS = 2000;

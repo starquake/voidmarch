@@ -17,7 +17,7 @@ import {
   type HintsSaved,
 } from './hints.ts';
 import { defaultUnlocks, type PartId } from './parts.ts';
-import { CALLOUT_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
+import { HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A queue of hints with what it saved last. */
 function hints(saved: HintsSaved<string> = { on: true, seen: [] }): { hints: Hints; saved: () => HintsSaved | undefined } {
@@ -71,14 +71,29 @@ test('a hint shows once its moment comes, for HINT_MS, and is remembered as seen
   assert.equal(h.step(FRAME_MS, false), undefined, 'and never comes back');
 });
 
-test('a new part\'s callout shows for CALLOUT_MS, with the part\'s name', () => {
+test('a new part\'s callout shows for HINT_MS, with the part\'s name', () => {
   const { hints: h } = hints();
   h.due('newWeapon', 'Rockets');
   assert.deepEqual(h.step(FRAME_MS, false), { id: 'newWeapon', part: 'Rockets' });
-  h.step(CALLOUT_MS - FRAME_MS, false);
-  assert.equal(h.shown?.id, 'newWeapon', 'still there just before CALLOUT_MS');
+  h.step(HINT_MS - FRAME_MS, false);
+  assert.equal(h.shown?.id, 'newWeapon', 'still there just before HINT_MS');
   h.step(FRAME_MS, false);
   assert.equal(h.shown, undefined);
+});
+
+test('every hint and callout shows for 20 s, time to finish a fight and read it (#410, decision 13)', () => {
+  for (const id of ['map', 'pickup', 'newWeapon'] as const) {
+    const { hints: h } = hints();
+    h.due(id, 'Rockets');
+    h.due(id, 'Rockets');
+    assert.equal(h.step(FRAME_MS, false)?.id, id);
+    h.due(id, 'Rockets');
+    h.step(20_000 - FRAME_MS * 2, false);
+    h.due(id, 'Rockets');
+    assert.equal(h.step(FRAME_MS, false)?.id, id, `${id} still there just before 20 s`);
+    h.due(id, 'Rockets');
+    assert.equal(h.step(FRAME_MS, false), undefined, `${id} gone at 20 s`);
+  }
 });
 
 test('one at a time: the next waits until the one showing is gone', () => {
@@ -89,7 +104,7 @@ test('one at a time: the next waits until the one showing is gone', () => {
   assert.equal(h.step(FRAME_MS, false)?.id, 'pickup');
   h.step(HINT_MS, false);
   assert.equal(h.shown?.id, 'newEngine', 'the callout follows');
-  h.step(CALLOUT_MS, false);
+  h.step(HINT_MS, false);
   assert.equal(h.step(FRAME_MS, false), undefined, 'the second pickup moment added nothing');
 });
 
@@ -165,7 +180,7 @@ test('a moment\'s hint waits only while its moment lasts', () => {
   h.step(FRAME_MS, false);
   h.due('frontShield');
   h.step(FRAME_MS, false);
-  h.step(CALLOUT_MS, false);
+  h.step(HINT_MS, false);
   assert.equal(h.shown, undefined, 'the hit behind the callout is long past');
   assert.deepEqual(saved()?.seen, ['revive', 'newWeapon'], 'and neither moment counts as seen');
 });

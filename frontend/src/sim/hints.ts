@@ -4,7 +4,7 @@
  */
 import { ENGINES, SHIELDS, WEAPONS } from './rules.gen.ts';
 import { ownedParts, partLabel, type PartId, type Unlocks } from './parts.ts';
-import { CALLOUT_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
+import { HINT_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A hint below the ship, or a new part's callout above its slot. */
 export type HintId = 'map' | 'pickup' | 'frontShield' | 'revive' | 'newWeapon' | 'newEngine' | 'newShield';
@@ -110,9 +110,6 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
 /** The hints for a moment: they wait for their turn only while the moment lasts. */
 const MOMENTS: ReadonlySet<HintId> = new Set(['pickup', 'frontShield', 'revive']);
 
-/** How long hint id shows. */
-const showMs = (id: HintId): number => (calloutKind(id) === undefined ? HINT_MS : CALLOUT_MS);
-
 /** What the browser keeps: whether hints are on, and the ones seen; read back, an id may be one this version doesn't know. */
 export interface HintsSaved<Id extends string = HintId> {
   on: boolean;
@@ -127,7 +124,7 @@ export interface ShownHint {
 
 /**
  * The hints waiting and the one showing (#410). One shows at a time, for
- * HINT_MS or a callout's CALLOUT_MS of the time it is not blocked, and is
+ * HINT_MS of the time it is not blocked, a callout too, and is
  * seen from then on, unless a block cut it short before HINT_RETURN_MS and
  * its moment ended. Doing what a hint says, even before it shows, makes it
  * seen too, but a callout only once it is due: before the second part, its
@@ -236,11 +233,10 @@ export class Hints {
       this.showing = undefined;
     }
     if (this.showing !== undefined) {
-      const limit = showMs(this.showing.hint.id);
-      this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= limit) {
+      if (this.showing.ms >= HINT_MS) {
         this.showing = undefined;
       }
     }

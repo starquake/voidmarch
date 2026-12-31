@@ -407,8 +407,7 @@ var MISSION_BANNER_Y = 0.22;
 var MISSION_BANNER_ALPHA = 0.6;
 var MISSION_BANNER_BORDER_PX = 1;
 var NEW_VERSION_NOTICE_MS = 2e3;
-var HINT_MS = 8e3;
-var CALLOUT_MS = 1e4;
+var HINT_MS = 2e4;
 var MAP_HINT_AFTER_MS = 2e4;
 var HINT_RETURN_MS = 2e3;
 var HINT_BELOW_SHIP = 46;
@@ -2525,7 +2524,6 @@ function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
 var MOMENTS = /* @__PURE__ */ new Set(["pickup", "frontShield", "revive"]);
-var showMs = (id) => calloutKind(id) === void 0 ? HINT_MS : CALLOUT_MS;
 var Hints = class {
   enabled;
   seenIds;
@@ -2616,11 +2614,10 @@ var Hints = class {
       this.showing = void 0;
     }
     if (this.showing !== void 0) {
-      const limit = showMs(this.showing.hint.id);
-      this.showing.ms = blocked ? Math.min(this.showing.ms, limit - HINT_RETURN_MS) : this.showing.ms + ms;
+      this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= limit) {
+      if (this.showing.ms >= HINT_MS) {
         this.showing = void 0;
       }
     }
