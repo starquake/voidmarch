@@ -1553,7 +1553,7 @@ export class NetPlay {
       remote.buffer.push(snapshot.tick, player.ship);
     }
     if (added) {
-      // An owner who comes back is in no squadron yet, so the part they dropped is no longer their old squadmates' (#413).
+      // A new ship's squadron can change who may take a dropped part, and how it looks (#413).
       this.regradePickups();
     }
 
