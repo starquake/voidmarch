@@ -116,6 +116,9 @@ test('the end of an event this page told of is news, also after its end moved', 
   announcer.started(distress, false);
   announcer.started({ ...distress, endsTick: 3000 }, true);
   assert.deepEqual(announcer.ended({ ...distress, endsTick: 3000 }, true), ['The ship in sector C4 is saved']);
+  const missed = joinedLongAgo();
+  missed.started(distress, false);
+  assert.deepEqual(missed.ended({ ...distress, endsTick: 3000 }, true), ['The ship in sector C4 is saved'], 'a moved end this page never saw');
   const late = new EventAnnouncer();
   late.joined(attack);
   late.step(JOIN_EVENT_WAIT_MS, attack);
