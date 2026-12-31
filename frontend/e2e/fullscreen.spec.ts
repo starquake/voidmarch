@@ -9,6 +9,17 @@ import { state, ticksPass } from './hunt.ts';
 
 const savedDisplay = async (page: Page): Promise<unknown> => page.evaluate(() => JSON.parse(localStorage.getItem('voidmarch.display') ?? 'null') as unknown);
 
+/** The center of the fullscreen switch in the corner. */
+const corner = async (page: Page): Promise<{ x: number; y: number }> => {
+  // The page's own height: Firefox's grows in fullscreen.
+  const height = await page.evaluate(() => window.innerHeight);
+  const fullscreen = (await state(page)).fullscreen;
+  const b = mouseButtons({ height, dpr: 1, fullscreen })[0];
+  expect(b, 'the switch is laid out').toBeDefined();
+
+  return { x: (b?.x ?? 0) + (b?.width ?? 0) / 2, y: (b?.y ?? 0) + (b?.height ?? 0) / 2 };
+};
+
 fresh('a first visit has one Play, and playing stays in a window', async ({ page }) => {
   await countAsks(page);
   await page.goto('/');
@@ -23,6 +34,30 @@ fresh('a first visit has one Play, and playing stays in a window', async ({ page
   expect((await asks(page)).fullscreen, 'Play never asks for fullscreen').toBe(0);
 });
 
+test('a click in the game never goes fullscreen, and leaving fullscreen opens nothing', async ({ page }) => {
+  await countAsks(page);
+  // A fullscreen setting an older test preview saved is ignored. Saved before the game boots, so it boots once.
+  await page.addInitScript(() => {
+    localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false, fullscreen: true }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.click(size.width / 2, size.height / 2);
+  expect((await asks(page)).fullscreen, 'a click in the game never asks for fullscreen').toBe(0);
+
+  const on = await corner(page);
+  await page.mouse.click(on.x, on.y);
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
+  // Leaving another way, as the system does.
+  await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
+  await ticksPass(page, 2);
+  expect((await state(page)).settingsScreen).toBe(false);
+  await page.mouse.click(size.width / 2, size.height / 2);
+  expect((await asks(page)).fullscreen, 'the click back in asks for nothing; only the switch asked').toBe(1);
+});
+
 test.describe('in the game', () => {
   test.beforeEach(async ({ page }) => {
     await countAsks(page);
@@ -30,16 +65,6 @@ test.describe('in the game', () => {
     // The map needs the server's state: M does nothing until the game is online.
     await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   });
-
-  const corner = async (page: Page): Promise<{ x: number; y: number }> => {
-    // The page's own height: Firefox's grows in fullscreen.
-    const height = await page.evaluate(() => window.innerHeight);
-    const fullscreen = (await state(page)).fullscreen;
-    const b = mouseButtons({ height, dpr: 1, fullscreen })[0];
-    expect(b, 'the switch is laid out').toBeDefined();
-
-    return { x: (b?.x ?? 0) + (b?.width ?? 0) / 2, y: (b?.y ?? 0) + (b?.height ?? 0) / 2 };
-  };
 
   test('with the mouse free, the corner switch goes fullscreen and back without firing or saving', async ({ page }) => {
     await expect.poll(async () => (await state(page)).touchButtons).toEqual(['fullscreen']);
@@ -64,29 +89,6 @@ test.describe('in the game', () => {
     await page.mouse.move(off.x + 200, off.y + 200);
     await expect.poll(cursor, 'the crosshair again beside it').toBe('crosshair');
     expect(await savedDisplay(page), 'fullscreen is not a setting').toEqual(saved);
-  });
-
-  test('a click in the game never goes fullscreen, and leaving fullscreen opens nothing', async ({ page }) => {
-    // A fullscreen setting an older test preview saved is ignored.
-    await page.evaluate(() => {
-      localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock: false, fullscreen: true }));
-    });
-    await page.reload();
-    await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
-    const size = page.viewportSize() ?? { width: 0, height: 0 };
-    await page.mouse.click(size.width / 2, size.height / 2);
-    expect((await asks(page)).fullscreen, 'a click in the game never asks for fullscreen').toBe(0);
-
-    const on = await corner(page);
-    await page.mouse.click(on.x, on.y);
-    await expect.poll(async () => (await state(page)).fullscreen).toBe(true);
-    // Leaving another way, as the system does.
-    await page.evaluate(() => document.exitFullscreen());
-    await expect.poll(async () => (await state(page)).fullscreen).toBe(false);
-    await ticksPass(page, 2);
-    expect((await state(page)).settingsScreen).toBe(false);
-    await page.mouse.click(size.width / 2, size.height / 2);
-    expect((await asks(page)).fullscreen, 'the click back in asks for nothing; only the switch asked').toBe(1);
   });
 
   test('the corner switch hides over the settings and the map, and the settings have no Screen row', async ({ page }) => {

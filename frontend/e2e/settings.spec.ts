@@ -177,10 +177,12 @@ test.describe('with the game\'s own default effects', () => {
 });
 
 test('the Mouse row changes and is remembered', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
+  test.setTimeout(60_000);
   const mouseRow = page.locator('#settings-rows .settings-row', { hasText: 'Mouse' });
   await changeOption(page, 'Mouse');
   await page.reload();
-  await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
+  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
   await expect(mouseRow).toHaveText('Mousekept in the window');
