@@ -584,6 +584,32 @@ export class NetPlay {
     return this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : undefined;
   }
 
+  /** Whether the squadron's mission is to defend the sector under attack (#409). */
+  private get defending(): boolean {
+    return this.attackSector !== undefined && this.attackSector === this.mission;
+  }
+
+  /**
+   * The world event whose arrow shows: none while the wait after the join
+   * holds it back (#606, decision 8), unless it is the mission to defend,
+   * which has no gold arrow.
+   */
+  get shownEvent(): WorldEvent | undefined {
+    return this.eventAnnouncer.holding && !this.defending ? undefined : this.worldEvent;
+  }
+
+  /**
+   * Counts ms of play toward the end of the wait after the join, and then
+   * queues the news of the event running, unless the mission's own news
+   * says it already (#606, decision 13). Call it only while the game shows.
+   */
+  play(ms: number): void {
+    const banner = this.eventAnnouncer.step(ms, this.worldEvent);
+    if (banner !== undefined && !this.defending) {
+      this.banners.push(banner);
+    }
+  }
+
   /** The player's squadron's mission (#101), undefined without one. */
   get mission(): string | undefined {
     const mission = this.squadronInfo?.mission;
@@ -865,7 +891,8 @@ export class NetPlay {
     if (serverTick === undefined || renderTick === undefined) {
       return frame;
     }
-    const reminder = this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
+    // Its last minute is no news to a player who hasn't heard of it yet.
+    const reminder = this.eventAnnouncer.holding ? undefined : this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
     if (reminder !== undefined) {
       this.banners.push(reminder);
     }

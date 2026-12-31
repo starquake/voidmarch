@@ -132,9 +132,12 @@ export const HINT_BELOW_SHIP = 46;
 export const ATTACK_REMINDER_SECONDS = 60;
 /** How long Shift+K's attack lasts on a development server: short enough to watch a sector fall (#411). */
 export const DEV_SHORT_ATTACK_SECONDS = 45;
-/** A world event's arrow and label (#102), in the enemy coral. */
+/** An attack's arrow and label (#102), in the enemy coral: red means something to lose (#606, decision 11). */
 export const EVENT_COLOR = 0xff5a4a;
-export const EVENT_CSS = '#ff5a4a';
+/** The arrow and label toward a ship that needs help (#606, decision 11). */
+export const HELP_COLOR = 0x8fd8ff;
+/** How much play after the first join an event's news and arrow wait, so the mission and its hint come first (#606, decision 8). */
+export const JOIN_EVENT_WAIT_MS = 30_000;
 /** Gray for a choice that needs something first: J and its touch button without a respawn charge (#433). */
 export const DIM_COLOR = 0x8a93a0;
 export const DIM_CSS = '#8a93a0';

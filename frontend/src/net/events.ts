@@ -1,5 +1,5 @@
 import { WorldEventKind, type WorldEvent } from '../gen/voidmarch/v1/messages_pb.js';
-import { ATTACK_REMINDER_SECONDS } from '../sim/tuning.ts';
+import { ATTACK_REMINDER_SECONDS, EVENT_COLOR, HELP_COLOR, JOIN_EVENT_WAIT_MS } from '../sim/tuning.ts';
 
 /** Whole seconds between two ticks, rounded up as the HUD counts them, never below 0. */
 function secondsLeft(endsTick: number, tick: number, tickRate: number): number {
@@ -41,23 +41,62 @@ export function eventEndBanner(event: WorldEvent, won: boolean): string[] {
   return won ? [`The ship in sector ${event.sector} is saved`] : [`We lost the ship in sector ${event.sector}`];
 }
 
+/** The edge arrow toward a world event: what it is, and red for an attack or light blue for a ship that needs help (#606, decisions 10 and 11). */
+export function eventArrow(event: WorldEvent): { label: string; color: number } {
+  return event.kind === WorldEventKind.ATTACK ? { label: `Attack ${event.sector}`, color: EVENT_COLOR } : { label: `Help ${event.sector}`, color: HELP_COLOR };
+}
+
 /**
  * Which world event this page announced, so a page that joins while one runs
  * shows its start banner too (#411), and a reconnect during it doesn't again.
+ * For JOIN_EVENT_WAIT_MS of play after the page first joins, it holds back
+ * the news and the arrow of the event running then, so the mission comes
+ * first (#606, decision 8). An event that starts later is news at once.
  */
 export class EventAnnouncer {
   /** The event last announced, by kind, sector and end tick. */
   private announced: string | undefined;
+  private joinedBefore = false;
+  /** The play left before an event may show. */
+  private waitMs = 0;
 
-  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one. */
+  /** Whether the wait after the join holds the events back. */
+  get holding(): boolean {
+    return this.waitMs > 0;
+  }
+
+  /** An event that started, or one whose end moved (ongoing); returns the banner for a new one, which ends the wait. */
   started(event: WorldEvent, ongoing: boolean): string[] | undefined {
+    if (ongoing && this.holding) {
+      return undefined;
+    }
+    this.waitMs = 0;
     this.announced = eventKey(event);
 
     return ongoing ? undefined : eventStartBanner(event);
   }
 
-  /** The event running as the page joins; returns its start banner unless this page announced it already. */
+  /** The event running as the page joins; returns its start banner unless this page announced it already, or the first join's wait holds it. */
   joined(event: WorldEvent | undefined): string[] | undefined {
+    if (!this.joinedBefore) {
+      this.joinedBefore = true;
+      this.waitMs = JOIN_EVENT_WAIT_MS;
+    }
+
+    return this.holding ? undefined : this.announce(event);
+  }
+
+  /** Counts ms of play during the wait; returns the banner of event, the one running, as the wait ends. */
+  step(ms: number, event: WorldEvent | undefined): string[] | undefined {
+    if (!this.holding) {
+      return undefined;
+    }
+    this.waitMs -= ms;
+
+    return this.waitMs > 0 ? undefined : this.announce(event);
+  }
+
+  private announce(event: WorldEvent | undefined): string[] | undefined {
     if (event === undefined) {
       return undefined;
     }

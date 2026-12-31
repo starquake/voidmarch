@@ -116,7 +116,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
   expect(last?.sector).toBe(sector);
   expect(last?.reward, 'the clear gave this player a part').toBeDefined();
 
-  await test.step('an attack nobody fights takes it back, and a joiner sees its banner (#411); a squadron sent to defend it keeps the mission (#409)', async () => {
+  await test.step('an attack nobody fights takes it back, and a joiner sent to defend it hears only of the mission (#606); the squadron keeps the mission (#409)', async () => {
     // A second player, ready to join once the attack runs. The viewport is small, as two pages render WebGL in software in CI (#22).
     const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport: { width: 480, height: 270 } });
     await signIn(context, await registerPlayer(context.request, `Jo${String(Date.now() % 100000)}`));
@@ -144,8 +144,8 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       await expect.poll(async () => (await state(page)).hud.panel).toContain(`Mission: Defend sector ${sector}`);
       const defend = new RegExp(`^Your squadron's mission: defend sector ${sector}\\n`);
 
-      // The second player joins while it runs, and sees the same banner. The first page's
-      // banner can wait behind mission banners, so the join doesn't wait for it.
+      // The second player joins the squadron while the attack runs. Its mission is to defend
+      // the sector, so its news is the only one, and the red arrow shows at once (#606).
       await Promise.all([
         (async () => {
           await sawAttack;
@@ -155,9 +155,12 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
           await joiner.goto('/');
           await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
           await expect.poll(async () => (await state(joiner)).worldEvent).toMatch(counting);
-          await announced(joiner, underAttack, 20_000);
+          await joiner.locator('#squadron-list .squadron', { hasText: (await state(page)).squadron }).getByRole('button', { name: 'Join' }).click();
+          await announced(joiner, defend, 20_000);
+          await expect.poll(async () => (await state(joiner)).edgeArrows).toEqual([`Attack ${sector}`]);
         })(),
       ]);
+      expect((await state(joiner)).bannersShown.filter((b) => b.startsWith(`Enemies attack sector ${sector}!`)), 'no news of the attack for the joiner').toEqual([]);
 
       // Nobody fights it, so the sector falls, and both are told in the middle of the screen.
       const fallen = new RegExp(`^We lost sector ${sector}$`);
