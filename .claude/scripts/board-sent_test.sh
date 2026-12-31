@@ -95,6 +95,9 @@ setup
 sent "$vm" add "$TEST"$'\n'
 want "add with lines on its input" ""
 want_list "add with lines on its input" ""
+sent "$vm" new "$START"$'\n'
+sent "$vm" add "$TEST"$'\n'
+want_list "add with other lines on its input than were kept" "start:630::2026-12-30T07:00:00Z"
 teardown
 
 setup
@@ -108,7 +111,7 @@ if [[ "$code" -ne 1 || -n "$out" ]]; then
   fail "an empty key: got '$out' (exit $code), want nothing and exit 1"
 fi
 sent "$vm" add ""
-want_list "a failed new keeps the lines before it" "start:630::2026-12-30T07:00:00Z"
+want_list "a failed new leaves nothing to record" ""
 teardown
 
 setup

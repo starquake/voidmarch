@@ -12,13 +12,13 @@
 #   w=$(bash board.sh waiting --keys) && printf '%s\n' "$w" | bash board-sent.sh new
 #
 # Run `add` only once the message with those lines was delivered. It reads
-# nothing on its input. Each `new` replaces the lines kept before, so a
+# nothing on its input. Each `new` first removes the lines kept before, so a
 # message that failed is sent again on the next pass.
 #
 # A line is KEY<TAB>TEXT, as `board.sh waiting --keys` prints it, and an
 # empty line is skipped. A key changes with a new commit or a new comment,
 # which makes the item new again. A line with no key fails the run, with no
-# output, and keeps the lines kept before.
+# output and nothing kept.
 #
 # The list is `board-sent`, and the kept lines `board-sent.pending`, in the
 # .git folder of the main checkout, which every worktree shares, as
@@ -50,6 +50,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 case "$1" in
   new)
+    # First, so a new that fails leaves nothing for add to record.
+    rm -f "$pending"
     grep -v '^$' > "$tmp/in" || true
     if ! awk -F'\t' 'NF < 2 || $1 == "" { bad = 1 } END { exit bad }' "$tmp/in"; then
       echo "board-sent: a line has no key; want KEY<TAB>TEXT, as board.sh waiting --keys prints" >&2
