@@ -12,6 +12,8 @@ const OUT = 600;
 const C3_CENTER = { x: TOWARD_C3.x * 1715, y: TOWARD_C3.y * 1715 };
 
 test('a garrison comes out with its Support Ship', async ({ page }) => {
+  // A busy machine's boot (up to 25 s, #617) and flight out (up to 12 s) leave no room in 30 s for the 20 s wait below (#622).
+  test.setTimeout(60_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 
