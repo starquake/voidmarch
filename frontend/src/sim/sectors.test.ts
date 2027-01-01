@@ -217,8 +217,8 @@ test('the sectors in a view are those that reach into it', () => {
   assert.deepEqual(view(WORLD_APOTHEM * 3, 0, 640, 360), [], 'none off the grid');
 });
 
-test('on a first visit the news of the first mission waits for the intro screen to close; later news shows over screens (#606, after the test of #611)', () => {
-  assert.equal(missionNewsWaits(false, true), true, 'the first mission, the intro open');
+test('the news of the first mission on a page waits while an intro screen is open, as on a first visit; later news shows over screens (#606, decision 23)', () => {
+  assert.equal(missionNewsWaits(false, true), true, 'the first mission, an intro open');
   assert.equal(missionNewsWaits(false, false), false, 'the first mission, the intro closed');
   assert.equal(missionNewsWaits(true, true), false, 'a later mission, over F1 (decision 15)');
 });

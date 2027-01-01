@@ -251,9 +251,10 @@ export function missionArrowLabel(sector: string): string {
 }
 
 /**
- * Whether the news of the mission waits: on a first visit, the first
- * mission's news waits for the intro screen to close, so it is seen before
- * the gold arrow's hint. Later news shows over every screen (#606, decision 15).
+ * Whether the news of the mission waits: the first mission's news on a page
+ * waits while an intro screen is open, the first visit's or one F1 opened,
+ * so it is seen before the gold arrow's hint. Later news shows over every
+ * screen (#606, decisions 15 and 23).
  */
 export function missionNewsWaits(firstTold: boolean, introOpen: boolean): boolean {
   return !firstTold && introOpen;
