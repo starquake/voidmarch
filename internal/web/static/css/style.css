@@ -460,7 +460,8 @@ body.touch .name-screen .settings-row input[type="range"] {
 
 /* F1's screen (#606, decision 29): the keys on the left, how it works on the right, and the link with Play below. */
 .intro-screen[data-version="long"] {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  column-gap: 1.5rem;
   grid-template-areas:
     "title hint hint"
     "goal goal goal"
@@ -556,7 +557,7 @@ body.touch .name-screen .settings-row input[type="range"] {
 .intro-facts {
   grid-area: facts;
   align-self: stretch;
-  padding-left: 2rem;
+  padding-left: 1.5rem;
   border-left: 1px solid #3a2f55;
 }
 

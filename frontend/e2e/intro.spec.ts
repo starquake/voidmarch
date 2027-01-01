@@ -122,6 +122,8 @@ for (const { name, viewport, touch } of [
 
 for (const { name, viewport, touch } of [
   { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  // A 1366x768 laptop screen, less the browser's bars.
+  { name: 'a laptop', viewport: { width: 1366, height: 657 }, touch: false },
   { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
 ]) {
   test.describe(`on ${name}`, () => {
@@ -145,6 +147,9 @@ for (const { name, viewport, touch } of [
         const keys = await page.locator('#intro-controls').boundingBox();
         const facts = await page.locator('.intro-facts').boundingBox();
         expect(facts?.x ?? 0, 'how it works beside the keys').toBeGreaterThan((keys?.x ?? 0) + (keys?.width ?? 0));
+        const f2 = page.locator('#intro-controls > span').filter({ hasText: /^Settings\./ });
+        const f1 = page.locator('#intro-controls > span').filter({ hasText: /^This screen$/ });
+        expect((await f2.boundingBox())?.height ?? 0, 'the F2 row on one line').toBeCloseTo((await f1.boundingBox())?.height ?? 0, 0);
       }
       const pictures = page.locator('#intro-how .intro-picture');
       await expect(pictures).toHaveCount(8);
