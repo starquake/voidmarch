@@ -128,6 +128,8 @@ export const MAP_HINT_AFTER_MS = 20_000;
 export const HINT_GAP_MS = 20_000;
 /** The least a hint shows again after a banner or a screen hid it, so it never comes back for a single frame. */
 export const HINT_RETURN_MS = 2000;
+/** The least a hint shows once the player did what it says, so its words can be read (#606, after the test of #611). */
+export const HINT_READ_MS = 4000;
 /** The hint's top edge below the screen's middle, where the ship is, in world pixels (#410, decision 11). */
 export const HINT_BELOW_SHIP = 46;
 /** An attack's time left, in seconds, when its warning shows once more (#272). */

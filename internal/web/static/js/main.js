@@ -240,6 +240,7 @@ var HINT_MS = 2e4;
 var MAP_HINT_AFTER_MS = 2e4;
 var HINT_GAP_MS = 2e4;
 var HINT_RETURN_MS = 2e3;
+var HINT_READ_MS = 4e3;
 var HINT_BELOW_SHIP = 46;
 var ATTACK_REMINDER_SECONDS = 60;
 var DEV_SHORT_ATTACK_SECONDS = 45;
@@ -2766,14 +2767,14 @@ var Hints = class {
   }
   /**
    * The player did what hint id says while it shows: it goes once it showed
-   * HINT_RETURN_MS, so it never just flashes. Before it shows, it uses
+   * HINT_READ_MS, so it never just flashes. Before it shows, it uses
    * nothing up: the hint still comes, as a shot says nothing of reading it.
    */
   doneOnceRead(id) {
     if (this.showing?.hint.id !== id) {
       return;
     }
-    if (this.showing.shownMs < HINT_RETURN_MS) {
+    if (this.showing.shownMs < HINT_READ_MS) {
       this.showing.goesOnceRead = true;
       return;
     }
@@ -2805,7 +2806,7 @@ var Hints = class {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= HINT_MS || this.showing.goesOnceRead && this.showing.shownMs >= HINT_RETURN_MS) {
+      if (this.showing.ms >= HINT_MS || this.showing.goesOnceRead && this.showing.shownMs >= HINT_READ_MS) {
         this.showing = void 0;
         this.sinceLastMs = 0;
       }

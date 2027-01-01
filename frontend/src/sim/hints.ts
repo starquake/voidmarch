@@ -4,7 +4,7 @@
  */
 import { ENGINES, SHIELDS, WEAPONS } from './rules.gen.ts';
 import { ownedParts, partLabel, type PartId, type Unlocks } from './parts.ts';
-import { HINT_GAP_MS, HINT_MS, HINT_RETURN_MS } from './tuning.ts';
+import { HINT_GAP_MS, HINT_MS, HINT_READ_MS, HINT_RETURN_MS } from './tuning.ts';
 
 /** A hint below the ship, or a new part's callout above its slot (#410); #606 has the full list. */
 export type HintId =
@@ -274,14 +274,14 @@ export class Hints {
 
   /**
    * The player did what hint id says while it shows: it goes once it showed
-   * HINT_RETURN_MS, so it never just flashes. Before it shows, it uses
+   * HINT_READ_MS, so it never just flashes. Before it shows, it uses
    * nothing up: the hint still comes, as a shot says nothing of reading it.
    */
   doneOnceRead(id: HintId): void {
     if (this.showing?.hint.id !== id) {
       return;
     }
-    if (this.showing.shownMs < HINT_RETURN_MS) {
+    if (this.showing.shownMs < HINT_READ_MS) {
       this.showing.goesOnceRead = true;
 
       return;
@@ -317,7 +317,7 @@ export class Hints {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= HINT_MS || (this.showing.goesOnceRead && this.showing.shownMs >= HINT_RETURN_MS)) {
+      if (this.showing.ms >= HINT_MS || (this.showing.goesOnceRead && this.showing.shownMs >= HINT_READ_MS)) {
         this.showing = undefined;
         this.sinceLastMs = 0;
       }
