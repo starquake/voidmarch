@@ -75,7 +75,7 @@ board.
 ## Commands
 
 ```bash
-make gate       # before every PR: check, or only test-scripts for a docs-only change
+make gate       # check, or only test-scripts for a docs-only change
 make check      # lint, ascii, proto lint/drift, ts check/lint/test, bundle drift, build, Go tests + coverage
 make test       # fast Go tests (integration tests skip under -short)
 make test-e2e   # Playwright, chromium + firefox, against the embedded client
@@ -296,11 +296,19 @@ process Claude didn't start.
   (`build-slice`, *The PR*). **Dependabot's pull requests are the one
   exception**: no issue and no card, and most merge themselves. Claude never
   approves one (`merge-pr`, *Dependabot's PRs*).
-- **The gate is `make gate`**: `make check` (lint, the TypeScript check, lint
-  and tests, bundle drift, the build, the Go tests with coverage), or only
-  `make test-scripts` for a docs-only change (#619), plus `make test-e2e`
-  for anything touching the client, on every commit (a clean rebase is the
-  exception: `merge-pr`, Step 4). The ruleset (*CI required checks*) asks
+- **Check as much as the change needs, and do only what was asked** (#635).
+  @starquake: "For small changes, check your work once and stop." "For
+  anything risky or hard to undo, check as much as you need." "Only do what
+  I asked. If you notice other work worth doing, list it at the end." For a
+  small change, the gate, CI and the separate review run once, on the
+  finished work, and again only if the work changes or a check fails.
+  Other work is listed at the end of the PR body or the report. It isn't
+  built and gets no ticket until @starquake asks; a flaky test still does.
+- **The gate is `make gate`**: `make check`, or only `make test-scripts` for
+  a docs-only change (#619), plus `make test-e2e` for anything touching the
+  client. It runs on every commit, or once for a small change (above). After
+  a clean rebase, E2E is left to CI (`merge-pr`, Step 4). The ruleset
+  (*CI required checks*) asks
   for squash only, signed commits, linear history, a code owner's approval
   for a PR that touches a path in `.github/CODEOWNERS` (a push that changes
   the PR's diff needs a new one) and no other approval, every review thread
@@ -399,8 +407,7 @@ it starts with.
 stops writing and tells @starquake. It never fixes this with
 `gh auth switch`.
 
-Claude merges as @starquake-bot, so the squash-merge commit on `main` is the
-bot's, signed by GitHub. @starquake owns the process: they set the rules,
+@starquake owns the process: they set the rules,
 and stay accountable for what Claude merges under them.
 
 ## Go
@@ -442,10 +449,9 @@ and the module layout for a server project
 
 ## Testing
 
-Every change comes with tests. Write a test instead of a one-off check script:
-a curl or a scripted browser session verifies once and is thrown away; a test
-catches the regression forever. The built-in browser pane and screenshots are
-for looking, never for assuring behaviour.
+Every change comes with tests. Write a test instead of a one-off check script.
+The built-in browser pane and screenshots are for looking, never for assuring
+behaviour.
 
 - **Go unit tests**, `foo_test.go` beside `foo.go`, in the external package
   (`package foo_test`, dot-importing `foo`); unexported things go through
@@ -470,9 +476,8 @@ for looking, never for assuring behaviour.
 - **E2E**, `frontend/e2e/*.spec.ts`, for what only a browser shows: the
   client boots with no console errors or failed requests, input moves the
   ship. The page publishes read-only state on `window.voidmarch` for the specs
-  to inspect. The suite runs 4 workers locally; in CI, 2 for Firefox and 1
-  for Chromium, whose software WebGL slows the game down with two
-  (`frontend/playwright.config.ts`). `--workers=1` runs one test at a time,
+  to inspect. `frontend/playwright.config.ts` sets the number of workers,
+  locally and in CI. `--workers=1` runs one test at a time,
   and `E2E_BASE_URL` points every worker at a server already running, for
   debugging. The specs' helpers have unit tests beside them
   (`frontend/e2e/*.test.ts`, run by `make ts-test`).
@@ -481,17 +486,17 @@ for looking, never for assuring behaviour.
 - **A flaky test is a bug to file**, not to rerun past. Look for a shared
   cause first: when a combined flaky-test ticket is open, not yet building,
   and the new test may share its cause, the new test's ticket is closed as
-  its duplicate, with its evidence added to the combined ticket (as #550 did).
+  its duplicate, with its evidence added to the combined ticket.
   Otherwise it gets its own ticket (#551).
 
 ## CI required checks
 
 `main` is protected by the ruleset in `.github/rulesets/main.json`, which is
 the source of truth. Its required checks are the jobs of `ci.yml`: `lint`,
-`build`, `e2e (chromium)`, `e2e (firefox)` and `docker` (which builds and
-smoke-tests the image alongside the others). `publish`, which pushes and signs
-the image from `main` once they pass, and `promote`, which retags it for a
-`v*.*.*` tag, are not required: on a pull request they are skipped. When you add, rename or remove a required job, change the ruleset
+`build`, `e2e (chromium)`, `e2e (firefox)` and `docker`. `publish`,
+which pushes and signs the image from `main` once they pass, and `promote`,
+which retags it for a `v*.*.*` tag, are not required: on a pull request they
+are skipped. When you add, rename or remove a required job, change the ruleset
 file in the same PR and apply it:
 
 ```bash
@@ -519,10 +524,9 @@ lets only a repository admin create, move or delete a `v*` tag, but only once
 @starquake has created it on GitHub (their step in #373; until then any writer
 can push a `v*` tag, and a `-rc.` one deploys staging). `deploy.yml` deploys
 production only for a tag push or a manual run that the repository owner
-started, and only in a Deploy run the owner started or re-ran (a dispatched or
-re-run CI, a re-run of an old deploy, or a branch named like a tag, could put
-an old release back). So @starquake-bot can't deploy production; it can still
-run a staging, test or development deploy.
+started, and only in a Deploy run the owner started or re-ran. So
+@starquake-bot can't deploy production; it can still run a staging, test or
+development deploy.
 
 ## Comments
 
