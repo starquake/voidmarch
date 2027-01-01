@@ -22,6 +22,8 @@ test('holding Tab shows the season so far, and letting go hides it (#167)', asyn
   // Sentence case, as the words are written: nothing in capitals by the page's style (#606, decision 29).
   const shouted = await panel.evaluate((el) => [...el.querySelectorAll('h3, h3 span, th')].filter((e) => getComputedStyle(e).textTransform !== 'none').map((e) => e.textContent));
   expect(shouted).toEqual([]);
+  // Letters spaced out were for capitals.
+  await expect(panel.locator('h3')).toHaveCSS('letter-spacing', 'normal');
   expect((await state(page)).mapOpen, 'Tab no longer opens the map').toBe(false);
   await page.keyboard.up('Tab');
   await expect.poll(async () => (await state(page)).standings.down, { message: 'gone once Tab is let go' }).toBe(0);
