@@ -812,7 +812,8 @@ export class NetPlay {
 
   /**
    * Draws the snapshot's derelicts and drops the ones no longer in it; one
-   * whose guards just left is announced. One gone from a later
+   * whose guards just left is announced, unless the news of its call is held
+   * back (#606). One gone from a later
    * snapshot was rescued or ran out of time, and teleports away either way
    * (#190); a disconnect, at tick 0, drops them at once.
    */
@@ -828,7 +829,7 @@ export class NetPlay {
         const { scene, ships } = this.options;
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
-      } else if (guardsGone(drawn.state.held, state.held)) {
+      } else if (guardsGone(drawn.state.held, state.held) && this.eventAnnouncer.mayTellFreed(this.worldEvent, state.goneTick)) {
         this.say('The guards are gone');
       }
       drawn.state = state;

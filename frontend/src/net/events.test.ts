@@ -161,6 +161,38 @@ test('the arrow of an event running at the join waits, unless this page told of 
   assert.equal(joinedLongAgo().shown(distress), distress, 'after the wait, any event');
 });
 
+// The server moves a call's end to its freed ship's gone tick before the snapshot that frees it.
+const freedCall = create(WorldEventSchema, { kind: WorldEventKind.DISTRESS, sector: 'C4', endsTick: 900 });
+
+test("the guards of a call for help leaving is no news while the call's own news waits after the join (#606, decision 8)", () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(distress);
+  announcer.started(freedCall, true);
+  assert.equal(announcer.mayTellFreed(freedCall, freedCall.endsTick), false);
+  announcer.step(JOIN_EVENT_WAIT_MS, freedCall);
+  assert.equal(announcer.mayTellFreed(freedCall, freedCall.endsTick), true, 'once the wait is over');
+});
+
+test('the guards of a call for help leaving is news on a page that was told of the call, or whose wait a new call ended', () => {
+  const told = joinedLongAgo();
+  told.started(distress, false);
+  told.started(freedCall, true);
+  assert.equal(told.mayTellFreed(freedCall, freedCall.endsTick), true);
+  const joiner = new EventAnnouncer();
+  joiner.joined(attack);
+  joiner.started(distress, false);
+  joiner.started(freedCall, true);
+  assert.equal(joiner.mayTellFreed(freedCall, freedCall.endsTick), true);
+});
+
+test("the guards of a Frigate's ship leaving is news during the wait too, since no call is about it", () => {
+  const announcer = new EventAnnouncer();
+  announcer.joined(distress);
+  assert.equal(announcer.mayTellFreed(distress, 900), true, 'while a call for another ship is held back');
+  assert.equal(announcer.mayTellFreed(attack, attack.endsTick), true, 'while an attack is held back');
+  assert.equal(announcer.mayTellFreed(undefined, 900), true, 'with no event running');
+});
+
 test('an arrow says what it points at: red for an attack, light blue for a ship that needs help (#606, decisions 10 and 11)', () => {
   assert.deepEqual(eventArrow(attack), { label: 'Attack D3', color: EVENT_COLOR });
   assert.deepEqual(eventArrow(distress), { label: 'Help C4', color: HELP_COLOR });

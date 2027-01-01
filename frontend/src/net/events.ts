@@ -129,6 +129,18 @@ export class EventAnnouncer {
     return !this.holding || (event !== undefined && this.toldOf(event));
   }
 
+  /**
+   * Whether "The guards are gone" may show for a ship just freed, gone at
+   * goneTick: not while the news of its own call for help is held back (#606,
+   * decision 8). A freed call ends with its ship, which tells it from a
+   * Frigate's ship, whose notice always shows.
+   */
+  mayTellFreed(event: WorldEvent | undefined, goneTick: number): boolean {
+    const called = event?.kind === WorldEventKind.DISTRESS && event.endsTick === goneTick;
+
+    return !called || this.mayShow(event);
+  }
+
   /** Whether this page told of event, whose end may have moved since. */
   private toldOf(event: WorldEvent): boolean {
     return this.announced?.startsWith(`${eventPlace(event)}@`) === true;
