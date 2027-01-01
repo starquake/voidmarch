@@ -114,3 +114,20 @@ candidate step.
    is then from the commit last read to the new one, with the same areas
    and the same rules. The final tag usually goes on the last release
    candidate's commit. Then nothing is left to read, and the record says so.
+
+## After the final release
+
+When the final version (`vX.Y.Z`) is released, Claude closes its milestone
+(#646). **This is the last step in the release ticket's plan**, done before
+that ticket closes. `merge-pr` holds each pull request for a later release
+until then, so a milestone that stays open holds them all. **Never close it
+at a release candidate** (@starquake: "wait until v1.2.0 is fully released").
+First check that the final tag's Deploy run to production passed, and that
+the milestone has no open ticket left except the release ticket. Is there
+another one? Ask @starquake on the release ticket which milestone it goes to.
+Then:
+
+```bash
+n=$(gh api repos/starquake/voidmarch/milestones --jq '.[] | select(.title == "vX.Y.Z") | .number')
+gh api -X PATCH "repos/starquake/voidmarch/milestones/$n" -f state=closed
+```

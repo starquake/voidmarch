@@ -58,15 +58,41 @@ reviewed_body() {
     "${2:-Found in review}" "$1" | jq -Rs '{body: .}'
 }
 
-# pr OVERRIDES: the PR, with the JSON object OVERRIDES merged over the plain one.
+# pr OVERRIDES: the PR, with the JSON object OVERRIDES merged over the plain one,
+# which closes one ticket with no milestone.
 pr() {
-  jq -n --arg head "$head_sha" --argjson over "$1" '{data: {repository: {pullRequest: ({
+  jq -n --arg head "$head_sha" --argjson over "$1" --argjson closes "$(closes "$(ticket 5)")" '{data: {repository: {
+    milestones: {totalCount: 3, nodes: [{title: "v2.0.0"}, {title: "v1.2.0"}, {title: "v1.3.0"}]}, pullRequest: ({
     state: "OPEN", headRefOid: $head, baseRefName: "main", changedFiles: 1,
     reviewDecision: null, body: "## Found in review\n\nReviewed at \($head).\n",
     author: {__typename: "User", login: "starquake-bot"},
     headRepository: {nameWithOwner: "starquake/voidmarch"},
     labels: {nodes: []}, comments: {nodes: []}, reviews: {nodes: []},
-    timelineItems: {pageInfo: {hasPreviousPage: false}, nodes: []}} + $over)}}}' > "$stub/pr.json"
+    timelineItems: {pageInfo: {hasPreviousPage: false}, nodes: []}} + $closes + $over)}}}' > "$stub/pr.json"
+}
+
+# ticket NUMBER [MILESTONE] [PARENT] [STATE]: a ticket in MILESTONE (none when
+# empty), which is open unless STATE says otherwise. PARENT is another ticket.
+ticket() {
+  jq -n --argjson n "$1" --arg m "${2:-}" --argjson p "${3:-null}" --arg s "${4:-OPEN}" '{number: $n,
+    repository: {nameWithOwner: "starquake/voidmarch"},
+    milestone: (if $m == "" then null else {title: $m, state: $s} end), parent: $p}'
+}
+
+# closes TICKET...: the PR closes these tickets, as OVERRIDES-style JSON.
+closes() {
+  printf '%s\n' "$@" | jq -s '{closingIssuesReferences: {totalCount: length, nodes: .}}'
+}
+
+# edit_pr FILTER: the jq FILTER run on the whole answer about the PR.
+edit_pr() {
+  jq "$1" "$stub/pr.json" > "$stub/pr.tmp" && mv "$stub/pr.tmp" "$stub/pr.json"
+}
+
+# open_milestones TITLE...: the repository's open milestones.
+open_milestones() {
+  edit_pr ".data.repository.milestones = $(jq -nc '{totalCount: ($ARGS.positional | length),
+    nodes: [$ARGS.positional[] | {title: .}]}' --args -- "$@")"
 }
 
 # ruleset ENFORCEMENT CODE_OWNER [OVERRIDES]: the live ruleset main, as the API
@@ -1323,6 +1349,202 @@ want "dependabot reviewed at its head" 0 "^reviewed: $head_sha covers $head_sha"
 if grep -q '/commits' "$stub/calls"; then
   fail "dependabot: read its commits from the API: $(cat "$stub/calls")"
 fi
+
+# A PR waits until its ticket's milestone is the lowest open version (#646).
+
+unreadable="^hold: could not read the milestones of #7's tickets"
+
+setup
+pr "$(closes "$(ticket 604 v1.3.0)")"
+run
+want "a later milestone" 1 '^hold: #604 is for v1.3.0, and v1.2.0 is not released yet$' '^verdict: hold$'
+
+setup
+files .github/workflows/ci.yml
+pr "$(both "$(approved_at APPROVED "$head_sha")" "$(closes "$(ticket 604 v1.3.0)")")"
+run
+want "a later milestone, approved" 1 '^approved: ' '^hold: #604 is for v1.3.0' '^verdict: hold$'
+
+setup
+files frontend/src/a.ts
+pr "$(both "$(judged_by starquake-bot "$head_sha")" "$(closes "$(ticket 604 v1.3.0)")")"
+run
+want "a later milestone, judged" 1 '^judged: ' '^hold: #604 is for v1.3.0' '^verdict: hold$'
+
+setup
+pr "$(both '{"labels": {"nodes": [{"name": "hold"}]}}' "$(closes "$(ticket 604 v1.3.0)")")"
+run
+want "a later milestone and the hold label" 1 '^hold: #7 is labeled hold' '^hold: #604 is for v1.3.0'
+
+setup
+pr "$(both '{"labels": {"nodes": [{"name": "hold"}]}}' "$(closes "$(ticket 604 v1.2.0)")")"
+run
+want "the current milestone and the hold label" 1 '^hold: #7 is labeled hold'
+
+setup
+pr "$(closes "$(ticket 604 v1.2.0)")"
+run
+want "the current milestone" 0 '^verdict: merge$'
+want_not "the current milestone" '^hold:'
+
+setup
+pr "$(closes "$(ticket 604 v1.1.0 null CLOSED)")"
+run
+want "an earlier milestone, closed" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 604 v1.3.0 null CLOSED)")"
+run
+want "a later milestone, closed before the current one" 1 '^hold: #604 is for v1.3.0, and v1.2.0 is not'
+
+setup
+pr "$(closes "$(ticket 604)")"
+run
+want "no milestone" 0 '^verdict: merge$'
+
+setup
+pr '{"closingIssuesReferences": {"totalCount": 0, "nodes": []}}'
+run
+want "no ticket" 0 '^verdict: merge$'
+
+for versions in 'v1.10.0 v1.9.0' 'v10.0.0 v9.9.9' 'v1.2.10 v1.2.9'; do
+  read -r later earlier <<< "$versions"
+  setup
+  pr "$(closes "$(ticket 604 "$later")")"
+  open_milestones "$later" "$earlier"
+  run
+  want "$later waits for $earlier" 1 "^hold: #604 is for $later, and $earlier is not released yet\$"
+  setup
+  pr "$(closes "$(ticket 604 "$earlier")")"
+  open_milestones "$later" "$earlier"
+  run
+  want "$earlier before $later" 0 '^verdict: merge$'
+done
+
+for title in "Companions out" v9.9 v9.9.9-rc.1 "v9.9.9 (moved)" 9.9.9; do
+  setup
+  pr "$(closes "$(ticket 604 "$title")")"
+  run
+  want "a milestone named '$title' counts as none" 0 '^verdict: merge$'
+done
+
+setup
+pr "$(closes "$(ticket 604 v1.2.0)")"
+open_milestones "Companions out" v1.2.0-rc.1 v0.9 v1.2.0 v1.3.0
+run
+want "open milestones that are not versions" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 604 v1.2.0 null CLOSED)")"
+open_milestones
+run
+want "no open milestone, the ticket's is released" 0 '^verdict: merge$'
+
+setup
+pr '{}'
+open_milestones
+run
+want "no open milestone, no milestone on the ticket" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 604 v1.2.0)")"
+open_milestones
+run
+want "the ticket's open milestone is not in the list" 1 "$unreadable"
+
+setup
+pr "$(closes "$(ticket 604 v1.1.0)")"
+run
+want "the ticket's open milestone is older than the list" 1 "$unreadable"
+
+setup
+pr "$(closes "$(ticket 700 "" "$(ticket 604 v1.3.0)")")"
+run
+want "the parent's later milestone" 1 "^hold: #700's parent #604 is for v1.3.0, and v1.2.0 is not released yet\$"
+
+setup
+pr "$(closes "$(ticket 700 "Companions out" "$(ticket 604 v1.3.0)")")"
+run
+want "the parent's, when the ticket's is not a version" 1 "^hold: #700's parent #604 is for v1.3.0"
+
+setup
+pr "$(closes "$(ticket 700 "" "$(ticket 604 v1.2.0)")")"
+run
+want "the parent's current milestone" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 700 v1.2.0 "$(ticket 604 v1.3.0)")")"
+run
+want "the ticket's own milestone wins over its parent's" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 700 "" "$(ticket 604)")")"
+run
+want "no milestone on the ticket or its parent" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 700 "" "$(ticket 604 "" '{"number": 600}')")")"
+run
+want "a parent of a parent" 1 '^hold: #700 and its parent #604 have no version milestone, and #604 has a parent too'
+
+setup
+pr "$(closes "$(ticket 700 "" "$(ticket 604 v1.2.0 '{"number": 600}')")")"
+run
+want "a parent of a parent that isn't needed" 0 '^verdict: merge$'
+
+setup
+pr "$(closes "$(ticket 604 v1.2.0)" "$(ticket 605 v2.0.0)" "$(ticket 606 v1.3.0)" "$(ticket 607)")"
+run
+want "the latest of several tickets" 1 '^hold: #605 is for v2.0.0, and v1.2.0 is not released yet$'
+
+elsewhere="$(ticket 9 v1.2.0 | jq '.repository.nameWithOwner = "someone/else"')"
+setup
+pr "$(closes "$elsewhere")"
+run
+want "a ticket in another repository" 1 '^hold: #9 is in someone/else, '
+
+setup
+pr "$(closes "$(ticket 700 "" "$elsewhere")")"
+run
+want "a parent in another repository" 1 '^hold: #9 is in someone/else, '
+
+# Every odd answer about the milestones holds the PR.
+while IFS= read -r edit; do
+  setup
+  pr "$(closes "$(ticket 604 v1.2.0)" "$(ticket 700 "" "$(ticket 605)")")"
+  run
+  want "before: $edit" 0 '^verdict: merge$'
+  edit_pr "$edit"
+  run
+  want "odd read: $edit" 1 "$unreadable" '^verdict: hold$'
+done << 'EDITS'
+del(.data.repository.milestones)
+.data.repository.milestones = null
+.data.repository.milestones.nodes = null
+.data.repository.milestones.nodes[0] = null
+.data.repository.milestones.nodes[0].title = null
+.data.repository.milestones.totalCount = 101
+.data.repository.milestones.totalCount = null
+.data.repository.milestones = {totalCount: 0, nodes: null}
+.data.repository.milestones = {totalCount: 0, nodes: []}
+del(.data.repository.pullRequest.closingIssuesReferences)
+.data.repository.pullRequest.closingIssuesReferences = null
+.data.repository.pullRequest.closingIssuesReferences.nodes = null
+.data.repository.pullRequest.closingIssuesReferences = {totalCount: 0, nodes: null}
+.data.repository.pullRequest.closingIssuesReferences.totalCount = 101
+.data.repository.pullRequest.closingIssuesReferences.nodes[1] = null
+del(.data.repository.pullRequest.closingIssuesReferences.nodes[1].milestone)
+del(.data.repository.pullRequest.closingIssuesReferences.nodes[1].parent)
+del(.data.repository.pullRequest.closingIssuesReferences.nodes[1].parent.milestone)
+del(.data.repository.pullRequest.closingIssuesReferences.nodes[1].parent.parent)
+.data.repository.pullRequest.closingIssuesReferences.nodes[0].milestone.title = null
+.data.repository.pullRequest.closingIssuesReferences.nodes[0].milestone.state = null
+EDITS
+
+setup
+edit_pr '.errors = [{message: "Something went wrong"}]'
+run
+want "an answer with errors" 1 '^hold: could not read #7' '^verdict: hold$'
 
 if [[ "$failed" -ne 0 ]]; then
   exit 1

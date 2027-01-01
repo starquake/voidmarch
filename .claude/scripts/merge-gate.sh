@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # merge-gate.sh PR: merge-pr's Step 1. It reads the pull request once, prints
 # the head commit it checked, why the PR needs @starquake's approval (a path
-# in CODEOWNERS, or a change players notice), what holds it, and a verdict. A
-# read that fails, or a CODEOWNERS line it can't parse, counts against the
-# merge. A PR that only players notice may instead carry @starquake's approval
-# after a test, which Claude records on it (#490), or Claude's judgment after
-# its own test, which left nothing for @starquake (#514).
+# in CODEOWNERS, or a change players notice), what holds it (also that its
+# ticket is for a later release, #646), and a verdict. A read that fails, or a
+# CODEOWNERS line it can't parse, counts against the merge. A PR that only
+# players notice may instead carry @starquake's approval after a test, which
+# Claude records on it (#490), or Claude's judgment after its own test, which
+# left nothing for @starquake (#514).
 #
 # It reads from its environment:
 #   GH_REPO  the repository; starquake/voidmarch unless set
@@ -47,9 +48,12 @@ verdict() {
   exit 0
 }
 
-# One read, so the head, the reviews and the labels belong together.
+# One read, so the head, the reviews, the labels and the milestones belong
+# together.
 query='query($owner: String!, $name: String!, $n: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $n) {
+    closingIssuesReferences(first: 100) { totalCount nodes { ...ticket
+      parent { ...ticket parent { number } } } }
     state headRefOid baseRefName changedFiles reviewDecision body
     author { __typename login }
     headRepository { nameWithOwner }
@@ -61,10 +65,13 @@ query='query($owner: String!, $name: String!, $n: Int!) {
       pageInfo { hasPreviousPage }
       nodes { ... on ReviewDismissedEvent {
         createdAt actor { login } pullRequestCommit { id } review { author { login } } } } }
-  } } }'
+  }
+  milestones(states: OPEN, first: 100) { totalCount nodes { title } } } }
+  fragment ticket on Issue { number repository { nameWithOwner } milestone { title state } }'
 if ! gh api graphql -f query="$query" -f owner="${repo%%/*}" -f name="${repo#*/}" -F n="$pr" \
   > "$tmp/pr.json" 2> /dev/null ||
-  ! jq -e '.data.repository.pullRequest.headRefOid | strings' "$tmp/pr.json" > /dev/null 2>&1; then
+  ! jq -e 'select((.errors // []) == []) | .data.repository.pullRequest.headRefOid | strings' \
+    "$tmp/pr.json" > /dev/null 2>&1; then
   hold "could not read #$pr"
   verdict
 fi
@@ -78,6 +85,43 @@ echo "head: $head"
 # The ruleset, and CODEOWNERS as GitHub reads it, protect main only.
 [[ "$(field .baseRefName)" == main ]] || hold "#$pr merges into '$(field .baseRefName)', not main"
 [[ "$(field 'any(.labels.nodes[]; .name == "hold")')" == false ]] || hold "#$pr is labeled hold"
+
+# A PR waits until its ticket's milestone is the lowest open version (#646). A
+# ticket in no version milestone takes its parent's; a name that isn't vX.Y.Z
+# counts as no milestone. Prints what holds the PR; an odd answer is an error.
+milestone_holds='
+  def every: if .totalCount == (.nodes | length) then .nodes[] else error("not every node") end;
+  def get(key): if has(key) then .[key] else error("no \(key)") end;
+  def version: [capture("\\Av(?<x>[0-9]+)\\.(?<y>[0-9]+)\\.(?<z>[0-9]+)\\z") | (.x, .y, .z) | tonumber];
+  def elsewhere: (.repository.nameWithOwner // error("no repository")) as $r
+    | select($r != $repo)
+    | {hold: "#\(.number) is in \($r), and its milestone says nothing about a release here"};
+  def planned($who): get("milestone") | select(. != null)
+    | {who: $who, title, state, v: (.title | version)} | select(.v != []);
+  def from_parent: "#\(.number)" as $me | get("parent") | select(. != null)
+    | "#\(.number)" as $parent
+    | first(elsewhere, planned("\($me)\u0027s parent \($parent)"),
+        (get("parent") | select(. != null)
+          | {hold: "\($me) and its parent \($parent) have no version milestone, and \($parent) has a parent too"}));
+  .data.repository
+  | [.milestones | every | {title, v: (.title | version)} | select(.v != [])] as $open
+  | [.pullRequest.closingIssuesReferences | every
+      | first(elsewhere, planned("#\(.number)"), from_parent)] as $tickets
+  | ($open | min_by(.v)) as $current
+  | ($tickets | map(select(.v)) | max_by(.v)) as $last
+  | ($tickets[] | .hold // empty),
+    if $last == null then empty
+    elif $current != null and $last.v > $current.v then
+      "\($last.who) is for \($last.title), and \($current.title) is not released yet"
+    elif $last.state == "CLOSED" or ($last.state == "OPEN" and any($open[]; .v == $last.v)) then empty
+    else error("the milestones do not agree") end'
+if jq -r --arg repo "$repo" "$milestone_holds" "$tmp/pr.json" > "$tmp/milestones" 2> /dev/null; then
+  while IFS= read -r line; do
+    hold "$line"
+  done < "$tmp/milestones"
+else
+  hold "could not read the milestones of #$pr's tickets"
+fi
 [[ "$(field '.reviews.nodes[0].state // ""')" != CHANGES_REQUESTED ]] || hold "@starquake requested changes"
 # Anyone with write access can dismiss a review. A push dismissing a stale
 # approval names its commit; only @starquake's own review afterwards clears
