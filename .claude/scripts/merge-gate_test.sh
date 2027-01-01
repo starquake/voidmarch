@@ -3,6 +3,10 @@
 # files, and checks its verdict and what it says.
 set -uo pipefail
 
+# git rebase -x sets GIT_DIR in a worktree; git here must see only this test's repositories (#631).
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 script="$(cd "$(dirname "$0")" && pwd)/merge-gate.sh"
 old_sha=2222222222222222222222222222222222222222
 failed=0

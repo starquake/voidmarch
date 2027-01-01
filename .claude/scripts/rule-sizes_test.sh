@@ -3,6 +3,10 @@
 # each limit, and on this repository.
 set -uo pipefail
 
+# git rebase -x sets GIT_DIR in a worktree; git here must see only this test's repositories (#631).
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 script="$(cd "$(dirname "$0")" && pwd)/rule-sizes.sh"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 failed=0
