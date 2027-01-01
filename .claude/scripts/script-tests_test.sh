@@ -56,7 +56,8 @@ git -C "$r" push -q "$r/origin.git" HEAD:refs/pull/7/head
 rm -rf "$r"'
 write own "$own"
 write sees '[[ -n "${GIT_DIR:-}" && -z "${GIT_WORK_TREE:-}" && -z "${GIT_INDEX_FILE:-}" ]] &&
-  [[ "$(git rev-parse --show-toplevel)" == "$(pwd -P)" ]] && git rev-parse -q --verify HEAD > /dev/null'
+  [[ "$(env -u GIT_DIR git rev-parse --absolute-git-dir)" -ef "$GIT_DIR" ]] &&
+  git rev-parse -q --verify HEAD > /dev/null'
 write bare 'git config core.bare true'
 write push 'git push -q origin HEAD:refs/pull/7/head'
 write init 'r="$(mktemp -d)"; git init -q "$r"; rm -rf "$r"'

@@ -2,8 +2,9 @@
 # script-tests.sh TEST...: runs each shell test with bash in a worktree of a
 # decoy repository, with only GIT_DIR set, to that worktree's git folder, as
 # `git rebase -x` runs its command in a worktree (#631). A test that lets git
-# follow GIT_DIR would change the checkout it runs in, or push to its origin. Fails when a test fails, or when the decoy or its local bare
-# origin changed, and names the test.
+# follow GIT_DIR would change the checkout it runs in, or push to its origin.
+# Fails when a test fails, or when the decoy or its local bare origin
+# changed, and names the test.
 set -uo pipefail
 
 # shellcheck disable=SC2046 # one variable name per word
