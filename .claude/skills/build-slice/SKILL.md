@@ -226,6 +226,28 @@ after `## Plan` in the ticket body:
     at any time. See it: press C while flying, then while down.
   ```
 
+## One critique of the look
+
+A PR whose value is how it looks or moves (a screen, the HUD, an effect, an
+animation) gets one critique round (#639). A bug fix that leaves the look
+alone doesn't. Do it when the build is finished, **before the review**
+(*Review the whole diff*), so the review reads the fixes too and no review
+is wasted.
+
+1. Take pictures of the running game, or a short video when it moves, on a
+   server of your own (*Run the test plan yourself* says how).
+2. Give them to a fresh agent, with the ticket's goal and its approved
+   mockup, and nothing else: not your own opinion, and not the code. Ask it
+   to judge like a picky expert, worst point first: too much movement,
+   clutter, repeated text, overlap, and what is hard to read in a fight.
+3. Fix the worst points once. The approved mockup and @starquake's own words
+   win over the critique: drop a point that goes against them.
+4. Then stop: no second round, also not after a later fix. What is still
+   weak goes in the "For @starquake" list (*Run the test plan yourself*), so
+   the PR waits in `Your test`.
+
+This is not the code review, which every PR still gets.
+
 ## Review the whole diff
 
 Before the PR is handed over or merged, a **separate reviewer agent** reads
@@ -401,7 +423,8 @@ who merges (#514): with nothing left for @starquake, you do.
   - **For @starquake:** only how something looks, sounds or feels, a
     check that needs a real phone, two good options that players would
     notice, and what is hard to undo after the merge (not a breaking change
-    to the game, *Review the whole diff*). A *Chosen while building* line
+    to the game, *Review the whole diff*). What the critique left weak
+    (*One critique of the look*) goes here too. A *Chosen while building* line
     goes here only when it is one of these.
     If the list is empty, say so.
   - **Fixed:** what you found and fixed.
