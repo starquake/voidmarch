@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# script-tests.sh TEST...: runs each shell test with bash, with GIT_DIR,
-# GIT_WORK_TREE and GIT_INDEX_FILE pointing at a worktree of a decoy
-# repository, as `git rebase -x` sets GIT_DIR in a worktree (#631). A test
-# that lets git follow them would change the checkout it runs in, or push to
-# its origin. Fails when a test fails, or when the decoy or its local bare
+# script-tests.sh TEST...: runs each shell test with bash in a worktree of a
+# decoy repository, with only GIT_DIR set, to that worktree's git folder, as
+# `git rebase -x` runs its command in a worktree (#631). A test that lets git
+# follow GIT_DIR would change the checkout it runs in, or push to its origin. Fails when a test fails, or when the decoy or its local bare
 # origin changed, and names the test.
 set -uo pipefail
 
@@ -35,8 +34,8 @@ snapshot() {
 before="$(snapshot)"
 failed=0
 for test in "$@"; do
-  if ! GIT_DIR="$decoy/repo/.git/worktrees/wt" GIT_WORK_TREE="$decoy/wt" \
-    GIT_INDEX_FILE="$decoy/repo/.git/worktrees/wt/index" bash "$test"; then
+  abs="$(cd "$(dirname "$test")" && pwd)/$(basename "$test")"
+  if ! (cd "$decoy/wt" && GIT_DIR="$decoy/repo/.git/worktrees/wt" bash "$abs"); then
     echo "FAIL: $test" >&2
     failed=1
   fi

@@ -55,17 +55,30 @@ git clone -q --bare "$r" "$r/origin.git"
 git -C "$r" push -q "$r/origin.git" HEAD:refs/pull/7/head
 rm -rf "$r"'
 write own "$own"
-write sees '[[ -n "${GIT_DIR:-}" && -n "${GIT_WORK_TREE:-}" && -n "${GIT_INDEX_FILE:-}" ]] && git rev-parse -q --verify HEAD > /dev/null'
+write sees '[[ -n "${GIT_DIR:-}" && -z "${GIT_WORK_TREE:-}" && -z "${GIT_INDEX_FILE:-}" ]] &&
+  [[ "$(git rev-parse --show-toplevel)" == "$(pwd -P)" ]] && git rev-parse -q --verify HEAD > /dev/null'
 write bare 'git config core.bare true'
 write push 'git push -q origin HEAD:refs/pull/7/head'
 write init 'r="$(mktemp -d)"; git init -q "$r"; rm -rf "$r"'
 write fails 'exit 1'
+add='r="$(mktemp -d)"
+echo x > "$r/f"
+git -C "$r" add f
+rm -rf "$r"'
+write add "$add"
+write addown '# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+r="$(mktemp -d)"
+git init -q "$r"
+echo x > "$r/f"
+git -C "$r" add f || exit 1
+rm -rf "$r"'
 
 run own
 want "a test that clears git's environment" 0
 
 run sees
-want "the tests see GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, in a repository with a commit" 0
+want "the tests run in the decoy's worktree, with GIT_DIR alone set, and a commit" 0
 
 run bare
 want "a test that sets core.bare through GIT_DIR" 1 "FAIL: $t/bare.sh changed the repository in GIT_DIR" "/config"
@@ -75,6 +88,12 @@ want "a test that pushes to GIT_DIR's origin" 1 "FAIL: $t/push.sh changed the re
 
 run init
 want "a test whose git init follows GIT_DIR" 1 "FAIL: $t/init.sh changed"
+
+run add
+want "a test whose git -C add follows GIT_DIR, from its own folder" 1 "FAIL: $t/add.sh changed the repository in GIT_DIR"
+
+run addown
+want "the same add after clearing git's environment" 0
 
 run fails
 want "a failing test" 1 "FAIL: $t/fails.sh"
