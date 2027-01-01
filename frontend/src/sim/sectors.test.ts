@@ -11,6 +11,7 @@ import {
   sectorOpen,
   missionArrowLabel,
   missionBanner,
+  missionNewsWaits,
   missionCompleteBanner,
   ringTint,
   sectorFaction,
@@ -214,4 +215,10 @@ test('the sectors in a view are those that reach into it', () => {
   assert.ok(corner.includes(sectorName(ACROSS, APOTHEM) ?? ''));
   assert.deepEqual(view(0, 0, 1e6, 1e6), [...SECTOR_NAMES]);
   assert.deepEqual(view(WORLD_APOTHEM * 3, 0, 640, 360), [], 'none off the grid');
+});
+
+test('on a first visit the news of the first mission waits for the intro screen to close; later news shows over screens (#606, after the test of #611)', () => {
+  assert.equal(missionNewsWaits(false, true), true, 'the first mission, the intro open');
+  assert.equal(missionNewsWaits(false, false), false, 'the first mission, the intro closed');
+  assert.equal(missionNewsWaits(true, true), false, 'a later mission, over F1 (decision 15)');
 });

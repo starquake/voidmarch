@@ -250,6 +250,15 @@ export function missionArrowLabel(sector: string): string {
   return `Mission ${sector}`;
 }
 
+/**
+ * Whether the news of the mission waits: on a first visit, the first
+ * mission's news waits for the intro screen to close, so it is seen before
+ * the gold arrow's hint. Later news shows over every screen (#606, decision 15).
+ */
+export function missionNewsWaits(firstTold: boolean, introOpen: boolean): boolean {
+  return !firstTold && introOpen;
+}
+
 /** The lines that announce a new mission (#101), or one to defend a sector under attack (#409): what it is, and why to go (#606). */
 export function missionBanner(sector: string, defend = false): string[] {
   return defend

@@ -36,10 +36,15 @@ fresh('a first visit shows the short intro after the name screen, and Play close
   await expect(page.getByText('How it works'), 'nor how it works').toBeHidden();
   await expect(page.locator('#intro-link'), 'nor the link to share').toBeHidden();
   expect((await state(page)).introScreen).toBe(true);
+  // The news of the first mission waits for the intro to close, so it is seen (#606, after the test of #611).
+  await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-Z]\d$/);
+  await ticksPass(page, 20);
+  expect((await state(page)).bannersShown.filter((b) => b.startsWith("Your squadron's mission")), 'no news over the intro').toEqual([]);
 
   await page.locator('#intro-play').click();
   await expect(intro).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('voidmarch.introSeen'))).toBe('1');
+  await expect.poll(async () => (await state(page)).missionBanner, { message: 'the news shows once the intro closes' }).toMatch(/^Your squadron's mission: clear sector /);
 
   await page.reload();
   await online(page);
