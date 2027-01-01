@@ -2763,9 +2763,16 @@ var Hints = class {
     this.seenIds.add(id);
     this.persist();
   }
-  /** The player did what hint id says: like done, but one showing stays until it showed HINT_RETURN_MS, so it never just flashes. */
+  /**
+   * The player did what hint id says while it shows: it goes once it showed
+   * HINT_RETURN_MS, so it never just flashes. Before it shows, it uses
+   * nothing up: the hint still comes, as a shot says nothing of reading it.
+   */
   doneOnceRead(id) {
-    if (this.showing?.hint.id === id && this.showing.shownMs < HINT_RETURN_MS) {
+    if (this.showing?.hint.id !== id) {
+      return;
+    }
+    if (this.showing.shownMs < HINT_RETURN_MS) {
       this.showing.goesOnceRead = true;
       return;
     }

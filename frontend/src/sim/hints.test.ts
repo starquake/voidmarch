@@ -238,7 +238,23 @@ test('a hint done while it shows goes once it showed HINT_RETURN_MS, so a shot r
   const early = hints().hints;
   early.doneOnceRead('gun');
   early.due('gun');
-  assert.equal(early.step(FRAME_MS, false), undefined, 'done before it came: it never shows');
+  assert.equal(early.step(FRAME_MS, false)?.id, 'gun', 'a shot before it came uses nothing up');
+});
+
+test('a shot while the gun hint waits behind another hint or news leaves it waiting: only a shot while it shows ends it', () => {
+  const { hints: h } = hints();
+  h.due('map');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'map');
+  h.due('gun');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'map', 'one at a time');
+  h.doneOnceRead('gun');
+  h.due('gun');
+  assert.equal(h.step(FRAME_MS, true), undefined, 'news blocks it');
+  h.doneOnceRead('gun');
+  h.done('map');
+  h.due('gun');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'gun', 'still waiting, so it comes');
+  assert.equal(h.seen.includes('gun'), true);
 });
 
 test('using a slot before its callout came uses nothing up', () => {
