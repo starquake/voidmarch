@@ -3,6 +3,9 @@ import type { Page } from '@playwright/test';
 import { TRACKS, decodes, releaseDecodes, watchDecodes } from './decodes.ts';
 import { expect, fresh, test } from './fixtures.ts';
 
+// Each test boots the game, which waits for the GPU to build the shaders (#471): up to 25 s by itself on a busy machine (#627).
+test.describe.configure({ timeout: 60_000 });
+
 /** Where the files are served. */
 const STATIC = String.raw`\/static\/`;
 
@@ -45,6 +48,13 @@ const categories = (page: Page): Promise<string[]> =>
 
 /** The bar's value, as a screen reader reads it. */
 const barValue = async (page: Page): Promise<number> => Number(await page.locator('#loading-bar').getAttribute('aria-valuenow'));
+
+/** The bar's value and the number the strip shows, read at the same moment. */
+const barAndPercent = (page: Page): Promise<{ value: number; percent: string | null }> =>
+  page.evaluate(() => ({
+    value: Number(document.querySelector('#loading-bar')?.getAttribute('aria-valuenow')),
+    percent: document.querySelector('#loading-percent')?.textContent ?? null,
+  }));
 
 /** A value the bar took, or null for none, with the strip's label at the time. */
 interface BarStep {
@@ -122,7 +132,8 @@ fresh("the name screen shows before the game's code is in, and the strip reads L
   expect(await phaserLoaded(page), 'phaser.js is still downloading').toBe(false);
 
   release();
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   await expect(play).toBeEnabled();
   await online(page);
 });
@@ -184,7 +195,8 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   await expect(intro, 'F1 leaves it open while loading').toBeVisible();
 
   release();
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   await expect(play).toBeEnabled();
   await expect(page.locator('#intro-hint')).toContainText('Esc closes');
   await online(page);
@@ -227,14 +239,16 @@ test("one bar by bytes: it counts the game's gzipped code as it streams, never g
   await expect(page.locator('#loading-what')).toHaveText('Loading game');
   // main.js and the protobuf modules stream in while Phaser is held.
   await expect.poll(() => barValue(page)).toBeGreaterThan(0);
-  const held = await barValue(page);
+  // They may still be streaming, so the bar and its number are read at one moment.
+  const { value: held, percent } = await barAndPercent(page);
   expect(held, 'Phaser is most of what is left').toBeLessThan(50);
-  await expect(page.locator('#loading-percent')).toHaveText(`${String(held)}%`);
+  expect(percent, 'the number shows the bar').toBe(`${String(held)}%`);
   await expect(page.locator('#loading-what')).toHaveText('Loading game');
   expect(await phaserLoaded(page), 'phaser.js is still downloading').toBe(false);
 
   release();
-  await expect(page.locator('#loading-strip')).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(page.locator('#loading-strip')).toBeHidden({ timeout: 0 });
   await online(page);
   const steps = await page.evaluate(() => (window as unknown as { barSteps: BarStep[] }).barSteps);
   expectOneFill(steps);
@@ -318,8 +332,8 @@ const staticFetches = (page: Page): Promise<{ url: string; transferSize: number 
 test('a return visit takes every file the first one loaded from the cache, asking the server about none, and the bar still fills once (#238)', async ({
   page,
 }) => {
-  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine, more in spikes.
-  test.setTimeout(60_000);
+  // Two boots, each waiting for the GPU to build the shaders (#471): up to 25 s each on a busy machine (#627).
+  test.setTimeout(90_000);
   await page.goto('/');
   await online(page);
   const first = await staticFetches(page);
@@ -369,7 +383,8 @@ test('once every byte is in, the strip says Getting ready with a full bar and no
   expect(await page.evaluate(() => window.voidmarch?.ready ?? false), 'the game waits for the music').toBe(false);
 
   await releaseDecodes(page);
-  await expect(strip).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(strip).toBeHidden({ timeout: 0 });
   await online(page);
 });
 
@@ -382,6 +397,7 @@ test('with reduce motion on, no light moves along the bar, and only the text cha
   expect({ running, display }).toEqual({ running: false, display: 'none' });
 
   await releaseDecodes(page);
-  await expect(page.locator('#loading-strip')).toBeHidden();
+  // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+  await expect(page.locator('#loading-strip')).toBeHidden({ timeout: 0 });
   await online(page);
 });
