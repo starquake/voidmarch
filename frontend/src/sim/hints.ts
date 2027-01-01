@@ -89,7 +89,8 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
   },
   pickup: both(['Fly over a part to take it.']),
   frontShield: both(['Aim at the enemy. Your shield only protects the front of your ship.']),
-  gun: { keys: ['Hold the button to charge. Let go to shoot.'], touch: ['Push the stick to charge. Let go to shoot.'] },
+  // A press starts a charge that always ends in a shot, and holding fires again (internal/sim/weapons.go).
+  gun: both(['The Big Space Gun charges for a moment before each shot. Hold to keep firing.']),
   revive: both(['Stay next to your friend to bring them back.']),
   rescue: both(['Destroy the guards. Then stay next to the ship to save it.']),
   respawn: {

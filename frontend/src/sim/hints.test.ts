@@ -43,7 +43,7 @@ test("each hint has #606's words, and the touch words where a key would be wrong
       'Aim at the enemy. Your shield only protects the front of your ship.',
       'Aim at the enemy. Your shield only protects the front of your ship.',
     ],
-    ['gun', 'Hold the button to charge. Let go to shoot.', 'Push the stick to charge. Let go to shoot.'],
+    ['gun', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.'],
     ['revive', 'Stay next to your friend to bring them back.', 'Stay next to your friend to bring them back.'],
     ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
     ['respawn', 'You can now respawn next to a friend. Press J when your ship is down.', 'You can now respawn next to a friend. Tap Respawn beside when your ship is down.'],

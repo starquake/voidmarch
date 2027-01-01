@@ -2639,7 +2639,8 @@ var LINES = {
   },
   pickup: both2(["Fly over a part to take it."]),
   frontShield: both2(["Aim at the enemy. Your shield only protects the front of your ship."]),
-  gun: { keys: ["Hold the button to charge. Let go to shoot."], touch: ["Push the stick to charge. Let go to shoot."] },
+  // A press starts a charge that always ends in a shot, and holding fires again (internal/sim/weapons.go).
+  gun: both2(["The Big Space Gun charges for a moment before each shot. Hold to keep firing."]),
   revive: both2(["Stay next to your friend to bring them back."]),
   rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
   respawn: {

@@ -52,7 +52,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 |---|---|
 | W / A / S / D | Move up / left / down / right on the screen |
 | Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go, and every screen lets it go too. While the mouse is free, a Fullscreen switch shows in the top left; it is the only way to fullscreen. In fullscreen, Esc also leaves fullscreen: browsers tie both to Esc |
-| Left button (hold) | Fire |
+| Left button (hold) | Fire. The Big Space Gun charges for a moment before each shot; hold to keep firing |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
 | Click a part slot | Bottom left: a list of that slot's parts above it; click one to fit it, Esc or a click elsewhere closes it |
 | M | Full map: click an uncleared sector, or the one under attack, to send your squadron there; M or Esc closes it |
@@ -107,7 +107,7 @@ turns them on anywhere, and `?touch=0` off. Play in landscape.
 | Touch | Action |
 |---|---|
 | Left half | A stick where your thumb lands: move that way on the screen, as far as you push |
-| Right half | A stick where your thumb lands: aim that way and fire while pushed; let go to stop (the big space gun fires on release) |
+| Right half | A stick where your thumb lands: aim that way and fire while pushed; let go to stop. The Big Space Gun charges for a moment before each shot; hold to keep firing |
 | Part slots | Bottom left: tap one for its list of parts, and tap a part to fit it |
 | Minimap | Full map: tap a sector to send your squadron there, tap beside it to close |
 | Respawn buttons | When down, respawn at home or beside a squadmate; beside a squadmate uses a respawn charge, and is gray with none left |

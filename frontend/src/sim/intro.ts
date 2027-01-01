@@ -76,7 +76,7 @@ const KEYBOARD: readonly ControlGroup[] = [
     rows: [
       keys(['W', 'A', 'S', 'D'], 'Move'),
       words('Mouse', 'Aim'),
-      words('Hold left button', 'Fire. The Big Space Gun charges, and shoots when you let go.'),
+      words('Hold left button', 'Fire. The Big Space Gun charges for a moment before each shot. Hold to keep firing.'),
       keys(['1', '2', '3'], 'Tap to change weapon, engine or shield'),
       words('Click a slot', 'Bottom left: choose another part you have'),
     ],
@@ -108,7 +108,7 @@ const TOUCH: readonly ControlGroup[] = [
     title: 'Fly and fight',
     rows: [
       words('Left half', 'A stick shows where your thumb lands. Push it to move.'),
-      words('Right half', 'Push the stick to aim and fire. The Big Space Gun shoots when you let go.'),
+      words('Right half', 'Push the stick to aim and fire. The Big Space Gun charges for a moment before each shot. Hold to keep firing.'),
       words('A slot', 'Bottom left: tap it, then choose a part you have'),
     ],
   },
