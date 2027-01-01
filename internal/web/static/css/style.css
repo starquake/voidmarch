@@ -700,32 +700,53 @@ body.touch .name-screen .settings-row input[type="range"] {
   cursor: default;
 }
 
-/* The first visit's short screen (#606): the goal, how to move, aim and fire, and Play beside the line that says where the rest is. */
+/* The first visit's short screen (#606, decision 29, mockup C): a bar at the bottom, below the ship and clear of the gold arrow. */
 .intro-screen[data-version="short"] {
-  width: min(36rem, calc(100% - 2rem - var(--safe-x)));
+  top: auto;
+  bottom: calc(2.25rem + var(--safe-bottom));
+  margin: 0 auto;
+  width: min(51rem, calc(100% - 2rem - var(--safe-x)));
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    "goal goal"
-    "basics basics"
-    "more play";
-  gap: 0.9rem 1rem;
-  padding: 1.25rem 1.5rem;
-  font-size: 16px;
+    "goal play"
+    "basics more";
+  align-items: center;
+  gap: 0.35rem 1.5rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 15px;
+}
+
+.intro-screen[data-version="short"] .intro-goal {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+}
+
+.intro-screen[data-version="short"] .intro-premise {
+  margin: 0;
+}
+
+.intro-screen[data-version="short"] .intro-play {
+  justify-self: center;
 }
 
 .intro-basics {
   grid-area: basics;
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
+  gap: 0.3rem 0.5rem;
+}
+
+/* Room between one control and the next. */
+.intro-basics > :nth-child(even) {
+  margin-right: 1.1rem;
 }
 
 .intro-hint.intro-more {
   grid-area: more;
-  font-size: 14px;
-  color: #b9a0ff;
-  text-align: left;
+  font-size: 12px;
+  text-align: center;
 }
 
 /* The screens behind the intro hide until it closes: one screen at a time (#227). */
@@ -844,6 +865,14 @@ body.touch .name-screen .settings-row input[type="range"] {
 
   .loading-label {
     width: auto;
+  }
+}
+
+/* A phone held sideways: the bar sits lower, with nothing under it. */
+@media (max-height: 500px) {
+  .intro-screen[data-version="short"] {
+    bottom: max(0.75rem, var(--safe-bottom));
+    padding: 0.55rem 1rem;
   }
 }
 

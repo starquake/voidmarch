@@ -80,7 +80,7 @@ for (const { name, viewport, touch } of [
   fresh.describe(`on ${name}`, () => {
     fresh.use({ viewport, hasTouch: touch });
 
-    fresh('the short intro fits without scrolling, while the game loads and after (#606)', async ({ page }) => {
+    fresh('the short intro is a bar at the bottom that fits without scrolling, while the game loads and after (#606, decision 29)', async ({ page }) => {
       // The enemies' sheets wait, so the loading strip stays up under the screen.
       let release = (): void => undefined;
       const held = new Promise<void>((resolve) => {
@@ -107,6 +107,15 @@ for (const { name, viewport, touch } of [
       await expect(page.locator('#intro-play')).toBeEnabled();
       expect(await scrolls(page), 'once the game is up').toBe(false);
       await expect(page.locator('#intro-play')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.intro-title'), 'no title: the name screen had it').toBeHidden();
+      await expect(page.locator('.intro-goal h2')).toHaveText('Goal');
+      const bar = await page.locator('#intro-form').boundingBox();
+      expect(bar?.y ?? 0, 'below the ship, which stays in sight').toBeGreaterThan(viewport.height / 2 + 40);
+      expect((bar?.y ?? 0) + (bar?.height ?? 0), 'at the bottom').toBeGreaterThan(viewport.height - 60);
+      expect(bar?.height ?? 0, 'a low bar').toBeLessThan(touch ? 110 : 100);
+      await expect.poll(async () => (await state(page)).missionArrowTip, { message: 'the gold arrow shows' }).toBeDefined();
+      const arrow = (await state(page)).missionArrowTip;
+      expect(arrow?.y ?? 0, 'above the bar').toBeLessThan(bar?.y ?? 0);
     });
   });
 }
