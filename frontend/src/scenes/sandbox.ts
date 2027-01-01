@@ -674,6 +674,11 @@ export class SandboxScene extends Phaser.Scene {
       this.hudUpdatedAt = time;
       this.updateHud();
     }
+    if (this.hudView.takeShown()) {
+      // Read now, one layout on this frame only: the ResizeObserver's read comes after this frame is drawn.
+      this.readPageHud();
+      this.drawMissionArrow();
+    }
     this.refreshDebug();
   }
 

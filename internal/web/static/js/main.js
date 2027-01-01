@@ -2287,6 +2287,8 @@ var HudView = class _HudView {
   fit;
   /** The slot whose drop-up is open (#191). */
   open;
+  /** Whether a part of the HUD showed or hid since takeShown last asked. */
+  shownChanged = false;
   constructor(fit, doc = document) {
     this.fit = fit;
     this.root = doc.querySelector("#hud");
@@ -2356,13 +2358,25 @@ var HudView = class _HudView {
     }
     if (this.root.hidden !== map) {
       this.root.hidden = map;
+      this.shownChanged = true;
     }
     if (this.root.classList.contains("toasts-only") !== screen) {
       this.root.classList.toggle("toasts-only", screen);
+      this.shownChanged = true;
     }
     if (map || screen) {
       this.close();
     }
+  }
+  /**
+   * Whether a part of the HUD showed or hid since the last call: the whole
+   * HUD, the panel or a card. The edge arrows then read where it is at once,
+   * since the page's own notice of the change comes a frame late (#606).
+   */
+  takeShown() {
+    const changed = this.shownChanged;
+    this.shownChanged = false;
+    return changed;
   }
   update(frame) {
     if (this.root === null) {
@@ -2389,6 +2403,7 @@ var HudView = class _HudView {
       return;
     }
     this.cardsKey = key;
+    this.shownChanged ||= cards.length !== this.cardEls.size;
     const doc = box.ownerDocument;
     const drawn = new Map(this.cardEls);
     this.cardEls.clear();
@@ -2558,6 +2573,7 @@ var HudView = class _HudView {
     }
     this.panelKey = key;
     const doc = this.panel.ownerDocument;
+    this.shownChanged ||= this.panel.hidden !== (rows.length === 0);
     this.panel.hidden = rows.length === 0;
     this.panel.replaceChildren(
       ...rows.flatMap((row) => {
@@ -9826,6 +9842,10 @@ var SandboxScene = class extends Phaser17.Scene {
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
+    }
+    if (this.hudView.takeShown()) {
+      this.readPageHud();
+      this.drawMissionArrow();
     }
     this.refreshDebug();
   }

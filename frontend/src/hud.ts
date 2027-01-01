@@ -70,6 +70,8 @@ export class HudView {
   private readonly fit: (kind: SlotKind, part: string) => void;
   /** The slot whose drop-up is open (#191). */
   private open: SlotKind | undefined;
+  /** Whether a part of the HUD showed or hid since takeShown last asked. */
+  private shownChanged = false;
 
   constructor(fit: (kind: SlotKind, part: string) => void, doc: Document = document) {
     this.fit = fit;
@@ -150,13 +152,27 @@ export class HudView {
     }
     if (this.root.hidden !== map) {
       this.root.hidden = map;
+      this.shownChanged = true;
     }
     if (this.root.classList.contains('toasts-only') !== screen) {
       this.root.classList.toggle('toasts-only', screen);
+      this.shownChanged = true;
     }
     if (map || screen) {
       this.close();
     }
+  }
+
+  /**
+   * Whether a part of the HUD showed or hid since the last call: the whole
+   * HUD, the panel or a card. The edge arrows then read where it is at once,
+   * since the page's own notice of the change comes a frame late (#606).
+   */
+  takeShown(): boolean {
+    const changed = this.shownChanged;
+    this.shownChanged = false;
+
+    return changed;
   }
 
   update(frame: HudFrame): void {
@@ -186,6 +202,7 @@ export class HudView {
       return;
     }
     this.cardsKey = key;
+    this.shownChanged ||= cards.length !== this.cardEls.size;
     const doc = box.ownerDocument;
     const drawn = new Map(this.cardEls);
     this.cardEls.clear();
@@ -368,6 +385,7 @@ export class HudView {
     }
     this.panelKey = key;
     const doc = this.panel.ownerDocument;
+    this.shownChanged ||= this.panel.hidden !== (rows.length === 0);
     this.panel.hidden = rows.length === 0;
     this.panel.replaceChildren(
       ...rows.flatMap((row) => {
