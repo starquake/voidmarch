@@ -356,9 +356,11 @@ as what you did: a build declined for lack of authorisation, a decision
 refused, a flake you couldn't reproduce. In a loop, this becomes a push
 notification only when something needs them.
 
-**Then tell the Assistant session what is new**, at most once a pass. Before
-work that the Assistant could start too, say on GitHub that you do it.
-[`waiting.md`](waiting.md) has the rules (#613).
+**Then tell the Assistant session what is new**, at most once a pass, and
+before you wait for a build. Record each big step of a build when it happens:
+started, in review, merged (#640). Before work that the Assistant could start
+too, say on GitHub that you do it. [`waiting.md`](waiting.md) has the rules
+(#613).
 
 ## Loop form
 

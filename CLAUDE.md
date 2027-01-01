@@ -268,14 +268,15 @@ process Claude didn't start.
   builds, and works through GitHub; its chat only reports. @starquake talks
   to the Assistant session. It files tickets, settles their questions, makes
   mockups and runs the test round, but starts no builds. The first session
-  to act owns a tested PR (#533, `merge-pr`). Work goes from one session to
-  the other by a card move or a comment on GitHub, not by a chat message.
-  Two messages are the exception: the Assistant's "start the board" (or
-  `/board`) or "stop the board", and the board session's news of what
-  waits. Run `.claude/scripts/board.sh waiting` before you say what waits
-  or act on an approval. Before work the other session could start too,
-  say on GitHub who does it (`.claude/skills/work-the-board/waiting.md`,
-  #613). An hourly task asks to restart a loop that is down (`board` skill).
+  to act owns a tested PR (#533, `merge-pr`). Work goes between the
+  sessions by a card move or a comment on GitHub, not by a chat message. Two
+  messages are the exception: the Assistant's "start the board" (or
+  `/board`) or "stop the board", and the board session's news of what waits
+  and of a build's steps (#640). Run `.claude/scripts/board.sh waiting`
+  before you say what waits or act on an approval. Before work the other
+  session could start too, say on GitHub who does it
+  (`.claude/skills/work-the-board/waiting.md`, #613). An hourly task asks to
+  restart a loop that is down (`board` skill).
 - **New feedback during other work goes in the queue** (#527): the wiki
   page [Feedback-queue](https://github.com/starquake/voidmarch/wiki/Feedback-queue),
   as a checklist item with @starquake's words. Claude says in one line that
