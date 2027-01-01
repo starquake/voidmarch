@@ -10,6 +10,8 @@ unset $(git rev-parse --local-env-vars)
 script="$(cd "$(dirname "$0")" && pwd)/merge-gate.sh"
 old_sha=2222222222222222222222222222222222222222
 failed=0
+root="$(mktemp -d)" || exit 1
+trap 'rm -rf "$root"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -20,7 +22,7 @@ fail() {
 # starquake-bot that changes a.go, reviewed at its head. A file holding ERROR
 # makes that call fail.
 setup() {
-  stub="$(mktemp -d)"
+  stub="$(mktemp -d "$root/XXXXXX")"
   work=""
   head_sha=1111111111111111111111111111111111111111
   cat > "$stub/gh" << 'STUB'
@@ -111,7 +113,7 @@ timeline() {
 # for the script to run in, and $seed to make commits in and push from.
 gitrepos() {
   local g
-  g="$(mktemp -d)"
+  g="$(mktemp -d "$root/XXXXXX")"
   seed="$g/seed"
   work="$g/work"
   git init -q -b main "$seed"
