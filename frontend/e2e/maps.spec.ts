@@ -93,16 +93,21 @@ for (const { name, viewport, touch } of [
       await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-G]\d$/);
       const dpr = await page.evaluate(() => window.devicePixelRatio);
       const toCss = (b: CanvasBox): CanvasBox => ({ x: b.x / dpr, y: b.y / dpr, width: b.width / dpr, height: b.height / dpr });
-      // The page's HUD, read from the page itself; the buttons, the minimap and the text at the bottom right as the game draws them.
-      const pageHud = (): Promise<CanvasBox[]> =>
-        page.evaluate(() =>
-          ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
+      // The game's state and the page's HUD, read from the page itself, at one moment.
+      const look = (): Promise<{ s: DebugState; pageHud: CanvasBox[] }> =>
+        page.evaluate(() => {
+          if (window.voidmarch === undefined) {
+            throw new Error('window.voidmarch is not published');
+          }
+          const pageHud = ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
             const r = document.querySelector(selector)?.getBoundingClientRect();
 
             return r === undefined || r.width === 0 ? [] : [{ x: r.left, y: r.top, width: r.width, height: r.height }];
-          }),
-        );
-      expect((await pageHud()).length, 'the panel and the part slots show').toBeGreaterThanOrEqual(2);
+          });
+
+          return { s: structuredClone(window.voidmarch), pageHud };
+        });
+      expect((await look()).pageHud.length, 'the panel and the part slots show').toBeGreaterThanOrEqual(2);
       const checked: string[] = [];
       for (const sector of SECTOR_NAMES.filter((n) => sectorRing(n) === 1)) {
         const before = await state(page);
@@ -120,12 +125,19 @@ for (const { name, viewport, touch } of [
           await (touch ? tap(page, x, y) : page.mouse.click(x, y));
           await expect.poll(async () => (await state(page)).mission).toBe(sector);
           await page.keyboard.press('m');
-          await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
         }
-        // The gold arrow, or the red one while that sector is under attack.
-        await expect.poll(async () => (await state(page)).edgeArrowBoxes.some((a) => a.text.endsWith(` ${sector}`))).toBe(true);
-        const s = await state(page);
-        const hud = [...(await pageHud()), ...s.hudBoxes.map(toCss)];
+        // The first look with the map closed and the arrow drawn: often the frame the HUD comes back in, where an arrow placed before the HUD was read would cover it.
+        let seen = await look();
+        await expect
+          .poll(async () => {
+            seen = await look();
+
+            // The gold arrow, or the red one while that sector is under attack.
+            return !seen.s.mapOpen && seen.s.edgeArrowBoxes.some((a) => a.text.endsWith(` ${sector}`));
+          })
+          .toBe(true);
+        const { s } = seen;
+        const hud = [...seen.pageHud, ...s.hudBoxes.map(toCss)];
         for (const arrow of s.edgeArrowBoxes) {
           const box = toCss(arrow.box);
           const met = hud.filter((b) => b.width > 0 && b.height > 0 && boxesMeet(box, b));
