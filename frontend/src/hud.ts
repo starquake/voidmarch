@@ -386,7 +386,7 @@ export class HudView {
     }
     this.panelKey = key;
     const doc = this.panel.ownerDocument;
-    // A new row, like the Alert, or a longer value changes the panel's size too; the key keeps this to a few times a second.
+    // A new row, like the Alert, or a longer value changes the panel's size even when it was already showing.
     this.shownChanged = true;
     this.panel.hidden = rows.length === 0;
     this.panel.replaceChildren(
