@@ -3,6 +3,10 @@ import { test } from 'node:test';
 
 import {
   ALL_OPEN,
+  arrowEdge,
+  arrowFootprint,
+  boxesMeet,
+  clearOfHud,
   closedEdges,
   fadeColor,
   HOME_SECTOR,
@@ -150,6 +154,116 @@ test('the mission arrow keeps its margin inside the safe area, on each side by i
   // No insets: as before.
   assert.deepEqual(at({ x: 0, y: DOWN / 2 }, 'C4'), { x: 20, y: 300 });
   assert.deepEqual(at({ x: 0, y: 0 }, 'D5'), { x: 500, y: 580 });
+});
+
+test('boxes meet when they overlap or come closer than the gap', () => {
+  const a = { x: 0, y: 0, width: 10, height: 10 };
+  assert.equal(boxesMeet(a, { x: 5, y: 5, width: 10, height: 10 }), true);
+  assert.equal(boxesMeet(a, { x: 10, y: 0, width: 10, height: 10 }), false, 'side by side');
+  assert.equal(boxesMeet(a, { x: 14, y: 0, width: 10, height: 10 }, 6), true, 'closer than the gap');
+  assert.equal(boxesMeet(a, { x: 16, y: 0, width: 10, height: 10 }, 6), false);
+  assert.equal(boxesMeet(a, { x: 0, y: 16, width: 10, height: 10 }, 6), false);
+});
+
+test("an edge arrow's line is missionArrow's, and its footprint holds the arrow and its label", () => {
+  assert.deepEqual(arrowEdge(1000, 600, 20), { x: 20, y: 20, width: 960, height: 560 });
+  assert.equal(Math.round(missionArrow({ x: 0, y: DOWN / 2 }, 'E4', 1000, 600, 20)?.x ?? 0), 20 + 960, "missionArrow's right side");
+  assert.deepEqual(arrowEdge(1000, 600, 20, { top: 30, right: 62, bottom: 20, left: 62 }), { x: 82, y: 50, width: 836, height: 510 });
+  // Pointing up, the label sits below the arrow.
+  const up = arrowFootprint(-Math.PI / 2, 10, 2, { width: 60, height: 14 })(100, 20);
+  assert.deepEqual(
+    { x: Math.round(up.x), y: Math.round(up.y), width: Math.round(up.width), height: Math.round(up.height) },
+    { x: 70, y: 10, width: 60, height: 37 },
+  );
+  // Pointing right, the label sits left of it.
+  const right = arrowFootprint(0, 10, 2, { width: 60, height: 14 })(500, 100);
+  assert.deepEqual(right, { x: 450, y: 90, width: 60, height: 20 });
+});
+
+/** The HUD at 1280x720, in CSS pixels, as the preview drew it (#606, the test of #611, screenshot 28). */
+const HUD_1280 = {
+  fullscreen: { x: 12, y: 12, width: 136, height: 38 },
+  panel: { x: 96, y: 96, width: 280, height: 102 },
+  gauge: { x: 12, y: 648, width: 398, height: 60 },
+  minimap: { x: 1015, y: 95, width: 235, height: 250 },
+  keys: { x: 1060, y: 690, width: 208, height: 18 },
+};
+
+test('an edge arrow slides along the edge until it and its label clear the HUD: right of Fullscreen, up from the part slots (#606, after the test of #611)', () => {
+  const edge = arrowEdge(1280, 720, 44);
+  const hud = Object.values(HUD_1280);
+  const label = { width: 62, height: 16 };
+  const place = (angle: number) => {
+    // Where the ray from the middle meets the edge, at this angle.
+    const reach = Math.min(edge.width / 2 / Math.max(Math.abs(Math.cos(angle)), 1e-9), edge.height / 2 / Math.max(Math.abs(Math.sin(angle)), 1e-9));
+    const from = { x: 640 + Math.cos(angle) * reach, y: 360 + Math.sin(angle) * reach, angle };
+    const footprint = arrowFootprint(angle, 24, 1.4, label);
+
+    return { from, to: clearOfHud(from, edge, footprint, hud, 2, 6), footprint };
+  };
+  const clearOf = (p: { x: number; y: number }, footprint: (x: number, y: number) => { x: number; y: number; width: number; height: number }) =>
+    hud.filter((b) => boxesMeet(footprint(p.x, p.y), b, 6)).length === 0;
+
+  // Toward the top left, as "Mission C3" was, under Fullscreen: it moves right along the top.
+  const topLeft = place((-150 * Math.PI) / 180);
+  assert.equal(clearOf(topLeft.from, topLeft.footprint), false, 'it met Fullscreen');
+  assert.equal(topLeft.to.y, 44, 'still on the top edge');
+  assert.ok(topLeft.to.x > topLeft.from.x && topLeft.to.x - 24 >= 148 + 6, 'right of Fullscreen');
+  assert.ok(clearOf(topLeft.to, topLeft.footprint));
+  assert.equal(clearOf({ x: topLeft.to.x - 2, y: 44 }, topLeft.footprint), false, 'no further than it needs');
+  assert.equal(topLeft.to.angle, topLeft.from.angle, 'it still points the same way');
+
+  // Toward the bottom left, as "Attack C4" was, over the part slots: up the left edge is nearer than past them.
+  const bottomLeft = place((150 * Math.PI) / 180);
+  assert.equal(clearOf(bottomLeft.from, bottomLeft.footprint), false, 'it met the part slots');
+  assert.equal(bottomLeft.to.x, 44, 'on the left edge');
+  assert.ok(bottomLeft.to.y < 648 && clearOf(bottomLeft.to, bottomLeft.footprint));
+
+  // A way clear of everything stays where it is.
+  const down = place(Math.PI / 2);
+  assert.deepEqual(down.to, down.from);
+});
+
+test('at 1280x720, an edge arrow toward any side, each degree round, clears every box of the HUD (#606, after the test of #611)', () => {
+  const edge = arrowEdge(1280, 720, 44);
+  const hud = Object.values(HUD_1280);
+  for (const label of [
+    { width: 62, height: 16 },
+    { width: 110, height: 16 },
+  ]) {
+    for (let degree = 0; degree < 360; degree++) {
+      const angle = (degree * Math.PI) / 180;
+      const reach = Math.min(edge.width / 2 / Math.max(Math.abs(Math.cos(angle)), 1e-9), edge.height / 2 / Math.max(Math.abs(Math.sin(angle)), 1e-9));
+      const from = { x: 640 + Math.cos(angle) * reach, y: 360 + Math.sin(angle) * reach, angle };
+      const footprint = arrowFootprint(angle, 24, 1.4, label);
+      const to = clearOfHud(from, edge, footprint, hud, 2, 6);
+      const met = hud.filter((b) => boxesMeet(footprint(to.x, to.y), b, 6));
+      assert.deepEqual(met, [], `at ${String(degree)} degrees, ${String(label.width)} wide`);
+      const onEdge = [to.x === edge.x, to.x === edge.x + edge.width, to.y === edge.y, to.y === edge.y + edge.height].some(Boolean);
+      assert.ok(onEdge, `on the edge at ${String(degree)} degrees`);
+    }
+  }
+});
+
+test('an edge arrow with nowhere clear, or nothing to clear, stays where it points', () => {
+  const edge = arrowEdge(200, 100, 10);
+  const at = { x: 100, y: 10, angle: -Math.PI / 2 };
+  const footprint = arrowFootprint(at.angle, 5, 1.4, { width: 20, height: 8 });
+  assert.deepEqual(clearOfHud(at, edge, footprint, [{ x: 0, y: 0, width: 200, height: 100 }], 2, 0), at, 'the HUD covers it all');
+  assert.deepEqual(clearOfHud(at, edge, footprint, [], 2, 0), at);
+  assert.deepEqual(clearOfHud(at, edge, footprint, [{ x: 0, y: 0, width: 0, height: 0 }], 2, 0), at, 'a hidden box');
+  assert.deepEqual(clearOfHud(at, { x: 0, y: 0, width: 0, height: 0 }, footprint, [{ x: 90, y: 0, width: 20, height: 20 }], 2, 0), at, 'no room for an edge');
+  // Each side of the edge: right, bottom and left.
+  const block = (x: number, y: number) => [{ x: x - 3, y: y - 3, width: 6, height: 6 }];
+  const right = clearOfHud({ x: 190, y: 50, angle: 0 }, edge, footprint, block(190, 50), 2, 0);
+  assert.equal(right.x, 190);
+  assert.notEqual(right.y, 50);
+  const bottom = clearOfHud({ x: 100, y: 90, angle: Math.PI / 2 }, edge, footprint, block(100, 90), 2, 0);
+  assert.equal(bottom.y, 90);
+  assert.notEqual(bottom.x, 100);
+  const left = clearOfHud({ x: 10, y: 50, angle: Math.PI }, edge, footprint, block(10, 50), 2, 0);
+  assert.equal(left.x, 10);
+  assert.notEqual(left.y, 50);
 });
 
 test('a new mission is announced with its reward (#606)', () => {

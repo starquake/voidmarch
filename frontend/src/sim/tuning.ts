@@ -97,6 +97,9 @@ export const MISSION_ARROW_SIZE_PX = 24;
 export const MISSION_ARROW_MARGIN_PX = 44;
 /** How far in from an edge arrow its sector label sits, in arrow lengths. */
 export const MISSION_LABEL_OFFSET = 1.4;
+/** How far an edge arrow and its label keep from the HUD, and the steps it slides along the edge to get there, in CSS pixels (#606, after the test of #611). */
+export const EDGE_ARROW_HUD_GAP_PX = 6;
+export const EDGE_ARROW_STEP_PX = 2;
 /**
  * The HUD camera's drawing order, bottom up: the minimap and the full map
  * (their sector names one above), the touch buttons, their labels, then the

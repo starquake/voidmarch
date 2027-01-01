@@ -60,6 +60,8 @@ import {
   HELP_COLOR,
   DIM_CSS,
   MISSION_ARROW_MARGIN_PX,
+  EDGE_ARROW_HUD_GAP_PX,
+  EDGE_ARROW_STEP_PX,
   MISSION_ARROW_SIZE_PX,
   MISSION_LABEL_OFFSET,
   MISSION_BANNER_MS,
@@ -97,6 +99,9 @@ import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } fro
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
 import {
   ALL_OPEN,
+  arrowEdge,
+  arrowFootprint,
+  clearOfHud,
   fadeColor,
   closedEdges,
   goldArrowSector,
@@ -111,6 +116,7 @@ import {
   sectorOpen,
   sectorsInView,
   type Insets,
+  type ScreenBox,
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
@@ -150,6 +156,8 @@ const CANVAS_RENDERER = 'canvas';
 /** A 0xrrggbb color as CSS. */
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
+/** The page's HUD that the edge arrows keep clear of: the panel, the squadmates' cards, and the part slots with the bars (#606, after the test of #611). */
+const PAGE_HUD = ['#hud-panel', '#hud-cards', '#hud-gauge'] as const;
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
 /** What counts as bright enough to bloom, how many blur rounds, and how much of the bloom adds to the scene. */
@@ -268,6 +276,10 @@ export class SandboxScene extends Phaser.Scene {
   private switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** The page's HUD boxes the edge arrows keep clear of, in canvas pixels, read when they change size and on resize. */
+  private pageHudBoxes: ScreenBox[] = [];
+  /** What each edge arrow's label and arrow cover now, in canvas pixels. */
+  private readonly edgeArrowBoxes = new Map<Phaser.GameObjects.Text, ScreenBox>();
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -576,6 +588,8 @@ export class SandboxScene extends Phaser.Scene {
       mission: undefined,
       missionArrowTip: undefined,
       edgeArrows: [],
+      edgeArrowBoxes: [],
+      hudBoxes: [],
       worldEvent: undefined,
       lastClear: undefined,
       clearedSectors: [],
@@ -800,36 +814,60 @@ export class SandboxScene extends Phaser.Scene {
     const g = this.missionArrow.clear();
     const event = this.net?.shownEvent;
     const mission = goldArrowSector(this.net?.mission, event);
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
+    const hud = this.hudBoxes();
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR }, hud);
     const arrow = event === undefined ? undefined : { sector: event.sector, ...eventArrow(event) };
     // Each color has a label of its own, made at boot, so a label never redraws for its color.
-    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : undefined);
-    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : undefined);
+    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : undefined, hud);
+    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : undefined, hud);
   }
 
-  /** Draws one edge arrow toward a sector, with its label and color, and gives where its tip is, in canvas pixels. */
+  /** What the edge arrows keep clear of, in canvas pixels: the buttons, the page's HUD, the minimap and the text at the bottom right (#606, after the test of #611). */
+  private hudBoxes(): ScreenBox[] {
+    const version = this.versionLabel?.visible === true && this.versionLabel.text !== '' ? [canvasBox(this.versionLabel)] : [];
+
+    return [...this.touchButtonRects, ...this.pageHudBoxes, ...this.maps.minimapBoxes(), canvasBox(this.hud), ...version];
+  }
+
+  /** Reads where the page's HUD sits, in canvas pixels: the panel, the squadmates' cards and the part slots with the bars. */
+  private readPageHud(): void {
+    const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
+    this.pageHudBoxes = PAGE_HUD.flatMap((selector) => {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+
+      return r === undefined ? [] : [{ x: r.left * toCanvas, y: r.top * toCanvas, width: r.width * toCanvas, height: r.height * toCanvas }];
+    });
+  }
+
+  /** Draws one edge arrow toward a sector, with its label and color, clear of hud, and gives where its tip is, in canvas pixels. */
   private drawArrow(
     g: Phaser.GameObjects.Graphics,
     label: Phaser.GameObjects.Text,
     target: { sector: string; label: string; color: number } | undefined,
+    hud: readonly ScreenBox[],
   ): { x: number; y: number } | undefined {
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at = target === undefined ? undefined : missionArrow(this.sim.ship, target.sector, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
-    label.setVisible(at !== undefined);
-    if (at === undefined || target === undefined) {
+    const margin = MISSION_ARROW_MARGIN_PX * dpr;
+    const pointed = target === undefined ? undefined : missionArrow(this.sim.ship, target.sector, width, height, margin, this.insets);
+    label.setVisible(pointed !== undefined);
+    if (pointed === undefined || target === undefined) {
+      this.edgeArrowBoxes.delete(label);
+
       return undefined;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
+    // Measured before it moves, so the label's own size says where it fits.
+    label.setText(target.label).setFontSize(HUD_FONT_PX * dpr);
+    const footprint = arrowFootprint(pointed.angle, size, MISSION_LABEL_OFFSET, label);
+    const at = clearOfHud(pointed, arrowEdge(width, height, margin, this.insets), footprint, hud, EDGE_ARROW_STEP_PX * dpr, EDGE_ARROW_HUD_GAP_PX * dpr);
+    this.edgeArrowBoxes.set(label, footprint(at.x, at.y));
     const tip = { x: at.x + Math.cos(at.angle) * size, y: at.y + Math.sin(at.angle) * size };
     const side = (turn: number) => ({ x: at.x + Math.cos(at.angle + turn) * size * 0.7, y: at.y + Math.sin(at.angle + turn) * size * 0.7 });
     const left = side(Math.PI / 2);
     const right = side(-Math.PI / 2);
     g.fillStyle(target.color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
-    label
-      .setText(target.label)
-      .setFontSize(HUD_FONT_PX * dpr)
-      .setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
+    label.setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
 
     return tip;
   }
@@ -1068,6 +1106,19 @@ export class SandboxScene extends Phaser.Scene {
     this.attackLabel = edgeLabel(EVENT_COLOR);
     this.helpLabel = edgeLabel(HELP_COLOR);
     main.ignore([this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]);
+    // Read after the page's layout, only when a box changes size, so no frame waits for it.
+    const pageHud = new ResizeObserver(() => {
+      this.readPageHud();
+    });
+    for (const selector of PAGE_HUD) {
+      const el = document.querySelector(selector);
+      if (el !== null) {
+        pageHud.observe(el);
+      }
+    }
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      pageHud.disconnect();
+    });
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
     this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
@@ -1885,6 +1936,7 @@ export class SandboxScene extends Phaser.Scene {
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();
+    this.readPageHud();
     if (this.touchOn) {
       this.publishTouchLayout();
     }
@@ -2685,6 +2737,12 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.mission = this.net?.mission;
     const toCss = window.innerWidth / Math.max(1, this.scale.width);
     this.debug.edgeArrows = [this.missionLabel, this.attackLabel, this.helpLabel].filter((label) => label.visible).map((label) => label.text);
+    this.debug.edgeArrowBoxes = [this.missionLabel, this.attackLabel, this.helpLabel].flatMap((label) => {
+      const box = this.edgeArrowBoxes.get(label);
+
+      return label.visible && box !== undefined ? [{ text: label.text, box: { ...box } }] : [];
+    });
+    this.debug.hudBoxes = this.hudBoxes().map(({ x, y, width, height }) => ({ x, y, width, height }));
     this.debug.missionArrowTip = this.missionArrowTip === undefined ? undefined : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === 'online' ? [...this.net.clearedSectors].sort() : [];

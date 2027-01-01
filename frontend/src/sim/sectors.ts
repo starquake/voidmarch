@@ -229,6 +229,104 @@ export function missionArrow(
   return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
 
+/** A rectangle on the screen, in the same pixels as the screen. */
+export interface ScreenBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Whether two boxes come closer than gap: overlap, or touch with less than gap between them. */
+export function boxesMeet(a: ScreenBox, b: ScreenBox, gap = 0): boolean {
+  return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+}
+
+/** The line an edge arrow runs along on a width by height screen: margin in from the edge of its safe area, as missionArrow places it. */
+export function arrowEdge(width: number, height: number, margin: number, insets: Insets = NO_INSETS): ScreenBox {
+  const x = insets.left + margin;
+  const y = insets.top + margin;
+
+  return { x, y, width: width - insets.right - margin - x, height: height - insets.bottom - margin - y };
+}
+
+/**
+ * What an edge arrow draws at (x, y), as one box: the arrow, size from its
+ * middle each way, and its label, offset arrow lengths in from it, the way
+ * it points away from angle.
+ */
+export function arrowFootprint(angle: number, size: number, offset: number, label: { width: number; height: number }): (x: number, y: number) => ScreenBox {
+  const dx = -Math.cos(angle) * size * offset;
+  const dy = -Math.sin(angle) * size * offset;
+
+  return (x, y) => {
+    const left = Math.min(x - size, x + dx - label.width / 2);
+    const top = Math.min(y - size, y + dy - label.height / 2);
+    const right = Math.max(x + size, x + dx + label.width / 2);
+    const bottom = Math.max(y + size, y + dy + label.height / 2);
+
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  };
+}
+
+/**
+ * Where an edge arrow goes so that it and its label stay clear of the HUD
+ * (#606, after the test of #611): from at, along the line it runs on (edge),
+ * to the nearest spot, in steps, where its footprint keeps gap from every
+ * box in hud. It still points the same way. With no such spot, it stays at at.
+ */
+export function clearOfHud(
+  at: { x: number; y: number; angle: number },
+  edge: ScreenBox,
+  footprint: (x: number, y: number) => ScreenBox,
+  hud: readonly ScreenBox[],
+  step: number,
+  gap: number,
+): { x: number; y: number; angle: number } {
+  const boxes = hud.filter((b) => b.width > 0 && b.height > 0);
+  const { width: w, height: h } = edge;
+  if (boxes.length === 0 || w <= 0 || h <= 0 || step <= 0) {
+    return at;
+  }
+  const around = 2 * (w + h);
+  const point = (t: number): { x: number; y: number } => {
+    const d = ((t % around) + around) % around;
+    if (d < w) {
+      return { x: edge.x + d, y: edge.y };
+    }
+    if (d < w + h) {
+      return { x: edge.x + w, y: edge.y + d - w };
+    }
+    if (d < 2 * w + h) {
+      return { x: edge.x + w - (d - w - h), y: edge.y + h };
+    }
+
+    return { x: edge.x, y: edge.y + h - (d - 2 * w - h) };
+  };
+  const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max);
+  const sides = [
+    { gap: Math.abs(at.y - edge.y), t: clamp(at.x - edge.x, w) },
+    { gap: Math.abs(at.x - edge.x - w), t: w + clamp(at.y - edge.y, h) },
+    { gap: Math.abs(at.y - edge.y - h), t: w + h + clamp(edge.x + w - at.x, w) },
+    { gap: Math.abs(at.x - edge.x), t: 2 * w + h + clamp(edge.y + h - at.y, h) },
+  ];
+  const start = sides.reduce((best, side) => (side.gap < best.gap ? side : best)).t;
+  const clear = (t: number): { x: number; y: number } | undefined => {
+    const p = point(t);
+    const box = footprint(p.x, p.y);
+
+    return boxes.some((b) => boxesMeet(box, b, gap)) ? undefined : p;
+  };
+  for (let k = 0; k * step <= around / 2; k++) {
+    const p = clear(start + k * step) ?? clear(start - k * step);
+    if (p !== undefined) {
+      return { ...p, angle: at.angle };
+    }
+  }
+
+  return at;
+}
+
 /**
  * The sector the gold mission arrow points at: none while the arrow of the
  * event shown points there too, red for an attack to defend (#409) or blue

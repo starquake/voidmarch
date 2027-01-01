@@ -180,8 +180,11 @@ export interface DebugState {
   missionBannerFont: string;
   /** The tip of the mission's edge arrow while it is drawn, in CSS pixels (#549); the full map hides it by alpha. */
   missionArrowTip: { x: number; y: number } | undefined;
-  /** The labels of the edge arrows drawn now (#606). */
+  /** The labels of the edge arrows drawn now (#606), and what each arrow and its label cover, in canvas pixels. */
   edgeArrows: string[];
+  edgeArrowBoxes: { text: string; box: CanvasBox }[];
+  /** What the edge arrows keep clear of, in canvas pixels: the buttons, the page's HUD, the minimap and the text at the bottom right (#606, after the test of #611). */
+  hudBoxes: CanvasBox[];
   /** The HUD's sector line: "Sector B3 · hostile" (#99). */
   sector: string;
   /** The boss health bar at the top, while it's shown (#89). */

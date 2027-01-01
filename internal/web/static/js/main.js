@@ -224,6 +224,8 @@ var MISSION_CSS = "#ffd27a";
 var MISSION_ARROW_SIZE_PX = 24;
 var MISSION_ARROW_MARGIN_PX = 44;
 var MISSION_LABEL_OFFSET = 1.4;
+var EDGE_ARROW_HUD_GAP_PX = 6;
+var EDGE_ARROW_STEP_PX = 2;
 var MAP_DEPTH = 10;
 var TOUCH_BUTTON_DEPTH = 1e3;
 var TOUCH_LABEL_DEPTH = 1001;
@@ -3434,6 +3436,66 @@ function missionArrow(ship, target, width, height, margin, insets = NO_INSETS) {
   const scale = Math.min(reachX / Math.max(Math.abs(cos), 1e-9), reachY / Math.max(Math.abs(sin), 1e-9));
   return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
+function boxesMeet(a, b, gap = 0) {
+  return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+}
+function arrowEdge(width, height, margin, insets = NO_INSETS) {
+  const x = insets.left + margin;
+  const y = insets.top + margin;
+  return { x, y, width: width - insets.right - margin - x, height: height - insets.bottom - margin - y };
+}
+function arrowFootprint(angle, size, offset, label) {
+  const dx = -Math.cos(angle) * size * offset;
+  const dy = -Math.sin(angle) * size * offset;
+  return (x, y) => {
+    const left = Math.min(x - size, x + dx - label.width / 2);
+    const top = Math.min(y - size, y + dy - label.height / 2);
+    const right = Math.max(x + size, x + dx + label.width / 2);
+    const bottom = Math.max(y + size, y + dy + label.height / 2);
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  };
+}
+function clearOfHud(at2, edge, footprint, hud, step, gap) {
+  const boxes = hud.filter((b) => b.width > 0 && b.height > 0);
+  const { width: w, height: h } = edge;
+  if (boxes.length === 0 || w <= 0 || h <= 0 || step <= 0) {
+    return at2;
+  }
+  const around = 2 * (w + h);
+  const point = (t) => {
+    const d = (t % around + around) % around;
+    if (d < w) {
+      return { x: edge.x + d, y: edge.y };
+    }
+    if (d < w + h) {
+      return { x: edge.x + w, y: edge.y + d - w };
+    }
+    if (d < 2 * w + h) {
+      return { x: edge.x + w - (d - w - h), y: edge.y + h };
+    }
+    return { x: edge.x, y: edge.y + h - (d - 2 * w - h) };
+  };
+  const clamp2 = (v, max) => Math.min(Math.max(v, 0), max);
+  const sides = [
+    { gap: Math.abs(at2.y - edge.y), t: clamp2(at2.x - edge.x, w) },
+    { gap: Math.abs(at2.x - edge.x - w), t: w + clamp2(at2.y - edge.y, h) },
+    { gap: Math.abs(at2.y - edge.y - h), t: w + h + clamp2(edge.x + w - at2.x, w) },
+    { gap: Math.abs(at2.x - edge.x), t: 2 * w + h + clamp2(edge.y + h - at2.y, h) }
+  ];
+  const start2 = sides.reduce((best, side) => side.gap < best.gap ? side : best).t;
+  const clear = (t) => {
+    const p = point(t);
+    const box = footprint(p.x, p.y);
+    return boxes.some((b) => boxesMeet(box, b, gap)) ? void 0 : p;
+  };
+  for (let k = 0; k * step <= around / 2; k++) {
+    const p = clear(start2 + k * step) ?? clear(start2 - k * step);
+    if (p !== void 0) {
+      return { ...p, angle: at2.angle };
+    }
+  }
+  return at2;
+}
 function goldArrowSector(mission, event) {
   return mission === event?.sector ? void 0 : mission;
 }
@@ -3700,6 +3762,12 @@ var MapView = class {
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
   onMinimap(x, y) {
     return within(this.miniLayout, x, y);
+  }
+  /** Where the minimap and the line under it are drawn, in device pixels: the edge arrows keep clear of them (#606, after the test of #611). */
+  minimapBoxes() {
+    const { left, top, width, height } = this.miniBox;
+    const line = this.miniLabel.visible && this.miniLabel.text !== "" ? [this.miniLabel.getBounds()] : [];
+    return [{ x: left, y: top, width, height }, ...line.map(({ x, y, width: w, height: h }) => ({ x, y, width: w, height: h }))];
   }
   /** Whether (x, y) is on the open full map's grid, so a tap beside it closes it (#180). */
   onFull(x, y) {
@@ -9292,6 +9360,7 @@ var CAMERA_LERP = 0.15;
 var CANVAS_RENDERER = "canvas";
 var cssColor2 = (color) => `#${color.toString(16).padStart(6, "0")}`;
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
+var PAGE_HUD = ["#hud-panel", "#hud-cards", "#hud-gauge"];
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
 var BLOOM_BLUR_STEPS = 4;
@@ -9369,6 +9438,10 @@ var SandboxScene = class extends Phaser17.Scene {
   switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** The page's HUD boxes the edge arrows keep clear of, in canvas pixels, read when they change size and on resize. */
+  pageHudBoxes = [];
+  /** What each edge arrow's label and arrow cover now, in canvas pixels. */
+  edgeArrowBoxes = /* @__PURE__ */ new Map();
   maps;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   sectorLines;
@@ -9671,6 +9744,8 @@ var SandboxScene = class extends Phaser17.Scene {
       mission: void 0,
       missionArrowTip: void 0,
       edgeArrows: [],
+      edgeArrowBoxes: [],
+      hudBoxes: [],
       worldEvent: void 0,
       lastClear: void 0,
       clearedSectors: [],
@@ -9878,27 +9953,47 @@ var SandboxScene = class extends Phaser17.Scene {
     const g = this.missionArrow.clear();
     const event = this.net?.shownEvent;
     const mission = goldArrowSector(this.net?.mission, event);
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === void 0 ? void 0 : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR });
+    const hud = this.hudBoxes();
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === void 0 ? void 0 : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR }, hud);
     const arrow = event === void 0 ? void 0 : { sector: event.sector, ...eventArrow(event) };
-    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : void 0);
-    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : void 0);
+    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : void 0, hud);
+    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : void 0, hud);
   }
-  /** Draws one edge arrow toward a sector, with its label and color, and gives where its tip is, in canvas pixels. */
-  drawArrow(g, label, target) {
+  /** What the edge arrows keep clear of, in canvas pixels: the buttons, the page's HUD, the minimap and the text at the bottom right (#606, after the test of #611). */
+  hudBoxes() {
+    const version = this.versionLabel?.visible === true && this.versionLabel.text !== "" ? [canvasBox(this.versionLabel)] : [];
+    return [...this.touchButtonRects, ...this.pageHudBoxes, ...this.maps.minimapBoxes(), canvasBox(this.hud), ...version];
+  }
+  /** Reads where the page's HUD sits, in canvas pixels: the panel, the squadmates' cards and the part slots with the bars. */
+  readPageHud() {
+    const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
+    this.pageHudBoxes = PAGE_HUD.flatMap((selector) => {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+      return r === void 0 ? [] : [{ x: r.left * toCanvas, y: r.top * toCanvas, width: r.width * toCanvas, height: r.height * toCanvas }];
+    });
+  }
+  /** Draws one edge arrow toward a sector, with its label and color, clear of hud, and gives where its tip is, in canvas pixels. */
+  drawArrow(g, label, target, hud) {
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at2 = target === void 0 ? void 0 : missionArrow(this.sim.ship, target.sector, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
-    label.setVisible(at2 !== void 0);
-    if (at2 === void 0 || target === void 0) {
+    const margin = MISSION_ARROW_MARGIN_PX * dpr;
+    const pointed = target === void 0 ? void 0 : missionArrow(this.sim.ship, target.sector, width, height, margin, this.insets);
+    label.setVisible(pointed !== void 0);
+    if (pointed === void 0 || target === void 0) {
+      this.edgeArrowBoxes.delete(label);
       return void 0;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
+    label.setText(target.label).setFontSize(HUD_FONT_PX * dpr);
+    const footprint = arrowFootprint(pointed.angle, size, MISSION_LABEL_OFFSET, label);
+    const at2 = clearOfHud(pointed, arrowEdge(width, height, margin, this.insets), footprint, hud, EDGE_ARROW_STEP_PX * dpr, EDGE_ARROW_HUD_GAP_PX * dpr);
+    this.edgeArrowBoxes.set(label, footprint(at2.x, at2.y));
     const tip = { x: at2.x + Math.cos(at2.angle) * size, y: at2.y + Math.sin(at2.angle) * size };
     const side = (turn) => ({ x: at2.x + Math.cos(at2.angle + turn) * size * 0.7, y: at2.y + Math.sin(at2.angle + turn) * size * 0.7 });
     const left = side(Math.PI / 2);
     const right = side(-Math.PI / 2);
     g.fillStyle(target.color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
-    label.setText(target.label).setFontSize(HUD_FONT_PX * dpr).setPosition(at2.x - Math.cos(at2.angle) * size * MISSION_LABEL_OFFSET, at2.y - Math.sin(at2.angle) * size * MISSION_LABEL_OFFSET);
+    label.setPosition(at2.x - Math.cos(at2.angle) * size * MISSION_LABEL_OFFSET, at2.y - Math.sin(at2.angle) * size * MISSION_LABEL_OFFSET);
     return tip;
   }
   createBackgrounds() {
@@ -10097,6 +10192,18 @@ var SandboxScene = class extends Phaser17.Scene {
     this.attackLabel = edgeLabel(EVENT_COLOR);
     this.helpLabel = edgeLabel(HELP_COLOR);
     main.ignore([this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]);
+    const pageHud = new ResizeObserver(() => {
+      this.readPageHud();
+    });
+    for (const selector of PAGE_HUD) {
+      const el = document.querySelector(selector);
+      if (el !== null) {
+        pageHud.observe(el);
+      }
+    }
+    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+      pageHud.disconnect();
+    });
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
     this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
@@ -10826,6 +10933,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const zoom = this.renderSize().cameraZoom;
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();
+    this.readPageHud();
     if (this.touchOn) {
       this.publishTouchLayout();
     }
@@ -11558,6 +11666,11 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.mission = this.net?.mission;
     const toCss = window.innerWidth / Math.max(1, this.scale.width);
     this.debug.edgeArrows = [this.missionLabel, this.attackLabel, this.helpLabel].filter((label) => label.visible).map((label) => label.text);
+    this.debug.edgeArrowBoxes = [this.missionLabel, this.attackLabel, this.helpLabel].flatMap((label) => {
+      const box = this.edgeArrowBoxes.get(label);
+      return label.visible && box !== void 0 ? [{ text: label.text, box: { ...box } }] : [];
+    });
+    this.debug.hudBoxes = this.hudBoxes().map(({ x, y, width, height }) => ({ x, y, width, height }));
     this.debug.missionArrowTip = this.missionArrowTip === void 0 ? void 0 : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === "online" ? [...this.net.clearedSectors].sort() : [];

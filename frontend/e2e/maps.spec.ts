@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import type { DebugState } from '../src/debug.ts';
+import type { CanvasBox, DebugState } from '../src/debug.ts';
+import { SECTOR_NAMES, boxesMeet, sectorCenter, sectorRing } from '../src/sim/sectors.ts';
 import { expect, test } from './fixtures.ts';
 import { thrustSeen } from './hunt.ts';
 
@@ -59,3 +60,82 @@ test('M opens the full map, the ship holds still under it, and a click sends the
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
 });
+
+/** Taps the game's canvas at (x, y) in CSS pixels, as a finger does. */
+const tap = async (page: Page, x: number, y: number): Promise<void> => {
+  await page.evaluate(
+    ([clientX, clientY]) => {
+      const canvas = document.querySelector('#game canvas');
+      if (canvas === null) {
+        throw new Error('no canvas');
+      }
+      const t = new Touch({ identifier: 1, target: canvas, clientX, clientY });
+      for (const kind of ['touchstart', 'touchend'] as const) {
+        canvas.dispatchEvent(new TouchEvent(kind, { touches: kind === 'touchend' ? [] : [t], changedTouches: [t], cancelable: true, bubbles: true }));
+      }
+    },
+    [x, y] as const,
+  );
+};
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+
+    test('the mission arrow and its label keep clear of the HUD, toward each sector around home (#606, after the test of #611)', async ({ page }) => {
+      // A boot, waiting for the GPU to build the shaders (#471), then six missions picked on the map.
+      test.setTimeout(120_000);
+      await page.goto(touch ? '/?touch=1' : '/');
+      await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-G]\d$/);
+      const dpr = await page.evaluate(() => window.devicePixelRatio);
+      const toCss = (b: CanvasBox): CanvasBox => ({ x: b.x / dpr, y: b.y / dpr, width: b.width / dpr, height: b.height / dpr });
+      // The page's HUD, read from the page itself; the buttons, the minimap and the text at the bottom right as the game draws them.
+      const pageHud = (): Promise<CanvasBox[]> =>
+        page.evaluate(() =>
+          ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
+            const r = document.querySelector(selector)?.getBoundingClientRect();
+
+            return r === undefined || r.width === 0 ? [] : [{ x: r.left, y: r.top, width: r.width, height: r.height }];
+          }),
+        );
+      expect((await pageHud()).length, 'the panel and the part slots show').toBeGreaterThanOrEqual(2);
+      const checked: string[] = [];
+      for (const sector of SECTOR_NAMES.filter((n) => sectorRing(n) === 1)) {
+        const before = await state(page);
+        if (before.clearedSectors.includes(sector)) {
+          // An earlier spec on this server cleared it, so it can't be the mission.
+          continue;
+        }
+        if (before.mission !== sector) {
+          await page.keyboard.press('m');
+          await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
+          const { mapLayout } = await state(page);
+          const center = sectorCenter(sector) ?? { x: 0, y: 0 };
+          const x = (mapLayout.x + center.x * mapLayout.scale) / dpr;
+          const y = (mapLayout.y + center.y * mapLayout.scale) / dpr;
+          await (touch ? tap(page, x, y) : page.mouse.click(x, y));
+          await expect.poll(async () => (await state(page)).mission).toBe(sector);
+          await page.keyboard.press('m');
+          await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
+        }
+        // The gold arrow, or the red one while that sector is under attack.
+        await expect.poll(async () => (await state(page)).edgeArrowBoxes.some((a) => a.text.endsWith(` ${sector}`))).toBe(true);
+        const s = await state(page);
+        const hud = [...(await pageHud()), ...s.hudBoxes.map(toCss)];
+        for (const arrow of s.edgeArrowBoxes) {
+          const box = toCss(arrow.box);
+          const met = hud.filter((b) => b.width > 0 && b.height > 0 && boxesMeet(box, b));
+          expect(met, `${arrow.text} at ${JSON.stringify(box)}`).toEqual([]);
+          expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `${arrow.text} on the screen`).toBe(true);
+        }
+        checked.push(sector);
+      }
+      expect(checked.length, 'most of the sectors around home, in every direction from it').toBeGreaterThanOrEqual(4);
+      expect((await state(page)).touchButtons.length, 'the buttons were there to keep clear of').toBeGreaterThan(0);
+    });
+  });
+}
