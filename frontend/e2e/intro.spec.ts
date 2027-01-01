@@ -4,6 +4,9 @@ import { touchButtons } from '../src/sim/touch.ts';
 import { expect, fresh, keepMouseFree, quietHints, registerPlayer, test } from './fixtures.ts';
 import { state, thrustSeen, ticksPass } from './hunt.ts';
 
+// Each test boots the game, which waits for the GPU to build the shaders (#471): up to 25 s by itself on a busy machine (#627).
+test.describe.configure({ timeout: 60_000 });
+
 const online = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 };
@@ -23,8 +26,8 @@ async function firstVisit(page: Page): Promise<void> {
 }
 
 fresh('a first visit shows the short intro after the name screen, and Play closes it for good (#606)', async ({ page }) => {
-  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
-  test.setTimeout(60_000);
+  // Two boots, each waiting for the GPU to build the shaders (#471): up to 25 s each on a busy machine (#627).
+  test.setTimeout(90_000);
   await firstVisit(page);
   await online(page);
   const intro = page.locator('#intro-form');
@@ -94,7 +97,8 @@ for (const { name, viewport, touch } of [
       await page.getByLabel('Pick a name').fill('Newcomer');
       await page.getByRole('button', { name: 'Play', exact: true }).click();
       const strip = page.locator('#loading-strip');
-      await expect(page.locator('#intro-basics')).toBeVisible();
+      // The game's code boots behind the name screen and keeps the page busy (#471): slow on a busy machine, so only the test's time bounds it.
+      await expect(page.locator('#intro-basics')).toBeVisible({ timeout: 0 });
       await expect(strip).toBeVisible();
       await expect(page.locator('#intro-more')).toHaveText(touch ? 'Help, top left, explains more.' : 'F1 shows all the keys.');
       expect(await scrolls(page), 'while the game loads').toBe(false);
@@ -102,7 +106,8 @@ for (const { name, viewport, touch } of [
       const stripBox = await strip.boundingBox();
       expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
       release();
-      await expect(strip).toBeHidden();
+      // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+      await expect(strip).toBeHidden({ timeout: 0 });
       await online(page);
       await expect(page.locator('#intro-play')).toBeEnabled();
       expect(await scrolls(page), 'once the game is up').toBe(false);
@@ -130,8 +135,6 @@ for (const { name, viewport, touch } of [
     test.use({ viewport, hasTouch: touch });
 
     test('the long screen has a picture for each fact, and Play where it is seen first (#606, decision 29)', async ({ page }) => {
-      // A boot, waiting for the GPU to build the shaders (#471), often 13 to 19 s on a busy machine.
-      test.setTimeout(60_000);
       await page.goto(touch ? '/?touch=1' : '/');
       await online(page);
       // F1 opens it on a touch page too; a tap on Help is the touch spec's.
@@ -182,7 +185,8 @@ for (const { name, viewport, touch } of [
 }
 
 test('on a first visit with a squadron to join, the join screen waits hidden behind the intro', async ({ page, ownBrowser, baseURL }) => {
-  test.setTimeout(60_000);
+  // Two boots, each waiting for the GPU to build the shaders (#471): up to 25 s each on a busy machine (#627).
+  test.setTimeout(90_000);
   await page.goto('/');
   await online(page);
   await expect.poll(async () => (await state(page)).squadron).not.toBe('');
