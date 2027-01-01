@@ -234,17 +234,21 @@ alone doesn't. Do it when the build is finished, **before the review**
 (*Review the whole diff*), so the review reads the fixes too and no review
 is wasted.
 
-1. Take pictures of the running game, or a short video when it moves, on a
-   server of your own (*Run the test plan yourself* says how).
-2. Give them to a fresh agent, with the ticket's goal and its approved
-   mockup, and nothing else: not your own opinion, and not the code. Ask it
+1. Take pictures of the running game, on a server of your own (*Run the test
+   plan yourself* says how). When it moves, take a row of frames a few tenths
+   of a second apart, since an agent can't watch a video file.
+2. Give a fresh agent, at medium effort at most, the full paths of the
+   pictures, the ticket's goal and its approved mockup if it has one, and
+   nothing else: not your own opinion, and not the code. Ask it
    to judge like a picky expert, worst point first: too much movement,
    clutter, repeated text, overlap, and what is hard to read in a fight.
 3. Fix the worst points once. The approved mockup and @starquake's own words
-   win over the critique: drop a point that goes against them.
-4. Then stop: no second round, also not after a later fix. What is still
-   weak goes in the "For @starquake" list (*Run the test plan yourself*), so
-   the PR waits in `Your test`.
+   win over the critique: drop a point that goes against them, and don't
+   list it as weak.
+4. Then stop: no second round, not even after a later fix. Write in the PR
+   body at once that the round is done, what you fixed and what is still
+   weak. What is still weak also goes in the "For @starquake" list (*Run the
+   test plan yourself*), so you don't merge the PR on your own test.
 
 This is not the code review, which every PR still gets.
 
