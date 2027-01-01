@@ -228,8 +228,7 @@ commit (starquake-recompiled#74; #374). Brief it with the PR, the ticket (its te
 included) and what to look at, including the list of what the gates cannot
 see (below), never with your own conclusions, so its read isn't anchored
 on yours. Pick its effort for the change: low for config and one-liners,
-medium for most code, high for protocol, sim or concurrency changes. It
-reports; you act on what it finds. **Its report names the full sha of the
+medium for everything else, never higher (#634). It reports; you act on what it finds. **Its report names the full sha of the
 head it read** (`git rev-parse HEAD`), and you record that sha. Read the
 diff yourself too:
 

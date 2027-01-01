@@ -68,7 +68,7 @@ candidate step.
      deploy's health check.
 
    Start one separate agent for each area with a change in the range, all
-   at once, at high effort. Its brief gives the range (`<last>..<sha>`), the
+   at once, at medium effort (#634). Its brief gives the range (`<last>..<sha>`), the
    area and its paths, the list of what must be fixed (below), and the
    Simple English rule. It asks for every finding, each with its file and
    line and what it would do to players. The brief leaves out what earlier
