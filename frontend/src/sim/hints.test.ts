@@ -297,7 +297,7 @@ test('a point is on screen inside the view', () => {
 /** What each hint is (#606, decision 16): a moment's waits only while it lasts, and one that helps only right then skips the pause. */
 const KINDS: Readonly<Record<HintId, { moment: boolean; atOnce: boolean }>> = {
   arrow: { moment: true, atOnce: false },
-  clear: { moment: true, atOnce: false },
+  clear: { moment: true, atOnce: true },
   map: { moment: false, atOnce: false },
   pickup: { moment: true, atOnce: false },
   frontShield: { moment: true, atOnce: false },
@@ -367,7 +367,7 @@ test('a moment\'s hint that a block cut short starts the pause only if it was se
   }
 });
 
-test('a callout, the gun\'s and the force field\'s hints skip the pause and the queue: they help only right then', () => {
+test('a callout, the gun\'s, the force field\'s and clearing the sector\'s hints skip the pause and the queue: they help only right then', () => {
   for (const id of HINT_IDS) {
     const { hints: h } = hints();
     h.due('map');
