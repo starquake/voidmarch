@@ -130,6 +130,8 @@ for (const { name, viewport, touch } of [
     test.use({ viewport, hasTouch: touch });
 
     test('the long screen has a picture for each fact, and Play where it is seen first (#606, decision 29)', async ({ page }) => {
+      // A boot, waiting for the GPU to build the shaders (#471), often 13 to 19 s on a busy machine.
+      test.setTimeout(60_000);
       await page.goto(touch ? '/?touch=1' : '/');
       await online(page);
       // F1 opens it on a touch page too; a tap on Help is the touch spec's.
@@ -153,10 +155,23 @@ for (const { name, viewport, touch } of [
       }
       const pictures = page.locator('#intro-how .intro-picture');
       await expect(pictures).toHaveCount(8);
-      for (const picture of await pictures.all()) {
-        await picture.scrollIntoViewIfNeeded();
-        await expect(picture).toBeVisible();
-      }
+      // Measured in the page, in one go: a check that waits for drawn frames takes 30 s under CI's software WebGL.
+      const unseen = await pictures.evaluateAll((els) =>
+        els.flatMap((el, i) => {
+          const form = el.closest('form');
+          if (form === null) {
+            return [i];
+          }
+          // The screen scrolls itself on a phone, and the page never does.
+          form.scrollTop += el.getBoundingClientRect().top - form.getBoundingClientRect().top - form.clientHeight / 2;
+          const r = el.getBoundingClientRect();
+          const f = form.getBoundingClientRect();
+          const inside = r.width > 0 && r.height > 0 && r.top >= f.top && r.bottom <= f.bottom && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
+
+          return inside ? [] : [i];
+        }),
+      );
+      expect(unseen, 'each picture shows, scrolled to on a phone').toEqual([]);
       const sprites = await pictures.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundImage).filter((image) => image !== 'none'));
       expect(sprites.length, 'parts, shield and two ships from the sprites').toBe(4);
       for (const image of sprites) {
