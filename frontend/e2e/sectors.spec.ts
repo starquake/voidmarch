@@ -123,20 +123,28 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
     await signIn(context, await registerPlayer(context.request, `Ki${String(Date.now() % 100000)}`));
     const joiner = await context.newPage();
     try {
-      // In the first frame the panel has its Alert row, the edge arrows already know its new size (#606, after the review of #611).
-      await page.evaluate(() => {
+      // In the first frame the panel shows the attack, the edge arrows already know its new size (#606, after the review of #611).
+      // A distress call shows an Alert row too, so the watch waits for this attack's line, and for a frame without it first.
+      await page.evaluate((sec) => {
         const start = performance.now();
+        let before = false;
         const alert = new Promise((resolve, reject) => {
           const tick = (): void => {
             const panel = document.querySelector('#hud-panel');
+            const attack = [...(panel?.querySelectorAll('.k') ?? [])].some(
+              (k) => k.textContent === 'Alert' && (k.nextElementSibling?.textContent ?? '').startsWith(`${sec} under attack`),
+            );
+            const r = panel?.getBoundingClientRect();
             if (performance.now() - start > 15_000) {
-              reject(new Error('no Alert row within 15 s'));
-            } else if (panel !== null && [...panel.querySelectorAll('.k')].some((k) => k.textContent === 'Alert')) {
-              const r = panel.getBoundingClientRect();
+              reject(new Error(`no Alert row for the attack on ${sec} within 15 s`));
+            } else if (attack && !before) {
+              reject(new Error(`the attack on ${sec} showed before K was pressed`));
+            } else if (attack && r !== undefined && r.width > 0) {
               const dpr = window.devicePixelRatio;
               const boxes = (window.voidmarch?.hudBoxes ?? []).map((b) => ({ x: b.x / dpr, y: b.y / dpr, width: b.width / dpr, height: b.height / dpr }));
               resolve({ panel: { x: r.left, y: r.top, width: r.width, height: r.height }, boxes });
             } else {
+              before ||= !attack;
               requestAnimationFrame(tick);
             }
           };
@@ -145,7 +153,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
         // Handled here too, so a wait given up before the spec asks for it is no unhandled error; asking still rejects.
         alert.catch(() => undefined);
         Object.defineProperty(window, 'alertLook', { value: alert, configurable: true });
-      });
+      }, sector);
       // K on a development server sends an attack of the usual length at the cleared sector (#176); Shift+K below replaces it.
       await page.keyboard.press('k');
       await expect.poll(async () => (await state(page)).worldEvent).toMatch(new RegExp(`^${sector} under attack`));
@@ -153,7 +161,7 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
       const same = (a: CanvasBox, b: CanvasBox): boolean => [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every((d) => Math.abs(d) < 0.5);
       expect(
         boxes.some((b) => same(b, panel)),
-        `the panel with its Alert row, ${JSON.stringify(panel)}, is among what the arrows keep clear of: ${JSON.stringify(boxes)}`,
+        `the panel with the attack's Alert row, ${JSON.stringify(panel)}, is among what the arrows keep clear of: ${JSON.stringify(boxes)}`,
       ).toBe(true);
       await joiner.goto('/');
       await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
