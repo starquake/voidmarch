@@ -117,12 +117,15 @@ candidate step.
 
 ## After the final release
 
-When the final version (`vX.Y.Z`) is released and its release ticket is done,
-Claude closes its milestone (#646). `merge-pr` holds each pull request for a
-later release until then, so **never close it at a release candidate**
-(@starquake: "wait until v1.2.0 is fully released"). First check that the
-final tag's Deploy run to production passed, and that the milestone has no
-open ticket left. Then:
+When the final version (`vX.Y.Z`) is released, Claude closes its milestone
+(#646). **This is the last step in the release ticket's plan**, done before
+that ticket closes. `merge-pr` holds each pull request for a later release
+until then, so a milestone that stays open holds them all. **Never close it
+at a release candidate** (@starquake: "wait until v1.2.0 is fully released").
+First check that the final tag's Deploy run to production passed, and that
+the milestone has no open ticket left except the release ticket. Is there
+another one? Ask @starquake on the release ticket which milestone it goes to.
+Then:
 
 ```bash
 n=$(gh api repos/starquake/voidmarch/milestones --jq '.[] | select(.title == "vX.Y.Z") | .number')

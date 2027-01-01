@@ -198,7 +198,7 @@ request, and they are named as exceptions.
 | reply to one of Claude's review comments, or a tick in its boxes (a `REVIEW ANSWER` line) | act on `fix`, `skip` or `ticket` as `build-slice` *Review the whole diff* says, and resolve the thread; anything else: answer in the thread (starquake-recompiled#77) | `build-slice` |
 | PR with new maintainer comments | address them, re-push | rework |
 | PR whose `merge-pr` gate is met | **merge it** (review or approval + green CI + threads + title + squash), except one that step 2.2 leaves to the Assistant | `merge-pr` |
-| a release ticket | the read before a tag, the answers to its findings question, and a new read after a fix merges | `release` |
+| a release ticket | the read before a tag, the answers to its findings question, a new read after a fix merges, and closing the milestone after the final release | `release` |
 | Dependabot PR (no issue, no card) | **never approved by hand**: keep it mergeable, and merge one that comes to `merge-pr`, as its *Dependabot's PRs* says | `merge-pr` |
 
 3. **Post a Next-steps comment on every ticket whose state you moved** (below).

@@ -195,11 +195,13 @@ stale approval doesn't count) until they review again.
 it is approved and green; @starquake can test and approve it early. The
 script compares the milestone of the ticket that the PR closes with the
 current one, the lowest `vX.Y.Z` milestone that is still open. The `hold:`
-line names both, and goes away when the current milestone closes (`release`,
-*After the final release*). The details:
+line names both, and goes away once every earlier milestone is closed
+(`release`, *After the final release*). The details:
 
 - A ticket with no milestone, or a PR that closes no ticket, isn't held by
   this rule. A milestone whose name isn't a version counts as none.
+- A PR that says only `Part of #NN` closes no ticket, so the script doesn't
+  hold it: read that ticket's milestone yourself, and hold the PR the same way.
 - A sub-issue with no milestone takes its parent's. The script reads no
   further up: when the parent has none either but has a parent of its own, the
   PR is held until the sub-issue or its parent gets a milestone.
