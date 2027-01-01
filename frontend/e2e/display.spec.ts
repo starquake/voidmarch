@@ -20,6 +20,8 @@ test('at 150% scaling the canvas has one pixel per device pixel', async ({ page 
 });
 
 test('at 150% scaling low resolution shows the same view, at the full zoom over 1.5 (#475)', async ({ page }) => {
+  // One boot, up to 25 s on a busy machine (#627), then the settings' clicks, about 4 s each on a busy page (#629).
+  test.setTimeout(60_000);
   await page.goto('/');
   // Online comes after the boot's first frame, which waits for the GPU (#471): slow on a busy machine, so only the test's time bounds it.
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
