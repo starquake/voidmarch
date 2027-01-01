@@ -69,6 +69,11 @@ words are quoted as they were.
 - **A breaking change is fine except in the middle of a game** (`CLAUDE.md`,
   #506). @starquake: "There should be no breaking changes when we are in the
   middle of a game. Which is unlikely to be the case."
+- **Every review runs at medium effort at most** (`build-slice`, *Review
+  the whole diff*; `release`, #634). The sessions already ran at medium,
+  but two rules still asked for a review at high effort. @starquake: "Can
+  you set all effort to medium?", and then "Medium too" about those two
+  reviews. A small change keeps its low-effort review.
 
 ## Testing
 
