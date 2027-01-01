@@ -215,13 +215,15 @@ request, and they are named as exceptions.
    with `Build` as the lane and no `head -1`.
    Run up to three in parallel, each by its own agent in its own worktree,
    with its own temp-file prefix and its own separate reviewer agent
-   (`build-slice`), which the board session starts. Record `started` and
-   `review` then ([`waiting.md`](waiting.md), #640). Each builder writes a
-   body file fresh and reads it again right before `--body-file` (#527). **Each builder's brief names the rules
-   in CLAUDE.md, *Check as much as the change needs, and do only what was
-   asked*** (#635). The cap counts builders at work: a
-   build still running from an earlier pass counts toward the three, and a
-   PR that waits for review is not a running build (#464).
+   (`build-slice`). The board session starts that reviewer, so each builder's
+   brief says to stop before the review and report back. Record the step
+   `started` when the builder starts, and `review` when the reviewer starts
+   ([`waiting.md`](waiting.md), #640). Each builder writes a body file fresh
+   and reads it again right before `--body-file` (#527). **Each builder's
+   brief names the rules in CLAUDE.md, *Check as much as the change needs,
+   and do only what was asked*** (#635). The cap counts builders at work: a
+   build still running from an earlier pass counts toward the three, and a PR
+   that waits for review is not a running build (#464).
    **A card never waits for another PR because they share files**
    (@starquake, #464): cards start in the order above while the cap has
    room, and whoever merges second rebases (`merge-pr`, Step 4).
