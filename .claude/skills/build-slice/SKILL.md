@@ -7,7 +7,8 @@ description: >
   ticket. Also for bugs and tweaks small enough to need no plan, once they
   have the go. Executes the plan task by task on ONE PR: branch
   `<issue>-<slug>`, failing tests first, `make gate` (and `make test-e2e`
-  for the client) green per signed one-line commit, CI watched after every
+  for the client) green per signed one-line commit (once, on the finished
+  work, for a small change), CI watched after every
   push, a separate agent's review, then
   `merge-pr` merges it. When players can see it or its ticket has a test
   plan, Claude first tests it itself, and it moves to `Your test`, to be
@@ -81,7 +82,9 @@ exception (above).
    PNGs under `internal/web/static/assets/`. A change to `frontend/` rebuilds
    the bundle in `internal/web/static/js/` and commits it with the change that
    moved it, since the gate fails on drift.
-3. **Gate on the exit code, never on grepped output:**
+3. **Gate on the exit code, never on grepped output.** Run it before every
+   commit. For a small change, run it once, on the finished work, and again
+   only when the work changes or the gate fails (#635):
 
    ```bash
    if make gate > "$TMPDIR/check.log" 2>&1; then echo "GATE PASS"; else echo "GATE FAIL"; tail -40 "$TMPDIR/check.log"; fi
@@ -176,6 +179,9 @@ sensitive PR, or an open question).
    the PRs that have one. A PR that breaks nothing leaves it out.
 6. `---`, then *Mechanically verified — skip unless curious.* and ONE short
    paragraph: which gates passed and what was checked.
+7. **Other work you noticed**, if any, as a short list at the very end
+   (#635). Don't build it, and file no ticket until @starquake asks for it. A
+   flaky test still gets its ticket.
 
 Comments follow the same rule: the answer goes in the **first line**. The PR
 title becomes the squash commit's subject on `main`, so it follows the commit
