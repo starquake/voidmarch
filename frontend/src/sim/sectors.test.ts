@@ -251,7 +251,8 @@ test('at 1280x720, an edge arrow toward any side, each degree round, clears ever
  * fullest: the part slots, the minimap, its line and the build as the game
  * draws them online, and a four-row panel (the Alert row too) with three
  * squadmates' cards under it, 30 px each with 3 px between, as the page's
- * style for a short screen lays them out.
+ * style for a short screen lays them out. The panel's 300 px is its widest, the
+ * CSS max-width, not a measured width.
  */
 const HUD_PHONE = {
   panel: { x: 96, y: 96, width: 300, height: 99 },
