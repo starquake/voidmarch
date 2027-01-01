@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { introContent, lineText, shareLink, shortIntro, type IntroContent } from './intro.ts';
+import { introContent, lineText, pictureAsset, shareLink, shortIntro, type IntroContent } from './intro.ts';
 import { hintPlain, hintText } from './hints.ts';
+import { EVENT_COLOR, FIELD_COLOR, HELP_COLOR, MISSION_COLOR } from './tuning.ts';
+import { STATIC, versioned } from '../net/static.ts';
+import { pageImageUrls } from '../pageimages.ts';
 
 const GOAL = 'Destroy the enemies around your home planet, together with your friends.';
 
@@ -11,8 +14,8 @@ function allText(content: IntroContent): string {
   return [
     lineText(content.premise),
     lineText(content.hint),
-    ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text]), c.note ?? '']),
-    ...content.howItWorks.map(lineText),
+    ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text])]),
+    ...content.howItWorks.flatMap((f) => [f.title, f.text]),
     content.friends,
   ].join('\n');
 }
@@ -47,23 +50,33 @@ test('the long screen starts with the goal and the rings', () => {
   }
 });
 
-test('the keyboard variant names every key the game answers to, and no loadout', () => {
+test('the keyboard variant names every key the game answers to, sorted by what you want to do, and no loadout (#606, decision 29)', () => {
   const { controls } = introContent(false);
   assert.deepEqual(
     controls.map((c) => c.title),
-    ['Keyboard', 'Mouse'],
+    ['Fly and fight', 'When your ship is down', 'Map and scores', 'Screens and mouse'],
   );
-  const keys = controls[0].rows.flatMap((r) => r.keys);
+  const rows = controls.flatMap((c) => c.rows);
+  const keys = rows.flatMap((r) => r.keys);
   for (const key of ['W', 'A', 'S', 'D', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'F2', 'F1']) {
     assert.ok(keys.includes(key), `${key} is listed`);
   }
-  assert.match(controls[0].rows.find((r) => r.keys.includes('1'))?.text ?? '', /Tap.*2 seconds/, 'a tap of 1, 2 or 3 shows the list for 2 seconds (#259)');
+  assert.deepEqual(
+    controls[1]?.rows.map((r) => r.keys.join(' ')),
+    ['H', 'J', 'C'],
+    'H, J and C together under one header',
+  );
   const text = allText(introContent(false));
+  assert.equal(text.match(/when your ship is down/gi)?.length, 1, 'said once, in the header');
+  assert.doesNotMatch(text, /2 seconds/, 'you see the list when you press the key');
   assert.doesNotMatch(text, /\bL\b|loadout/i, 'the loadout screen and L are gone (#191)');
   assert.match(text, /slot/, 'the gauge slots can be clicked');
-  assert.equal(controls[0].rows.find((r) => r.keys.includes('F2'))?.text, 'Settings', 'F2 opens the settings (#408)');
-  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /Click the game: Keep the mouse in the window\. Esc lets it go/, 'a click keeps the mouse in, and Esc lets it go (#408)');
+  assert.equal(rows.find((r) => r.keys.includes('F2'))?.text, 'Settings. There, W can also fly toward the mouse.', 'F2 opens the settings (#408), where W can fly toward the mouse');
+  assert.match(rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /Click the game: Keep the mouse in the window\. Esc lets it go/, 'a click keeps the mouse in, and Esc lets it go (#408)');
   assert.doesNotMatch(text, /fullscreen/i, 'only the switch goes fullscreen (#408)');
+  for (const row of rows) {
+    assert.equal(row.style, row.keys.every((k) => /^([A-Z]|[0-9]|Tab|F[12])$/.test(k)) ? 'keys' : 'words', `${row.keys.join(' ')}: keycaps for keys, gold words for the mouse`);
+  }
 });
 
 test('neither variant mentions orders, the order ring or Q (#325)', () => {
@@ -74,14 +87,16 @@ test('neither variant mentions orders, the order ring or Q (#325)', () => {
   }
 });
 
-test('the touch variant names the thumbs and buttons, Help among them, and no key', () => {
+test('the touch variant names the thumbs and buttons, Help among them, and no key (#606, decision 29)', () => {
   const content = introContent(true);
   assert.deepEqual(
     content.controls.map((c) => c.title),
-    ['Thumbs', 'Buttons'],
+    ['Fly and fight', 'When your ship is down', 'Map and screens'],
   );
-  assert.ok(content.controls[1].rows.some((r) => r.keys.includes('Help')));
-  assert.ok(content.controls[1].rows.some((r) => r.keys.includes('Squadron')), 'a button switches squadrons while down (#45)');
+  const keys = content.controls.flatMap((c) => c.rows.flatMap((r) => r.keys));
+  assert.ok(keys.includes('Help'));
+  assert.ok(keys.includes('Squadron'), 'a button switches squadrons while down (#45)');
+  assert.ok(content.controls.every((c) => c.rows.every((r) => r.style === 'words')), 'no keycaps on touch');
   const text = allText(content);
   for (const key of ['WASD', 'F1', 'Esc', 'Tab', 'mouse']) {
     assert.ok(!text.includes(key), `${key} is not mentioned on touch`);
@@ -99,14 +114,14 @@ test('while the game loads behind it, the hint leaves out Esc and a tap beside i
   assert.equal(lineText(introContent(true, true).hint), 'Help, top left, opens this again');
 });
 
-test('how it works says what the hints say, in eight lines (#606, decision 17)', () => {
+test('how it works says what the hints say, in eight facts (#606, decision 17)', () => {
   for (const touch of [false, true]) {
     const how = introContent(touch).howItWorks;
     assert.deepEqual(
-      how.map((line) => line[0]?.text),
-      ['Mission:', 'Red arrow:', 'Blue arrow:', 'Force field:', 'Parts:', 'Shield:', 'Friend down:', 'Squadron:'],
+      how.map((fact) => fact.title),
+      ['Mission', 'Red arrow', 'Blue arrow', 'Force field', 'Parts', 'Shield', 'Friend down', 'Squadron'],
     );
-    const text = how.map(lineText).join('\n');
+    const text = how.map((fact) => fact.text).join('\n');
     for (const id of ['pickup', 'revive'] as const) {
       const hint = hintPlain(hintText(id, 'mouseFree'));
       assert.ok(text.includes(hint), `${id}: ${hint}`);
@@ -115,14 +130,36 @@ test('how it works says what the hints say, in eight lines (#606, decision 17)',
   }
 });
 
+test('each fact has a picture as the game draws it: the arrows and the field in their colors, the rest from sprites decoded at boot (#606, decision 29)', () => {
+  const pictures = introContent(false).howItWorks.map((fact) => fact.picture);
+  const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+  assert.deepEqual(pictures.slice(0, 4), [
+    { kind: 'arrow', color: hex(MISSION_COLOR) },
+    { kind: 'arrow', color: hex(EVENT_COLOR) },
+    { kind: 'arrow', color: hex(HELP_COLOR) },
+    { kind: 'field', color: hex(FIELD_COLOR) },
+  ]);
+  const decoded = pageImageUrls();
+  const assets = pictures.map(pictureAsset).filter((asset) => asset !== undefined);
+  assert.equal(assets.length, 4);
+  for (const asset of assets) {
+    assert.ok(decoded.includes(versioned(`${STATIC}assets/${asset}`)), `${asset} is decoded at boot (#465)`);
+  }
+  assert.deepEqual(
+    pictures.filter((p) => p.kind === 'hull').map((p) => p.down),
+    [true, false],
+    'the downed friend is gray, as on its card',
+  );
+});
+
 test('every header, label and line starts with a capital letter, as a sentence does, and keys are written as the keyboard writes them (#606, decision 29)', () => {
   const startsLikeASentence = /^[A-Z0-9]/;
   for (const touch of [false, true]) {
     const content = introContent(touch);
     const short = shortIntro(touch);
     const words = [
-      ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text]), ...(c.note === undefined ? [] : [c.note])]),
-      ...content.howItWorks.map(lineText),
+      ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text])]),
+      ...content.howItWorks.flatMap((f) => [f.title, f.text]),
       ...short.basics.flatMap((r) => [...r.keys, r.text]),
       lineText(short.more),
       ...lineText(content.hint).split(' · '),
@@ -135,7 +172,7 @@ test('every header, label and line starts with a capital letter, as a sentence d
       assert.match(title, /^[A-Z][a-z ]*$/, `${title}: sentence case`);
     }
   }
-  assert.ok(introContent(false).controls[0].rows.some((r) => r.keys.includes('Tab')), 'Tab, as the key says');
+  assert.ok(introContent(false).controls.some((c) => c.rows.some((r) => r.keys.includes('Tab'))), 'Tab, as the key says');
 });
 
 test('the shared link is the page without its query', () => {

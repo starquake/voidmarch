@@ -58,8 +58,9 @@ fresh('F1 turns the short intro into the long one, with all the keys and how it 
   await online(page);
   await expect(page.locator('#intro-basics')).toBeVisible();
   await page.keyboard.press('F1');
-  await expect(page.locator('#intro-controls')).toContainText('Keyboard');
-  await expect(page.locator('#intro-how')).toContainText('Red arrow:');
+  await expect(page.locator('#intro-controls h2')).toHaveText(['Fly and fight', 'When your ship is down', 'Map and scores', 'Screens and mouse']);
+  await expect(page.locator('#intro-how')).toContainText('Red arrow');
+  await expect(page.locator('.intro-goal h2'), 'the goal has its header (#606, decision 29)').toHaveText('Goal');
   await expect(page.locator('#intro-link')).toBeVisible();
   await expect(page.locator('#intro-basics')).toBeHidden();
   await expect(page.locator('#intro-premise')).toHaveText(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
@@ -106,6 +107,47 @@ for (const { name, viewport, touch } of [
       await expect(page.locator('#intro-play')).toBeEnabled();
       expect(await scrolls(page), 'once the game is up').toBe(false);
       await expect(page.locator('#intro-play')).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+
+    test('the long screen has a picture for each fact, and Play where it is seen first (#606, decision 29)', async ({ page }) => {
+      await page.goto(touch ? '/?touch=1' : '/');
+      await online(page);
+      // F1 opens it on a touch page too; a tap on Help is the touch spec's.
+      await page.keyboard.press('F1');
+      const intro = page.locator('#intro-form');
+      await expect(intro).toBeVisible();
+      await expect(page.locator('#intro-play'), touch ? 'at the top' : 'bottom right').toBeInViewport({ ratio: 1 });
+      if (touch) {
+        expect(await scrolls(page), 'the rest scrolls below Play').toBe(true);
+        const title = await page.locator('.intro-title').boundingBox();
+        const play = await page.locator('#intro-play').boundingBox();
+        expect(Math.abs((play?.y ?? 0) - (title?.y ?? 0)), 'on the title row').toBeLessThan(20);
+      } else {
+        expect(await scrolls(page), 'all of it fits').toBe(false);
+        const keys = await page.locator('#intro-controls').boundingBox();
+        const facts = await page.locator('.intro-facts').boundingBox();
+        expect(facts?.x ?? 0, 'how it works beside the keys').toBeGreaterThan((keys?.x ?? 0) + (keys?.width ?? 0));
+      }
+      const pictures = page.locator('#intro-how .intro-picture');
+      await expect(pictures).toHaveCount(8);
+      for (const picture of await pictures.all()) {
+        await picture.scrollIntoViewIfNeeded();
+        await expect(picture).toBeVisible();
+      }
+      const sprites = await pictures.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundImage).filter((image) => image !== 'none'));
+      expect(sprites.length, 'parts, shield and two ships from the sprites').toBe(4);
+      for (const image of sprites) {
+        expect(image).toMatch(/\/static\/assets\/(pickups|mainship)\//);
+      }
     });
   });
 }
@@ -242,8 +284,8 @@ test.describe('on touch', () => {
     await tap(page, help.x + help.width / 2, help.y + help.height / 2);
     const intro = page.locator('#intro-form');
     await expect(intro).toBeVisible();
-    await expect(page.locator('#intro-controls')).toContainText('Thumbs');
-    await expect(page.locator('#intro-controls')).not.toContainText('Keyboard');
+    await expect(page.locator('#intro-controls h2')).toHaveText(['Fly and fight', 'When your ship is down', 'Map and screens']);
+    await expect(page.locator('#intro-controls kbd'), 'no keycaps on touch').toHaveCount(0);
     expect((await state(page)).touchButtons, 'no buttons over it').toEqual([]);
 
     // Beside it: the margin below the screen.

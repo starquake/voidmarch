@@ -330,77 +330,141 @@ var FrontDoor = class {
   }
 };
 
+// src/net/static.ts
+var STATIC = "/static/";
+function fileUrls(importMap) {
+  if (importMap === null || importMap === void 0) {
+    return /* @__PURE__ */ new Map();
+  }
+  try {
+    const { imports } = JSON.parse(importMap);
+    if (typeof imports === "object" && imports !== null) {
+      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
+    }
+  } catch {
+  }
+  return /* @__PURE__ */ new Map();
+}
+var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
+function versioned(url, urls = PAGE) {
+  return urls.get(url) ?? url;
+}
+
+// src/sim/rules.gen.ts
+var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
+var TICK_RATE = 60;
+var TICK_SECONDS = 1 / TICK_RATE;
+
+// src/sim/tuning.ts
+var MISSION_COLOR = 16765562;
+var EVENT_COLOR = 16734794;
+var HELP_COLOR = 9427199;
+var UI_FONT_NAME = "Exo 2";
+var HEADING_FONT_NAME = "Orbitron";
+var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
+var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
+var FIELD_COLOR = 16734794;
+var AUTO_LOW_PIXELS = 1920 * 1080;
+var AUTO_TARGET_FPS = 60;
+var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
+var DISPLAY_RATE_BLOCK_MS = 2e3;
+var DISPLAY_RATE_MIN_FRAMES = 20;
+var DISPLAY_RATE_SHARE = 0.1;
+var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
+
 // src/sim/intro.ts
 var plain = (text) => ({ text });
-var blue = (text) => ({ text, mark: "blue" });
 var key = (text) => ({ text, mark: "key" });
+var keys = (names, text) => ({ keys: names, style: "keys", text });
+var words = (name, text) => ({ keys: [name], style: "words", text });
 var GOAL = "Destroy the enemies around your home planet, together with your friends.";
-var KEYBOARD = {
-  title: "Keyboard",
-  style: "keys",
-  rows: [
-    { keys: ["W", "A", "S", "D"], text: "Move" },
-    { keys: ["1", "2", "3"], text: "Tap to change weapon, engine or shield. The list shows for 2 seconds." },
-    { keys: ["M"], text: "Map" },
-    { keys: ["Tab"], text: "Hold to see the scores" },
-    { keys: ["H", "J"], text: "When your ship is down: respawn at home, or next to a friend" },
-    { keys: ["C"], text: "When your ship is down: change squadron" },
-    { keys: ["O"], text: "The victory screen, once the season is won" },
-    { keys: ["F2"], text: "Settings" },
-    { keys: ["F1"], text: "This screen" }
-  ]
-};
-var MOUSE = {
-  title: "Mouse",
-  style: "plain",
-  rows: [
-    { keys: ["Point"], text: "Aim" },
-    { keys: ["Hold left"], text: "Fire. The Big Space Gun charges, and shoots when you let go." },
-    { keys: ["Click"], text: "On the map: send your squadron to a sector" },
-    { keys: ["Click a slot"], text: "Bottom left: choose another part you have" },
-    { keys: ["Click the game"], text: "Keep the mouse in the window. Esc lets it go." }
-  ],
-  note: "W flies up the screen. In the settings, W can fly toward the mouse instead."
-};
-var THUMBS = {
-  title: "Thumbs",
-  style: "plain",
-  rows: [
-    { keys: ["Left half"], text: "A stick shows where your thumb lands. Push it to move." },
-    { keys: ["Right half"], text: "Push the stick to aim and fire. The Big Space Gun shoots when you let go." },
-    { keys: ["Small map"], text: "Opens the map. Tap a sector to send your squadron there." },
-    { keys: ["A slot"], text: "Bottom left: tap it, then choose a part you have" }
-  ]
-};
-var BUTTONS = {
-  title: "Buttons",
-  style: "buttons",
-  rows: [
-    { keys: ["Respawn"], text: "When your ship is down: at home, or next to a friend" },
-    { keys: ["Squadron"], text: "When your ship is down: change squadron" },
-    { keys: ["Settings"], text: "Sound, controls, effects" },
-    { keys: ["Help"], text: "This screen" }
-  ]
-};
+var WHEN_DOWN = "When your ship is down";
+var KEYBOARD = [
+  {
+    title: "Fly and fight",
+    rows: [
+      keys(["W", "A", "S", "D"], "Move"),
+      words("Mouse", "Aim"),
+      words("Hold left button", "Fire. The Big Space Gun charges, and shoots when you let go."),
+      keys(["1", "2", "3"], "Tap to change weapon, engine or shield"),
+      words("Click a slot", "Bottom left: choose another part you have")
+    ]
+  },
+  {
+    title: WHEN_DOWN,
+    rows: [keys(["H"], "Respawn at home"), keys(["J"], "Respawn next to a friend"), keys(["C"], "Change squadron")]
+  },
+  {
+    title: "Map and scores",
+    rows: [
+      keys(["M"], "Map. Click a sector to send your squadron there."),
+      keys(["Tab"], "Hold to see the scores"),
+      keys(["O"], "The victory screen, once the season is won")
+    ]
+  },
+  {
+    title: "Screens and mouse",
+    rows: [
+      keys(["F1"], "This screen"),
+      keys(["F2"], "Settings. There, W can also fly toward the mouse."),
+      words("Click the game", "Keep the mouse in the window. Esc lets it go.")
+    ]
+  }
+];
+var TOUCH = [
+  {
+    title: "Fly and fight",
+    rows: [
+      words("Left half", "A stick shows where your thumb lands. Push it to move."),
+      words("Right half", "Push the stick to aim and fire. The Big Space Gun shoots when you let go."),
+      words("A slot", "Bottom left: tap it, then choose a part you have")
+    ]
+  },
+  {
+    title: WHEN_DOWN,
+    rows: [words("Respawn", "At home, or next to a friend"), words("Squadron", "Change squadron")]
+  },
+  {
+    title: "Map and screens",
+    rows: [
+      words("Small map", "Opens the map. Tap a sector to send your squadron there."),
+      words("Settings", "Sound, controls, effects"),
+      words("Help", "This screen")
+    ]
+  }
+];
+var hex = (color) => `#${color.toString(16).padStart(6, "0")}`;
 var HOW_IT_WORKS = [
-  [blue("Mission:"), plain(" Destroy all enemies in the sector. Reward: a new part for everyone. Destroyed enemies stay gone, so you can come back later.")],
-  [blue("Red arrow:"), plain(" Enemies attack a sector. Stop them, or we lose it.")],
-  [blue("Blue arrow:"), plain(" A ship needs help. Destroy the guards and stay next to the ship. Reward: a new part, and 1 respawn next to a friend.")],
-  [blue("Force field:"), plain(" Destroy the Dreadnought of this ring to open it.")],
-  [blue("Parts:"), plain(" Fly over a part to take it. Your whole squadron gets it.")],
-  [blue("Shield:"), plain(" It only protects the front of your ship. Aim at the enemy.")],
-  [blue("Friend down:"), plain(" Stay next to your friend to bring them back.")],
-  [blue("Squadron:"), plain(" A team of up to 4 players with the same mission.")]
+  {
+    title: "Mission",
+    text: "Destroy all enemies in the sector. Reward: a new part for everyone. Destroyed enemies stay gone, so you can come back later.",
+    picture: { kind: "arrow", color: hex(MISSION_COLOR) }
+  },
+  { title: "Red arrow", text: "Enemies attack a sector. Stop them, or we lose it.", picture: { kind: "arrow", color: hex(EVENT_COLOR) } },
+  {
+    title: "Blue arrow",
+    text: "A ship needs help. Destroy the guards and stay next to the ship. Reward: a new part, and 1 respawn next to a friend.",
+    picture: { kind: "arrow", color: hex(HELP_COLOR) }
+  },
+  { title: "Force field", text: "Destroy the Dreadnought of this ring to open it.", picture: { kind: "field", color: hex(FIELD_COLOR) } },
+  { title: "Parts", text: "Fly over a part to take it. Your whole squadron gets it.", picture: { kind: "pickup", file: "weapon-rockets" } },
+  { title: "Shield", text: "It only protects the front of your ship. Aim at the enemy.", picture: { kind: "pickup", file: "shield-front" } },
+  { title: "Friend down", text: "Stay next to your friend to bring them back.", picture: { kind: "hull", file: "hull-very-damaged", down: true } },
+  { title: "Squadron", text: "A team of up to 4 players with the same mission.", picture: { kind: "hull", file: "hull-full-health", down: false } }
 ];
-var BASIC_KEYS = [
-  { keys: ["W", "A", "S", "D"], style: "keys", text: "Move" },
-  { keys: ["Mouse"], style: "words", text: "Aim" },
-  { keys: ["Hold left button"], style: "words", text: "Fire" }
-];
-var BASIC_THUMBS = [
-  { keys: ["Left thumb"], style: "words", text: "Move" },
-  { keys: ["Right thumb"], style: "words", text: "Aim and fire" }
-];
+function pictureAsset(picture) {
+  switch (picture.kind) {
+    case "hull":
+      return `mainship/${picture.file}.png`;
+    case "pickup":
+      return `pickups/${picture.file}.png`;
+    case "arrow":
+    case "field":
+      return void 0;
+  }
+}
+var BASIC_KEYS = [keys(["W", "A", "S", "D"], "Move"), words("Mouse", "Aim"), words("Hold left button", "Fire")];
+var BASIC_THUMBS = [words("Left thumb", "Move"), words("Right thumb", "Aim and fire")];
 function shortIntro(touch) {
   return {
     premise: [plain(GOAL)],
@@ -418,7 +482,7 @@ function introContent(touch, loading = false) {
   return {
     premise: [plain(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`)],
     hint: hint(touch, loading),
-    controls: touch ? [THUMBS, BUTTONS] : [KEYBOARD, MOUSE],
+    controls: touch ? TOUCH : KEYBOARD,
     howItWorks: HOW_IT_WORKS,
     friends: "Everyone with this link plays in the same world, up to 16 ships."
   };
@@ -534,7 +598,7 @@ var IntroScreen = class {
     this.fillLoading();
     const short = shortIntro(touch);
     this.text("#intro-premise", this.version === "short" ? short.premise : content.premise);
-    this.doc.querySelector("#intro-basics")?.replaceChildren(...short.basics.flatMap((row) => this.basic(row)));
+    this.doc.querySelector("#intro-basics")?.replaceChildren(...short.basics.flatMap((row) => this.row(row)));
     this.text("#intro-more", short.more);
     this.doc.querySelector("#intro-friends")?.replaceChildren(content.friends);
     if (this.link !== null && location !== void 0) {
@@ -544,8 +608,8 @@ var IntroScreen = class {
     if (this.share !== null) {
       this.share.hidden = !touch || typeof this.doc.defaultView?.navigator.share !== "function";
     }
-    this.doc.querySelector("#intro-controls")?.replaceChildren(...content.controls.map((column) => this.column(column)));
-    this.list("#intro-how", content.howItWorks);
+    this.doc.querySelector("#intro-controls")?.replaceChildren(...content.controls.flatMap((group) => this.group(group)));
+    this.doc.querySelector("#intro-how")?.replaceChildren(...content.howItWorks.map((fact) => this.fact(fact)));
   }
   /** What changes once the game is up: the hint, and Play. */
   fillLoading() {
@@ -598,33 +662,21 @@ var IntroScreen = class {
   text(selector, line) {
     this.doc.querySelector(selector)?.replaceChildren(...this.spans(line));
   }
-  list(selector, lines) {
-    this.doc.querySelector(selector)?.replaceChildren(
-      ...lines.map((line) => {
-        const li = this.doc.createElement("li");
-        li.append(...this.spans(line));
-        return li;
-      })
-    );
-  }
   spans(line) {
     return line.map(({ text, mark }) => {
       if (mark === void 0) {
         return text;
       }
-      const el = this.doc.createElement(mark === "key" ? "b" : "span");
-      if (mark !== "key") {
-        el.className = `mark-${mark}`;
-      }
+      const el = this.doc.createElement("b");
       el.textContent = text;
       return el;
     });
   }
-  /** A row of the short screen's controls: keycaps or gold words, and what they do. */
-  basic(row) {
-    const keys = this.doc.createElement("span");
-    keys.className = row.style === "words" ? "intro-keys buttons" : "intro-keys";
-    keys.append(
+  /** A control: keycaps or gold words, and what it does. */
+  row(row) {
+    const keys2 = this.doc.createElement("span");
+    keys2.className = row.style === "words" ? "intro-keys words" : "intro-keys";
+    keys2.append(
       ...row.keys.map((k) => {
         if (row.style === "words") {
           return k;
@@ -636,62 +688,41 @@ var IntroScreen = class {
     );
     const text = this.doc.createElement("span");
     text.textContent = row.text;
-    return [keys, text];
+    return [keys2, text];
   }
-  column(column) {
-    const el = this.doc.createElement("div");
-    const title = this.doc.createElement("h3");
-    title.textContent = column.title;
-    const rows = this.doc.createElement("div");
-    rows.className = "intro-rows";
-    for (const row of column.rows) {
-      const keys = this.doc.createElement("span");
-      keys.className = column.style === "buttons" ? "intro-keys buttons" : "intro-keys";
-      keys.append(
-        ...row.keys.map((k) => {
-          if (column.style !== "keys") {
-            return k;
-          }
-          const cap = this.doc.createElement("kbd");
-          cap.textContent = k;
-          return cap;
-        })
-      );
-      const text = this.doc.createElement("span");
-      text.textContent = row.text;
-      rows.append(keys, text);
+  /** A group's header and rows, in the one grid of every group, so the keys and the words each start on one line. */
+  group(group) {
+    const title = this.doc.createElement("h2");
+    title.textContent = group.title;
+    return [title, ...group.rows.flatMap((row) => this.row(row))];
+  }
+  /** A fact of how it works: its picture, its title, and what it says. */
+  fact(fact) {
+    const li = this.doc.createElement("li");
+    const picture = this.doc.createElement("i");
+    picture.className = "intro-picture";
+    picture.dataset.kind = fact.picture.kind;
+    const asset = pictureAsset(fact.picture);
+    if (asset !== void 0) {
+      picture.style.backgroundImage = `url(${versioned(`${STATIC}assets/${asset}`)})`;
     }
-    el.append(title, rows);
-    if (column.note !== void 0) {
-      const note = this.doc.createElement("p");
-      note.className = "intro-note";
-      note.textContent = column.note;
-      el.append(note);
+    if (fact.picture.kind === "arrow" || fact.picture.kind === "field") {
+      picture.style.color = fact.picture.color;
     }
-    return el;
+    if (fact.picture.kind === "hull" && fact.picture.down) {
+      picture.dataset.down = "";
+    }
+    const title = this.doc.createElement("b");
+    title.textContent = fact.title;
+    const text = this.doc.createElement("span");
+    text.textContent = fact.text;
+    li.append(picture, title, text);
+    return li;
   }
 };
 
 // src/sim/math.ts
 var TAU = Math.PI * 2;
-
-// src/sim/rules.gen.ts
-var ENEMY_FACTIONS = ["klaed", "nairan", "nautolan"];
-var TICK_RATE = 60;
-var TICK_SECONDS = 1 / TICK_RATE;
-
-// src/sim/tuning.ts
-var UI_FONT_NAME = "Exo 2";
-var HEADING_FONT_NAME = "Orbitron";
-var UI_FONT = `'${UI_FONT_NAME}', sans-serif`;
-var HEADING_FONT = `${HEADING_FONT_NAME}, sans-serif`;
-var AUTO_LOW_PIXELS = 1920 * 1080;
-var AUTO_TARGET_FPS = 60;
-var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
-var DISPLAY_RATE_BLOCK_MS = 2e3;
-var DISPLAY_RATE_MIN_FRAMES = 20;
-var DISPLAY_RATE_SHARE = 0.1;
-var TELEPORT_DREADNOUGHT_SIZE = 128 / 48;
 
 // src/settings.ts
 function browserStorage() {
@@ -878,26 +909,6 @@ async function download(url, received, fetcher = fetch) {
     at += chunk.byteLength;
   }
   return body;
-}
-
-// src/net/static.ts
-var STATIC = "/static/";
-function fileUrls(importMap) {
-  if (importMap === null || importMap === void 0) {
-    return /* @__PURE__ */ new Map();
-  }
-  try {
-    const { imports } = JSON.parse(importMap);
-    if (typeof imports === "object" && imports !== null) {
-      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
-    }
-  } catch {
-  }
-  return /* @__PURE__ */ new Map();
-}
-var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
-function versioned(url, urls = PAGE) {
-  return urls.get(url) ?? url;
 }
 
 // src/sim/autoquality.ts

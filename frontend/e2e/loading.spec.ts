@@ -193,7 +193,7 @@ fresh('a first visit loads behind the name screen, then shows the intro with the
   await page.keyboard.press('F1');
   await expect(page.locator('body'), "F1 keeps the browser's own help closed").toHaveAttribute('data-f1-prevented', 'true');
   await expect(intro, 'F1 leaves it open while loading').toBeVisible();
-  await expect(page.locator('#intro-controls'), 'and shows all the keys (#606)').toContainText('Keyboard');
+  await expect(page.locator('#intro-controls'), 'and shows all the keys (#606)').toContainText('Fly and fight');
   await expect(page.locator('#intro-hint')).toHaveText('F1 opens and closes this');
 
   release();
