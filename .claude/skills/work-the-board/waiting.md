@@ -68,7 +68,9 @@ bash .claude/scripts/board-sent.sh step review 640 \
 here: a typed title with a backtick or a `$` would run as a command.
 
 The number is the ticket that the PR closes, a sub-issue included. Only the
-board session runs this, never a builder or a reviewer agent.
+board session runs this, never a builder or a reviewer agent. So the board
+session starts the reviewer agent itself, once the builder is done, and knows
+when the review starts.
 
 **"Ready to test" is not recorded**: once the card is in `Your test`,
 `board.sh waiting` prints it as a `TEST` line, and a step would tell it
@@ -138,9 +140,10 @@ every worktree shares.
 
 The key of a line from `board.sh waiting` changes, and the item is new
 again, with a new commit, a move to another "your" column, or a new
-comment. For a pull request, that is a new comment by anyone on the pull request, or a review by @starquake that
-approves, asks for changes or was dismissed. A comment on a line of the
-diff, or a review that only comments, doesn't count.
+comment. For a pull request, that is a new comment by anyone on the pull
+request, or a review by @starquake that approves, asks for changes or was
+dismissed. A comment on a line of the diff, or a review that only comments,
+doesn't count.
 
 ## What the message is
 

@@ -332,6 +332,8 @@ approved.
 merge as @starquake-bot, so the squash commit on `main` is the bot's, signed
 by GitHub. The repo deletes merged branches automatically. Then:
 
+- In the board session, and @starquake didn't test the PR? Record the step
+  `merged` (`work-the-board/waiting.md`, *The steps of a build*, #640).
 - Update the local checkout: `git checkout main && git pull --ff-only`. Do
   this only if no agent is working in the shared checkout; the merge itself is
   server-side and never needs it.

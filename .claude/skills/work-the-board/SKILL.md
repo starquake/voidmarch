@@ -215,8 +215,9 @@ request, and they are named as exceptions.
    with `Build` as the lane and no `head -1`.
    Run up to three in parallel, each by its own agent in its own worktree,
    with its own temp-file prefix and its own separate reviewer agent
-   (`build-slice`). Each builder writes a body file fresh and reads it again
-   right before `--body-file` (#527). **Each builder's brief names the rules
+   (`build-slice`), which the board session starts. Record `started` and
+   `review` then ([`waiting.md`](waiting.md), #640). Each builder writes a
+   body file fresh and reads it again right before `--body-file` (#527). **Each builder's brief names the rules
    in CLAUDE.md, *Check as much as the change needs, and do only what was
    asked*** (#635). The cap counts builders at work: a
    build still running from an earlier pass counts toward the three, and a
