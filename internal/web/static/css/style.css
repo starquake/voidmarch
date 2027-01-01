@@ -406,7 +406,6 @@ body.touch .name-screen .settings-row input[type="range"] {
   font-size: 11px;
   color: #8fd8ff;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
   text-align: right;
   padding: 0.3rem 0.5rem;
   border-bottom: 1px solid #3a2f55;
@@ -972,7 +971,6 @@ body.touch {
   font-weight: normal;
   color: #8fd8ff;
   letter-spacing: 0.15em;
-  text-transform: uppercase;
   display: flex;
   justify-content: space-between;
 }
@@ -980,7 +978,6 @@ body.touch {
 .standings h3 span {
   color: #6d6488;
   letter-spacing: 0;
-  text-transform: none;
 }
 
 .standings table {
