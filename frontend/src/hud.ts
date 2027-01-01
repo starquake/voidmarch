@@ -70,7 +70,7 @@ export class HudView {
   private readonly fit: (kind: SlotKind, part: string) => void;
   /** The slot whose drop-up is open (#191). */
   private open: SlotKind | undefined;
-  /** Whether a part of the HUD showed or hid since takeShown last asked. */
+  /** Whether a part of the HUD showed, hid or may have changed size since takeShown last asked. */
   private shownChanged = false;
 
   constructor(fit: (kind: SlotKind, part: string) => void, doc: Document = document) {
@@ -164,9 +164,10 @@ export class HudView {
   }
 
   /**
-   * Whether a part of the HUD showed or hid since the last call: the whole
-   * HUD, the panel or a card. The edge arrows then read where it is at once,
-   * since the page's own notice of the change comes a frame late (#606).
+   * Whether a part of the HUD showed or hid since the last call, the whole
+   * HUD, the panel or a card, or the panel was drawn again. The edge arrows
+   * then read where it is at once, since the page's own notice of the change
+   * comes a frame late (#606).
    */
   takeShown(): boolean {
     const changed = this.shownChanged;
@@ -385,7 +386,8 @@ export class HudView {
     }
     this.panelKey = key;
     const doc = this.panel.ownerDocument;
-    this.shownChanged ||= this.panel.hidden !== (rows.length === 0);
+    // A new row, like the Alert, or a longer value changes the panel's size too; the key keeps this to a few times a second.
+    this.shownChanged = true;
     this.panel.hidden = rows.length === 0;
     this.panel.replaceChildren(
       ...rows.flatMap((row) => {
