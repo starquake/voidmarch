@@ -246,10 +246,17 @@ test('at 1280x720, an edge arrow toward any side, each degree round, clears ever
   }
 });
 
-/** The HUD on a phone held sideways, 667x375 with touch, in CSS pixels, as the game drew it: the panel with three rows, the part slots, the minimap and its line, and the build. */
+/**
+ * The HUD on a phone held sideways, 667x375 with touch, in CSS pixels, at its
+ * fullest: the part slots, the minimap, its line and the build as the game
+ * draws them online, and a four-row panel (the Alert row too) with three
+ * squadmates' cards under it, 30 px each with 3 px between, as the page's
+ * style for a short screen lays them out.
+ */
 const HUD_PHONE = {
-  panel: { x: 96, y: 96, width: 195, height: 78 },
-  gauge: { x: 12, y: 309, width: 275, height: 54 },
+  panel: { x: 96, y: 96, width: 300, height: 99 },
+  cards: { x: 96, y: 201, width: 140, height: 96 },
+  gauge: { x: 12, y: 309, width: 396, height: 54 },
   minimap: { x: 505, y: 55, width: 106, height: 118 },
   minimapLine: { x: 541, y: 173, width: 35, height: 7 },
   build: { x: 631, y: 362, width: 31, height: 8 },
