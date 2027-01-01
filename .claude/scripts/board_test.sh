@@ -10,6 +10,8 @@ unset $(git rev-parse --local-env-vars)
 
 script="$(cd "$(dirname "$0")" && pwd)/board.sh"
 failed=0
+root="$(mktemp -d)" || exit 1
+trap 'rm -rf "$root"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -30,7 +32,7 @@ MANY="more files than one read shows: merge-gate.sh decides who must approve it,
 # setup: a stub gh answering from files in $stub, with an empty board, no
 # pull requests and no questions. A file holding ERROR makes that call fail.
 setup() {
-  stub="$(mktemp -d)"
+  stub="$(mktemp -d "$root/XXXXXX")"
   cat > "$stub/gh" << 'STUB'
 #!/bin/sh
 echo "gh $*" >> "$STUB/calls"

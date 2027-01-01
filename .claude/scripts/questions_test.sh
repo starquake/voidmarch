@@ -9,6 +9,8 @@ unset $(git rev-parse --local-env-vars)
 
 script="$(cd "$(dirname "$0")" && pwd)/questions.sh"
 failed=0
+root="$(mktemp -d)" || exit 1
+trap 'rm -rf "$root"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -56,7 +58,7 @@ results() {
 
 # setup: a stub gh answering from files in $stub; nothing changed on GitHub.
 setup() {
-  stub="$(mktemp -d)"
+  stub="$(mktemp -d "$root/XXXXXX")"
   state="$stub/state"
   mkdir -p "$state"
   cat > "$stub/gh" << 'STUB'

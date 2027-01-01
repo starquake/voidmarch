@@ -10,6 +10,8 @@ unset $(git rev-parse --local-env-vars)
 
 source_script="$(cd "$(dirname "$0")" && pwd)/board-loop-check.sh"
 failed=0
+root="$(mktemp -d)" || exit 1
+trap 'rm -rf "$root"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -28,7 +30,7 @@ git_init() {
 # "PID COMMAND LINE" per line, and the pgrep stub matches its pattern against
 # them as pgrep -f does; cwd.PID holds where lsof says that process runs.
 setup() {
-  t="$(cd "$(mktemp -d)" && pwd -P)"
+  t="$(cd "$(mktemp -d "$root/XXXXXX")" && pwd -P)"
   vm="$t/voidmarch"
   git_init "$vm"
   git -C "$vm" worktree add -q --detach "$vm/.claude/worktrees/board"

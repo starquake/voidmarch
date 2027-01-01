@@ -9,6 +9,8 @@ unset $(git rev-parse --local-env-vars)
 
 source_script="$(cd "$(dirname "$0")" && pwd)/board-sent.sh"
 failed=0
+root="$(mktemp -d)" || exit 1
+trap 'rm -rf "$root"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -23,7 +25,7 @@ START="start:630::2026-12-30T07:00:00Z${TAB}START #630 Ticket 630."
 
 # setup: a repository with a worktree, each with a copy of the script.
 setup() {
-  t="$(cd "$(mktemp -d)" && pwd -P)"
+  t="$(cd "$(mktemp -d "$root/XXXXXX")" && pwd -P)"
   vm="$t/voidmarch"
   git init -q "$vm"
   git -C "$vm" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false \
