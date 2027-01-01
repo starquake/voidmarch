@@ -276,7 +276,7 @@ export class SandboxScene extends Phaser.Scene {
   private switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-  /** The page's HUD boxes the edge arrows keep clear of, in canvas pixels, read when they change size and on resize. */
+  /** The page's HUD boxes the edge arrows keep clear of, in canvas pixels, read when they change size, when a part shows or hides, and on resize. */
   private pageHudBoxes: ScreenBox[] = [];
   /** What each edge arrow's label and arrow cover now, in canvas pixels. */
   private readonly edgeArrowBoxes = new Map<Phaser.GameObjects.Text, ScreenBox>();
