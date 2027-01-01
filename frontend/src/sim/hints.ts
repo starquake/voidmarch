@@ -159,8 +159,8 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
 /** The hints for a moment: they wait for their turn only while the moment lasts. */
 const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'forceField']);
 
-/** The hints that help only right then, so they skip the pause between hints (#606, decision 16). */
-const AT_ONCE: ReadonlySet<HintId> = new Set(['newWeapon', 'newEngine', 'newShield', 'gun', 'forceField']);
+/** The hints that help only right then, so they skip the pause between hints and the queue (#606, decision 16; the clear's after the test of #611). */
+const AT_ONCE: ReadonlySet<HintId> = new Set(['clear', 'newWeapon', 'newEngine', 'newShield', 'gun', 'forceField']);
 
 /** What the browser keeps: whether hints are on, and the ones seen; read back, an id may be one this version doesn't know. */
 export interface HintsSaved<Id extends string = HintId> {
@@ -184,7 +184,8 @@ export interface ShownHint {
  * hit, a downed ship) waits only while it is due every step: once the part
  * is gone, it has nothing left to say. After a hint, the next one waits
  * HINT_GAP_MS, so they don't become a stream, unless it helps only right
- * then: a callout, the gun's and the force field's (#606, decision 16).
+ * then: a callout, the gun's, the force field's and clearing the sector's
+ * (#606, decision 16).
  */
 export class Hints {
   private enabled: boolean;

@@ -2687,7 +2687,7 @@ function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
 var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "forceField"]);
-var AT_ONCE = /* @__PURE__ */ new Set(["newWeapon", "newEngine", "newShield", "gun", "forceField"]);
+var AT_ONCE = /* @__PURE__ */ new Set(["clear", "newWeapon", "newEngine", "newShield", "gun", "forceField"]);
 var Hints = class {
   enabled;
   seenIds;
