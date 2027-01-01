@@ -3303,6 +3303,9 @@ function goldArrowSector(mission, event) {
 function missionArrowLabel(sector) {
   return `Mission ${sector}`;
 }
+function missionNewsWaits(firstTold, introOpen) {
+  return !firstTold && introOpen;
+}
 function missionBanner(sector, defend = false) {
   return defend ? [`Your squadron's mission: defend sector ${sector}`, "Stop the enemies, or we lose the sector."] : [`Your squadron's mission: clear sector ${sector}`, "Reward: a new part for everyone."];
 }
@@ -9103,6 +9106,8 @@ var SandboxScene = class extends Phaser17.Scene {
   /** The announcement banner, a page element over everything (#272, decision 3). */
   announcement = new AnnouncementView();
   announcedMission;
+  /** Whether this page told of a mission yet. */
+  missionTold = false;
   /** The new version's announcement shows until the page reloads (#462). */
   newVersion = false;
   /** When the announcement showing ends, or undefined while none shows. */
@@ -9414,10 +9419,13 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     const mission = net.mission;
-    if (mission !== void 0 && mission !== this.announcedMission) {
-      net.banners.push(net.missionNews(mission));
+    if (!missionNewsWaits(this.missionTold, this.introScreen.open)) {
+      if (mission !== void 0 && mission !== this.announcedMission) {
+        net.banners.push(net.missionNews(mission));
+        this.missionTold = true;
+      }
+      this.announcedMission = mission;
     }
-    this.announcedMission = mission;
     if (this.announcementUntil !== void 0 && time <= this.announcementUntil) {
       return;
     }

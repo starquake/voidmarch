@@ -97,6 +97,7 @@ import {
   goldArrowSector,
   missionArrow,
   missionArrowLabel,
+  missionNewsWaits,
   ringTint,
   sectorCorners,
   sectorLine,
@@ -300,6 +301,8 @@ export class SandboxScene extends Phaser.Scene {
   /** The announcement banner, a page element over everything (#272, decision 3). */
   private readonly announcement = new AnnouncementView();
   private announcedMission: string | undefined;
+  /** Whether this page told of a mission yet. */
+  private missionTold = false;
   /** The new version's announcement shows until the page reloads (#462). */
   private newVersion = false;
   /** When the announcement showing ends, or undefined while none shows. */
@@ -620,10 +623,13 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     const mission = net.mission;
-    if (mission !== undefined && mission !== this.announcedMission) {
-      net.banners.push(net.missionNews(mission));
+    if (!missionNewsWaits(this.missionTold, this.introScreen.open)) {
+      if (mission !== undefined && mission !== this.announcedMission) {
+        net.banners.push(net.missionNews(mission));
+        this.missionTold = true;
+      }
+      this.announcedMission = mission;
     }
-    this.announcedMission = mission;
     if (this.announcementUntil !== undefined && time <= this.announcementUntil) {
       return;
     }
