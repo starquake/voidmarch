@@ -93,29 +93,47 @@ for (const { name, viewport, touch } of [
       await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-G]\d$/);
       const dpr = await page.evaluate(() => window.devicePixelRatio);
       const toCss = (b: CanvasBox): CanvasBox => ({ x: b.x / dpr, y: b.y / dpr, width: b.width / dpr, height: b.height / dpr });
-      // The game's state and the page's HUD, read from the page itself, at one moment.
-      const look = (): Promise<{ s: DebugState; pageHud: CanvasBox[] }> =>
-        page.evaluate(() => {
-          if (window.voidmarch === undefined) {
-            throw new Error('window.voidmarch is not published');
-          }
-          const pageHud = ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
-            const r = document.querySelector(selector)?.getBoundingClientRect();
+      /**
+       * Starts watching, in the page, for the first frame with the map closed
+       * and the arrow toward sector drawn: the frame the HUD comes back in,
+       * where an arrow placed before the HUD was read would cover it. The gold
+       * arrow, or the red one while that sector is under attack. It takes the
+       * game's state and the page's HUD at that moment. Started before the
+       * map closes, so the page can't close it first.
+       */
+      const watchFirstLook = (sector: string): Promise<void> =>
+        page.evaluate((sec) => {
+          const look = new Promise((resolve) => {
+            const tick = (): void => {
+              const v = window.voidmarch;
+              if (v !== undefined && !v.mapOpen && v.edgeArrowBoxes.some((a) => a.text.endsWith(` ${sec}`))) {
+                const pageHud = ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
+                  const r = document.querySelector(selector)?.getBoundingClientRect();
 
-            return r === undefined || r.width === 0 ? [] : [{ x: r.left, y: r.top, width: r.width, height: r.height }];
+                  return r === undefined || r.width === 0 ? [] : [{ x: r.left, y: r.top, width: r.width, height: r.height }];
+                });
+                resolve({ s: structuredClone(v), pageHud });
+              } else {
+                requestAnimationFrame(tick);
+              }
+            };
+            tick();
           });
-
-          return { s: structuredClone(window.voidmarch), pageHud };
-        });
-      expect((await look()).pageHud.length, 'the panel and the part slots show').toBeGreaterThanOrEqual(2);
+          Object.defineProperty(window, 'firstLook', { value: look, configurable: true });
+        }, sector);
+      const firstLook = (): Promise<{ s: DebugState; pageHud: CanvasBox[] }> =>
+        page.evaluate(() => (window as unknown as { firstLook: Promise<{ s: DebugState; pageHud: CanvasBox[] }> }).firstLook);
       const checked: string[] = [];
+      let pageHudSeen = 0;
       for (const sector of SECTOR_NAMES.filter((n) => sectorRing(n) === 1)) {
         const before = await state(page);
         if (before.clearedSectors.includes(sector)) {
           // An earlier spec on this server cleared it, so it can't be the mission.
           continue;
         }
-        if (before.mission !== sector) {
+        if (before.mission === sector) {
+          await watchFirstLook(sector);
+        } else {
           await page.keyboard.press('m');
           await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
           const { mapLayout } = await state(page);
@@ -124,20 +142,12 @@ for (const { name, viewport, touch } of [
           const y = (mapLayout.y + center.y * mapLayout.scale) / dpr;
           await (touch ? tap(page, x, y) : page.mouse.click(x, y));
           await expect.poll(async () => (await state(page)).mission).toBe(sector);
+          await watchFirstLook(sector);
           await page.keyboard.press('m');
         }
-        // The first look with the map closed and the arrow drawn: often the frame the HUD comes back in, where an arrow placed before the HUD was read would cover it.
-        let seen = await look();
-        await expect
-          .poll(async () => {
-            seen = await look();
-
-            // The gold arrow, or the red one while that sector is under attack.
-            return !seen.s.mapOpen && seen.s.edgeArrowBoxes.some((a) => a.text.endsWith(` ${sector}`));
-          })
-          .toBe(true);
-        const { s } = seen;
-        const hud = [...seen.pageHud, ...s.hudBoxes.map(toCss)];
+        const { s, pageHud } = await firstLook();
+        pageHudSeen = Math.max(pageHudSeen, pageHud.length);
+        const hud = [...pageHud, ...s.hudBoxes.map(toCss)];
         for (const arrow of s.edgeArrowBoxes) {
           const box = toCss(arrow.box);
           const met = hud.filter((b) => b.width > 0 && b.height > 0 && boxesMeet(box, b));
@@ -147,6 +157,7 @@ for (const { name, viewport, touch } of [
         checked.push(sector);
       }
       expect(checked.length, 'most of the sectors around home, in every direction from it').toBeGreaterThanOrEqual(4);
+      expect(pageHudSeen, 'the panel and the part slots showed').toBeGreaterThanOrEqual(2);
       expect((await state(page)).touchButtons.length, 'the buttons were there to keep clear of').toBeGreaterThan(0);
     });
   });
