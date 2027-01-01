@@ -3,7 +3,9 @@ import { test } from 'node:test';
 
 import {
   MAX_OLD_TOKENS,
+  forgetAutoStep,
   loadAudioSettings,
+  loadAutoSteps,
   loadBloomBroken,
   loadControlMode,
   loadDisplaySettings,
@@ -15,6 +17,7 @@ import {
   loadToken,
   loadViewSettings,
   saveAudioSettings,
+  saveAutoStep,
   saveBloomBroken,
   saveControlMode,
   saveDisplaySettings,
@@ -123,17 +126,19 @@ test('denied storage keeps the default sound settings', () => {
   assert.deepEqual(loadAudioSettings(brokenStore), { sound: 100, music: 100 });
 });
 
-test('the display runs at its own rate, at full resolution, pixel-perfect, with the mouse kept in, by default, and all are remembered', () => {
-  const defaults = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
-  const changed = { fpsCap: true, cssPixels: true, pointerLock: false, pixelPerfect: false };
+test('the display runs at its own rate, at Auto\'s resolution, pixel-perfect, with the mouse kept in, by default, and all are remembered', () => {
+  const defaults = { fpsCap: false, resolution: 'auto', pointerLock: true, pixelPerfect: true };
+  const changed = { fpsCap: true, resolution: 'low', pointerLock: false, pixelPerfect: false } as const;
   assert.deepEqual(loadDisplaySettings(memoryStore()), defaults);
   const store = memoryStore();
   saveDisplaySettings(changed, store);
   assert.deepEqual(loadDisplaySettings(store), changed);
-  store.setItem('voidmarch.display', '{"fpsCap": 1, "cssPixels": true, "pointerLock": "no", "pixelPerfect": 0}');
-  assert.deepEqual(loadDisplaySettings(store), { ...defaults, cssPixels: true }, 'damaged fields fall back one by one');
-  store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false, "pointerLock": false, "pixelPerfect": true, "fullscreen": true}');
-  assert.deepEqual(loadDisplaySettings(store), { ...defaults, fpsCap: true, pointerLock: false }, 'a fullscreen setting the test preview saved is ignored');
+  saveDisplaySettings({ ...changed, resolution: 'full' }, store);
+  assert.deepEqual(loadDisplaySettings(store), { ...changed, resolution: 'full' });
+  store.setItem('voidmarch.display', '{"fpsCap": 1, "resolution": "high", "pointerLock": "no", "pixelPerfect": 0}');
+  assert.deepEqual(loadDisplaySettings(store), defaults, 'damaged fields fall back one by one');
+  store.setItem('voidmarch.display', '{"fpsCap": true, "resolution": "full", "pointerLock": false, "pixelPerfect": true, "fullscreen": true}');
+  assert.deepEqual(loadDisplaySettings(store), { ...defaults, fpsCap: true, resolution: 'full', pointerLock: false }, 'a fullscreen setting the test preview saved is ignored');
   store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": false}');
   assert.deepEqual(loadDisplaySettings(store), { ...defaults, fpsCap: true }, 'settings saved before #408 keep the mouse in');
   store.setItem('voidmarch.display', '{"fpsCap": true, "cssPixels": true, "pointerLock": false}');
@@ -144,6 +149,62 @@ test('the display runs at its own rate, at full resolution, pixel-perfect, with 
     saveDisplaySettings(changed, brokenStore);
   });
   assert.deepEqual(loadDisplaySettings(brokenStore), defaults);
+});
+
+test('an old save\'s full resolution becomes Auto, and its low stays low (#601, decision 15)', () => {
+  const store = memoryStore();
+  store.setItem('voidmarch.display', '{"fpsCap": false, "cssPixels": false, "pointerLock": true, "pixelPerfect": true}');
+  assert.equal(loadDisplaySettings(store).resolution, 'auto');
+  store.setItem('voidmarch.display', '{"fpsCap": false, "cssPixels": true, "pointerLock": true, "pixelPerfect": true}');
+  assert.equal(loadDisplaySettings(store).resolution, 'low');
+  saveDisplaySettings(loadDisplaySettings(store), store);
+  assert.equal(loadDisplaySettings(store).resolution, 'low', 'and stays low once saved again');
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GPU = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)';
+
+test('Auto\'s steps are remembered in this browser for 7 days (#601, decision 11)', () => {
+  const store = memoryStore();
+  assert.deepEqual(loadAutoSteps(0, GPU, store), { resolution: false, effects: false });
+  saveAutoStep('resolution', 0, GPU, store);
+  saveAutoStep('effects', 2 * DAY_MS, GPU, store);
+  assert.deepEqual(loadAutoSteps(3 * DAY_MS, GPU, store), { resolution: true, effects: true });
+  assert.deepEqual(loadAutoSteps(7 * DAY_MS + 1, GPU, store), { resolution: false, effects: true }, 'the resolution step is 7 days old');
+  assert.deepEqual(loadAutoSteps(9 * DAY_MS + 1, GPU, store), { resolution: false, effects: false });
+});
+
+test('Auto forgets its steps when the graphics card changes (#601, decision 11)', () => {
+  const store = memoryStore();
+  saveAutoStep('resolution', 0, GPU, store);
+  assert.deepEqual(loadAutoSteps(DAY_MS, 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)', store), { resolution: false, effects: false });
+  assert.deepEqual(loadAutoSteps(DAY_MS, undefined, store), { resolution: true, effects: false }, 'before the graphics card is known, at boot');
+  saveAutoStep('effects', DAY_MS, 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)', store);
+  assert.deepEqual(loadAutoSteps(DAY_MS, GPU, store), { resolution: false, effects: false }, 'a step on another card starts afresh');
+  assert.deepEqual(loadAutoSteps(DAY_MS, 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)', store), { resolution: false, effects: true });
+});
+
+test('Auto forgets a step when the player picks Auto again (#601, decision 11)', () => {
+  const store = memoryStore();
+  saveAutoStep('resolution', 0, GPU, store);
+  saveAutoStep('effects', 0, GPU, store);
+  forgetAutoStep('resolution', store);
+  assert.deepEqual(loadAutoSteps(DAY_MS, GPU, store), { resolution: false, effects: true });
+  forgetAutoStep('effects', store);
+  assert.deepEqual(loadAutoSteps(DAY_MS, GPU, store), { resolution: false, effects: false });
+});
+
+test('damaged or denied memory of Auto\'s steps counts as none', () => {
+  const store = memoryStore();
+  for (const saved of ['not json', '[]', '{"renderer": 3, "resolution": 0}', '{"renderer": "x", "resolution": "yesterday"}']) {
+    store.setItem('voidmarch.autoQuality', saved);
+    assert.deepEqual(loadAutoSteps(DAY_MS, 'x', store), { resolution: false, effects: false }, saved);
+  }
+  assert.doesNotThrow(() => {
+    saveAutoStep('effects', 0, GPU, brokenStore);
+    forgetAutoStep('effects', brokenStore);
+  });
+  assert.deepEqual(loadAutoSteps(0, GPU, brokenStore), { resolution: false, effects: false });
 });
 
 test('rotation is free and effects are unpicked by default, and both are remembered (#145, #234)', () => {

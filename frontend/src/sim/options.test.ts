@@ -8,9 +8,9 @@ const OPTIONS: Options = {
   music: 100,
   controls: 'screen',
   snapRotation: false,
-  effects: true,
+  effects: { picked: true, auto: true },
   fpsCap: false,
-  lowResolution: false,
+  resolution: { picked: 'full', auto: 'full' },
   pixelPerfect: true,
   mouseLock: true,
   hints: true,
@@ -41,6 +41,28 @@ test('the rows list all ten options, with their values as text', () => {
 
 const VOLUMES: readonly OptionId[] = ['sound', 'music'];
 
+/** The options Auto can choose, with three values each (#601). */
+const AUTO_OPTIONS: readonly OptionId[] = ['effects', 'resolution'];
+
+test('Effects and Resolution show what Auto does now (#601, decision 14)', () => {
+  const values = (options: Options): string[] => optionRows(options).flatMap((row) => (AUTO_OPTIONS.includes(row.id) ? [row.value] : []));
+  assert.deepEqual(values({ ...OPTIONS, effects: { picked: undefined, auto: true }, resolution: { picked: undefined, auto: 'full' } }), ['auto (on)', 'auto (full)']);
+  assert.deepEqual(values({ ...OPTIONS, effects: { picked: undefined, auto: false }, resolution: { picked: undefined, auto: 'low' } }), ['auto (off)', 'auto (low)']);
+  assert.deepEqual(values({ ...OPTIONS, effects: { picked: false, auto: false }, resolution: { picked: 'low', auto: 'low' } }), ['off', 'low']);
+});
+
+test('Effects and Resolution go from Auto to each value and back to Auto (#601)', () => {
+  for (const id of AUTO_OPTIONS) {
+    const seen: string[] = [];
+    let options: Options = { ...OPTIONS, effects: { picked: undefined, auto: true }, resolution: { picked: undefined, auto: 'full' } };
+    for (let i = 0; i < 4; i++) {
+      seen.push(optionRows(options).find((row) => row.id === id)?.value ?? '');
+      options = changeOption(options, id);
+    }
+    assert.deepEqual(seen, id === 'effects' ? ['auto (on)', 'on', 'off', 'auto (on)'] : ['auto (full)', 'full', 'low', 'auto (full)'], id);
+  }
+});
+
 /** The volumes in steps of 5% (#438), from 100 down to 5. */
 const STEPS_DOWN = Array.from({ length: 20 }, (_, i) => 100 - 5 * i);
 
@@ -49,7 +71,8 @@ test('changing an option turns it to its next value, and back', () => {
     const once = changeOption(OPTIONS, id);
     assert.notDeepEqual(once[id], OPTIONS[id], id);
     assert.deepEqual({ ...once, [id]: OPTIONS[id] }, OPTIONS, `only ${id} changes`);
-    assert.deepEqual(changeOption(once, id), OPTIONS, `${id} comes back`);
+    const back = AUTO_OPTIONS.includes(id) ? changeOption(changeOption(once, id), id) : changeOption(once, id);
+    assert.deepEqual(back, OPTIONS, `${id} comes back`);
   }
 });
 
@@ -86,10 +109,28 @@ test('the arrows raise and lower a volume, stopping at 100% and at off (#437)', 
   }
 });
 
-test('the arrows change the other options as a click does', () => {
-  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option))) {
+test('the arrows change the two-way options as a click does', () => {
+  for (const id of OPTION_IDS.filter((option) => !VOLUMES.includes(option) && !AUTO_OPTIONS.includes(option))) {
     assert.deepEqual(stepOption(OPTIONS, id, 1), changeOption(OPTIONS, id), `${id} right`);
     assert.deepEqual(stepOption(OPTIONS, id, -1), changeOption(OPTIONS, id), `${id} left`);
+  }
+});
+
+test('on Effects and Resolution the right arrow goes on as a click does, and the left goes back (#601)', () => {
+  for (const id of AUTO_OPTIONS) {
+    const right: string[] = [];
+    const left: string[] = [];
+    let forward: Options = { ...OPTIONS, effects: { picked: undefined, auto: true }, resolution: { picked: undefined, auto: 'full' } };
+    let back = forward;
+    for (let i = 0; i < 4; i++) {
+      right.push(optionRows(forward).find((row) => row.id === id)?.value ?? '');
+      left.push(optionRows(back).find((row) => row.id === id)?.value ?? '');
+      assert.deepEqual(stepOption(forward, id, 1), changeOption(forward, id), id);
+      forward = stepOption(forward, id, 1);
+      back = stepOption(back, id, -1);
+    }
+    assert.deepEqual(right, id === 'effects' ? ['auto (on)', 'on', 'off', 'auto (on)'] : ['auto (full)', 'full', 'low', 'auto (full)'], id);
+    assert.deepEqual(left, id === 'effects' ? ['auto (on)', 'off', 'on', 'auto (on)'] : ['auto (full)', 'low', 'full', 'auto (full)'], id);
   }
 });
 

@@ -1,6 +1,8 @@
+import type { AutoStep, AutoSteps } from './sim/autoquality.ts';
 import type { HintsSaved } from './sim/hints.ts';
 import { CONTROL_MODES, type ControlMode } from './sim/input.ts';
 import { snapVolume } from './sim/options.ts';
+import { AUTO_MEMORY_MS } from './sim/tuning.ts';
 
 const CONTROL_MODE_KEY = 'voidmarch.controlMode';
 
@@ -89,32 +91,42 @@ export function saveAudioSettings(settings: AudioSettings, store: Store | undefi
 
 const DISPLAY_KEY = 'voidmarch.display';
 
+/** The Resolution setting: Auto, which can lower it when the game is slow (#601), or the player's pick. */
+export type ResolutionSetting = 'auto' | 'full' | 'low';
+
+const RESOLUTION_SETTINGS: readonly ResolutionSetting[] = ['auto', 'full', 'low'];
+
 /**
- * Display preferences (#143): the frame rate capped at 60, rendering at CSS
- * pixels instead of device pixels, the mouse kept in the window (#408), and a
- * whole-number zoom that keeps art pixels even (#475).
+ * Display preferences (#143): the frame rate capped at 60, the resolution,
+ * the mouse kept in the window (#408), and a whole-number zoom that keeps
+ * art pixels even (#475).
  */
 export interface DisplaySettings {
   fpsCap: boolean;
-  cssPixels: boolean;
+  resolution: ResolutionSetting;
   pointerLock: boolean;
   pixelPerfect: boolean;
 }
 
-const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
+const DEFAULT_DISPLAY: Readonly<DisplaySettings> = { fpsCap: false, resolution: 'auto', pointerLock: true, pixelPerfect: true };
 
-/** The saved display preferences, or the display's own rate at full resolution and pixel-perfect when none are saved. */
+/**
+ * The saved display preferences, or the display's own rate at Auto's
+ * resolution and pixel-perfect when none are saved. A save from before Auto
+ * has `cssPixels`: its low stays low, and its full becomes Auto (#601,
+ * decision 15).
+ */
 export function loadDisplaySettings(store: Store | undefined = browserStorage()): DisplaySettings {
   try {
     const parsed: unknown = JSON.parse(store?.getItem(DISPLAY_KEY) ?? 'null');
     if (typeof parsed !== 'object' || parsed === null) {
       return { ...DEFAULT_DISPLAY };
     }
-    const saved = parsed as Partial<Record<keyof DisplaySettings, unknown>>;
+    const saved = parsed as Partial<Record<keyof DisplaySettings | 'cssPixels', unknown>>;
 
     return {
       fpsCap: typeof saved.fpsCap === 'boolean' ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
-      cssPixels: typeof saved.cssPixels === 'boolean' ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
+      resolution: RESOLUTION_SETTINGS.find((r) => r === saved.resolution) ?? (saved.cssPixels === true ? 'low' : DEFAULT_DISPLAY.resolution),
       pointerLock: typeof saved.pointerLock === 'boolean' ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
       pixelPerfect: typeof saved.pixelPerfect === 'boolean' ? saved.pixelPerfect : DEFAULT_DISPLAY.pixelPerfect,
     };
@@ -170,6 +182,87 @@ export function saveViewSettings(settings: ViewSettings, store: Store | undefine
     store?.setItem(VIEW_KEY, JSON.stringify(settings));
   } catch {
     // Private windows can refuse storage; the settings then last for this visit.
+  }
+}
+
+const AUTO_KEY = 'voidmarch.autoQuality';
+
+/** The steps Auto took in this browser (#601, decision 11): when it took each, in ms since 1970, and on which graphics card. */
+interface AutoMemory {
+  renderer: string;
+  resolution?: number;
+  effects?: number;
+}
+
+/** What is saved of Auto's steps, or undefined when nothing or something damaged is. */
+function loadAutoMemory(store: Store | undefined): AutoMemory | undefined {
+  try {
+    const parsed: unknown = JSON.parse(store?.getItem(AUTO_KEY) ?? 'null');
+    if (typeof parsed !== 'object' || parsed === null || !('renderer' in parsed) || typeof parsed.renderer !== 'string') {
+      return undefined;
+    }
+    const saved = parsed as Partial<Record<AutoStep, unknown>>;
+    const memory: AutoMemory = { renderer: parsed.renderer };
+    for (const step of ['resolution', 'effects'] as const) {
+      const at = saved[step];
+      if (typeof at === 'number' && Number.isFinite(at)) {
+        memory[step] = at;
+      }
+    }
+
+    return memory;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers memory, or forgets it all when it holds no step; a denied write is ignored. */
+function saveAutoMemory(memory: AutoMemory, store: Store | undefined): void {
+  try {
+    if (memory.resolution === undefined && memory.effects === undefined) {
+      store?.removeItem(AUTO_KEY);
+    } else {
+      store?.setItem(AUTO_KEY, JSON.stringify(memory));
+    }
+  } catch {
+    // Private windows can refuse storage; Auto then judges again next visit.
+  }
+}
+
+/**
+ * The steps Auto took in this browser at most 7 days before now, on the
+ * graphics card renderer names (#601, decision 11). Before the card is
+ * known (at boot, undefined) any card's count.
+ */
+export function loadAutoSteps(now: number, renderer: string | undefined, store: Store | undefined = browserStorage()): AutoSteps {
+  const memory = loadAutoMemory(store);
+  const fresh = (at: number | undefined): boolean => at !== undefined && now - at < AUTO_MEMORY_MS;
+  if (memory === undefined || (renderer !== undefined && memory.renderer !== renderer)) {
+    return { resolution: false, effects: false };
+  }
+
+  return { resolution: fresh(memory.resolution), effects: fresh(memory.effects) };
+}
+
+/** Remembers that Auto took step at now on the graphics card renderer names; steps saved on another card are forgotten. */
+export function saveAutoStep(step: AutoStep, now: number, renderer: string, store: Store | undefined = browserStorage()): void {
+  const memory = loadAutoMemory(store);
+  saveAutoMemory({ ...(memory?.renderer === renderer ? memory : { renderer }), [step]: now }, store);
+}
+
+/** Forgets step, as when the player picks Auto again (#601, decision 11). */
+export function forgetAutoStep(step: AutoStep, store: Store | undefined = browserStorage()): void {
+  const memory = loadAutoMemory(store);
+  if (memory !== undefined) {
+    const { resolution, effects } = memory;
+    saveAutoMemory(
+      {
+        renderer: memory.renderer,
+        ...(step === 'resolution' || resolution === undefined ? {} : { resolution }),
+        ...(step === 'effects' || effects === undefined ? {} : { effects }),
+      },
+      store,
+    );
   }
 }
 

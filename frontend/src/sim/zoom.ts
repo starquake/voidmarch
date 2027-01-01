@@ -1,4 +1,4 @@
-import { VIEW_HEIGHT, VIEW_WIDTH } from './tuning.ts';
+import { AUTO_LOW_PIXELS, VIEW_HEIGHT, VIEW_WIDTH } from './tuning.ts';
 
 /**
  * The camera's zoom for a canvas of width by height device pixels, so the
@@ -14,17 +14,25 @@ export function viewZoom(width: number, height: number, pixelPerfect: boolean): 
 }
 
 /**
- * The camera's zoom for a canvas of width by height pixels. The view comes
- * from the full-resolution canvas, so the Resolution setting changes only the
- * sharpness (#475, decision 3): with cssPixels the canvas has 1 pixel per CSS
- * pixel, and the same view takes the full zoom over devicePixelRatio.
+ * Auto's lower resolution for a full-resolution canvas of width by height
+ * device pixels (#601, decision 6): a whole zoom below the full one, whose
+ * canvas comes nearest to 1080p, so every art pixel keeps one size and the
+ * view stays the same. Undefined at 1080p or lower, or below zoom 2.
  */
-export function sceneZoom(width: number, height: number, devicePixelRatio: number, cssPixels: boolean, pixelPerfect: boolean): number {
-  if (!cssPixels) {
-    return viewZoom(width, height, pixelPerfect);
+export function autoLowZoom(width: number, height: number): { zoom: number; full: number } | undefined {
+  const pixels = width * height;
+  const full = Math.floor(Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT));
+  if (pixels <= AUTO_LOW_PIXELS || full < 2) {
+    return undefined;
+  }
+  let zoom = full - 1;
+  for (let z = full - 2; z >= 1; z--) {
+    if (Math.abs((pixels * z * z) / (full * full) - AUTO_LOW_PIXELS) < Math.abs((pixels * zoom * zoom) / (full * full) - AUTO_LOW_PIXELS)) {
+      zoom = z;
+    }
   }
 
-  return viewZoom(Math.floor(width * devicePixelRatio), Math.floor(height * devicePixelRatio), pixelPerfect) / devicePixelRatio;
+  return { zoom, full };
 }
 
 /**

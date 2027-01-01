@@ -1067,6 +1067,18 @@ export class NetPlay {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
   }
 
+  /** How far the nearest enemy still flying is from x, y, as last drawn; Infinity for none. */
+  enemyDistance(x: number, y: number): number {
+    let nearest = Infinity;
+    for (const enemy of this.enemies.values()) {
+      if (enemy.destroyedAt === undefined && enemy.drawn !== undefined) {
+        nearest = Math.min(nearest, Math.hypot(enemy.drawn.x - x, enemy.drawn.y - y));
+      }
+    }
+
+    return nearest;
+  }
+
   /** How far the nearest friendly ship that is up is, for revives; Infinity for none. */
   get friendDistance(): number {
     return this.nearestUp(() => true)?.distance ?? Infinity;

@@ -1,150 +1,6 @@
 // src/main.ts
 import Phaser18 from "./vendor/phaser.js";
 
-// src/display.ts
-function deviceSize(cssWidth, cssHeight, devicePixelRatio) {
-  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  return {
-    width: Math.max(1, Math.floor(cssWidth * dpr)),
-    height: Math.max(1, Math.floor(cssHeight * dpr)),
-    zoom: 1 / dpr,
-    dpr
-  };
-}
-function renderRatio(devicePixelRatio, cssPixels) {
-  return cssPixels ? 1 : devicePixelRatio;
-}
-function blankSamples(width, height) {
-  const out = [];
-  for (const fx of [0.3, 0.5, 0.7]) {
-    for (const fy of [0.3, 0.5, 0.7]) {
-      out.push({ x: Math.floor(width * fx), y: Math.floor(height * fy) });
-    }
-  }
-  return out;
-}
-function allBlack(samples) {
-  return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
-}
-function enlargedSize(small, output) {
-  return {
-    width: small.width * Math.max(1, Math.round(output.width / small.width)),
-    height: small.height * Math.max(1, Math.round(output.height / small.height))
-  };
-}
-
-// src/net/download.ts
-async function download(url, received, fetcher = fetch) {
-  const response = await fetcher(url);
-  if (!response.ok) {
-    throw new Error(`error downloading ${url}: ${String(response.status)}`);
-  }
-  const reader = response.body?.getReader();
-  if (reader === void 0) {
-    return new Uint8Array(await response.arrayBuffer());
-  }
-  const chunks = [];
-  let length = 0;
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    chunks.push(chunk.value);
-    length += chunk.value.byteLength;
-    received(length);
-  }
-  const body = new Uint8Array(length);
-  let at2 = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, at2);
-    at2 += chunk.byteLength;
-  }
-  return body;
-}
-async function orDownload(early, url, received, fetcher = fetch) {
-  return await early ?? download(url, received, fetcher);
-}
-
-// src/net/early.ts
-function gameSocketUrl(location) {
-  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
-}
-var EarlySocket = class {
-  socket;
-  taken = false;
-  /** token resolves once the downloads are done and the name is known; undefined to play alone, which opens nothing. */
-  constructor(token, open) {
-    void token.then((t) => {
-      if (t !== void 0 && !this.taken) {
-        this.socket = open();
-      }
-    });
-  }
-  /** The socket, once, if it was opened by now; later it opens none. */
-  take() {
-    this.taken = true;
-    const socket = this.socket;
-    this.socket = void 0;
-    return socket;
-  }
-};
-
-// src/net/static.ts
-var STATIC = "/static/";
-function fileUrls(importMap) {
-  if (importMap === null || importMap === void 0) {
-    return /* @__PURE__ */ new Map();
-  }
-  try {
-    const { imports } = JSON.parse(importMap);
-    if (typeof imports === "object" && imports !== null) {
-      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
-    }
-  } catch {
-  }
-  return /* @__PURE__ */ new Map();
-}
-var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
-function versioned(url, urls = PAGE) {
-  return urls.get(url) ?? url;
-}
-
-// src/net/versionlabel.ts
-var VERSION_READ_MS = 1e4;
-function text(value) {
-  return typeof value === "string" && value !== "" ? value : void 0;
-}
-function versionLabel(info) {
-  if (typeof info !== "object" || info === null) {
-    return void 0;
-  }
-  const { deployEnv, prNumber, releaseTag, version, commit } = info;
-  const shortCommit = text(commit);
-  switch (deployEnv) {
-    case "production":
-    case "staging": {
-      const tag = text(releaseTag);
-      if (tag !== void 0) {
-        return tag;
-      }
-      const release = text(version);
-      return release === void 0 ? shortCommit : `v${release}`;
-    }
-    case "preview":
-      return typeof prNumber === "number" && shortCommit !== void 0 ? `pr-${String(prNumber)} ${shortCommit}` : shortCommit;
-    default:
-      return shortCommit;
-  }
-}
-async function readVersionLabel(fetcher = fetch, timeoutMs = VERSION_READ_MS) {
-  try {
-    const response = await fetcher("/version", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-    if (!response.ok) {
-      return void 0;
-    }
-    return versionLabel(await response.json());
-  } catch {
-    return void 0;
-  }
-}
-
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
 var ENGINES = ["base", "bigPulse", "burst", "supercharged"];
@@ -328,37 +184,6 @@ var LAYOUT = {
   scratchSize: 1024
 };
 
-// src/sim/enemies.ts
-var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
-
-// src/sim/loading.ts
-var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
-var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
-var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
-var SPACE_KEYS = ["planet", "asteroid"];
-function loadCategory(key) {
-  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
-    return "enemies";
-  }
-  if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
-    return "ships";
-  }
-  if (key.startsWith("background-") || SPACE_KEYS.includes(key)) {
-    return "space";
-  }
-  if (key.startsWith("sfx-")) {
-    return "sounds";
-  }
-  if (key.startsWith("music-")) {
-    return "music";
-  }
-  return void 0;
-}
-function loadRank(key) {
-  const category = loadCategory(key);
-  return category === void 0 ? LOAD_CATEGORIES.length : LOAD_CATEGORIES.indexOf(category);
-}
-
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
 var VIEW_HEIGHT = 360;
@@ -470,6 +295,18 @@ var RING_TINTS = [16777215, 16777215, 9429168, 9417983];
 var RING_TINT_FADE_MS = 1500;
 var MINIMAP_REDRAW_MS = 100;
 var FPS_CAP = 60;
+var AUTO_LOW_PIXELS = 1920 * 1080;
+var AUTO_TARGET_FPS = 60;
+var AUTO_SLOW_SHARE = 0.9;
+var AUTO_WINDOW_MS = 15e3;
+var AUTO_CHECK_MS = 1e3;
+var AUTO_HITCH_SHARE = 0.01;
+var AUTO_HITCH_MS = 1e3;
+var AUTO_CPU_SHARE = 0.75;
+var AUTO_WARMUP_MS = 1e4;
+var AUTO_RESIZE_PAUSE_MS = 2e3;
+var AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1e3;
+var AUTO_CALM_DISTANCE = 640;
 var TOUCH_STICK_RADIUS_PX = 75;
 var TOUCH_DEAD_ZONE = 0.2;
 var TOUCH_AIM_REACH = 150;
@@ -500,6 +337,219 @@ var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var VERSION_LABEL_CSS = "#8f84ad";
 var VERSION_LABEL_GAP_PX = 12;
+
+// src/sim/zoom.ts
+function viewZoom(width, height, pixelPerfect) {
+  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
+  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
+}
+function autoLowZoom(width, height) {
+  const pixels = width * height;
+  const full = Math.floor(Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT));
+  if (pixels <= AUTO_LOW_PIXELS || full < 2) {
+    return void 0;
+  }
+  let zoom = full - 1;
+  for (let z = full - 2; z >= 1; z--) {
+    if (Math.abs(pixels * z * z / (full * full) - AUTO_LOW_PIXELS) < Math.abs(pixels * zoom * zoom / (full * full) - AUTO_LOW_PIXELS)) {
+      zoom = z;
+    }
+  }
+  return { zoom, full };
+}
+function crosshairCell(zoom, ratio) {
+  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
+}
+function textResolution(zoom) {
+  return Math.max(1, Math.ceil(zoom));
+}
+
+// src/display.ts
+function drawnResolution(setting, steps) {
+  if (setting === "low") {
+    return "low";
+  }
+  return setting === "auto" && steps.resolution ? "autoLow" : "full";
+}
+function renderSize(cssWidth, cssHeight, devicePixelRatio, resolution, pixelPerfect) {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const fullWidth = Math.max(1, Math.floor(cssWidth * dpr));
+  const fullHeight = Math.max(1, Math.floor(cssHeight * dpr));
+  const fullZoom = viewZoom(fullWidth, fullHeight, pixelPerfect);
+  const lower = resolution === "autoLow" ? autoLowZoom(fullWidth, fullHeight) : void 0;
+  if (resolution === "low") {
+    return sized(cssWidth, cssHeight, 1, fullZoom / dpr);
+  }
+  if (lower === void 0) {
+    return { width: fullWidth, height: fullHeight, zoom: 1 / dpr, ratio: dpr, cameraZoom: fullZoom };
+  }
+  return sized(cssWidth, cssHeight, dpr * lower.zoom / lower.full, pixelPerfect ? lower.zoom : fullZoom * lower.zoom / lower.full);
+}
+function sized(cssWidth, cssHeight, ratio, cameraZoom) {
+  const fit = (css) => Math.max(1, Math.floor(css * ratio + 1e-6));
+  return { width: fit(cssWidth), height: fit(cssHeight), zoom: 1 / ratio, ratio, cameraZoom };
+}
+function blankSamples(width, height) {
+  const out = [];
+  for (const fx of [0.3, 0.5, 0.7]) {
+    for (const fy of [0.3, 0.5, 0.7]) {
+      out.push({ x: Math.floor(width * fx), y: Math.floor(height * fy) });
+    }
+  }
+  return out;
+}
+function allBlack(samples) {
+  return samples.length > 0 && samples.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0);
+}
+function enlargedSize(small, output) {
+  return {
+    width: small.width * Math.max(1, Math.round(output.width / small.width)),
+    height: small.height * Math.max(1, Math.round(output.height / small.height))
+  };
+}
+
+// src/net/download.ts
+async function download(url, received, fetcher = fetch) {
+  const response = await fetcher(url);
+  if (!response.ok) {
+    throw new Error(`error downloading ${url}: ${String(response.status)}`);
+  }
+  const reader = response.body?.getReader();
+  if (reader === void 0) {
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const chunks = [];
+  let length = 0;
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    chunks.push(chunk.value);
+    length += chunk.value.byteLength;
+    received(length);
+  }
+  const body = new Uint8Array(length);
+  let at2 = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, at2);
+    at2 += chunk.byteLength;
+  }
+  return body;
+}
+async function orDownload(early, url, received, fetcher = fetch) {
+  return await early ?? download(url, received, fetcher);
+}
+
+// src/net/early.ts
+function gameSocketUrl(location) {
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+}
+var EarlySocket = class {
+  socket;
+  taken = false;
+  /** token resolves once the downloads are done and the name is known; undefined to play alone, which opens nothing. */
+  constructor(token, open) {
+    void token.then((t) => {
+      if (t !== void 0 && !this.taken) {
+        this.socket = open();
+      }
+    });
+  }
+  /** The socket, once, if it was opened by now; later it opens none. */
+  take() {
+    this.taken = true;
+    const socket = this.socket;
+    this.socket = void 0;
+    return socket;
+  }
+};
+
+// src/net/static.ts
+var STATIC = "/static/";
+function fileUrls(importMap) {
+  if (importMap === null || importMap === void 0) {
+    return /* @__PURE__ */ new Map();
+  }
+  try {
+    const { imports } = JSON.parse(importMap);
+    if (typeof imports === "object" && imports !== null) {
+      return new Map(Object.entries(imports).filter((entry) => typeof entry[1] === "string"));
+    }
+  } catch {
+  }
+  return /* @__PURE__ */ new Map();
+}
+var PAGE = fileUrls(typeof document === "undefined" ? void 0 : document.querySelector('script[type="importmap"]')?.textContent);
+function versioned(url, urls = PAGE) {
+  return urls.get(url) ?? url;
+}
+
+// src/net/versionlabel.ts
+var VERSION_READ_MS = 1e4;
+function text(value) {
+  return typeof value === "string" && value !== "" ? value : void 0;
+}
+function versionLabel(info) {
+  if (typeof info !== "object" || info === null) {
+    return void 0;
+  }
+  const { deployEnv, prNumber, releaseTag, version, commit } = info;
+  const shortCommit = text(commit);
+  switch (deployEnv) {
+    case "production":
+    case "staging": {
+      const tag = text(releaseTag);
+      if (tag !== void 0) {
+        return tag;
+      }
+      const release = text(version);
+      return release === void 0 ? shortCommit : `v${release}`;
+    }
+    case "preview":
+      return typeof prNumber === "number" && shortCommit !== void 0 ? `pr-${String(prNumber)} ${shortCommit}` : shortCommit;
+    default:
+      return shortCommit;
+  }
+}
+async function readVersionLabel(fetcher = fetch, timeoutMs = VERSION_READ_MS) {
+  try {
+    const response = await fetcher("/version", { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      return void 0;
+    }
+    return versionLabel(await response.json());
+  } catch {
+    return void 0;
+  }
+}
+
+// src/sim/enemies.ts
+var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
+
+// src/sim/loading.ts
+var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
+var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
+var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
+var SPACE_KEYS = ["planet", "asteroid"];
+function loadCategory(key) {
+  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
+    return "enemies";
+  }
+  if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+    return "ships";
+  }
+  if (key.startsWith("background-") || SPACE_KEYS.includes(key)) {
+    return "space";
+  }
+  if (key.startsWith("sfx-")) {
+    return "sounds";
+  }
+  if (key.startsWith("music-")) {
+    return "music";
+  }
+  return void 0;
+}
+function loadRank(key) {
+  const category = loadCategory(key);
+  return category === void 0 ? LOAD_CATEGORIES.length : LOAD_CATEGORIES.indexOf(category);
+}
 
 // src/sounds.ts
 var AUDIO = `${STATIC}audio`;
@@ -1552,8 +1602,14 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "lowResolution", "pixelPerfect", "mouseLock", "hints"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "resolution", "pixelPerfect", "mouseLock", "hints"];
 var onOff = (on) => on ? "on" : "off";
+var autoText = (option, text2) => option.picked === void 0 ? `auto (${text2(option.auto)})` : text2(option.picked);
+function nextPick(option, values, direction = 1) {
+  const picks = [void 0, ...values];
+  const at2 = option.picked === void 0 ? 0 : values.indexOf(option.picked) + 1;
+  return { ...option, picked: picks[(at2 + direction + picks.length) % picks.length] };
+}
 var FULL_VOLUME = 100;
 var isVolume = (id) => id === "sound" || id === "music";
 var volumeText = (volume) => volume <= 0 ? "off" : `${String(volume)}%`;
@@ -1571,9 +1627,9 @@ function optionRows(options) {
     music: ["Music", volumeText(options.music)],
     controls: ["Controls", options.controls === "ship" ? "ship-relative" : "screen-relative"],
     snapRotation: ["Rotation", options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : "free"],
-    effects: ["Effects", onOff(options.effects)],
+    effects: ["Effects", autoText(options.effects, onOff)],
     fpsCap: ["Frame rate", options.fpsCap ? `capped at ${String(FPS_CAP)}` : "the display's own"],
-    lowResolution: ["Resolution", options.lowResolution ? "low" : "full"],
+    resolution: ["Resolution", autoText(options.resolution, (r) => r)],
     pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
     mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"],
     hints: ["Hints", onOff(options.hints)]
@@ -1591,10 +1647,25 @@ function changeOption(options, id) {
     const next = CONTROL_MODES[(CONTROL_MODES.indexOf(options.controls) + 1) % CONTROL_MODES.length] ?? options.controls;
     return { ...options, controls: next };
   }
+  if (id === "effects") {
+    return { ...options, effects: nextPick(options.effects, [true, false]) };
+  }
+  if (id === "resolution") {
+    return { ...options, resolution: nextPick(options.resolution, ["full", "low"]) };
+  }
   return { ...options, [id]: !options[id] };
 }
 function stepOption(options, id, direction) {
-  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+  if (isVolume(id)) {
+    return { ...options, [id]: stepVolume(options[id], direction) };
+  }
+  if (id === "effects") {
+    return { ...options, effects: nextPick(options.effects, [true, false], direction) };
+  }
+  if (id === "resolution") {
+    return { ...options, resolution: nextPick(options.resolution, ["full", "low"], direction) };
+  }
+  return changeOption(options, id);
 }
 function slideOption(options, id, volume) {
   return isVolume(id) ? { ...options, [id]: snapVolume(volume) } : options;
@@ -1658,7 +1729,8 @@ function saveAudioSettings(settings, store = browserStorage()) {
   }
 }
 var DISPLAY_KEY = "voidmarch.display";
-var DEFAULT_DISPLAY = { fpsCap: false, cssPixels: false, pointerLock: true, pixelPerfect: true };
+var RESOLUTION_SETTINGS = ["auto", "full", "low"];
+var DEFAULT_DISPLAY = { fpsCap: false, resolution: "auto", pointerLock: true, pixelPerfect: true };
 function loadDisplaySettings(store = browserStorage()) {
   try {
     const parsed = JSON.parse(store?.getItem(DISPLAY_KEY) ?? "null");
@@ -1668,7 +1740,7 @@ function loadDisplaySettings(store = browserStorage()) {
     const saved = parsed;
     return {
       fpsCap: typeof saved.fpsCap === "boolean" ? saved.fpsCap : DEFAULT_DISPLAY.fpsCap,
-      cssPixels: typeof saved.cssPixels === "boolean" ? saved.cssPixels : DEFAULT_DISPLAY.cssPixels,
+      resolution: RESOLUTION_SETTINGS.find((r) => r === saved.resolution) ?? (saved.cssPixels === true ? "low" : DEFAULT_DISPLAY.resolution),
       pointerLock: typeof saved.pointerLock === "boolean" ? saved.pointerLock : DEFAULT_DISPLAY.pointerLock,
       pixelPerfect: typeof saved.pixelPerfect === "boolean" ? saved.pixelPerfect : DEFAULT_DISPLAY.pixelPerfect
     };
@@ -1703,6 +1775,62 @@ function saveViewSettings(settings, store = browserStorage()) {
   try {
     store?.setItem(VIEW_KEY, JSON.stringify(settings));
   } catch {
+  }
+}
+var AUTO_KEY = "voidmarch.autoQuality";
+function loadAutoMemory(store) {
+  try {
+    const parsed = JSON.parse(store?.getItem(AUTO_KEY) ?? "null");
+    if (typeof parsed !== "object" || parsed === null || !("renderer" in parsed) || typeof parsed.renderer !== "string") {
+      return void 0;
+    }
+    const saved = parsed;
+    const memory = { renderer: parsed.renderer };
+    for (const step of ["resolution", "effects"]) {
+      const at2 = saved[step];
+      if (typeof at2 === "number" && Number.isFinite(at2)) {
+        memory[step] = at2;
+      }
+    }
+    return memory;
+  } catch {
+    return void 0;
+  }
+}
+function saveAutoMemory(memory, store) {
+  try {
+    if (memory.resolution === void 0 && memory.effects === void 0) {
+      store?.removeItem(AUTO_KEY);
+    } else {
+      store?.setItem(AUTO_KEY, JSON.stringify(memory));
+    }
+  } catch {
+  }
+}
+function loadAutoSteps(now2, renderer, store = browserStorage()) {
+  const memory = loadAutoMemory(store);
+  const fresh = (at2) => at2 !== void 0 && now2 - at2 < AUTO_MEMORY_MS;
+  if (memory === void 0 || renderer !== void 0 && memory.renderer !== renderer) {
+    return { resolution: false, effects: false };
+  }
+  return { resolution: fresh(memory.resolution), effects: fresh(memory.effects) };
+}
+function saveAutoStep(step, now2, renderer, store = browserStorage()) {
+  const memory = loadAutoMemory(store);
+  saveAutoMemory({ ...memory?.renderer === renderer ? memory : { renderer }, [step]: now2 }, store);
+}
+function forgetAutoStep(step, store = browserStorage()) {
+  const memory = loadAutoMemory(store);
+  if (memory !== void 0) {
+    const { resolution, effects } = memory;
+    saveAutoMemory(
+      {
+        renderer: memory.renderer,
+        ...step === "resolution" || resolution === void 0 ? {} : { resolution },
+        ...step === "effects" || effects === void 0 ? {} : { effects }
+      },
+      store
+    );
   }
 }
 var TOKEN_KEY = "voidmarch.token";
@@ -4357,23 +4485,142 @@ function worldReach(x, y) {
   return Math.max(Math.abs(x), Math.abs(x / 2 + slant), Math.abs(-x / 2 + slant));
 }
 
-// src/sim/zoom.ts
-function viewZoom(width, height, pixelPerfect) {
-  const fit = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
-  return pixelPerfect && fit >= 1 ? Math.floor(fit) : fit;
-}
-function sceneZoom(width, height, devicePixelRatio, cssPixels, pixelPerfect) {
-  if (!cssPixels) {
-    return viewZoom(width, height, pixelPerfect);
+// src/sim/autoquality.ts
+function autoCandidates(settings) {
+  if (settings.softwareRenderer || settings.canvasRenderer) {
+    return { resolution: false, effects: false };
   }
-  return viewZoom(Math.floor(width * devicePixelRatio), Math.floor(height * devicePixelRatio), pixelPerfect) / devicePixelRatio;
+  return {
+    resolution: settings.resolution === void 0 && settings.lowerResolution && !settings.steps.resolution,
+    effects: settings.effects === void 0 && settings.effectsOn && !settings.steps.effects
+  };
 }
-function crosshairCell(zoom, ratio) {
-  return Math.max(1, Math.round(Math.max(1, Math.round(zoom / ratio)) * ratio));
+function frameCounts(moment) {
+  return !moment.hidden && moment.focused && (moment.screen === "" || moment.screen === "down");
 }
-function textResolution(zoom) {
-  return Math.max(1, Math.ceil(zoom));
+function calmMoment(screen, enemyDistance) {
+  return screen !== "" || enemyDistance > AUTO_CALM_DISTANCE;
 }
+function restartsAuto(id) {
+  return id === "effects" || id === "resolution";
+}
+function autoNotice(step, touch) {
+  const where = touch ? "the settings" : "the settings (F2)";
+  return step === "resolution" ? `Lower resolution, to keep the game smooth. You can change it in ${where}.` : `Effects off, to keep the game smooth. You can change them in ${where}.`;
+}
+function targetFps(displayFps) {
+  return Math.min(AUTO_TARGET_FPS, displayFps);
+}
+function framesPerSecond(frames) {
+  const kept = frames.map((f) => f.ms).sort((a, b) => a - b).slice(0, frames.length - Math.ceil(frames.length * AUTO_HITCH_SHARE));
+  const ms = kept.reduce((sum, m) => sum + m, 0);
+  return ms > 0 ? kept.length * 1e3 / ms : 0;
+}
+function medianCpu(frames) {
+  const sorted = frames.map((f) => f.cpuMs).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+function autoStep(frames, displayFps, can) {
+  const target = targetFps(displayFps);
+  if (frames.length === 0 || framesPerSecond(frames) >= target * AUTO_SLOW_SHARE) {
+    return void 0;
+  }
+  if (medianCpu(frames) > 1e3 / target * AUTO_CPU_SHARE) {
+    return void 0;
+  }
+  if (can.resolution) {
+    return "resolution";
+  }
+  return can.effects ? "effects" : void 0;
+}
+var AutoQuality = class {
+  frames = [];
+  totalMs = 0;
+  started = false;
+  playing = false;
+  quietUntil = Infinity;
+  skipNext = true;
+  checkedAt = -Infinity;
+  lowWaiting;
+  /** Whether the window holds 15 seconds of play. */
+  get full() {
+    return this.totalMs >= AUTO_WINDOW_MS;
+  }
+  /** The frames a second in the window, or undefined while it is empty. */
+  get fps() {
+    return this.frames.length === 0 ? void 0 : framesPerSecond(this.frames);
+  }
+  /** The median of the game's own work a frame in the window, in ms, or undefined while it is empty. */
+  get cpuMs() {
+    return this.frames.length === 0 ? void 0 : medianCpu(this.frames);
+  }
+  /** What led to the lower resolution while it waits for a calm moment (decision 12), or undefined. */
+  get waiting() {
+    return this.lowWaiting;
+  }
+  /** The game is up: its first 10 seconds of play start with the first frame that counts. */
+  start() {
+    this.started = true;
+    this.clear();
+  }
+  /** Nothing counts until ms after now, such as after a resize; what counted before stays. */
+  pause(now2, ms) {
+    this.quietUntil = Math.max(this.quietUntil, now2 + ms);
+  }
+  /**
+   * Notes a frame that took ms, with cpuMs of the game's own work, and ended
+   * at now; counts says whether this moment counts at all. A frame of over a
+   * second is a hitch, never a frame rate, so it is left out.
+   */
+  frame(ms, cpuMs, now2, counts) {
+    if (counts && this.started && !this.playing) {
+      this.playing = true;
+      this.quietUntil = now2 + AUTO_WARMUP_MS;
+    }
+    if (!counts || now2 < this.quietUntil) {
+      this.skipNext = true;
+      return;
+    }
+    if (this.skipNext || ms > AUTO_HITCH_MS) {
+      this.skipNext = false;
+      return;
+    }
+    this.frames.push({ ms, cpuMs });
+    this.totalMs += ms;
+    let first = this.frames[0];
+    while (first !== void 0 && this.totalMs - first.ms >= AUTO_WINDOW_MS) {
+      this.frames.shift();
+      this.totalMs -= first.ms;
+      first = this.frames[0];
+    }
+  }
+  /** The step to take now, at most once a second, only with a full window and outside a pause, or undefined. */
+  check(now2, displayFps, can) {
+    if (!this.full || now2 < this.quietUntil || now2 - this.checkedAt < AUTO_CHECK_MS || !can.resolution && !can.effects) {
+      return void 0;
+    }
+    this.checkedAt = now2;
+    return autoStep(this.frames, displayFps, can);
+  }
+  /** Auto chose the lower resolution for reason, which waits for a calm moment. */
+  wait(reason) {
+    this.lowWaiting = reason;
+  }
+  /**
+   * A setting Auto works on changed, by Auto or the player: the frames so
+   * far are of the old one, so the next step needs 15 new seconds, and a
+   * step still waiting is dropped, since the player's pick wins (decision 4).
+   */
+  reset() {
+    this.lowWaiting = void 0;
+    this.clear();
+  }
+  clear() {
+    this.frames.length = 0;
+    this.totalMs = 0;
+    this.skipNext = true;
+  }
+};
 
 // src/squadrons.ts
 var SQUADRON_CAP = 4;
@@ -7407,6 +7654,16 @@ var NetPlay = class {
   get squadmateDistance() {
     return this.nearestUp((r) => this.isSquadmate(r))?.distance ?? Infinity;
   }
+  /** How far the nearest enemy still flying is from x, y, as last drawn; Infinity for none. */
+  enemyDistance(x, y) {
+    let nearest = Infinity;
+    for (const enemy of this.enemies.values()) {
+      if (enemy.destroyedAt === void 0 && enemy.drawn !== void 0) {
+        nearest = Math.min(nearest, Math.hypot(enemy.drawn.x - x, enemy.drawn.y - y));
+      }
+    }
+    return nearest;
+  }
   /** How far the nearest friendly ship that is up is, for revives; Infinity for none. */
   get friendDistance() {
     return this.nearestUp(() => true)?.distance ?? Infinity;
@@ -8590,6 +8847,12 @@ var StutterRecorder = class {
   isLong(ms, averageMs) {
     return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
   }
+  /** Notes that Auto took a step at now, with the frame rate, the display's rate and the game's own work that led to it (#601). */
+  autoStep(why, now2) {
+    if (this.started) {
+      this.add({ kind: "autoQuality", at: tenth(now2), step: why.step, fps: tenth(why.fps), displayFps: tenth(why.displayFps), cpuMs: tenth(why.cpuMs) });
+    }
+  }
   /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */
   beyond(ticks) {
     this.beyondTicks = Math.max(this.beyondTicks, ticks);
@@ -8764,6 +9027,7 @@ function hookStutters(scene, recorder) {
 // src/scenes/sandbox.ts
 var PARALLAX = [0.05, 0.15, 0.3];
 var CAMERA_LERP = 0.15;
+var CANVAS_RENDERER = "canvas";
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
@@ -8899,8 +9163,25 @@ var SandboxScene = class extends Phaser17.Scene {
   effects = true;
   /** The effects the player picked in the settings, or undefined to leave them to the renderer (#234). */
   effectsPicked;
+  /** Whether `?effects=0` turned the effects off for this visit, until the player changes the Effects row. */
+  effectsOffAsked = false;
   /** Whether WebGL draws in software, where effects start off (#234). */
   softwareRenderer = false;
+  /** The graphics card, as WebGL names it, or `canvas` without WebGL: Auto's steps hold for one card (#601, decision 11). */
+  rendererLabel = CANVAS_RENDERER;
+  /** The steps Auto took in this browser (#601). */
+  autoSteps = { resolution: false, effects: false };
+  /** The resolution the canvas draws at, for the window fit in main.ts; undefined until the scene is made. */
+  drawn;
+  /** Judges whether the game is slow, to turn things on Auto down (#601). */
+  autoQuality = new AutoQuality();
+  displayRate;
+  /** When Phaser's step started, and the game's own work in the last frame, in ms (#601, decision 8). */
+  stepStartedAt = 0;
+  cpuMs = 0;
+  /** `?slow=30`: on a development server, the game counts as running at that rate, on a graphics card (#601). */
+  askedSlowFps;
+  pretendingSlow = false;
   /** WebGL's limits and the page's errors in the HUD, with `?diag=1` (#180). */
   diagnostics;
   shotsFired = 0;
@@ -8943,6 +9224,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.ready = options.ready;
     this.early = options.early;
     this.versionText = options.versionLabel;
+    this.displayRate = options.displayRate;
     this.introScreen.onClose(() => {
       if (this.squadronScreen.open) {
         this.squadronScreen.focusPick();
@@ -8984,9 +9266,25 @@ var SandboxScene = class extends Phaser17.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(rendererName(renderer.gl));
+    this.rendererLabel = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
+    this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
-    if (!(view.effects ?? !this.softwareRenderer) || asked.get("effects") === "0") {
+    const slow = Number(asked.get("slow"));
+    this.askedSlowFps = slow > 0 ? slow : void 0;
+    this.game.events.on(Phaser17.Core.Events.PRE_STEP, () => {
+      this.stepStartedAt = performance.now();
+    });
+    this.game.events.on(Phaser17.Core.Events.POST_RENDER, () => {
+      this.cpuMs = performance.now() - this.stepStartedAt;
+    });
+    const sizedFor = drawnResolution(this.displaySettings.resolution, loadAutoSteps(Date.now(), void 0));
+    this.autoSteps = loadAutoSteps(Date.now(), this.rendererLabel);
+    this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
+    if (this.drawn !== sizedFor) {
+      window.dispatchEvent(new Event("resize"));
+    }
+    this.effectsOffAsked = asked.get("effects") === "0";
+    if (!this.effectsShown()) {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
@@ -9036,6 +9334,10 @@ var SandboxScene = class extends Phaser17.Scene {
       debugReport: void 0,
       fpsCap: false,
       cssPixels: false,
+      resolution: "auto",
+      autoLow: false,
+      autoSteps: { resolution: false, effects: false },
+      autoQuality: { fps: void 0, displayFps: 0, cpuMs: void 0, full: false, pending: false },
       pixelPerfect: true,
       gpuMs: void 0,
       weaponFrame: 0,
@@ -9126,6 +9428,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.ready();
       this.net?.start();
       this.stutters.start(performance.now());
+      this.autoQuality.start();
     });
   }
   update(time, deltaMs) {
@@ -9387,6 +9690,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.burstExpired(events);
     this.net?.update(events);
     this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
+    this.autoQuality.frame(deltaMs, 0, performance.now(), false);
     this.refreshDebug();
   }
   createProjectiles() {
@@ -9915,9 +10219,9 @@ var SandboxScene = class extends Phaser17.Scene {
       music: this.audioSettings.music,
       controls: this.sim.controlMode,
       snapRotation: this.sim.ship.rotationSnap !== 0,
-      effects: this.effects,
+      effects: { picked: this.effectsOffAsked ? false : this.effectsPicked, auto: this.autoEffects() },
       fpsCap: this.displaySettings.fpsCap,
-      lowResolution: this.displaySettings.cssPixels,
+      resolution: { picked: this.displaySettings.resolution === "auto" ? void 0 : this.displaySettings.resolution, auto: this.autoLowShown() ? "low" : "full" },
       pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
       hints: this.hints.on
@@ -9926,6 +10230,9 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
   setOption(id, how) {
     const next = how === 0 ? changeOption(this.options(), id) : typeof how === "number" ? stepOption(this.options(), id, how) : slideOption(this.options(), id, how.volume);
+    if (restartsAuto(id)) {
+      this.autoQuality.reset();
+    }
     switch (id) {
       case "sound":
         this.audio.setSoundVolume(next.sound);
@@ -9943,17 +10250,25 @@ var SandboxScene = class extends Phaser17.Scene {
         this.sim.setRotationSnap(next.snapRotation ? ROTATION_SNAP_STEPS : 0);
         break;
       case "effects":
-        this.effectsPicked = next.effects;
-        this.setEffects(next.effects);
+        this.effectsOffAsked = false;
+        this.effectsPicked = next.effects.picked;
+        if (next.effects.picked === void 0) {
+          this.forgetAutoStep("effects");
+        }
+        this.setEffects(this.effectsShown());
         break;
       case "fpsCap":
         this.displaySettings = { ...this.displaySettings, fpsCap: next.fpsCap };
         saveDisplaySettings(this.displaySettings);
         this.game.loop.setFPSLimit(next.fpsCap ? FPS_CAP : 0);
         break;
-      case "lowResolution":
-        this.displaySettings = { ...this.displaySettings, cssPixels: next.lowResolution };
+      case "resolution":
+        this.displaySettings = { ...this.displaySettings, resolution: next.resolution.picked ?? "auto" };
         saveDisplaySettings(this.displaySettings);
+        if (next.resolution.picked === void 0) {
+          this.forgetAutoStep("resolution");
+        }
+        this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
         window.dispatchEvent(new Event("resize"));
         break;
       case "pixelPerfect":
@@ -10063,14 +10378,118 @@ var SandboxScene = class extends Phaser17.Scene {
       default:
     }
   }
-  /** Device pixels per CSS pixel the canvas renders at, for sizing the HUD: 1 when P picked CSS pixels (#143). */
+  /** Canvas pixels per CSS pixel, for sizing the HUD: the device's at full resolution, fewer at a lower one (#143, #601). */
   dpr() {
     const ratio = this.cssRatio();
     return this.touchOn ? touchUnit(this.scale.height, ratio) : ratio;
   }
   /** The canvas pixels per CSS pixel. */
   cssRatio() {
-    return renderRatio(window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels);
+    return this.renderSize().ratio;
+  }
+  /** The canvas's size and zooms for the window, as main.ts sizes it. */
+  renderSize() {
+    return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.drawn ?? "full", this.displaySettings.pixelPerfect);
+  }
+  /** Whether the effects show: off for `?effects=0`, else the player's pick, or Auto's (#234, #601). */
+  effectsShown() {
+    return !this.effectsOffAsked && (this.effectsPicked ?? this.autoEffects());
+  }
+  /** Auto's effects: off where WebGL draws in software (#234), or once Auto turned them off (#601). */
+  autoEffects() {
+    return !this.drawsInSoftware() && !this.autoSteps.effects;
+  }
+  /** Whether WebGL draws in software, unless `?slow` pretends a graphics card. */
+  drawsInSoftware() {
+    return this.softwareRenderer && !this.pretendingSlow;
+  }
+  /** Whether the game draws without WebGL, unless `?slow` pretends a graphics card, as on CI's Firefox. */
+  drawsOnCanvas() {
+    return this.rendererLabel === CANVAS_RENDERER && !this.pretendingSlow;
+  }
+  /** The rate `?slow` pretends the game runs at, on a development server only (#601). */
+  slowFps() {
+    return this.net?.development === true ? this.askedSlowFps : void 0;
+  }
+  /**
+   * Feeds Auto a frame that took ms, until now, and takes the step it asks
+   * for (#601). The effects go off at once; the resolution waits for a calm
+   * moment, since changing it costs a long frame (decision 12).
+   */
+  judgeQuality(ms, now2) {
+    const slow = this.slowFps();
+    if (slow !== void 0 && !this.pretendingSlow) {
+      this.pretendingSlow = true;
+      this.setEffects(this.effectsShown());
+    }
+    const screen = this.openScreen();
+    const counts = frameCounts({ hidden: document.hidden, focused: document.hasFocus(), screen });
+    this.autoQuality.frame(slow === void 0 ? ms : Math.max(ms, 1e3 / slow), slow === void 0 ? this.cpuMs : 0, now2, counts);
+    const waiting = this.autoQuality.waiting;
+    if (waiting === void 0 && !this.autoQuality.full) {
+      return;
+    }
+    const can = autoCandidates({
+      resolution: this.displaySettings.resolution === "auto" ? void 0 : this.displaySettings.resolution,
+      effects: this.effectsOffAsked ? false : this.effectsPicked,
+      effectsOn: this.effects,
+      steps: this.autoSteps,
+      lowerResolution: this.hasLowerResolution(),
+      softwareRenderer: this.drawsInSoftware(),
+      canvasRenderer: this.drawsOnCanvas()
+    });
+    if (waiting !== void 0) {
+      if (!can.resolution) {
+        this.autoQuality.reset();
+      } else if (calmMoment(screen, this.net?.enemyDistance(this.sim.ship.x, this.sim.ship.y) ?? Infinity)) {
+        this.takeAutoStep("resolution", waiting, now2);
+      }
+      return;
+    }
+    const displayFps = slow === void 0 ? this.displayRate.fps : AUTO_TARGET_FPS;
+    const step = this.autoQuality.check(now2, displayFps, can);
+    if (step === void 0) {
+      return;
+    }
+    const reason = { fps: this.autoQuality.fps ?? 0, displayFps, cpuMs: this.autoQuality.cpuMs ?? 0 };
+    this.autoQuality.reset();
+    if (step === "resolution") {
+      this.autoQuality.wait(reason);
+    } else {
+      this.takeAutoStep(step, reason, now2);
+    }
+  }
+  /** Turns step down for reason, remembers it in this browser, and tells the player and the debug report (#601, decisions 11 and 13). */
+  takeAutoStep(step, reason, now2) {
+    this.stutters.autoStep({ step, ...reason }, now2);
+    this.autoSteps = { ...this.autoSteps, [step]: true };
+    saveAutoStep(step, Date.now(), this.rendererLabel);
+    if (step === "resolution") {
+      this.stutters.mark("auto resolution");
+      this.drawn = drawnResolution(this.displaySettings.resolution, this.autoSteps);
+      window.dispatchEvent(new Event("resize"));
+    } else {
+      this.setEffects(this.effectsShown());
+    }
+    this.autoQuality.reset();
+    this.net?.say(autoNotice(step, this.touchOn));
+    if (this.settingsScreen.open) {
+      this.settingsScreen.update(optionRows(this.options()));
+    }
+  }
+  /** Whether the screen is above 1080p, where Auto has a lower resolution (#601, decision 6). */
+  hasLowerResolution() {
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    return autoLowZoom(Math.floor(window.innerWidth * dpr), Math.floor(window.innerHeight * dpr)) !== void 0;
+  }
+  /** Whether Auto draws its lower resolution now: once it took that step, on a screen above 1080p (#601, decision 6). */
+  autoLowShown() {
+    return this.autoSteps.resolution && this.hasLowerResolution();
+  }
+  /** Forgets Auto's step, as when the player picks Auto again (#601, decision 11). */
+  forgetAutoStep(step) {
+    this.autoSteps = { ...this.autoSteps, [step]: false };
+    forgetAutoStep(step);
   }
   /** Fits a loadout, each part at the tier this player owns it at. */
   fit(loadout) {
@@ -10088,8 +10507,9 @@ var SandboxScene = class extends Phaser17.Scene {
   }
   resize() {
     this.stutters.mark("resize");
+    this.autoQuality.pause(performance.now(), AUTO_RESIZE_PAUSE_MS);
     const { width, height } = this.scale;
-    const zoom = sceneZoom(width, height, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1, this.displaySettings.cssPixels, this.displaySettings.pixelPerfect);
+    const zoom = this.renderSize().cameraZoom;
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();
     if (this.touchOn) {
@@ -10581,6 +11001,7 @@ var SandboxScene = class extends Phaser17.Scene {
   markFrame() {
     const now2 = performance.now();
     this.stutters.frame(now2 - this.lastFrameAt, now2);
+    this.judgeQuality(now2 - this.lastFrameAt, now2);
     this.lastFrameAt = now2;
     const screen = this.openScreen();
     if (screen !== this.markedScreen) {
@@ -10625,8 +11046,8 @@ var SandboxScene = class extends Phaser17.Scene {
       dpr: window.devicePixelRatio,
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
-      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : "canvas",
-      resolution: this.displaySettings.cssPixels ? "low" : "full",
+      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
+      resolution: optionRows(this.options()).find((row) => row.id === "resolution")?.value ?? "",
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
       fpsCap: this.displaySettings.fpsCap,
@@ -10732,7 +11153,17 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.controlMode = this.sim.controlMode;
     this.debug.effects = this.effects;
     this.debug.fpsCap = this.game.loop.hasFpsLimit;
-    this.debug.cssPixels = this.displaySettings.cssPixels;
+    this.debug.cssPixels = this.drawn === "low";
+    this.debug.resolution = this.displaySettings.resolution;
+    this.debug.autoLow = this.drawn === "autoLow" && this.autoLowShown();
+    this.debug.autoSteps = this.autoSteps;
+    this.debug.autoQuality = {
+      fps: this.autoQuality.fps,
+      displayFps: this.displayRate.fps,
+      cpuMs: this.autoQuality.cpuMs,
+      full: this.autoQuality.full,
+      pending: this.autoQuality.waiting !== void 0
+    };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
@@ -10828,7 +11259,7 @@ var SandboxScene = class extends Phaser17.Scene {
 var loadoutKey = (l) => `${l.weapon}:${l.engine}:${l.shield}:${String(l.weaponTier)}${String(l.engineTier)}${String(l.shieldTier)}`;
 
 // src/main.ts
-function start({ door, intro, token, rules }) {
+function start({ door, intro, token, rules, displayRate }) {
   const assets = Promise.all([
     loadSim(
       orDownload(rules, versioned(RULES.url), (bytes) => {
@@ -10851,7 +11282,8 @@ function start({ door, intro, token, rules }) {
     () => new WebSocket(gameSocketUrl(window.location))
   );
   const display = loadDisplaySettings();
-  const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, display.cssPixels));
+  let sandbox2;
+  const size = windowSize(void 0);
   const boot = new BootScene({
     loading: (key, fraction) => {
       door.advance(key, fraction);
@@ -10860,13 +11292,14 @@ function start({ door, intro, token, rules }) {
       door.loaded(key);
     },
     go: Promise.all([assets, version, token]).then(([, , t]) => t),
-    game: () => new SandboxScene({
+    game: () => sandbox2 = new SandboxScene({
       intro,
       ready: () => {
         door.start();
       },
       early: () => early.take(),
-      versionLabel: versionLabel2
+      versionLabel: versionLabel2,
+      displayRate
     })
   });
   const game = new Phaser18.Game({
@@ -10888,11 +11321,16 @@ function start({ door, intro, token, rules }) {
     // V caps it at 60 (#143); 0 follows the display. Phaser's smoothing would cap frames at 1/60 s around a focus change (#322).
     fps: { limit: display.fpsCap ? FPS_CAP : 0, smoothStep: false }
   });
-  fitToWindow(game);
+  fitToWindow(game, () => sandbox2?.drawn);
 }
-function fitToWindow(game) {
+function windowSize(drawn) {
+  const display = loadDisplaySettings();
+  const resolution = drawn ?? drawnResolution(display.resolution, loadAutoSteps(Date.now(), void 0));
+  return renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, resolution, display.pixelPerfect);
+}
+function fitToWindow(game, drawn) {
   const fit = () => {
-    const size = deviceSize(window.innerWidth, window.innerHeight, renderRatio(window.devicePixelRatio, loadDisplaySettings().cssPixels));
+    const size = windowSize(drawn());
     game.scale.resize(size.width, size.height);
     game.scale.setZoom(size.zoom);
   };

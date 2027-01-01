@@ -4,6 +4,7 @@ import type { DebugState } from '../src/debug.ts';
 
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
+import { pickOption } from './settings.ts';
 
 interface Placement {
   dx: number;
@@ -76,6 +77,15 @@ async function online(page: Page): Promise<void> {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 }
 
+/** Clicks the open settings screen's row with label until it shows value. */
+async function pickRow(page: Page, label: string, value: string): Promise<void> {
+  const row = page.locator('#settings-rows .settings-row', { hasText: label });
+  for (let i = 0; i < 3 && (await row.textContent()) !== `${label}${value}`; i++) {
+    await row.click();
+  }
+  await expect(row).toHaveText(`${label}${value}`);
+}
+
 test.use({ viewport: { width: 960, height: 540 } });
 
 test.describe('on a 2x screen', () => {
@@ -86,6 +96,8 @@ test.describe('on a 2x screen', () => {
     test.setTimeout(60_000);
     await page.goto('/');
     await online(page);
+    // From full, one click goes to low and the next to Auto, which is full here (#601).
+    await pickOption(page, 'Resolution', 'full');
     await expect.poll(() => shipFromMiddle(page)).toEqual(inMiddle(960, 540));
 
     expect(await switchResolution(page), 'low resolution, at once').toEqual(inMiddle(960, 540));
@@ -203,17 +215,8 @@ async function zoomRightAfter(page: Page, label: string): Promise<number | undef
 async function setDisplay(page: Page, want: Display): Promise<void> {
   await page.keyboard.press('F2');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(true);
-  const rows = page.locator('#settings-rows .settings-row');
-  const resolution = rows.filter({ hasText: 'Resolution' });
-  if ((await resolution.textContent())?.endsWith(want.low ? 'low' : 'full') === false) {
-    await resolution.click();
-  }
-  const pixelPerfect = rows.filter({ hasText: 'Pixel-perfect' });
-  if ((await pixelPerfect.textContent())?.endsWith(want.pixelPerfect ? 'on' : 'off') === false) {
-    await pixelPerfect.click();
-  }
-  await expect(resolution).toHaveText(`Resolution${want.low ? 'low' : 'full'}`);
-  await expect(pixelPerfect).toHaveText(`Pixel-perfect${want.pixelPerfect ? 'on' : 'off'}`);
+  await pickRow(page, 'Resolution', want.low ? 'low' : 'full');
+  await pickRow(page, 'Pixel-perfect', want.pixelPerfect ? 'on' : 'off');
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await state(page)).settingsScreen).toBe(false);
 }

@@ -216,6 +216,31 @@ export const MINIMAP_REDRAW_MS = 100;
 /** The frame rate V caps rendering at (#143). */
 export const FPS_CAP = 60;
 
+/** The pixels of a 1080p canvas: above it Auto lowers the resolution first, and it lowers it to near this (#601, decisions 3 and 6). */
+export const AUTO_LOW_PIXELS = 1920 * 1080;
+/** The frame rate Auto holds the game to, and the share of it below which the game is slow (#601, decision 7). */
+export const AUTO_TARGET_FPS = 60;
+export const AUTO_SLOW_SHARE = 0.9;
+/** How much play Auto judges at once, and how often it judges. */
+export const AUTO_WINDOW_MS = 15_000;
+export const AUTO_CHECK_MS = 1000;
+/** The longest frames Auto leaves out as hitches: this share of them, and any frame longer than the time (decision 7). */
+export const AUTO_HITCH_SHARE = 0.01;
+export const AUTO_HITCH_MS = 1000;
+/** The share of a frame the game's own work fills when the processor is the slow part (decision 8). */
+export const AUTO_CPU_SHARE = 0.75;
+/** What doesn't count: the start of play, and the time after a resize (decision 9). */
+export const AUTO_WARMUP_MS = 10_000;
+export const AUTO_RESIZE_PAUSE_MS = 2000; // At least AUTO_HITCH_MS, so a frame over the whole pause is a hitch: pinned by the autoquality test of a frame that spans it.
+/** How long this browser remembers a step (decision 11). */
+export const AUTO_MEMORY_MS = 7 * 24 * 60 * 60 * 1000;
+/** How near an enemy is, in world pixels, for the moment to be too busy to change the resolution (decision 12). */
+export const AUTO_CALM_DISTANCE = 640;
+/** The display's rate is measured over blocks of this long, each with at least this many frames, at this share of its intervals from the shortest (decision 7). */
+export const DISPLAY_RATE_BLOCK_MS = 2000;
+export const DISPLAY_RATE_MIN_FRAMES = 20;
+export const DISPLAY_RATE_SHARE = 0.1;
+
 /** Touch controls (#180), in CSS pixels unless named otherwise. */
 /** How far a thumb pushes a stick to full deflection. */
 export const TOUCH_STICK_RADIUS_PX = 75;

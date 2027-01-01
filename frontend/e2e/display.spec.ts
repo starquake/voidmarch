@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
-import { changeOption } from './settings.ts';
+import { pickOption } from './settings.ts';
 
 test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1.5 });
 
@@ -30,7 +30,7 @@ test('at 150% scaling low resolution shows the same view, at the full zoom over 
   };
   await expect.poll(view).toEqual({ zoom: 2, width: 720, height: 405 });
 
-  await changeOption(page, 'Resolution');
+  await pickOption(page, 'Resolution', 'low');
   // A 960x540 canvas: its own whole zoom would be 1, a view of 960x540.
   await expect.poll(view).toEqual({ zoom: 1.333, width: 720, height: 405 });
 });

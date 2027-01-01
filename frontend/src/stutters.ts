@@ -1,4 +1,5 @@
 import { FrameTimes } from './frametimes.ts';
+import type { AutoStep } from './sim/autoquality.ts';
 
 /** How many events the recorder keeps, newest last (#481, decision 3). */
 export const KEEP_EVENTS = 200;
@@ -68,7 +69,18 @@ export interface SlowScript extends SlowFrameScripts {
   at: number;
 }
 
-export type StutterEvent = LongFrame | LateSnapshot | SlowScript;
+/** Auto turned something down to keep the game smooth (#601), with the frame rates it judged by. */
+export interface AutoQualityStep {
+  kind: 'autoQuality';
+  at: number;
+  step: AutoStep;
+  fps: number;
+  displayFps: number;
+  /** The median of the game's own work a frame, in ms. */
+  cpuMs: number;
+}
+
+export type StutterEvent = LongFrame | LateSnapshot | SlowScript | AutoQualityStep;
 
 /** The part of a Long Animation Frames entry the recorder reads. */
 export interface AnimationFrameEntry {
@@ -87,7 +99,8 @@ export interface ReportContext {
   canvas: string;
   window: string;
   renderer: string;
-  resolution: 'low' | 'full';
+  /** The Resolution row as the settings show it, such as `auto (low)` (#601). */
+  resolution: string;
   pixelPerfect: boolean;
   effects: boolean;
   fpsCap: boolean;
@@ -317,6 +330,13 @@ export class StutterRecorder {
   /** Whether a frame of ms is a stutter, when the average frame is averageMs. */
   private isLong(ms: number, averageMs: number): boolean {
     return averageMs > 0 && ms > Math.max(LONG_FRAME_MIN_MS, averageMs * LONG_FRAME_FACTOR);
+  }
+
+  /** Notes that Auto took a step at now, with the frame rate, the display's rate and the game's own work that led to it (#601). */
+  autoStep(why: Omit<AutoQualityStep, 'kind' | 'at'>, now: number): void {
+    if (this.started) {
+      this.add({ kind: 'autoQuality', at: tenth(now), step: why.step, fps: tenth(why.fps), displayFps: tenth(why.displayFps), cpuMs: tenth(why.cpuMs) });
+    }
   }
 
   /** Notes how many ticks past its newest snapshot a moving ship or enemy was drawn this frame. */

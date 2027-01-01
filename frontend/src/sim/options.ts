@@ -1,6 +1,15 @@
 import { CONTROL_MODES, type ControlMode } from './input.ts';
 import { FPS_CAP, ROTATION_SNAP_STEPS, VOLUME_STEP } from './tuning.ts';
 
+/** A setting Auto can choose (#601): the player's pick, or undefined for Auto, and what Auto makes it now. */
+export interface AutoOption<T> {
+  picked: T | undefined;
+  auto: T;
+}
+
+/** The resolutions a player can pick (#143); Auto's lower one shows as low. */
+export type ResolutionPick = 'full' | 'low';
+
 /** The settings screen's options (#145), as the player has them. */
 export interface Options {
   /** Volumes in percent, 0 for off (#437). */
@@ -8,9 +17,9 @@ export interface Options {
   music: number;
   controls: ControlMode;
   snapRotation: boolean;
-  effects: boolean;
+  effects: AutoOption<boolean>;
   fpsCap: boolean;
-  lowResolution: boolean;
+  resolution: AutoOption<ResolutionPick>;
   /** A whole-number zoom at full resolution, so every art pixel is the same size there (#475). */
   pixelPerfect: boolean;
   mouseLock: boolean;
@@ -21,7 +30,7 @@ export interface Options {
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'lowResolution', 'pixelPerfect', 'mouseLock', 'hints'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'resolution', 'pixelPerfect', 'mouseLock', 'hints'];
 
 /** One row of the settings screen: the option, its name and its value, as text, and a volume's percent for its slider (#438). */
 export interface OptionRow {
@@ -32,6 +41,17 @@ export interface OptionRow {
 }
 
 const onOff = (on: boolean): string => (on ? 'on' : 'off');
+
+/** An option Auto can choose, as text: the pick, or what Auto does now (#601, decision 14). */
+const autoText = <T>(option: AutoOption<T>, text: (value: T) => string): string => (option.picked === undefined ? `auto (${text(option.auto)})` : text(option.picked));
+
+/** The pick after option's in direction: Auto, then each of values in turn, then Auto again (#601); -1 goes the other way. */
+function nextPick<T>(option: AutoOption<T>, values: readonly T[], direction: -1 | 1 = 1): AutoOption<T> {
+  const picks = [undefined, ...values];
+  const at = option.picked === undefined ? 0 : values.indexOf(option.picked) + 1;
+
+  return { ...option, picked: picks[(at + direction + picks.length) % picks.length] };
+}
 
 const FULL_VOLUME = 100;
 
@@ -62,9 +82,9 @@ export function optionRows(options: Options): OptionRow[] {
     music: ['Music', volumeText(options.music)],
     controls: ['Controls', options.controls === 'ship' ? 'ship-relative' : 'screen-relative'],
     snapRotation: ['Rotation', options.snapRotation ? `${String(ROTATION_SNAP_STEPS)} directions` : 'free'],
-    effects: ['Effects', onOff(options.effects)],
+    effects: ['Effects', autoText(options.effects, onOff)],
     fpsCap: ['Frame rate', options.fpsCap ? `capped at ${String(FPS_CAP)}` : 'the display\'s own'],
-    lowResolution: ['Resolution', options.lowResolution ? 'low' : 'full'],
+    resolution: ['Resolution', autoText(options.resolution, (r) => r)],
     pixelPerfect: ['Pixel-perfect', onOff(options.pixelPerfect)],
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
     hints: ['Hints', onOff(options.hints)],
@@ -77,7 +97,7 @@ export function optionRows(options: Options): OptionRow[] {
   });
 }
 
-/** Options with id changed to its next value: a volume steps down, and from off back to 100%. */
+/** Options with id changed to its next value: a volume steps down, and from off back to 100%; Effects and Resolution go round Auto and their two values. */
 export function changeOption(options: Options, id: OptionId): Options {
   if (isVolume(id)) {
     return { ...options, [id]: options[id] <= 0 ? FULL_VOLUME : stepVolume(options[id], -1) };
@@ -87,13 +107,33 @@ export function changeOption(options: Options, id: OptionId): Options {
 
     return { ...options, controls: next };
   }
+  if (id === 'effects') {
+    return { ...options, effects: nextPick(options.effects, [true, false]) };
+  }
+  if (id === 'resolution') {
+    return { ...options, resolution: nextPick(options.resolution, ['full', 'low'] as const) };
+  }
 
   return { ...options, [id]: !options[id] };
 }
 
-/** Options with id moved by an arrow key: a volume steps up or down and stops at 100% and off, and the rest change as a click does. */
+/**
+ * Options with id moved by an arrow key: a volume steps up or down and stops
+ * at 100% and off, Effects and Resolution go through their picks either way,
+ * and the rest change as a click does.
+ */
 export function stepOption(options: Options, id: OptionId, direction: -1 | 1): Options {
-  return isVolume(id) ? { ...options, [id]: stepVolume(options[id], direction) } : changeOption(options, id);
+  if (isVolume(id)) {
+    return { ...options, [id]: stepVolume(options[id], direction) };
+  }
+  if (id === 'effects') {
+    return { ...options, effects: nextPick(options.effects, [true, false], direction) };
+  }
+  if (id === 'resolution') {
+    return { ...options, resolution: nextPick(options.resolution, ['full', 'low'] as const, direction) };
+  }
+
+  return changeOption(options, id);
 }
 
 /** Options with the volume id set to the step nearest volume, as the slider sets it (#438); any other option stays. */
