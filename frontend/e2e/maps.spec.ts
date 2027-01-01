@@ -99,14 +99,18 @@ for (const { name, viewport, touch } of [
        * where an arrow placed before the HUD was read would cover it. The gold
        * arrow, or the red one while that sector is under attack. It takes the
        * game's state and the page's HUD at that moment. Started before the
-       * map closes, so the page can't close it first.
+       * map closes, so the page can't close it first. It gives up after 15 s,
+       * naming the sector, rather than wait out the test.
        */
       const watchFirstLook = (sector: string): Promise<void> =>
         page.evaluate((sec) => {
-          const look = new Promise((resolve) => {
+          const start = performance.now();
+          const look = new Promise((resolve, reject) => {
             const tick = (): void => {
               const v = window.voidmarch;
-              if (v !== undefined && !v.mapOpen && v.edgeArrowBoxes.some((a) => a.text.endsWith(` ${sec}`))) {
+              if (performance.now() - start > 15_000) {
+                reject(new Error(`no arrow toward ${sec} with the map closed within 15 s`));
+              } else if (v !== undefined && !v.mapOpen && v.edgeArrowBoxes.some((a) => a.text.endsWith(` ${sec}`))) {
                 const pageHud = ['#hud-panel', '#hud-cards', '#hud-gauge'].flatMap((selector) => {
                   const r = document.querySelector(selector)?.getBoundingClientRect();
 
@@ -119,6 +123,8 @@ for (const { name, viewport, touch } of [
             };
             tick();
           });
+          // Handled here too, so a look given up before the spec asks for it is no unhandled error; asking still rejects.
+          look.catch(() => undefined);
           Object.defineProperty(window, 'firstLook', { value: look, configurable: true });
         }, sector);
       const firstLook = (): Promise<{ s: DebugState; pageHud: CanvasBox[] }> =>
