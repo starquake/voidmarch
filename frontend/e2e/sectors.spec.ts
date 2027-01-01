@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, registerPlayer, signIn, test } from './fixtures.ts';
 import { TRIES, aimAt, fitRockets, nearest, state } from './hunt.ts';
 
+import type { CanvasBox } from '../src/debug.ts';
 import { sectorName } from '../src/sim/sectors.ts';
 import { JOIN_EVENT_WAIT_MS } from '../src/sim/tuning.ts';
 
@@ -122,9 +123,38 @@ test('destroying a sector\'s garrison clears it, and its clear gives this player
     await signIn(context, await registerPlayer(context.request, `Ki${String(Date.now() % 100000)}`));
     const joiner = await context.newPage();
     try {
+      // In the first frame the panel has its Alert row, the edge arrows already know its new size (#606, after the review of #611).
+      await page.evaluate(() => {
+        const start = performance.now();
+        const alert = new Promise((resolve, reject) => {
+          const tick = (): void => {
+            const panel = document.querySelector('#hud-panel');
+            if (performance.now() - start > 15_000) {
+              reject(new Error('no Alert row within 15 s'));
+            } else if (panel !== null && [...panel.querySelectorAll('.k')].some((k) => k.textContent === 'Alert')) {
+              const r = panel.getBoundingClientRect();
+              const dpr = window.devicePixelRatio;
+              const boxes = (window.voidmarch?.hudBoxes ?? []).map((b) => ({ x: b.x / dpr, y: b.y / dpr, width: b.width / dpr, height: b.height / dpr }));
+              resolve({ panel: { x: r.left, y: r.top, width: r.width, height: r.height }, boxes });
+            } else {
+              requestAnimationFrame(tick);
+            }
+          };
+          tick();
+        });
+        // Handled here too, so a wait given up before the spec asks for it is no unhandled error; asking still rejects.
+        alert.catch(() => undefined);
+        Object.defineProperty(window, 'alertLook', { value: alert, configurable: true });
+      });
       // K on a development server sends an attack of the usual length at the cleared sector (#176); Shift+K below replaces it.
       await page.keyboard.press('k');
       await expect.poll(async () => (await state(page)).worldEvent).toMatch(new RegExp(`^${sector} under attack`));
+      const { panel, boxes } = await page.evaluate(() => (window as unknown as { alertLook: Promise<{ panel: CanvasBox; boxes: CanvasBox[] }> }).alertLook);
+      const same = (a: CanvasBox, b: CanvasBox): boolean => [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every((d) => Math.abs(d) < 0.5);
+      expect(
+        boxes.some((b) => same(b, panel)),
+        `the panel with its Alert row, ${JSON.stringify(panel)}, is among what the arrows keep clear of: ${JSON.stringify(boxes)}`,
+      ).toBe(true);
       await joiner.goto('/');
       await joiner.waitForFunction(() => window.voidmarch?.net.status === 'online');
       // A new squadron keeps a mission of its own, so the attack is not its mission.
