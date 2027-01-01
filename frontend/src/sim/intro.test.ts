@@ -130,6 +130,17 @@ test('how it works says what the hints say, in eight facts (#606, decision 17)',
   }
 });
 
+test('the fire rows say what the gun hint says, on keys and touch (#606, decision 30)', () => {
+  for (const [touch, input, label] of [
+    [false, 'mouseFree', 'Hold left button'],
+    [true, 'touch', 'Right half'],
+  ] as const) {
+    const fire = introContent(touch).controls.flatMap((c) => c.rows).find((r) => r.keys.includes(label));
+    const hint = hintPlain(hintText('gun', input));
+    assert.ok(fire?.text.includes(hint), `${label}: ${fire?.text ?? 'missing'} should contain ${hint}`);
+  }
+});
+
 test('each fact has a picture as the game draws it: the arrows and the field in their colors, the rest from sprites decoded at boot (#606, decision 29)', () => {
   const pictures = introContent(false).howItWorks.map((fact) => fact.picture);
   const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
