@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # script-tests_test.sh: runs script-tests.sh on small tests, one that keeps
-# to its own repository and some that let git follow GIT_DIR, and checks its
-# verdict (#631).
+# to its own repository, some that let git follow GIT_DIR (#631) and some that
+# leave something in TMPDIR (#633), and checks its verdict.
 set -uo pipefail
 
 # git rebase -x sets GIT_DIR in a worktree; git here must see only this test's repositories (#631).
@@ -74,6 +74,13 @@ git init -q "$r"
 echo x > "$r/f"
 git -C "$r" add f || exit 1
 rm -rf "$r"'
+write leavesdir 'mktemp -d > /dev/null'
+write leavesprefix 'mktemp -d -t left.XXXXXX > /dev/null'
+write leavesfile 'touch "$TMPDIR/.left"'
+write cleans 'root="$(mktemp -d)"
+trap '\''rm -rf "$root"'\'' EXIT
+d="$(mktemp -d "$root/XXXXXX")"
+[[ "$root" == "$TMPDIR"/* && "$d" == "$root"/* ]]'
 
 run own
 want "a test that clears git's environment" 0
@@ -102,6 +109,22 @@ want "a failing test" 1 "FAIL: $t/fails.sh"
 run bare own
 want "a test after one that changed the decoy" 1 "FAIL: $t/bare.sh changed"
 grep -qF "$t/own.sh" "$t/out" && fail "a test after one that changed the decoy is blamed too: $(cat "$t/out")"
+
+run leavesdir
+want "a test that leaves a folder from mktemp -d" 1 "FAIL: $t/leavesdir.sh left something in TMPDIR, 1 in all"
+
+run leavesprefix
+want "a test that leaves a folder from mktemp -t" 1 "FAIL: $t/leavesprefix.sh left something in TMPDIR, 1 in all" "left."
+
+run leavesfile
+want "a test that leaves a hidden file" 1 "FAIL: $t/leavesfile.sh left something in TMPDIR, 1 in all" ".left"
+
+run leavesdir cleans
+want "a test after one that left a folder" 1 "FAIL: $t/leavesdir.sh left"
+grep -qF "$t/cleans.sh" "$t/out" && fail "a test after one that left a folder is blamed too: $(cat "$t/out")"
+
+run cleans
+want "a test that removes its root in a trap" 0
 
 # Under git rebase -x: GIT_DIR already points at another repository, which
 # script-tests.sh itself must leave alone.
