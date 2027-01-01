@@ -27,6 +27,7 @@ import {
   sectorState,
   sectorsInView,
 } from './sectors.ts';
+import { touchButtons } from './touch.ts';
 import { RING_TINTS } from './tuning.ts';
 import { SECTOR_RADIUS, WORLD_APOTHEM } from './rules.gen.ts';
 
@@ -241,6 +242,39 @@ test('at 1280x720, an edge arrow toward any side, each degree round, clears ever
       assert.deepEqual(met, [], `at ${String(degree)} degrees, ${String(label.width)} wide`);
       const onEdge = [to.x === edge.x, to.x === edge.x + edge.width, to.y === edge.y, to.y === edge.y + edge.height].some(Boolean);
       assert.ok(onEdge, `on the edge at ${String(degree)} degrees`);
+    }
+  }
+});
+
+/** The HUD on a phone held sideways, 667x375 with touch, in CSS pixels, as the game drew it: the panel with three rows, the part slots, the minimap and its line, and the build. */
+const HUD_PHONE = {
+  panel: { x: 96, y: 96, width: 195, height: 78 },
+  gauge: { x: 12, y: 309, width: 275, height: 54 },
+  minimap: { x: 505, y: 55, width: 106, height: 118 },
+  minimapLine: { x: 541, y: 173, width: 35, height: 7 },
+  build: { x: 631, y: 362, width: 31, height: 8 },
+};
+
+test('on a phone held sideways, the tightest layout, an edge arrow toward any side, each degree round, clears the HUD and the touch buttons, the ship up or down (#606, after the test of #611)', () => {
+  const screen = { width: 667, height: 375, dpr: 1, canRespawn: true, beside: 'Kim', charges: 1, squadron: true, fullscreen: false };
+  const edge = arrowEdge(667, 375, 44);
+  assert.ok(touchButtons({ ...screen, down: true }).length > touchButtons({ ...screen, down: false }).length, 'a downed ship has more buttons');
+  for (const down of [false, true]) {
+    const buttons = touchButtons({ ...screen, down });
+    const hud = [...Object.values(HUD_PHONE), ...buttons];
+    for (const label of [
+      { width: 62, height: 16 },
+      { width: 110, height: 16 },
+    ]) {
+      for (let degree = 0; degree < 360; degree++) {
+        const angle = (degree * Math.PI) / 180;
+        const reach = Math.min(edge.width / 2 / Math.max(Math.abs(Math.cos(angle)), 1e-9), edge.height / 2 / Math.max(Math.abs(Math.sin(angle)), 1e-9));
+        const from = { x: 333.5 + Math.cos(angle) * reach, y: 187.5 + Math.sin(angle) * reach, angle };
+        const footprint = arrowFootprint(angle, 24, 1.4, label);
+        const to = clearOfHud(from, edge, footprint, hud, 2, 6);
+        const met = hud.filter((b) => boxesMeet(footprint(to.x, to.y), b, 6));
+        assert.deepEqual(met, [], `at ${String(degree)} degrees, ${String(label.width)} wide, ${down ? 'down' : 'flying'}`);
+      }
     }
   }
 });
