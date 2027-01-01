@@ -379,6 +379,8 @@ export class SandboxScene extends Phaser.Scene {
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   private playMs = 0;
   private hintMemo: HintMemo = NO_HINT_MEMO;
+  /** The shots fired as the hints last looked, for the gun's hint. */
+  private hintShots = 0;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
   private fireHeld = false;
   private zapping = false;
@@ -710,8 +712,13 @@ export class SandboxScene extends Phaser.Scene {
       this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
     }
     // Playing alone, only the gun's hint has its moment: there are no enemies to hit the hull (#606, decision 20).
-    if (gunMoment(this.fireHeld, this.sim.downed, this.sim.ship.loadout.weapon)) {
+    const gun = gunMoment({ fireHeld: this.fireHeld, downed: this.sim.downed, weapon: this.sim.ship.loadout.weapon, shots: this.shotsFired }, this.hintShots);
+    this.hintShots = this.shotsFired;
+    if (gun.due) {
       this.hints.due('gun');
+    }
+    if (gun.done) {
+      this.hints.doneOnceRead('gun');
     }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);

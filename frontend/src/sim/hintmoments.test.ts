@@ -100,8 +100,16 @@ test('the force field brings its hint while it zaps the ship', () => {
 });
 
 test('the gun hint\'s moment is the fire button held with the Big Space Gun, the ship up (#606, decision 20)', () => {
-  assert.equal(gunMoment(true, false, 'bigSpaceGun'), true);
-  assert.equal(gunMoment(false, false, 'bigSpaceGun'), false);
-  assert.equal(gunMoment(true, true, 'bigSpaceGun'), false);
-  assert.equal(gunMoment(true, false, 'autoCannon'), false);
+  const held = { fireHeld: true, downed: false, weapon: 'bigSpaceGun', shots: 0 };
+  assert.deepEqual(gunMoment(held, 0), { due: true, done: false });
+  assert.deepEqual(gunMoment({ ...held, fireHeld: false }, 0), { due: false, done: false });
+  assert.deepEqual(gunMoment({ ...held, downed: true }, 0), { due: false, done: false });
+  assert.deepEqual(gunMoment({ ...held, weapon: 'autoCannon' }, 0), { due: false, done: false });
+});
+
+test('the gun hint goes at the first shot of the Big Space Gun, not after its 20 s (#606, after the test of #611)', () => {
+  const shot = { fireHeld: false, downed: false, weapon: 'bigSpaceGun', shots: 1 };
+  assert.deepEqual(gunMoment(shot, 0), { due: false, done: true });
+  assert.deepEqual(gunMoment(shot, 1), { due: false, done: false }, 'no shot this frame');
+  assert.deepEqual(gunMoment({ ...shot, weapon: 'autoCannon' }, 0), { due: false, done: false }, 'another weapon\'s shot');
 });

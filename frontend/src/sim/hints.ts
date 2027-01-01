@@ -193,8 +193,8 @@ export class Hints {
   private readonly waiting: ShownHint[] = [];
   /** The moments due since the last step. */
   private readonly lasting = new Set<HintId>();
-  /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
-  private showing: { hint: ShownHint; ms: number; shownMs: number; hidden: boolean } | undefined;
+  /** The hint showing, its time toward its limit, its time on screen, whether a block hid it since, and whether it goes once read. */
+  private showing: { hint: ShownHint; ms: number; shownMs: number; hidden: boolean; goesOnceRead: boolean } | undefined;
   private visible: ShownHint | undefined;
   /** The time since the last hint went. */
   private sinceLastMs = Infinity;
@@ -271,6 +271,16 @@ export class Hints {
     this.persist();
   }
 
+  /** The player did what hint id says: like done, but one showing stays until it showed HINT_RETURN_MS, so it never just flashes. */
+  doneOnceRead(id: HintId): void {
+    if (this.showing?.hint.id === id && this.showing.shownMs < HINT_RETURN_MS) {
+      this.showing.goesOnceRead = true;
+
+      return;
+    }
+    this.done(id);
+  }
+
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms: number, blocked: boolean): ShownHint | undefined {
     for (let i = this.waiting.length - 1; i >= 0; i--) {
@@ -299,14 +309,14 @@ export class Hints {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= HINT_MS) {
+      if (this.showing.ms >= HINT_MS || (this.showing.goesOnceRead && this.showing.shownMs >= HINT_RETURN_MS)) {
         this.showing = undefined;
         this.sinceLastMs = 0;
       }
     }
     const next = this.showing === undefined && !blocked ? this.next() : undefined;
     if (next !== undefined) {
-      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
+      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false, goesOnceRead: false };
       this.seenIds.add(next.id);
       this.persist();
     }

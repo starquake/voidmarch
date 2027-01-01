@@ -3,7 +3,7 @@ import { state } from './hunt.ts';
 
 import { hintPlain, hintText } from '../src/sim/hints.ts';
 
-test('playing alone, holding fire with the Big Space Gun brings its hint (#606, decision 20)', async ({ page }) => {
+test('playing alone, holding fire with the Big Space Gun brings its hint, and its first shot ends it (#606, decision 20)', async ({ page }) => {
   test.setTimeout(60_000);
   // Hints on, as for a new player; the specs turn them off by default (fixtures.ts).
   await page.addInitScript(() => {
@@ -36,5 +36,8 @@ test('playing alone, holding fire with the Big Space Gun brings its hint (#606, 
   await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2);
   await page.mouse.down();
   await expect.poll(async () => (await state(page)).hint).toBe(hintPlain(hintText('gun', 'mouseFree')));
+  // The gun shoots 0.45 s into the charge, and the shot does what the hint says: it goes once read, long before its 20 s.
+  await expect.poll(async () => (await state(page)).hint, { timeout: 6_000 }).toBeUndefined();
+  expect((await state(page)).shotsFired).toBeGreaterThan(0);
   await page.mouse.up();
 });

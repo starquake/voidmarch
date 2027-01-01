@@ -129,7 +129,22 @@ function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: H
   return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
 }
 
-/** Whether the Big Space Gun's hint has its moment: the fire button held with it fitted, the ship up; alone too (#606, decision 20). */
-export function gunMoment(fireHeld: boolean, downed: boolean, weapon: string): boolean {
-  return fireHeld && !downed && weapon === 'bigSpaceGun';
+/** What the Big Space Gun's hint needs to know of a frame: the fire button, the ship, the weapon fitted and the shots fired so far. */
+export interface GunFrame {
+  fireHeld: boolean;
+  downed: boolean;
+  weapon: string;
+  shots: number;
+}
+
+/**
+ * The Big Space Gun's hint: its moment is the fire button held with it
+ * fitted, the ship up, alone too (#606, decision 20), and its first shot
+ * does what it says (after the test of #611). shotsBefore is the shots of
+ * the frame before.
+ */
+export function gunMoment(frame: GunFrame, shotsBefore: number): { due: boolean; done: boolean } {
+  const fitted = frame.weapon === 'bigSpaceGun';
+
+  return { due: frame.fireHeld && !frame.downed && fitted, done: fitted && frame.shots > shotsBefore };
 }

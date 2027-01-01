@@ -220,6 +220,27 @@ test('doing what a hint says hides it, and doing it first means it never shows',
   assert.equal(h.step(FRAME_MS, false), undefined, 'done while it waited');
 });
 
+test('a hint done while it shows goes once it showed HINT_RETURN_MS, so a shot right away does not flash it (#606, after the test of #611)', () => {
+  const { hints: h } = hints();
+  h.due('gun');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'gun');
+  h.doneOnceRead('gun');
+  assert.equal(h.step(HINT_RETURN_MS - FRAME_MS, false)?.id, 'gun', 'still there: too short to read');
+  assert.equal(h.step(FRAME_MS, false), undefined, 'gone once read');
+  h.due('gun');
+  assert.equal(h.step(HINT_MS, false), undefined, 'seen');
+  const late = hints().hints;
+  late.due('gun');
+  late.step(FRAME_MS, false);
+  late.step(HINT_RETURN_MS, false);
+  late.doneOnceRead('gun');
+  assert.equal(late.step(FRAME_MS, false), undefined, 'read already: gone at once');
+  const early = hints().hints;
+  early.doneOnceRead('gun');
+  early.due('gun');
+  assert.equal(early.step(FRAME_MS, false), undefined, 'done before it came: it never shows');
+});
+
 test('using a slot before its callout came uses nothing up', () => {
   const { hints: h, saved } = hints();
   h.done('newWeapon');

@@ -2694,7 +2694,7 @@ var Hints = class {
   waiting = [];
   /** The moments due since the last step. */
   lasting = /* @__PURE__ */ new Set();
-  /** The hint showing, its time toward its limit, its time on screen, and whether a block hid it since. */
+  /** The hint showing, its time toward its limit, its time on screen, whether a block hid it since, and whether it goes once read. */
   showing;
   visible;
   /** The time since the last hint went. */
@@ -2763,6 +2763,14 @@ var Hints = class {
     this.seenIds.add(id);
     this.persist();
   }
+  /** The player did what hint id says: like done, but one showing stays until it showed HINT_RETURN_MS, so it never just flashes. */
+  doneOnceRead(id) {
+    if (this.showing?.hint.id === id && this.showing.shownMs < HINT_RETURN_MS) {
+      this.showing.goesOnceRead = true;
+      return;
+    }
+    this.done(id);
+  }
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms, blocked) {
     for (let i = this.waiting.length - 1; i >= 0; i--) {
@@ -2789,14 +2797,14 @@ var Hints = class {
       this.showing.ms = blocked ? Math.min(this.showing.ms, HINT_MS - HINT_RETURN_MS) : this.showing.ms + ms;
       this.showing.shownMs += blocked ? 0 : ms;
       this.showing.hidden = blocked;
-      if (this.showing.ms >= HINT_MS) {
+      if (this.showing.ms >= HINT_MS || this.showing.goesOnceRead && this.showing.shownMs >= HINT_RETURN_MS) {
         this.showing = void 0;
         this.sinceLastMs = 0;
       }
     }
     const next = this.showing === void 0 && !blocked ? this.next() : void 0;
     if (next !== void 0) {
-      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false };
+      this.showing = { hint: next, ms: 0, shownMs: 0, hidden: false, goesOnceRead: false };
       this.seenIds.add(next.id);
       this.persist();
     }
@@ -3002,8 +3010,9 @@ function missionMoments(frame, memo, due, done) {
   }
   return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
 }
-function gunMoment(fireHeld, downed, weapon) {
-  return fireHeld && !downed && weapon === "bigSpaceGun";
+function gunMoment(frame, shotsBefore) {
+  const fitted = frame.weapon === "bigSpaceGun";
+  return { due: frame.fireHeld && !frame.downed && fitted, done: fitted && frame.shots > shotsBefore };
 }
 
 // src/announcement.ts
@@ -9460,6 +9469,8 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   playMs = 0;
   hintMemo = NO_HINT_MEMO;
+  /** The shots fired as the hints last looked, for the gun's hint. */
+  hintShots = 0;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
   fireHeld = false;
   zapping = false;
@@ -9770,8 +9781,13 @@ var SandboxScene = class extends Phaser17.Scene {
     } else if (net !== void 0) {
       this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
     }
-    if (gunMoment(this.fireHeld, this.sim.downed, this.sim.ship.loadout.weapon)) {
+    const gun = gunMoment({ fireHeld: this.fireHeld, downed: this.sim.downed, weapon: this.sim.ship.loadout.weapon, shots: this.shotsFired }, this.hintShots);
+    this.hintShots = this.shotsFired;
+    if (gun.due) {
       this.hints.due("gun");
+    }
+    if (gun.done) {
+      this.hints.doneOnceRead("gun");
     }
     const shown = this.hints.step(deltaMs, blocked);
     this.hintView.show(shown);
