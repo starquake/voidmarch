@@ -23,9 +23,9 @@ test('the short screen has only the goal, how to move, aim and fire, and where t
   assert.deepEqual(
     keys.basics.map((r) => [r.keys.join(' '), r.text]),
     [
-      ['W A S D', 'move'],
-      ['Mouse', 'aim'],
-      ['Hold left button', 'fire'],
+      ['W A S D', 'Move'],
+      ['Mouse', 'Aim'],
+      ['Hold left button', 'Fire'],
     ],
   );
   assert.equal(lineText(keys.more), 'F1 shows all the keys.');
@@ -34,8 +34,8 @@ test('the short screen has only the goal, how to move, aim and fire, and where t
   assert.deepEqual(
     thumbs.basics.map((r) => [r.keys.join(' '), r.text]),
     [
-      ['Left thumb', 'move'],
-      ['Right thumb', 'aim and fire'],
+      ['Left thumb', 'Move'],
+      ['Right thumb', 'Aim and fire'],
     ],
   );
   assert.equal(lineText(thumbs.more), 'Help, top left, explains more.');
@@ -57,12 +57,12 @@ test('the keyboard variant names every key the game answers to, and no loadout',
   for (const key of ['W', 'A', 'S', 'D', '1', '2', '3', 'M', 'Tab', 'C', 'H', 'J', 'O', 'F2', 'F1']) {
     assert.ok(keys.includes(key), `${key} is listed`);
   }
-  assert.match(controls[0].rows.find((r) => r.keys.includes('1'))?.text ?? '', /tap.*2 seconds/, 'a tap of 1, 2 or 3 shows the list for 2 seconds (#259)');
+  assert.match(controls[0].rows.find((r) => r.keys.includes('1'))?.text ?? '', /Tap.*2 seconds/, 'a tap of 1, 2 or 3 shows the list for 2 seconds (#259)');
   const text = allText(introContent(false));
   assert.doesNotMatch(text, /\bL\b|loadout/i, 'the loadout screen and L are gone (#191)');
   assert.match(text, /slot/, 'the gauge slots can be clicked');
-  assert.equal(controls[0].rows.find((r) => r.keys.includes('F2'))?.text, 'settings', 'F2 opens the settings (#408)');
-  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /click the game: keep the mouse in the window\. Esc lets it go/, 'a click keeps the mouse in, and Esc lets it go (#408)');
+  assert.equal(controls[0].rows.find((r) => r.keys.includes('F2'))?.text, 'Settings', 'F2 opens the settings (#408)');
+  assert.match(controls[1].rows.map((r) => `${r.keys.join(' ')}: ${r.text}`).join('\n'), /Click the game: Keep the mouse in the window\. Esc lets it go/, 'a click keeps the mouse in, and Esc lets it go (#408)');
   assert.doesNotMatch(text, /fullscreen/i, 'only the switch goes fullscreen (#408)');
 });
 
@@ -91,7 +91,7 @@ test('the touch variant names the thumbs and buttons, Help among them, and no ke
 
 test('the hint says how to open and close the screen on each device', () => {
   assert.match(lineText(introContent(false).hint), /F1.*Esc/);
-  assert.match(lineText(introContent(true).hint), /Help.*tap beside it/);
+  assert.match(lineText(introContent(true).hint), /Help.*Tap beside it/);
 });
 
 test('while the game loads behind it, the hint leaves out Esc and a tap beside it', () => {
@@ -113,6 +113,29 @@ test('how it works says what the hints say, in eight lines (#606, decision 17)',
     }
     assert.match(text, /squadron/i, 'a player who never sees the squadron screen learns of squadrons here (decision 19)');
   }
+});
+
+test('every header, label and line starts with a capital letter, as a sentence does, and keys are written as the keyboard writes them (#606, decision 29)', () => {
+  const startsLikeASentence = /^[A-Z0-9]/;
+  for (const touch of [false, true]) {
+    const content = introContent(touch);
+    const short = shortIntro(touch);
+    const words = [
+      ...content.controls.flatMap((c) => [c.title, ...c.rows.flatMap((r) => [...r.keys, r.text]), ...(c.note === undefined ? [] : [c.note])]),
+      ...content.howItWorks.map(lineText),
+      ...short.basics.flatMap((r) => [...r.keys, r.text]),
+      lineText(short.more),
+      ...lineText(content.hint).split(' · '),
+      content.friends,
+    ];
+    for (const text of words) {
+      assert.match(text, startsLikeASentence, text);
+    }
+    for (const title of content.controls.map((c) => c.title)) {
+      assert.match(title, /^[A-Z][a-z ]*$/, `${title}: sentence case`);
+    }
+  }
+  assert.ok(introContent(false).controls[0].rows.some((r) => r.keys.includes('Tab')), 'Tab, as the key says');
 });
 
 test('the shared link is the page without its query', () => {

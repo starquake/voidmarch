@@ -30,7 +30,7 @@ fresh('a first visit shows the short intro after the name screen, and Play close
   const intro = page.locator('#intro-form');
   await expect(intro).toBeVisible();
   await expect(page.locator('#intro-premise')).toHaveText(GOAL);
-  await expect(page.locator('#intro-basics')).toHaveText(/WASDmove\s*Mouseaim\s*Hold left buttonfire/);
+  await expect(page.locator('#intro-basics')).toHaveText(/WASDMove\s*MouseAim\s*Hold left buttonFire/);
   await expect(page.locator('#intro-more')).toHaveText('F1 shows all the keys.');
   await expect(page.locator('#intro-controls'), 'not all the keys').toBeHidden();
   await expect(page.getByText('How it works'), 'nor how it works').toBeHidden();
@@ -63,6 +63,11 @@ fresh('F1 turns the short intro into the long one, with all the keys and how it 
   await expect(page.locator('#intro-link')).toBeVisible();
   await expect(page.locator('#intro-basics')).toBeHidden();
   await expect(page.locator('#intro-premise')).toHaveText(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
+  // Sentence case, as the words are written: nothing in capitals by the page's style (#606, decision 29).
+  const shouted = await page
+    .locator('#intro-form')
+    .evaluate((form) => [...form.querySelectorAll('h1, h2, h3, button, kbd, b, .intro-keys')].filter((el) => getComputedStyle(el).textTransform !== 'none').map((el) => el.textContent));
+  expect(shouted).toEqual([]);
   await page.keyboard.press('F1');
   await expect(page.locator('#intro-form')).toBeHidden();
 });
