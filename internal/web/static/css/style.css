@@ -837,7 +837,6 @@ body.touch .name-screen .settings-row input[type="range"] {
   list-style: none;
   font-size: 11px;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .loading-categories .done {
