@@ -3,6 +3,10 @@
 # in a throwaway repository whose origin/main is its first commit.
 set -uo pipefail
 
+# git rebase -x sets GIT_DIR in a worktree; git here must see only this test's repositories (#631).
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 script="$(cd "$(dirname "$0")" && pwd)/gate-target.sh"
 failed=0
 repo="$(mktemp -d)"

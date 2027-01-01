@@ -4,6 +4,10 @@
 # board.sh, against the same stub.
 set -uo pipefail
 
+# git rebase -x sets GIT_DIR in a worktree; git here must see only this test's repositories (#631).
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 script="$(cd "$(dirname "$0")" && pwd)/board.sh"
 failed=0
 
