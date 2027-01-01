@@ -67,11 +67,21 @@ fresh('F1 turns the short intro into the long one, with all the keys and how it 
   await expect(page.locator('#intro-link')).toBeVisible();
   await expect(page.locator('#intro-basics')).toBeHidden();
   await expect(page.locator('#intro-premise')).toHaveText(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
-  // Sentence case, as the words are written: nothing in capitals by the page's style (#606, decision 29).
-  const shouted = await page
+  // The title, the headers and Play in capitals, the rest as written (#606, decision 31).
+  const inCapitals = await page
     .locator('#intro-form')
-    .evaluate((form) => [...form.querySelectorAll('h1, h2, h3, button, kbd, b, .intro-keys')].filter((el) => getComputedStyle(el).textTransform !== 'none').map((el) => el.textContent));
-  expect(shouted).toEqual([]);
+    .evaluate((form) => [...form.querySelectorAll('h1, h2, button, kbd, b, span, p')].filter((el) => getComputedStyle(el).textTransform === 'uppercase').map((el) => el.textContent));
+  expect(inCapitals).toEqual([
+    'Voidmarch',
+    'Goal',
+    'Fly and fight',
+    'When your ship is down',
+    'Map and scores',
+    'Screens and mouse',
+    'How it works',
+    'Better with friends',
+    'Play',
+  ]);
   await page.keyboard.press('F1');
   await expect(page.locator('#intro-form')).toBeHidden();
 });

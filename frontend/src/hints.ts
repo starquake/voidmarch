@@ -97,7 +97,7 @@ export class HintView {
   }
 
   /**
-   * A hint's box: "Hint" and its line below the ship, or a callout's title
+   * A hint's box: "HINT" and its line below the ship, or a callout's title
    * and line above its slot. A hint says the same with either mouse
    * setting, so it gets one line; a callout gets one for each of inputs.
    */
@@ -117,7 +117,7 @@ export class HintView {
     if (kind === undefined) {
       el.className = 'hud-hint';
       const label = doc.createElement('i');
-      label.textContent = 'Hint';
+      label.textContent = 'HINT';
       el.append(label, ...lines.values());
 
       return { el, part: undefined, lines };

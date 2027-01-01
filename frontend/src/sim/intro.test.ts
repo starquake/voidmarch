@@ -163,7 +163,7 @@ test('each fact has a picture as the game draws it: the arrows and the field in 
   );
 });
 
-test('every header, label and line starts with a capital letter, as a sentence does, and keys are written as the keyboard writes them (#606, decision 29)', () => {
+test('every header, label and line starts with a capital letter, as a sentence does, and keys are written as the keyboard writes them (#606, decisions 29 and 31)', () => {
   const startsLikeASentence = /^[A-Z0-9]/;
   for (const touch of [false, true]) {
     const content = introContent(touch);
@@ -180,7 +180,7 @@ test('every header, label and line starts with a capital letter, as a sentence d
       assert.match(text, startsLikeASentence, text);
     }
     for (const title of content.controls.map((c) => c.title)) {
-      assert.match(title, /^[A-Z][a-z ]*$/, `${title}: sentence case`);
+      assert.match(title, /^[A-Z][a-z ]*$/, `${title}: the page's style puts it in capitals`);
     }
   }
   assert.ok(introContent(false).controls.some((c) => c.rows.some((r) => r.keys.includes('Tab'))), 'Tab, as the key says');

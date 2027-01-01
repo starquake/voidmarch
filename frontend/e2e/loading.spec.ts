@@ -128,7 +128,7 @@ fresh("the name screen shows before the game's code is in, and the strip reads L
   await expect(page.locator('#loading-what')).toHaveText('Loading game');
   await expect.poll(() => barValue(page), "the code's download counts what is in").toBeGreaterThan(0);
   await expect.poll(() => categories(page)).toEqual(['Ships:waiting', 'Enemies:waiting', 'Space:waiting', 'Sounds:waiting', 'Music:waiting']);
-  await expect(page.locator('#loading-categories'), 'in sentence case, like the intro above it (#606, decision 29)').toHaveCSS('text-transform', 'none');
+  await expect(page.locator('#loading-categories'), 'in capitals (#606, decision 31)').toHaveCSS('text-transform', 'uppercase');
   await expect(play).toBeDisabled();
   expect(await phaserLoaded(page), 'phaser.js is still downloading').toBe(false);
 

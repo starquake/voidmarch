@@ -106,8 +106,7 @@ test('the first hint comes right after the news of the mission, and points at th
   expect(s.bannersShown[0], 'the news of the mission came first').toMatch(/^Your squadron's mission: clear sector /);
   expect(s.edgeArrows, 'the arrow it means').toContain(`Mission ${s.mission ?? ''}`);
   await expect(page.locator('#hud-hints .hud-hint:not([hidden])')).toContainText(arrow);
-  await expect(page.locator('#hud-hints .hud-hint:not([hidden]) i'), 'in sentence case, like every label (#606, decision 29)').toHaveText('Hint');
-  expect(await page.locator('#hud-hints .hud-hint:not([hidden]) i').evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
+  await expect(page.locator('#hud-hints .hud-hint:not([hidden]) i'), 'in capitals (#606, decision 31)').toHaveText('HINT');
 });
 
 const SLOT_KEYS: Readonly<Record<string, string>> = { weapon: '1', engine: '2', shield: '3' };

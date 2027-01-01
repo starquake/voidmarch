@@ -236,7 +236,7 @@ test('in a small window the HUD keeps off every screen, and a screen closes an o
   const gauge = page.locator('#hud-gauge');
   const drop = page.locator('#hud-gauge .hud-drop');
   await expect(panel).toBeVisible();
-  // The HUD's labels keep their capitals: short words to see at a glance, not text to read (#606, decision 29).
+  // The HUD's labels keep their capitals: short words to see at a glance, not text to read (#606, decision 31).
   await expect(panel.locator('.k').first()).toHaveCSS('text-transform', 'uppercase');
 
   // The development key Y opens the victory screen (#156), here over an open drop-up.
