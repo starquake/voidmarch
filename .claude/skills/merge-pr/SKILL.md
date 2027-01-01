@@ -25,7 +25,7 @@ commit), or with Claude's judgement after its own test (#514, below). **A
 PR whose ticket has a `## Test plan` waits for one of these too** (#435),
 and a *Chosen while building* line under it makes one, even with no box
 (#506). Claude's judgement counts there only when the PR is user-facing.
-`merge-gate.sh` doesn't read tickets, so check the ticket yourself in Step 1.
+`merge-gate.sh` doesn't read a ticket's body, so check it yourself in Step 1.
 A PR that touches `.github/` or `deployments/` needs their approving review
 on GitHub, whatever any test says.
 
@@ -190,6 +190,22 @@ PR counts as sensitive.
 @starquake's latest review that is not a plain comment requests changes, or
 once anyone else has dismissed a review of theirs by hand (a push dismissing a
 stale approval doesn't count) until they review again.
+
+**It is also held while its ticket is for a later release** (#646), even when
+it is approved and green; @starquake can test and approve it early. The
+script compares the milestone of the ticket that the PR closes with the
+current one, the lowest `vX.Y.Z` milestone that is still open. The `hold:`
+line names both, and goes away when the current milestone closes (`release`,
+*After the final release*). The details:
+
+- A ticket with no milestone, or a PR that closes no ticket, isn't held by
+  this rule. A milestone whose name isn't a version counts as none.
+- A sub-issue with no milestone takes its parent's. The script reads no
+  further up: when the parent has none either but has a parent of its own, the
+  PR is held until the sub-issue or its parent gets a milestone.
+- When a PR closes more than one ticket, the latest milestone counts.
+- A ticket in another repository, or milestones that can't all be read, hold
+  the PR.
 
 **A sensitive PR needs @starquake's approval of `head`** (or after a test,
 or Claude's judgement, below): their latest review
