@@ -119,22 +119,24 @@ test-coverage: ## All Go tests with a coverage profile in build/coverage
 	go tool cover -func=$(COV_DIR)/coverage.out | tail -1
 
 .PHONY: test-scripts
-test-scripts: ## Test the workflows' and the skills' shell scripts
-	bash .github/scripts/image-tag_test.sh
-	bash .github/scripts/dispatch-after-merge_test.sh
-	bash .github/scripts/deploy-ssh_test.sh
-	bash .github/scripts/preview-wanted_test.sh
-	bash .github/scripts/docs-only_test.sh
-	bash .github/scripts/promote_test.sh
-	bash deployments/podman/deploy_test.sh
-	bash .claude/scripts/merge-gate_test.sh
-	bash .claude/scripts/board_test.sh
-	bash .claude/scripts/board-sent_test.sh
-	bash .claude/scripts/board-loop-check_test.sh
-	bash .claude/scripts/questions_test.sh
-	bash .claude/scripts/board-monitor_test.sh
-	bash .claude/scripts/rule-sizes_test.sh
-	bash .claude/scripts/gate-target_test.sh
+test-scripts: ## Test the workflows' and the skills' shell scripts, with GIT_DIR pointing at a decoy (#631)
+	bash .claude/scripts/script-tests.sh \
+		.github/scripts/image-tag_test.sh \
+		.github/scripts/dispatch-after-merge_test.sh \
+		.github/scripts/deploy-ssh_test.sh \
+		.github/scripts/preview-wanted_test.sh \
+		.github/scripts/docs-only_test.sh \
+		.github/scripts/promote_test.sh \
+		deployments/podman/deploy_test.sh \
+		.claude/scripts/merge-gate_test.sh \
+		.claude/scripts/board_test.sh \
+		.claude/scripts/board-sent_test.sh \
+		.claude/scripts/board-loop-check_test.sh \
+		.claude/scripts/questions_test.sh \
+		.claude/scripts/board-monitor_test.sh \
+		.claude/scripts/rule-sizes_test.sh \
+		.claude/scripts/gate-target_test.sh \
+		.claude/scripts/script-tests_test.sh
 
 .PHONY: test-coverage-html
 test-coverage-html: test-coverage ## Open the Go coverage report in a browser
