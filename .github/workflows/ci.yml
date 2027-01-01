@@ -266,7 +266,7 @@ jobs:
       - name: Smoke test the image
         if: steps.scope.outputs.docs_only != 'true'
         env:
-          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json || '{"tags":[""]}').tags[0] }}
         run: |
           docker run -d --name voidmarch -p 8080:8080 "$IMAGE"
           for _ in $(seq 1 20); do
