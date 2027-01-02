@@ -85,9 +85,7 @@ func (h *Hub) grantPart(id string, m *member) *pb.PickupGain {
 		return nil
 	}
 	tier := m.unlocks[part]
-	if h.saveUnlock != nil {
-		h.saves <- func() { h.saveUnlock(id, part, tier) }
-	}
+	h.queueUnlockSave(id, part, tier)
 
 	return &pb.PickupGain{
 		PlayerId: id,

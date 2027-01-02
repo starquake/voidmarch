@@ -95,8 +95,7 @@ func tierOf(unlocks []*pb.Unlock, part sim.Part) int {
 func TestDroppedParts_GoingDownDropsAPartOneTierLower(t *testing.T) {
 	t.Parallel()
 
-	saves := make(unlockSaves, 8)
-	hub, tick := testHub(t, WithSaveUnlock(saves.save))
+	hub, tick := testHub(t)
 	a, welcome := joinWith(t, hub, "a", megaZapper())
 	b, _ := join(t, hub, "b")
 
@@ -132,9 +131,6 @@ func TestDroppedParts_GoingDownDropsAPartOneTierLower(t *testing.T) {
 	lifetime := uint32(sim.DroppedPartLifetime * TickRate)
 	if got := d.GetGoneTick() - d.GetTick(); got != lifetime {
 		t.Errorf("it lasts %d ticks, want %d", got, lifetime)
-	}
-	if got, want := saves.next(t), "a zapper Super"; got != want {
-		t.Errorf("saved %q, want %q: one tier lower at once", got, want)
 	}
 
 	// A reconnect has it one tier lower, and the part still lying there.
@@ -226,10 +222,8 @@ func TestDroppedParts_TheOwnerOrASquadmateBringsItBack(t *testing.T) {
 				gains[0].GetUnlock().GetTier() != uint32(sim.TierMega) {
 				t.Errorf("gains = %v, want a's zapper back at Mega", gains)
 			}
-			for _, want := range []string{"a zapper Super", "a zapper Mega"} {
-				if got := saves.next(t); got != want {
-					t.Errorf("saved %q, want %q", got, want)
-				}
+			if got, want := saves.next(t), "a zapper Mega"; got != want {
+				t.Errorf("saved %q, want %q, never the lower tier", got, want)
 			}
 		})
 	}
@@ -557,10 +551,8 @@ func TestDroppedParts_ASquadmateSavesItForAPlayerWhoLeft(t *testing.T) {
 	if got := tierOf(w.GetUnlocks(), sim.Part(sim.WeaponZapper)); got != int(sim.TierMega) {
 		t.Errorf("zapper tier on rejoining = %d, want Mega, saved by b", got)
 	}
-	for _, want := range []string{"a zapper Super", "a zapper Mega"} {
-		if got := saves.next(t); got != want {
-			t.Errorf("saved %q, want %q", got, want)
-		}
+	if got, want := saves.next(t), "a zapper Mega"; got != want {
+		t.Errorf("saved %q, want %q, never the lower tier", got, want)
 	}
 }
 
@@ -579,12 +571,9 @@ func TestDroppedParts_GoBackWhenTheHubStops(t *testing.T) {
 	tick(1)
 	stop()
 
-	got := make([]string, 0, 4)
-	for range 4 {
-		got = append(got, saves.next(t))
-	}
+	got := []string{saves.next(t), saves.next(t)}
 	slices.Sort(got)
-	want := []string{"a zapper Mega", "a zapper Super", "b zapper Mega", "b zapper Super"}
+	want := []string{"a zapper Mega", "b zapper Mega"}
 	if !slices.Equal(got, want) {
 		t.Errorf("saved %v, want %v: both parts back when the hub stops", got, want)
 	}

@@ -34,8 +34,8 @@ func WithDropChance(chance float64) HubOption {
 	}
 }
 
-// WithSaveUnlock has the hub call save with every part it grants, at its new
-// tier. save runs off the tick goroutine.
+// WithSaveUnlock has the hub call save with every part it grants, or
+// whose tier is lost, at its new tier. save runs off the tick goroutine.
 func WithSaveUnlock(save func(player string, part sim.Part, tier sim.Tier)) HubOption {
 	return func(o *hubOptions) {
 		o.saveUnlock = save
@@ -158,10 +158,7 @@ func (h *Hub) collect(id string, m *member, pickupID uint32) {
 				Tier: wireTier(tier),
 			},
 		})
-		if h.saveUnlock != nil {
-			part := p.part
-			h.saves <- func() { h.saveUnlock(who, part, tier) }
-		}
+		h.queueUnlockSave(who, p.part, tier)
 	}
 	if len(gains) == 0 {
 		return
@@ -175,11 +172,16 @@ func (h *Hub) collect(id string, m *member, pickupID uint32) {
 }
 
 // expirePickups forgets the pickups whose time is up; clients know the tick.
-// A dropped part's tier stays lost: it was lowered when the ship went down.
+// A dropped part's tier stays lost: it was lowered when the ship went down,
+// and is saved now.
 func (h *Hub) expirePickups() {
 	for id, p := range h.pickups {
-		if h.tick >= p.goneTick {
-			delete(h.pickups, id)
+		if h.tick < p.goneTick {
+			continue
+		}
+		delete(h.pickups, id)
+		if p.dropped != nil {
+			h.loseDropped(p)
 		}
 	}
 }
