@@ -21,7 +21,8 @@ export type HintId =
   | 'rescue'
   | 'respawn'
   | 'forceField'
-  | 'comeBack';
+  | 'comeBack'
+  | 'parts';
 
 export const HINT_IDS: readonly HintId[] = [
   'arrow',
@@ -38,6 +39,7 @@ export const HINT_IDS: readonly HintId[] = [
   'respawn',
   'forceField',
   'comeBack',
+  'parts',
 ];
 
 /** A gauge slot's kind, which a callout points at. */
@@ -79,8 +81,8 @@ type BelowShip = Exclude<HintId, 'newWeapon' | 'newEngine' | 'newShield'>;
 /** A line that is the same with keys and on touch. */
 const both = (line: readonly HintPiece[]): { keys: readonly HintPiece[]; touch: readonly HintPiece[] } => ({ keys: line, touch: line });
 
-// The words are #606's decisions 12 and 30 to 35, in simple English (decision 7).
-const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
+// The words are #606's decisions 12 and 30 to 36, in simple English (decision 7).
+const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: readonly HintPiece[]; mouseKept?: readonly HintPiece[] }>> = {
   arrow: both(['Follow the gold arrow to your mission.']),
   clear: both(['Destroy all enemies here to clear the sector.']),
   map: {
@@ -102,6 +104,12 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
   forceField: both(['Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.']),
   // A Frigate with its escorts and a Battlecruiser come back (internal/game/frigate.go, battlecruiser.go).
   comeBack: both(['Most enemies you destroyed stay gone. Come back later for the rest.']),
+  // The text below a part's name in its slot's list is its PART_HINTS.
+  parts: {
+    keys: ['Each part has its own strengths. Click a slot at the bottom left and read the text below each part.'],
+    touch: ['Each part has its own strengths. Tap a slot at the bottom left and read the text below each part.'],
+    mouseKept: ['Each part has its own strengths. Press ', { key: '1' }, ', ', { key: '2' }, ' or ', { key: '3' }, ' and read the text below each part.'],
+  },
 };
 
 /** What a hint with two steps says once the first is done: the guards are gone, or the Dreadnought is awake (#606, decision 34). */
@@ -115,6 +123,11 @@ export function hasSecondStep(id: HintId): boolean {
   return SECOND_STEPS[id] !== undefined;
 }
 
+/** Whether hint id says something else while the mouse is kept in the window, where a click fires. */
+export function mouseMatters(id: HintId): boolean {
+  return calloutKind(id) !== undefined || LINES[id as BelowShip].mouseKept !== undefined;
+}
+
 /** What hint id says to a player with input, or once its first step is done; part names a callout's new part. */
 export function hintText(id: HintId, input: HintInput, part = '', secondStep = false): HintText {
   const kind = calloutKind(id);
@@ -125,7 +138,7 @@ export function hintText(id: HintId, input: HintInput, part = '', secondStep = f
     }
     const lines = LINES[id as BelowShip];
 
-    return { title: undefined, line: input === 'touch' ? lines.touch : lines.keys };
+    return { title: undefined, line: input === 'touch' ? lines.touch : input === 'mouseKept' ? (lines.mouseKept ?? lines.keys) : lines.keys };
   }
 
   return { title: `New ${kind}: ${part}`, line: calloutLine(input, CALLOUTS[kind].key) };
@@ -161,6 +174,11 @@ export function newPartCallout(part: PartId, unlocks: Unlocks): { id: HintId; pa
   return undefined;
 }
 
+/** Whether the player owns two parts of one kind, so there is something to choose. */
+export function choosesParts(unlocks: Unlocks): boolean {
+  return Object.values(CALLOUTS).some(({ parts }) => ownedParts(parts, unlocks).length >= 2);
+}
+
 /**
  * Whether a hit the shield didn't absorb, as the sim says, came while the
  * shield had a whole charge (#410): then it came from a side the shield
@@ -176,7 +194,7 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
 }
 
 /** The hints for a moment: they wait for their turn only while the moment lasts. */
-const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'respawn', 'forceField']);
+const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'respawn', 'forceField', 'parts']);
 
 /** The hints that help only right then, so they skip the pause between hints and the queue (#606, decision 16; the clear's after the test of #611). */
 const AT_ONCE: ReadonlySet<HintId> = new Set(['clear', 'newWeapon', 'newEngine', 'newShield', 'gun', 'forceField']);
@@ -312,6 +330,13 @@ export class Hints {
       return;
     }
     this.done(id);
+  }
+
+  /** The player did what hint id says; it goes only if it shows now, and uses nothing up before that. */
+  doneIfShown(id: HintId): void {
+    if (this.visible?.id === id) {
+      this.done(id);
+    }
   }
 
   /** What hint id says is over, with nothing the player did: it goes, and is not used up if it was barely seen. */

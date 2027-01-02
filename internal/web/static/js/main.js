@@ -2636,7 +2636,8 @@ var HINT_IDS = [
   "rescue",
   "respawn",
   "forceField",
-  "comeBack"
+  "comeBack",
+  "parts"
 ];
 var CALLOUTS = {
   weapon: { id: "newWeapon", key: "1", parts: WEAPONS },
@@ -2671,7 +2672,13 @@ var LINES = {
   // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
   forceField: both2(["Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field."]),
   // A Frigate with its escorts and a Battlecruiser come back (internal/game/frigate.go, battlecruiser.go).
-  comeBack: both2(["Most enemies you destroyed stay gone. Come back later for the rest."])
+  comeBack: both2(["Most enemies you destroyed stay gone. Come back later for the rest."]),
+  // The text below a part's name in its slot's list is its PART_HINTS.
+  parts: {
+    keys: ["Each part has its own strengths. Click a slot at the bottom left and read the text below each part."],
+    touch: ["Each part has its own strengths. Tap a slot at the bottom left and read the text below each part."],
+    mouseKept: ["Each part has its own strengths. Press ", { key: "1" }, ", ", { key: "2" }, " or ", { key: "3" }, " and read the text below each part."]
+  }
 };
 var SECOND_STEPS = {
   rescue: ["Stay next to this ship to save it. You get a respawn next to a friend."],
@@ -2679,6 +2686,9 @@ var SECOND_STEPS = {
 };
 function hasSecondStep(id) {
   return SECOND_STEPS[id] !== void 0;
+}
+function mouseMatters(id) {
+  return calloutKind(id) !== void 0 || LINES[id].mouseKept !== void 0;
 }
 function hintText(id, input, part = "", secondStep = false) {
   const kind = calloutKind(id);
@@ -2688,7 +2698,7 @@ function hintText(id, input, part = "", secondStep = false) {
       return { title: void 0, line: second };
     }
     const lines = LINES[id];
-    return { title: void 0, line: input === "touch" ? lines.touch : lines.keys };
+    return { title: void 0, line: input === "touch" ? lines.touch : input === "mouseKept" ? lines.mouseKept ?? lines.keys : lines.keys };
   }
   return { title: `New ${kind}: ${part}`, line: calloutLine(input, CALLOUTS[kind].key) };
 }
@@ -2715,13 +2725,16 @@ function newPartCallout(part, unlocks) {
   }
   return void 0;
 }
+function choosesParts(unlocks) {
+  return Object.values(CALLOUTS).some(({ parts }) => ownedParts(parts, unlocks).length >= 2);
+}
 function hullHitPastShield(absorbed, chargesBefore) {
   return !absorbed && chargesBefore >= 1;
 }
 function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
-var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "respawn", "forceField"]);
+var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "respawn", "forceField", "parts"]);
 var AT_ONCE = /* @__PURE__ */ new Set(["clear", "newWeapon", "newEngine", "newShield", "gun", "forceField"]);
 var Hints = class {
   enabled;
@@ -2816,6 +2829,12 @@ var Hints = class {
       return;
     }
     this.done(id);
+  }
+  /** The player did what hint id says; it goes only if it shows now, and uses nothing up before that. */
+  doneIfShown(id) {
+    if (this.visible?.id === id) {
+      this.done(id);
+    }
   }
   /** What hint id says is over, with nothing the player did: it goes, and is not used up if it was barely seen. */
   over(id) {
@@ -2973,15 +2992,15 @@ var HintView = class _HintView {
   }
   /**
    * A hint's box: "HINT" and its line below the ship, or a callout's title
-   * and line above its slot. A hint says the same with either mouse
-   * setting, so it gets one line, and one more for a second step; a callout
-   * gets one for each of inputs.
+   * and line above its slot. It gets a line for each of inputs where the
+   * mouse setting matters, else one, and one more for a second step.
    */
   static box(doc, id, inputs) {
     const kind = calloutKind(id);
     const el = doc.createElement("div");
     el.hidden = true;
     el.dataset.hint = id;
+    const mouse = mouseMatters(id);
     const lines = [];
     const addLine = (input, secondStep) => {
       const line = doc.createElement("span");
@@ -2989,9 +3008,9 @@ var HintView = class _HintView {
       line.dataset.input = input;
       line.hidden = secondStep;
       line.append(...hintText(id, input, "", secondStep).line.map((piece) => _HintView.piece(doc, piece)));
-      lines.push({ el: line, input: kind === void 0 ? void 0 : input, secondStep });
+      lines.push({ el: line, input: mouse ? input : void 0, secondStep });
     };
-    for (const input of kind === void 0 ? inputs.slice(0, 1) : inputs) {
+    for (const input of mouse ? inputs : inputs.slice(0, 1)) {
       addLine(input, false);
       if (hasSecondStep(id)) {
         addLine(input, true);
@@ -3063,6 +3082,9 @@ function hintMoments(frame, memo) {
   }
   if (frame.zapping) {
     due.push("forceField");
+  }
+  if (frame.choosesParts) {
+    due.push("parts");
   }
   if (frame.dreadnoughtAwake) {
     secondStep.push("forceField");
@@ -10067,7 +10089,8 @@ var SandboxScene = class extends Phaser17.Scene {
         here: sectorName(ship.x, ship.y),
         mission: net.mission,
         cleared: net.clearedSectors,
-        enemiesDestroyed: net.enemiesDestroyed
+        enemiesDestroyed: net.enemiesDestroyed,
+        choosesParts: choosesParts(net.unlocks)
       },
       this.hintMemo
     );
@@ -10091,6 +10114,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const open = this.hudView.dropOpen;
     if (open !== void 0) {
       this.hints.done(calloutFor(open));
+      this.hints.doneIfShown("parts");
     }
   }
   /**

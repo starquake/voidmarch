@@ -8,10 +8,12 @@ import {
   anyOnScreen,
   calloutFor,
   calloutKind,
+  choosesParts,
   hasSecondStep,
   hintPlain,
   hintText,
   hullHitPastShield,
+  mouseMatters,
   newPartCallout,
   type HintId,
   type HintInput,
@@ -63,6 +65,7 @@ test("each hint has #606's words, and the touch words where a key would be wrong
     ],
     ['comeBack', 'Most enemies you destroyed stay gone. Come back later for the rest.', 'Most enemies you destroyed stay gone. Come back later for the rest.'],
   ];
+  assert.deepEqual([...expected.map(([id]) => id), 'parts'].sort(), HINT_IDS.filter((id) => calloutKind(id) === undefined).sort(), 'parts has a test of its own');
   for (const [id, keys, touch] of expected) {
     assert.equal(words(id, 'mouseKept'), keys, id);
     assert.equal(words(id, 'mouseFree'), keys, id);
@@ -418,6 +421,7 @@ const KINDS: Readonly<Record<HintId, { moment: boolean; atOnce: boolean }>> = {
   respawn: { moment: true, atOnce: false },
   forceField: { moment: true, atOnce: true },
   comeBack: { moment: false, atOnce: false },
+  parts: { moment: true, atOnce: false },
 };
 
 test('a moment\'s hint waits only while its moment lasts; any other waits until its turn', () => {
@@ -522,4 +526,66 @@ test('the gold arrow hint goes before the others that waited longer, but not bef
   other.due('arrow');
   other.due('clear');
   assert.equal(other.step(FRAME_MS, false)?.id, 'clear');
+});
+
+test('the hint about the strengths of the parts says how to open a list with a free mouse, a kept one and on touch (#606, decision 36)', () => {
+  const words = (input: HintInput): string => hintPlain(hintText('parts', input));
+  assert.equal(words('mouseFree'), 'Each part has its own strengths. Click a slot at the bottom left and read the text below each part.');
+  assert.equal(words('touch'), 'Each part has its own strengths. Tap a slot at the bottom left and read the text below each part.');
+  assert.equal(words('mouseKept'), 'Each part has its own strengths. Press 1, 2 or 3 and read the text below each part.');
+  assert.deepEqual(hintText('parts', 'mouseKept').line, [
+    'Each part has its own strengths. Press ',
+    { key: '1' },
+    ', ',
+    { key: '2' },
+    ' or ',
+    { key: '3' },
+    ' and read the text below each part.',
+  ]);
+});
+
+test('a hint has a line for each mouse setting only where its words differ', () => {
+  for (const id of HINT_IDS) {
+    assert.equal(mouseMatters(id), hintPlain(hintText(id, 'mouseFree')) !== hintPlain(hintText(id, 'mouseKept')), id);
+  }
+});
+
+test('a player can choose once they own two parts of one kind', () => {
+  assert.equal(choosesParts(defaultUnlocks()), false, 'one of each kind');
+  for (const part of ['rockets', 'burst', 'round'] as const) {
+    assert.equal(choosesParts(new Map([...defaultUnlocks(), [part, 0]])), true, part);
+  }
+});
+
+test('the hint about the strengths comes 20 s after the callout is gone, even if it came due first', () => {
+  const { hints: h } = hints();
+  const step = (ms: number, blocked = false): HintId | undefined => {
+    h.due('parts');
+
+    return h.step(ms, blocked)?.id;
+  };
+  assert.equal(step(FRAME_MS, true), undefined, 'news shows');
+  h.due('newWeapon', 'Rockets');
+  assert.equal(step(FRAME_MS), 'newWeapon');
+  h.done('newWeapon');
+  assert.equal(step(HINT_GAP_MS - FRAME_MS), undefined);
+  assert.equal(step(FRAME_MS), 'parts');
+});
+
+test('opening a list ends the hint about the strengths only while it shows (#606, decision 36)', () => {
+  const { hints: h, saved } = hints();
+  h.due('parts');
+  h.doneIfShown('parts');
+  assert.deepEqual(h.seen, [], 'a list opened before it uses nothing up');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'parts');
+  h.due('parts');
+  h.step(FRAME_MS, true);
+  h.doneIfShown('parts');
+  h.due('parts');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'parts', 'nor does one opened while news hides it');
+  h.doneIfShown('parts');
+  assert.equal(h.shown, undefined);
+  h.due('parts');
+  assert.equal(h.step(HINT_GAP_MS, false), undefined, 'it shows once');
+  assert.deepEqual(saved()?.seen, ['parts']);
 });

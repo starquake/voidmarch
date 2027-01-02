@@ -37,7 +37,7 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
-import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout, type HintId } from '../sim/hints.ts';
+import { Hints, anyOnScreen, calloutFor, calloutKind, choosesParts, newPartCallout, type HintId } from '../sim/hints.ts';
 import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
 import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
@@ -796,6 +796,7 @@ export class SandboxScene extends Phaser.Scene {
         mission: net.mission,
         cleared: net.clearedSectors,
         enemiesDestroyed: net.enemiesDestroyed,
+        choosesParts: choosesParts(net.unlocks),
       },
       this.hintMemo,
     );
@@ -819,6 +820,7 @@ export class SandboxScene extends Phaser.Scene {
     const open = this.hudView.dropOpen;
     if (open !== undefined) {
       this.hints.done(calloutFor(open));
+      this.hints.doneIfShown('parts');
     }
   }
 

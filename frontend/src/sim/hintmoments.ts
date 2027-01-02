@@ -58,6 +58,8 @@ export interface HintFrame {
   cleared: ReadonlySet<string>;
   /** The enemies the player destroyed so far. */
   enemiesDestroyed: number;
+  /** Whether the player owns two parts of one kind. */
+  choosesParts: boolean;
 }
 
 /** What the moments remember from one frame to the next. */
@@ -132,6 +134,9 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   }
   if (frame.zapping) {
     due.push('forceField');
+  }
+  if (frame.choosesParts) {
+    due.push('parts');
   }
   if (frame.dreadnoughtAwake) {
     secondStep.push('forceField');

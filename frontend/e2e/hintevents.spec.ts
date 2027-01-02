@@ -249,6 +249,43 @@ test('a respawn from an earlier visit lets the gold arrow hint go first (#606, d
   expect((await state(page)).hintsShown).toEqual(['arrow']);
 });
 
+for (const { name, kept } of [
+  { name: 'free', kept: false },
+  { name: 'kept in the window', kept: true },
+]) {
+  test(`the hint about the strengths of the parts comes after the callout, and opening a list ends it, with the mouse ${name} (#606, decision 36)`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript((pointerLock) => {
+      localStorage.setItem('voidmarch.display', JSON.stringify({ pointerLock }));
+    }, kept);
+    const send = await play(page, ['newWeapon', 'parts']);
+    const unlocks = (await state(page)).unlocks;
+    expect(Object.keys(unlocks), 'one part of each kind, so nothing to choose').toHaveLength(3);
+    await expect.poll(async () => (await state(page)).missionBanner, { timeout: 30_000 }).toBeUndefined();
+    await aSecond(page);
+    expect((await state(page)).hint).toBeUndefined();
+
+    const playerId = (await state(page)).net.playerId;
+    send({ pickupTaken: { id: 4_000_000_000, playerId, gains: [{ playerId, unlock: { part: { weapon: 'WEAPON_ROCKETS' } } }] } });
+    await expect.poll(async () => (await state(page)).hint, { message: 'the callout first' }).toMatch(/^New weapon: Rockets/);
+    // A list opened now ends the callout only.
+    await page.keyboard.press('1');
+    await showsHint(page, undefined, 'the callout is done');
+    await expect(page.locator('#hud-gauge .hud-drop')).toHaveCount(0);
+    await expect
+      .poll(async () => (await state(page)).hint, { message: '20 s after the callout', timeout: 60_000 })
+      .toBe(hintPlain(hintText('parts', kept ? 'mouseKept' : 'mouseFree')));
+    await expect(page.locator('#hud-hints .hud-hint:not([hidden]) .line:not([hidden])')).toHaveText((await state(page)).hint ?? '');
+
+    await page.keyboard.press('2');
+    await showsHint(page, undefined, 'a list is open');
+    await expect(page.locator('#hud-gauge .hud-drop')).toHaveCount(0);
+    await aSecond(page);
+    expect((await state(page)).hintsShown, 'it does not come back').toEqual(['newWeapon', 'parts']);
+    expect((await state(page)).hint).toBeUndefined();
+  });
+}
+
 test('the force field hint names the 4 sectors while the Dreadnought sleeps, and the map once it is awake (#606, decisions 33 and 34)', async ({ page }) => {
   test.setTimeout(90_000);
   // Just inside E3, before the field of F3 beyond it, up and right from home.

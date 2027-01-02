@@ -146,7 +146,7 @@ const HOW_IT_WORKS: readonly Fact[] = [
     text: 'Clear 4 sectors of this ring. Then destroy the Dreadnought to open it.',
     picture: { kind: 'field', color: hex(FIELD_COLOR) },
   },
-  { title: 'Parts', text: 'Fly over a part to take it. Your whole squadron gets it.', picture: { kind: 'pickup', file: 'weapon-rockets' } },
+  { title: 'Parts', text: "Fly over a part to take it. Your whole squadron gets it. Each part has its own strengths: read them in its slot's list.", picture: { kind: 'pickup', file: 'weapon-rockets' } },
   { title: 'Shield', text: 'Your first shield only protects the front of your ship. Aim at the enemy.', picture: { kind: 'pickup', file: 'shield-front' } },
   { title: 'Friend down', text: 'Stay next to your friend to bring them back.', picture: { kind: 'hull', file: 'hull-very-damaged', down: true } },
   { title: 'Squadron', text: 'A team of up to 4 players with the same mission.', picture: { kind: 'hull', file: 'hull-full-health', down: false } },

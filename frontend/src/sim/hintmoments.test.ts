@@ -28,6 +28,7 @@ const QUIET: HintFrame = {
   mission: 'C3',
   cleared: new Set(),
   enemiesDestroyed: 0,
+  choosesParts: false,
 };
 
 const moments = (frame: Partial<HintFrame>, memo: HintMemo = NO_HINT_MEMO) => hintMoments({ ...QUIET, ...frame }, memo);
@@ -203,6 +204,11 @@ test('a respawn just earned by saving a ship brings its hint at once; one from b
   const alone = moments({ respawnCharges: 1, chargesEarned: 1 });
   assert.deepEqual([alone.due, alone.atOnce], [[], []], 'nobody to respawn next to');
   assert.deepEqual(moments({ respawnCharges: 1, chargesEarned: 1, squadmateOnline: true }, alone.memo).atOnce, [], 'a squadmate who comes later brings it in the normal order');
+});
+
+test('the hint about the strengths of the parts is due while the player has two of one kind (#606, decision 36)', () => {
+  assert.deepEqual(moments({ choosesParts: true }).due, ['parts']);
+  assert.deepEqual(moments({ choosesParts: true, missionArrow: true }).due, ['arrow', 'parts']);
 });
 
 test('the force field brings its hint while it zaps the ship, with the second step once the Dreadnought is awake (#606, decision 34)', () => {

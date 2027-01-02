@@ -142,6 +142,13 @@ test('the mission and shield facts hold in every case: most enemies stay gone, a
   assert.equal(fact('Shield'), 'Your first shield only protects the front of your ship. Aim at the enemy.');
 });
 
+test('the parts fact says that each part has its own strengths, and where to read them, as the hint does (#606, decision 36)', () => {
+  for (const touch of [false, true]) {
+    const text = introContent(touch).howItWorks.find((f) => f.title === 'Parts')?.text;
+    assert.equal(text, "Fly over a part to take it. Your whole squadron gets it. Each part has its own strengths: read them in its slot's list.");
+  }
+});
+
 test('the fire rows say what the gun hint says, on keys and touch (#606, decision 30)', () => {
   for (const [touch, input, label] of [
     [false, 'mouseFree', 'Hold left button'],

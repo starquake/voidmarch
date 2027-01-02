@@ -1,4 +1,4 @@
-import { HINT_IDS, calloutKind, hasSecondStep, hintPlain, hintText, type HintId, type HintInput, type HintPiece, type PartKind, type ShownHint } from './sim/hints.ts';
+import { HINT_IDS, calloutKind, hasSecondStep, hintPlain, hintText, mouseMatters, type HintId, type HintInput, type HintPiece, type PartKind, type ShownHint } from './sim/hints.ts';
 import { HINT_BELOW_SHIP } from './sim/tuning.ts';
 
 /** A line in a hint's box: for one input, or for any (undefined), and for the hint's first or second step. */
@@ -18,8 +18,8 @@ interface HintBox {
 /**
  * The one-time hints on the page (#410): a hint below the ship, and a new
  * part's callout above its slot. Every box is made here, at boot, with a
- * callout's line for either mouse setting and a hint's for each of its
- * steps, so play only shows one, hides it, names the part and picks the line.
+ * line for either mouse setting where the words differ, and for each of a
+ * hint's steps, so play only shows one, hides it, names the part and picks the line.
  */
 export class HintView {
   private readonly root: HTMLElement | null;
@@ -114,15 +114,15 @@ export class HintView {
 
   /**
    * A hint's box: "HINT" and its line below the ship, or a callout's title
-   * and line above its slot. A hint says the same with either mouse
-   * setting, so it gets one line, and one more for a second step; a callout
-   * gets one for each of inputs.
+   * and line above its slot. It gets a line for each of inputs where the
+   * mouse setting matters, else one, and one more for a second step.
    */
   private static box(doc: Document, id: HintId, inputs: readonly HintInput[]): HintBox {
     const kind = calloutKind(id);
     const el = doc.createElement('div');
     el.hidden = true;
     el.dataset.hint = id;
+    const mouse = mouseMatters(id);
     const lines: HintLine[] = [];
     const addLine = (input: HintInput, secondStep: boolean): void => {
       const line = doc.createElement('span');
@@ -130,9 +130,9 @@ export class HintView {
       line.dataset.input = input;
       line.hidden = secondStep;
       line.append(...hintText(id, input, '', secondStep).line.map((piece) => HintView.piece(doc, piece)));
-      lines.push({ el: line, input: kind === undefined ? undefined : input, secondStep });
+      lines.push({ el: line, input: mouse ? input : undefined, secondStep });
     };
-    for (const input of kind === undefined ? inputs.slice(0, 1) : inputs) {
+    for (const input of mouse ? inputs : inputs.slice(0, 1)) {
       addLine(input, false);
       if (hasSecondStep(id)) {
         addLine(input, true);
