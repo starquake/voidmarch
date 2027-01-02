@@ -1,7 +1,7 @@
 import { CODE_BYTES, FILE_BYTES } from './bootsizes.gen.ts';
 import { FrontDoor } from './frontdoor.ts';
 import { IntroScreen } from './introscreen.ts';
-import { askName, rememberedToken } from './name.ts';
+import { askName, askRemembered } from './name.ts';
 import { download } from './net/download.ts';
 import { versioned } from './net/static.ts';
 import { loadIntroSeen, saveIntroSeen, saveToken } from './settings.ts';
@@ -85,9 +85,12 @@ async function prefetch(url: string, door: FrontDoor): Promise<void> {
 
 /** The player's token: a remembered one, or one from the name screen; undefined to play alone. */
 async function askToken(): Promise<string | undefined> {
-  const remembered = await rememberedToken();
-  if (remembered !== undefined) {
-    return remembered;
+  const remembered = await askRemembered();
+  if (remembered === 'alone') {
+    return undefined;
+  }
+  if (remembered.token !== undefined) {
+    return remembered.token;
   }
   const token = await askName();
   if (token !== undefined) {

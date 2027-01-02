@@ -820,37 +820,76 @@ async function register(name, fetcher = fetch) {
   return body.token;
 }
 var KNOWN_TOKEN_TIMEOUT_MS = 5e3;
+var ASK_AGAIN_MS = [1e3, 2e3, 4e3, 8e3];
+var MAX_ASK_AGAIN_MS = 15e3;
+var PASSING_REFUSALS = [408, 429];
 async function knownToken(tokens, fetcher = fetch, timeoutMs = KNOWN_TOKEN_TIMEOUT_MS) {
   if (tokens.length === 0) {
     return void 0;
   }
-  try {
-    const response = await fetcher("/api/players/known", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tokens }),
-      signal: AbortSignal.timeout(timeoutMs)
-    });
-    if (!response.ok) {
-      return void 0;
-    }
-    const body = await response.json();
-    const known = Array.isArray(body.known) ? body.known : [];
-    return tokens.find((token) => known.includes(token));
-  } catch {
+  const response = await fetcher("/api/players/known", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tokens }),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (response.status >= 400 && response.status < 500 && !PASSING_REFUSALS.includes(response.status)) {
     return void 0;
   }
+  if (!response.ok) {
+    throw new Error(`The server said ${response.status}.`);
+  }
+  const { known } = await response.json();
+  if (!Array.isArray(known)) {
+    throw new Error("The answer has no list of known keys.");
+  }
+  return tokens.find((token) => known.includes(token));
 }
-async function rememberedToken(fetcher = fetch, store) {
-  const saved = loadToken(store);
-  if (saved !== void 0) {
-    return saved;
+async function rememberedToken(again, fetcher = fetch, store) {
+  for (let failed = 0; ; failed++) {
+    const saved = loadToken(store);
+    if (saved !== void 0) {
+      return saved;
+    }
+    try {
+      const old = await knownToken(loadOldTokens(store), fetcher);
+      if (old !== void 0) {
+        reuseOldToken(old, store);
+      }
+      return old;
+    } catch {
+      if (!await again(ASK_AGAIN_MS[failed] ?? MAX_ASK_AGAIN_MS)) {
+        return void 0;
+      }
+    }
   }
-  const old = await knownToken(loadOldTokens(store), fetcher);
-  if (old !== void 0) {
-    reuseOldToken(old, store);
-  }
-  return old;
+}
+function askRemembered() {
+  const screen = document.querySelector("#unanswered");
+  const alone = document.querySelector("#unanswered-alone");
+  return new Promise((resolve) => {
+    let waiting = true;
+    const done = (found) => {
+      waiting = false;
+      if (screen !== null) {
+        screen.hidden = true;
+      }
+      resolve(found);
+    };
+    alone?.addEventListener("click", () => {
+      done("alone");
+    });
+    const again = async (pauseMs) => {
+      if (screen !== null && waiting) {
+        screen.hidden = false;
+      }
+      await new Promise((wake) => setTimeout(wake, pauseMs));
+      return waiting;
+    };
+    void rememberedToken(again).then((token) => {
+      done({ token });
+    });
+  });
 }
 var RegisterError = class extends Error {
   name = "RegisterError";
@@ -1139,9 +1178,12 @@ async function prefetch(url, door) {
   door.loaded(url);
 }
 async function askToken() {
-  const remembered = await rememberedToken();
-  if (remembered !== void 0) {
-    return remembered;
+  const remembered = await askRemembered();
+  if (remembered === "alone") {
+    return void 0;
+  }
+  if (remembered.token !== void 0) {
+    return remembered.token;
   }
   const token = await askName();
   if (token !== void 0) {
