@@ -244,6 +244,18 @@ func TestRaid_NoneWhileTheGateIsAwakeOrOnceItsFallen(t *testing.T) {
 	}
 }
 
+// raidEnds are the raid ends among messages.
+func raidEnds(messages []*message) []*pb.RaidEnded {
+	var ended []*pb.RaidEnded
+	for _, msg := range messages {
+		if e := msg.GetRaidEnded(); e != nil {
+			ended = append(ended, e)
+		}
+	}
+
+	return ended
+}
+
 // hitRaider hits d n times from player s.
 func hitRaider(s *Session, d *enemy, n int) {
 	for shot := range uint32(n) { //nolint:gosec // a few shots.
@@ -282,12 +294,30 @@ func TestRaid_DrivenOffByATenthOfItsHealthGivesThoseNearAPart(t *testing.T) {
 			(sim.DreadnoughtRaidShare*sim.DreadnoughtMaxHP(2) + sim.DreadnoughtShield) / MaxHitDamage,
 		),
 	)
-	hitRaider(a, d, n-1)
-	if _, ended, _ := raidMessages(t, a, both, 1, x, y); len(ended) != 0 {
-		t.Fatalf("raid ends %v a hit too early for two online", ended)
+	// In batches far can read: a full queue would get them dropped.
+	const batch = 20
+	hub.Settle()
+	drain(far)
+	fight := func(hits int) ([]*pb.RaidEnded, *snapshot) {
+		hitRaider(a, d, hits)
+		snaps, others := stepAll(t, tick, at{a, x, y}, at{far, 0, sim.HomeSpawnY})
+		// A snapshot leaves out its reader's own ship.
+		if others := snaps[0].GetPlayers(); len(others) != 1 || others[0].GetPlayerId() != "far" {
+			t.Fatalf("a sees %d others online in the fight, want far", len(others))
+		}
+		ended := raidEnds(others[0])
+		if got := len(raidEnds(others[1])); got != len(ended) {
+			t.Errorf("far is told of %d raid ends, want %d", got, len(ended))
+		}
+
+		return ended, snaps[0]
 	}
-	hitRaider(a, d, 1)
-	_, ended, snap := raidMessages(t, a, both, 2, x, y)
+	for hits := n - 1; hits > 0; hits -= batch {
+		if ended, _ := fight(min(hits, batch)); len(ended) != 0 {
+			t.Fatalf("raid ends %v a hit too early for two online", ended)
+		}
+	}
+	ended, snap := fight(1)
 	if len(ended) != 1 || !ended[0].GetDrivenOff() || ended[0].GetEnemyId() != d.GetEnemyId() {
 		t.Fatalf("raid ends %v, want it driven off", ended)
 	}
