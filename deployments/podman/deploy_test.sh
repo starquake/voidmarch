@@ -558,9 +558,9 @@ deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, no unit: $
 [[ "$(copies)" == 20261217T120000Z-unknown ]] || fail "without a unit: copies = '$(copies)', want 20261217T120000Z-unknown"
 rm -rf "$home"
 
-# The newest copy of each digest is kept, for the 5 digests with the newest
-# copies. Failed deploys of one version never push out the copy from the
-# version before it. Nothing else in ~/data/backups is touched.
+# The newest and the oldest copy of each digest are kept, for the 5 digests
+# with the newest copies. Failed deploys of one version never push out the copy
+# from the version before it. Nothing else in ~/data/backups is touched.
 setup
 upload production run1
 deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
@@ -574,30 +574,54 @@ touch "$home/data/backups/20240101T000000Z-file"
 upload production run2
 deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, prune: $(cat "$home/out")"
 want="20250101T000000Z-$(hex 2)
+20250201T000000Z-$old_hex
 20261217T120000Z-$old_hex"
-[[ "$(copies)" == "$want" ]] || fail "after the prune of one digest: copies = '$(copies)', want the newest of each digest"
+[[ "$(copies)" == "$want" ]] || fail "after the prune of one digest: copies = '$(copies)', want the newest and the oldest of each digest"
 [[ -d "$home/data/backups/by-hand" ]] || fail "the prune removed a folder not named like a copy"
 [[ -f "$home/data/backups/20240101T000000Z-file" ]] || fail "the prune removed a file"
 rm -rf "$home"
 
-# A sixth digest pushes out the one whose newest copy is oldest; unknown
-# counts as a digest of its own.
+# A sixth digest pushes out the one whose newest copy is oldest, with its
+# oldest copy too; unknown counts as a digest of its own.
 setup
 upload production run1
 deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
 database
-for copy in "20250101T000000Z-$(hex 2)" "20250201T000000Z-$(hex 3)" "20250301T000000Z-$(hex 4)" \
+for copy in "20240101T000000Z-$(hex 3)" "20240201T000000Z-$(hex 6)" \
+  "20250101T000000Z-$(hex 2)" "20250201T000000Z-$(hex 3)" "20250301T000000Z-$(hex 4)" \
   "20250401T000000Z-$(hex 5)" "20250415T000000Z-$(hex 6)" "20250501T000000Z-$(hex 6)" 20250601T000000Z-unknown; do
   mkdir -p "$home/data/backups/$copy"
 done
 upload production run2
 deploy production run2 FAKE_NOW=20261217T120000Z || fail "production, six digests: $(cat "$home/out")"
-want="20250301T000000Z-$(hex 4)
+want="20240201T000000Z-$(hex 6)
+20250301T000000Z-$(hex 4)
 20250401T000000Z-$(hex 5)
 20250501T000000Z-$(hex 6)
 20250601T000000Z-unknown
 20261217T120000Z-$old_hex"
-[[ "$(copies)" == "$want" ]] || fail "after the prune of six digests: copies = '$(copies)', want the 5 newest digests, one copy each"
+[[ "$(copies)" == "$want" ]] || fail "after the prune of six digests: copies = '$(copies)', want the 5 newest digests, the newest and the oldest copy of each"
+rm -rf "$home"
+
+# A bad version is deployed, someone goes back without putting the copy back,
+# and deploys follow: each makes a newer copy named after the old version,
+# and the good one, from before the bad version, stays (#668).
+setup
+upload production run1
+deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
+database
+bad="ghcr.io/starquake/voidmarch@sha256:$(hex 2)"
+day=10
+for next in "$bad" "$old_image" "$bad" "$old_image" "$bad" "$old_image" "$image"; do
+  upload production "run$day"
+  deploy production "run$day" IMAGE="$next" FAKE_NOW="202612${day}T120000Z" || fail "going back, day $day: $(cat "$home/out")"
+  day=$((day + 1))
+done
+want="20261210T120000Z-$old_hex
+20261211T120000Z-$(hex 2)
+20261215T120000Z-$(hex 2)
+20261216T120000Z-$old_hex"
+[[ "$(copies)" == "$want" ]] || fail "after going back three times: copies = '$(copies)', want '$want'"
 rm -rf "$home"
 
 # A failed copy stops the deploy before the unit changes, and the old version

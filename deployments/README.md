@@ -44,7 +44,7 @@ In each user's home (0700):
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `~/.config/containers/systemd/voidmarch.container` | the Quadlet unit: `deployments/podman/<env>.container` with `Image=` pinned to a digest |
 | `~/data/voidmarch/`                                | the database, `voidmarch.db` with its `-wal` and `-shm`, mounted at `/data`             |
-| `~/data/backups/`                                  | the database as it was before a deploy, named `<UTC time>-<digest>`: the newest copy of each of the 5 newest digests |
+| `~/data/backups/`                                  | the database as it was before a deploy, named `<UTC time>-<digest>`: the newest and the oldest copy of each of the 5 newest digests |
 | `~/.config/containers/systemd/voidmarch-pr-<n>.container` | preview only: PR `<n>`'s unit, from `deployments/podman/preview.container`      |
 | `~/data/pr-<n>/`                                   | preview only: PR `<n>`'s database                                                        |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
@@ -103,10 +103,12 @@ The server gives them in `/version`, beside `version` and `commit`.
    `~/data/backups/<UTC time>-<digest>/`. The digest is the one of the image
    that ran on the database until now, or `unknown` when the installed unit
    doesn't say (on test, a PR's unit from test's old slot ran on its own
-   database, #482). It keeps the newest copy of each digest, for the 5
-   digests with the newest copies, and deletes the rest. So a few failed
-   deploys of one version never push out the copy from the version before
-   it. It doesn't copy a preview's database, or an empty or missing folder.
+   database, #482). It keeps the newest and the oldest copy of each digest,
+   for the 5 digests with the newest copies, and deletes the rest: at most 10
+   copies stay. So a few failed deploys of one version never push out the copy
+   from the version before it. The good copy also stays when someone goes back
+   to a version without putting its copy back (*Rollback*, below), and the next
+   deploy makes a newer one with the same digest. It doesn't copy a preview's database, or an empty or missing folder.
    If the copy fails, the deploy stops there. If
    `systemctl --user is-active` gives no clear answer, the deploy stops
    before it stops the game: the database may be in use.
@@ -331,7 +333,9 @@ version needs its old database: deploy it only after the copy is back.
    last deploy. Its name is `<UTC time>-<digest>`: when the deploy ran, and
    the image that ran on the database before it. If the bad version was
    deployed more than once, take the newest copy with the old version's
-   digest. A re-run deploy runs the `deploy.sh` of the old release's commit,
+   digest. If someone already went back to the old version without putting a
+   copy back, the newest copy with its digest can hold the bad version's
+   database: take the oldest one with that digest. A re-run deploy runs the `deploy.sh` of the old release's commit,
    so it makes a copy of its own only if that release has this step. That
    copy is named after the bad version, since its unit is still installed.
 
