@@ -546,6 +546,7 @@ func (h *Hub) hit(shooter string, enemyID uint32, shot shotHit, damage uint32) {
 	}
 	// Counted first: the finale's fall reports the season's stats.
 	h.countKill(shooter)
+	h.captainFalls(e)
 	if e.frigate != nil {
 		h.frigateDestroyed(e)
 	}

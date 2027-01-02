@@ -1652,6 +1652,12 @@ export declare type ServerMessage = Message<"voidmarch.v1.ServerMessage"> & {
      */
     value: RespawnCharges;
     case: "respawnCharges";
+  } | {
+    /**
+     * @generated from field: voidmarch.v1.CaptainSpoke captain_spoke = 30;
+     */
+    value: CaptainSpoke;
+    case: "captainSpoke";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1748,6 +1754,84 @@ export declare type RaidEnded = Message<"voidmarch.v1.RaidEnded"> & {
  * Use `create(RaidEndedSchema)` to create a new message.
  */
 export declare const RaidEndedSchema: GenMessage<RaidEnded>;
+
+/**
+ * CaptainSpoke is a line of a big boss's captain (#417), the same one to
+ * everyone in the fight. It has all the client needs to show it, since the
+ * boss may be gone by then.
+ *
+ * @generated from message voidmarch.v1.CaptainSpoke
+ */
+export declare type CaptainSpoke = Message<"voidmarch.v1.CaptainSpoke"> & {
+  /**
+   * @generated from field: uint32 enemy_id = 1;
+   */
+  enemyId: number;
+
+  /**
+   * The boss's class: the Battlecruiser's captain has a face of its own.
+   *
+   * @generated from field: voidmarch.v1.EnemyKind kind = 2;
+   */
+  kind: EnemyKind;
+
+  /**
+   * The captain's number, as in EnemyInfo.
+   *
+   * @generated from field: uint32 captain = 3;
+   */
+  captain: number;
+
+  /**
+   * @generated from field: voidmarch.v1.CaptainMoment moment = 4;
+   */
+  moment: CaptainMoment;
+
+  /**
+   * The line's index among the captain's fleet's for the moment, in
+   * internal/game/captains.
+   *
+   * @generated from field: uint32 line = 5;
+   */
+  line: number;
+
+  /**
+   * What the line may name: the ships in the fight, the player it is about,
+   * the ships that went down in this captain's fights this season, and the
+   * captain who switched sides, 0 for none.
+   *
+   * @generated from field: uint32 number = 6;
+   */
+  number: number;
+
+  /**
+   * @generated from field: string player_name = 7;
+   */
+  playerName: string;
+
+  /**
+   * @generated from field: uint32 downs = 8;
+   */
+  downs: number;
+
+  /**
+   * @generated from field: uint32 traitor = 9;
+   */
+  traitor: number;
+
+  /**
+   * Whether the boss is low on health.
+   *
+   * @generated from field: bool low = 10;
+   */
+  low: boolean;
+};
+
+/**
+ * Describes the message voidmarch.v1.CaptainSpoke.
+ * Use `create(CaptainSpokeSchema)` to create a new message.
+ */
+export declare const CaptainSpokeSchema: GenMessage<CaptainSpoke>;
 
 /**
  * BossFell says a siege boss was destroyed (#125): the parts it gave the
@@ -2300,6 +2384,68 @@ export enum EnemyFaction {
  * Describes the enum voidmarch.v1.EnemyFaction.
  */
 export declare const EnemyFactionSchema: GenEnum<EnemyFaction>;
+
+/**
+ * The moment a captain talks about (#417).
+ *
+ * @generated from enum voidmarch.v1.CaptainMoment
+ */
+export enum CaptainMoment {
+  /**
+   * @generated from enum value: CAPTAIN_MOMENT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A fight starts.
+   *
+   * @generated from enum value: CAPTAIN_MOMENT_ENTER = 1;
+   */
+  ENTER = 1,
+
+  /**
+   * A ship goes down, for the first time in the fight or again.
+   *
+   * @generated from enum value: CAPTAIN_MOMENT_DOWN = 2;
+   */
+  DOWN = 2,
+
+  /**
+   * @generated from enum value: CAPTAIN_MOMENT_AGAIN = 3;
+   */
+  AGAIN = 3,
+
+  /**
+   * Every ship near is down.
+   *
+   * @generated from enum value: CAPTAIN_MOMENT_ALL_DOWN = 4;
+   */
+  ALL_DOWN = 4,
+
+  /**
+   * Everyone flew away.
+   *
+   * @generated from enum value: CAPTAIN_MOMENT_LEAVE = 5;
+   */
+  LEAVE = 5,
+
+  /**
+   * The boss has little health left.
+   *
+   * @generated from enum value: CAPTAIN_MOMENT_LOW = 6;
+   */
+  LOW = 6,
+
+  /**
+   * @generated from enum value: CAPTAIN_MOMENT_FALL = 7;
+   */
+  FALL = 7,
+}
+
+/**
+ * Describes the enum voidmarch.v1.CaptainMoment.
+ */
+export declare const CaptainMomentSchema: GenEnum<CaptainMoment>;
 
 /**
  * WorldEventKind is what a world event is (#102).

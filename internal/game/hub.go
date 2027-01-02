@@ -521,11 +521,15 @@ func (h *Hub) handleMessage(in inbound) {
 
 	switch kind := in.msg.GetKind().(type) {
 	case *pb.ClientMessage_State:
-		if m.state != nil && !downed(m.state) && downed(kind.State) {
+		wentDown := m.state != nil && !downed(m.state) && downed(kind.State)
+		if wentDown {
 			h.countStat(in.session.Player.ID, func(s *players.Stats) { s.Deaths++ })
 			h.dropOnDown(in.session.Player.ID, m, kind.State)
 		}
 		m.state = kind.State
+		if wentDown {
+			h.captainSeesDown(in.session.Player.ID, m)
+		}
 		h.saveFittedLoadout(in.session.Player.ID, m)
 	case *pb.ClientMessage_Hit:
 		id := in.session.Player.ID
@@ -604,6 +608,7 @@ func (h *Hub) step() {
 	}
 
 	h.stepEnemies()
+	h.stepCaptains()
 	h.bumpShips()
 	h.stepDerelicts()
 	h.stepEvents()

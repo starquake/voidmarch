@@ -15,6 +15,12 @@ import (
 // Damaged exposes damaged for tests.
 var Damaged = damaged
 
+// The captains' pause and settling time in hub ticks, exposed for tests.
+const (
+	CaptainPause  = captainPause
+	CaptainSettle = captainSettle
+)
+
 // FireWarning exposes fireWarning for tests.
 const FireWarning = fireWarning
 
