@@ -1,7 +1,7 @@
 # Art license
 
-The images in this directory are from Foozle's Void asset packs, released
-under Creative Commons Zero (CC0 1.0 Universal,
+The images in this directory, except `captains/`, are from Foozle's Void asset
+packs, released under Creative Commons Zero (CC0 1.0 Universal,
 http://creativecommons.org/publicdomain/zero/1.0/). Attribution is not
 required; it is given here anyway.
 
@@ -102,3 +102,22 @@ where it sits changes. `cmd/cutsheets` makes them from the pack's PNGs:
   | weapons     | 39 of 60, 72 x 102, 13 to a row | 7 of 34, 68 x 102, 7 to a row | 22 of 35, 72 x 104, 11 to a row |
   | destruction | 12, 126 x 106, 6 to a row | 18, 112 x 108, 6 to a row | 12, 72 x 106, 6 to a row |
   | shield      | 10, 118 x 118, 5 to a row | 8, 124 x 124, 8 to a row | 20, 112 x 116, 5 to a row |
+
+## The captains' faces
+
+`captains/faces.png` has the boss captains' faces (#417), the one exception to
+the art rule. They are made with `tools/captain-faces.sh` of parts from two
+packs by Kenney (www.kenney.nl), scaled down to 50 px and a little darker:
+
+- the Kla'ed, Nairan and Nautolan faces, and the crossed-out eyes: Monster
+  Builder Pack (1.0);
+- the Battlecruiser's robot: Toon Characters (1.0), the Robot's head.
+
+Both are from Kenney Game Assets All-in-1 3.9.0. The license text in each
+pack says:
+
+> License: (Creative Commons Zero, CC0)
+> http://creativecommons.org/publicdomain/zero/1.0/
+>
+> This content is free to use in personal, educational and commercial projects.
+> Support us by crediting Kenney or www.kenney.nl (this is not mandatory)

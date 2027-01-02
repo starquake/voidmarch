@@ -17,7 +17,7 @@
 
 ## 2. Hard constraint: art
 
-**Only use mechanics and items that exist in Foozle's "Void" asset packs** (CC0, <https://foozlecc.itch.io/>). Recoloring and tinting existing sprites **is allowed**.
+**Only use mechanics and items that exist in Foozle's "Void" asset packs** (CC0, <https://foozlecc.itch.io/>). Recoloring and tinting existing sprites **is allowed**. **One exception: the faces of the boss captains** (#417, decision 2; @starquake made it for the bosses only) are made of parts from two of Kenney's packs, both CC0: the Monster Builder Pack, and the robot of Toon Characters for the Battlecruiser.
 
 | Pack | Contents | Use |
 |---|---|---|

@@ -357,7 +357,7 @@ The libraries the server and the client are built from, with their licences,
 are in [THIRD-PARTY.md](THIRD-PARTY.md), which the Docker image carries too.
 
 
-- Art: the Void asset packs by [Foozle](https://foozlecc.itch.io/), CC0.
+- Art: the Void asset packs by [Foozle](https://foozlecc.itch.io/), CC0. The boss captains' faces: [Kenney](https://kenney.nl/), CC0.
 - Music: [5 Chiptunes (Action)](https://opengameart.org/content/5-chiptunes-action) by Juhani Junkala, CC0.
 - Sound effects: [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) by Kenney, CC0.
 - Fonts: [Orbitron](https://github.com/theleagueof/orbitron) by The League of Moveable Type and [Exo 2](https://github.com/googlefonts/Exo-2.0) by Natanael Gama, both SIL Open Font License 1.1 (`internal/web/static/fonts/*-OFL.txt`).
