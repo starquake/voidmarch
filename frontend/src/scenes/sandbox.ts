@@ -65,7 +65,6 @@ import {
   EDGE_ARROW_STEP_PX,
   MISSION_ARROW_SIZE_PX,
   MISSION_LABEL_OFFSET,
-  MISSION_BANNER_MS,
   NEW_VERSION_NOTICE_MS,
   MISSION_COLOR,
   SECTOR_LINE_ALPHA,
@@ -128,6 +127,7 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
 import { delayLine } from '../net/timeline.ts';
 import { eventArrow } from '../net/events.ts';
+import { bannerMs } from '../net/frontier.ts';
 import { NEW_VERSION_BANNER, VersionCheck } from '../net/version.ts';
 import { ShipAudio } from './audio.ts';
 import { BossBarView } from './bossbar.ts';
@@ -709,7 +709,7 @@ export class SandboxScene extends Phaser.Scene {
     if (next !== undefined) {
       this.announcement.show(next);
       this.bannersShown.push(next.join('\n'));
-      this.announcementUntil = time + MISSION_BANNER_MS;
+      this.announcementUntil = time + bannerMs(next);
     } else if (this.announcementUntil !== undefined) {
       this.announcement.hide();
       this.announcementUntil = undefined;

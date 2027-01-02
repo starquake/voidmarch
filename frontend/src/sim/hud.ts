@@ -29,9 +29,9 @@ export interface Notice {
   untilMs: number;
 }
 
-/** A notice of text shown from nowMs, for NOTICE_MS. */
-export function startNotice(text: string, nowMs: number): Notice {
-  return { text, untilMs: nowMs + NOTICE_MS };
+/** A notice of text shown from nowMs, for ms. */
+export function startNotice(text: string, nowMs: number, ms: number = NOTICE_MS): Notice {
+  return { text, untilMs: nowMs + ms };
 }
 
 /** The notice's text while it lasts at nowMs, so the toast fades when it ends. */

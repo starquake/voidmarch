@@ -103,6 +103,9 @@ test('a notice shows for NOTICE_MS, then its toast fades (#91)', () => {
   assert.equal(noticeAt(notice, 1000 + NOTICE_MS - 1), 'Mira rescued a ship');
   assert.equal(noticeAt(notice, 1000 + NOTICE_MS), undefined);
   assert.equal(noticeAt(undefined, 1000), undefined);
+  const longer = startNotice('Mira rescued a ship', 1000, NOTICE_MS + 500);
+  assert.equal(noticeAt(longer, 1000 + NOTICE_MS + 499), 'Mira rescued a ship');
+  assert.equal(noticeAt(longer, 1000 + NOTICE_MS + 500), undefined);
 });
 
 test('the down panel counts down, then lists H, J beside a squadmate, and C beside them in a squadron (#47, #45)', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside } from './derelict.ts';
+import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside, shipThanks } from './derelict.ts';
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES, REVIVE_RADIUS } from '../sim/rules.gen.ts';
 
 test('a ship that needs help counts down the time it has left, in simple English (#606, decision 7)', () => {
@@ -31,13 +31,25 @@ test('"The guards are gone" comes when a held ship is freed, not when a new one 
   assert.equal(guardsGone(false, false), false);
 });
 
-test('a rescue names who did it', () => {
-  assert.equal(rescueNotice('Sanne'), 'Sanne rescued a ship');
+test('a rescue names who did it, and the saved ship says thanks on a line of its own (#656)', () => {
+  assert.equal(rescueNotice('Sanne', 600), 'Sanne rescued a ship\n"I was only parked here."');
 });
 
 test('a rescue that earned this player a respawn charge says so, with how many of the most they hold (#433)', () => {
-  assert.equal(rescueNotice('Sanne', 1), `Sanne rescued a ship · respawn charge 1 of ${String(MAX_RESPAWN_CHARGES)}`);
-  assert.equal(rescueNotice('Mo', 3), 'Mo rescued a ship · respawn charge 3 of 3');
+  assert.equal(rescueNotice('Sanne', 601, 1), `Sanne rescued a ship · respawn\u00a0charge\u00a01\u00a0of\u00a0${String(MAX_RESPAWN_CHARGES)}\n"Is the war still on? Oh."`);
+  assert.equal(rescueNotice('Mo', 605, 3), 'Mo rescued a ship · respawn\u00a0charge\u00a03\u00a0of\u00a03\n"Finally. I ate the last snack on Tuesday."');
+});
+
+test("the thanks follow from the rescue's tick, so everyone reads the same one, and each can come (#656)", () => {
+  assert.deepEqual([600, 601, 602, 603, 604, 605].map(shipThanks), [
+    'I was only parked here.',
+    'Is the war still on? Oh.',
+    'I told them to turn left.',
+    'Tell nobody I ran out of fuel.',
+    'I had it under control.',
+    'Finally. I ate the last snack on Tuesday.',
+  ]);
+  assert.equal(shipThanks(606), shipThanks(600));
 });
 
 test('a saved ship counts for the rescue hint only with the player\'s ship up and next to it (#606, decision 34)', () => {

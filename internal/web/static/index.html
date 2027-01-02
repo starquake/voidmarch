@@ -25,6 +25,10 @@
     <main id="game"></main>
     <form id="name-form" class="name-screen" novalidate hidden>
       <h1>Voidmarch</h1>
+      <div class="name-story">
+        <p>The Voidmarch is the last border of the known stars. Nobody wanted it, so you moved in.</p>
+        <p>Then the Kla'ed, Nairan and Nautolan fleets noticed you.</p>
+      </div>
       <label for="name">Pick a name</label>
       <input id="name" name="name" maxlength="16" autocomplete="nickname" spellcheck="false" autocapitalize="off" required>
       <p id="name-error" class="name-error" role="alert"></p>
@@ -44,6 +48,7 @@
     </form>
     <form id="victory-form" class="name-screen victory-screen" novalidate hidden>
       <h2>SEASON WON <span id="victory-took"></span></h2>
+      <p class="victory-story">The march is quiet. The fleets went home to write angry letters. They will be back next season.</p>
       <p class="squadron-why">The Nautolan Dreadnought has fallen, and all three rings are yours. The world stays open until the next season.</p>
       <table class="victory-stats">
         <thead><tr><th>Player</th><th>Kills</th><th>Hit rate</th><th>Kills / deaths</th><th>Rescues</th><th>Sectors</th></tr></thead>

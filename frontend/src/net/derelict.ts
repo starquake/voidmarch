@@ -33,12 +33,30 @@ export function holders(x: number, y: number, enemies: readonly { x: number; y: 
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
 
-/**
- * The HUD notice for a rescue: who did it, with the respawn charges this
- * player now holds when the rescue earned them one (#433).
- */
-export function rescueNotice(name: string, charges?: number): string {
-  const rescued = `${name} rescued a ship`;
+/** What a saved ship says (#656, decision 7). */
+const THANKS = [
+  'I was only parked here.',
+  'Is the war still on? Oh.',
+  'I told them to turn left.',
+  'Tell nobody I ran out of fuel.',
+  'I had it under control.',
+  'Finally. I ate the last snack on Tuesday.',
+] as const;
 
-  return charges === undefined ? rescued : `${rescued} · respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
+/** The thanks of a ship saved at the server's tick, which every client gets, so everyone reads the same one. */
+export function shipThanks(tick: number): string {
+  return THANKS[tick % THANKS.length] ?? THANKS[0];
+}
+
+/**
+ * The HUD notice for a rescue at the server's tick: who did it, with the
+ * respawn charges this player now holds when the rescue earned them one
+ * (#433), and the ship's thanks on a second line (#656).
+ */
+export function rescueNotice(name: string, tick: number, charges?: number): string {
+  const rescued = `${name} rescued a ship`;
+  // Spaces that don't break, so a phone's narrow notice breaks before the charge, not inside it.
+  const earned = charges === undefined ? '' : ` · respawn\u00a0charge\u00a0${String(charges)}\u00a0of\u00a0${String(MAX_RESPAWN_CHARGES)}`;
+
+  return `${rescued}${earned}\n"${shipThanks(tick)}"`;
 }

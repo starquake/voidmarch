@@ -60,6 +60,7 @@ import {
   REPAIR_LINE_ALPHA,
   REPAIR_LINE_COLOR,
   REPAIR_LINE_WIDTH,
+  RESCUE_NOTICE_MS,
   SHARD_DAMAGE,
   SHIP_RADIUS,
   TELEPORT_DREADNOUGHT_SIZE,
@@ -488,7 +489,7 @@ export class NetPlay {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
-          this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : undefined));
+          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : undefined), RESCUE_NOTICE_MS);
           this.chargeEarned = false;
           if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
@@ -1054,8 +1055,8 @@ export class NetPlay {
   }
 
   /** Shows a notice in the HUD for a few seconds. */
-  say(text: string): void {
-    this.notice = startNotice(text, now());
+  say(text: string, ms?: number): void {
+    this.notice = startNotice(text, now(), ms);
     logNotice(this.notices, text);
   }
 
