@@ -37,7 +37,7 @@ import { loadLastSquadron, loadSeenSeason, saveLastSquadron, saveSeenSeason } fr
 import type { StutterRecorder } from '../stutters.ts';
 import type { SeasonResult } from '../victory.ts';
 import { hullHitPastShield } from '../sim/hints.ts';
-import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
+import { noticeAt, startNotice, type Notice, type TimedNotice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { SeasonKills } from '../net/kills.ts';
 import { relabel } from '../net/label.ts';
@@ -60,7 +60,6 @@ import {
   REPAIR_LINE_ALPHA,
   REPAIR_LINE_COLOR,
   REPAIR_LINE_WIDTH,
-  RESCUE_NOTICE_MS,
   SHARD_DAMAGE,
   SHIP_RADIUS,
   TELEPORT_DREADNOUGHT_SIZE,
@@ -489,7 +488,7 @@ export class NetPlay {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
-          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : undefined), RESCUE_NOTICE_MS);
+          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : undefined));
           this.chargeEarned = false;
           if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
@@ -1055,9 +1054,9 @@ export class NetPlay {
   }
 
   /** Shows a notice in the HUD for a few seconds. */
-  say(text: string, ms?: number): void {
-    this.notice = startNotice(text, now(), ms);
-    logNotice(this.notices, text);
+  say(notice: string | TimedNotice): void {
+    this.notice = startNotice(notice, now());
+    logNotice(this.notices, this.notice.text);
   }
 
   private drawEnemies(renderTick: number, frame: NetFrame): void {

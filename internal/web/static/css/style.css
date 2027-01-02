@@ -1601,7 +1601,7 @@ body.touch .standings-float {
     line-height: 21px;
   }
 
-  /* The news starts at 22% of the window, so a notice makes way for it, three lines high at most (#656). */
+  /* The news starts at 22% of the window, so notices make way for it (#656): there is room above it for one, of up to three lines. */
   body:has(#announcement:not([hidden])) .hud-toasts {
     top: 4px;
   }

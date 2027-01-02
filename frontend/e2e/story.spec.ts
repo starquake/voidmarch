@@ -113,7 +113,8 @@ const ROCKETS = { weapon: 'WEAPON_ROCKETS' };
 
 for (const viewport of [COMPUTER, PHONE]) {
   test.describe(`at ${String(viewport.width)}x${String(viewport.height)}`, () => {
-    test.use({ viewport });
+    // The game's own default effects, off in software WebGL: a frame costs half as much, and these tests look only at the page's texts (#654).
+    test.use({ viewport, effects: 'game' });
 
     test('the news of a ring that opens introduces its fleet, above the ship, and stays long enough to read (#656)', async ({ page }) => {
       test.setTimeout(60_000);
@@ -138,6 +139,7 @@ for (const viewport of [COMPUTER, PHONE]) {
     });
 
     test("a saved ship's thanks show under who saved it, clear of the news that comes with it (#656)", async ({ page }) => {
+      test.setTimeout(60_000);
       const send = await play(page, viewport === PHONE);
       await page.waitForFunction(
         () => window.voidmarch !== undefined && window.voidmarch.bannersShown.length > 0 && window.voidmarch.missionBanner === undefined && document.querySelector('.hud-toast') === null,
@@ -147,12 +149,13 @@ for (const viewport of [COMPUTER, PHONE]) {
       send({ derelictRescued: { derelictId: 999, playerId, tick: 605 } });
       send({ bossFell: { kind: 'ENEMY_KIND_BATTLECRUISER', faction: 'ENEMY_FACTION_KLAED' } });
       const news = await boxOf(page, '#announcement', bossFellBanner('battlecruiser', 'klaed', undefined).join('\n'));
-      const notice = await boxOf(page, '.hud-toast', rescueNotice('Tester', 605, 1));
+      const notice = await boxOf(page, '.hud-toast', rescueNotice('Tester', 605, 1).text);
       expect(notice.top).toBeGreaterThanOrEqual(0);
       expect(notice.bottom).toBeLessThanOrEqual(news.top);
     });
 
     test('the victory screen has its line of the story under the title, and fits (#656)', async ({ page }) => {
+      test.setTimeout(60_000);
       await page.goto('/');
       await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
       await page.keyboard.press('y');

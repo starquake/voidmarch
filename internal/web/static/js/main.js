@@ -2193,7 +2193,8 @@ function shieldPips(shield, strength) {
 function rejoinPips(charges, online) {
   return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
 }
-function startNotice(text2, nowMs, ms = NOTICE_MS) {
+function startNotice(notice, nowMs) {
+  const { text: text2, ms } = typeof notice === "string" ? { text: notice, ms: NOTICE_MS } : notice;
   return { text: text2, untilMs: nowMs + ms };
 }
 function noticeAt(notice, nowMs) {
@@ -7252,8 +7253,8 @@ function shipThanks(tick) {
 function rescueNotice(name, tick, charges) {
   const rescued = `${name} rescued a ship`;
   const earned = charges === void 0 ? "" : ` \xB7 respawn\xA0charge\xA0${String(charges)}\xA0of\xA0${String(MAX_RESPAWN_CHARGES)}`;
-  return `${rescued}${earned}
-"${shipThanks(tick)}"`;
+  return { text: `${rescued}${earned}
+"${shipThanks(tick)}"`, ms: RESCUE_NOTICE_MS };
 }
 
 // src/net/repair.ts
@@ -7604,7 +7605,7 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : void 0), RESCUE_NOTICE_MS);
+          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
           if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
@@ -8100,9 +8101,9 @@ var NetPlay = class {
     this.regradePickups();
   }
   /** Shows a notice in the HUD for a few seconds. */
-  say(text2, ms) {
-    this.notice = startNotice(text2, now(), ms);
-    logNotice(this.notices, text2);
+  say(notice) {
+    this.notice = startNotice(notice, now());
+    logNotice(this.notices, this.notice.text);
   }
   drawEnemies(renderTick, frame) {
     for (const enemy of this.enemies.values()) {

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside, shipThanks } from './derelict.ts';
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES, REVIVE_RADIUS } from '../sim/rules.gen.ts';
+import { noticeAt, startNotice } from '../sim/hud.ts';
+import { NOTICE_MS, RESCUE_NOTICE_MS } from '../sim/tuning.ts';
 
 test('a ship that needs help counts down the time it has left, in simple English (#606, decision 7)', () => {
   assert.equal(derelictLabel(2400, 0, 20), 'SHIP NEEDS HELP 2:00');
@@ -32,12 +34,18 @@ test('"The guards are gone" comes when a held ship is freed, not when a new one 
 });
 
 test('a rescue names who did it, and the saved ship says thanks on a line of its own (#656)', () => {
-  assert.equal(rescueNotice('Sanne', 600), 'Sanne rescued a ship\n"I was only parked here."');
+  assert.equal(rescueNotice('Sanne', 600).text, 'Sanne rescued a ship\n"I was only parked here."');
 });
 
 test('a rescue that earned this player a respawn charge says so, with how many of the most they hold (#433)', () => {
-  assert.equal(rescueNotice('Sanne', 601, 1), `Sanne rescued a ship · respawn\u00a0charge\u00a01\u00a0of\u00a0${String(MAX_RESPAWN_CHARGES)}\n"Is the war still on? Oh."`);
-  assert.equal(rescueNotice('Mo', 605, 3), 'Mo rescued a ship · respawn\u00a0charge\u00a03\u00a0of\u00a03\n"Finally. I ate the last snack on Tuesday."');
+  assert.equal(rescueNotice('Sanne', 601, 1).text, `Sanne rescued a ship · respawn\u00a0charge\u00a01\u00a0of\u00a0${String(MAX_RESPAWN_CHARGES)}\n"Is the war still on? Oh."`);
+  assert.equal(rescueNotice('Mo', 605, 3).text, 'Mo rescued a ship · respawn\u00a0charge\u00a03\u00a0of\u00a03\n"Finally. I ate the last snack on Tuesday."');
+});
+
+test("a rescue's notice stays longer than the others, to read the thanks too (#656)", () => {
+  const notice = startNotice(rescueNotice('Sanne', 600), 1000);
+  assert.ok(noticeAt(notice, 1000 + NOTICE_MS + 1000) !== undefined);
+  assert.equal(notice.untilMs, 1000 + RESCUE_NOTICE_MS);
 });
 
 test("the thanks follow from the rescue's tick, so everyone reads the same one, and each can come (#656)", () => {

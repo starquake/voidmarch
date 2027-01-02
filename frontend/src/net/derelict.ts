@@ -1,4 +1,6 @@
 import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES, REVIVE_RADIUS } from '../sim/rules.gen.ts';
+import type { TimedNotice } from '../sim/hud.ts';
+import { RESCUE_NOTICE_MS } from '../sim/tuning.ts';
 
 /** A derelict's label (#52): that the ship needs help (#606), and the time left before it drifts off, as m:ss. */
 export function derelictLabel(goneTick: number, tick: number, tickRate: number): string {
@@ -51,12 +53,13 @@ export function shipThanks(tick: number): string {
 /**
  * The HUD notice for a rescue at the server's tick: who did it, with the
  * respawn charges this player now holds when the rescue earned them one
- * (#433), and the ship's thanks on a second line (#656).
+ * (#433), and the ship's thanks on a second line, which make it
+ * stay longer (#656).
  */
-export function rescueNotice(name: string, tick: number, charges?: number): string {
+export function rescueNotice(name: string, tick: number, charges?: number): TimedNotice {
   const rescued = `${name} rescued a ship`;
   // Spaces that don't break, so a phone's narrow notice breaks before the charge, not inside it.
   const earned = charges === undefined ? '' : ` · respawn\u00a0charge\u00a0${String(charges)}\u00a0of\u00a0${String(MAX_RESPAWN_CHARGES)}`;
 
-  return `${rescued}${earned}\n"${shipThanks(tick)}"`;
+  return { text: `${rescued}${earned}\n"${shipThanks(tick)}"`, ms: RESCUE_NOTICE_MS };
 }
