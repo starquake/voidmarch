@@ -356,8 +356,10 @@ version needs its old database: deploy it only after the copy is back.
    database. Then take the copy from right before the trouble began:
 
    - In Actions, Deploy, find the bad version's first run since a copy was last
-     put back: `production: vX.Y.Z`, or `staging: vX.Y.Z-rc.N`. Runs from
-     before #668 have no such name; *Redeploy*, above, says how to find them.
+     put back: `production: vX.Y.Z`, or `staging: vX.Y.Z-rc.N`. A re-run is an
+     attempt inside the same run, and a deploy by hand is named
+     `production: latest`: look at those too. Runs from before #668 have no
+     such name; *Redeploy*, above, says how to find them.
    - Take the copy with the old version's digest that this run made: its time
      is within minutes after the run's start. The time in a copy's name is UTC;
      GitHub shows your local time. Any later copy with that digest can hold the
