@@ -37,13 +37,22 @@ export async function register(name: string, fetcher: typeof fetch = fetch): Pro
   return body.token;
 }
 
-/** How long the page waits for knownToken's answer: the page is empty meanwhile. */
+/** How long the page waits for knownToken's answer: the page is empty meanwhile, the first time. */
 export const KNOWN_TOKEN_TIMEOUT_MS = 5000;
+
+/** The pauses before the page asks again after a question with no answer (#667), and the one from then on. */
+export const ASK_AGAIN_MS = [1000, 2000, 4000, 8000] as const;
+export const MAX_ASK_AGAIN_MS = 15_000;
+
+/** The server's refusals of the question itself, which asking again can't help; a 401, 403 or 404 comes from something in front of it. */
+const FINAL_REFUSALS: readonly number[] = [400, 413, 415];
 
 /**
  * Asks the server which of tokens it knows (#581), and returns the first it
- * knows, or undefined when it knows none, can't be asked or takes longer than
- * timeoutMs. With no tokens it asks nothing.
+ * knows, or undefined when it knows none or refuses the question for good.
+ * It rejects when there is no answer: the server can't be reached, fails,
+ * is over its limit or takes longer than timeoutMs (#667). With no tokens it
+ * asks nothing.
  */
 export async function knownToken(
   tokens: readonly string[],
@@ -53,44 +62,93 @@ export async function knownToken(
   if (tokens.length === 0) {
     return undefined;
   }
-  try {
-    const response = await fetcher('/api/players/known', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tokens }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      return undefined;
-    }
-    const body = (await response.json()) as { known?: unknown };
-    const known: unknown[] = Array.isArray(body.known) ? body.known : [];
-
-    return tokens.find((token) => known.includes(token));
-  } catch {
+  const response = await fetcher('/api/players/known', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tokens }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (FINAL_REFUSALS.includes(response.status)) {
     return undefined;
   }
+  if (!response.ok) {
+    throw new Error(`The server said ${response.status}.`);
+  }
+  const { known } = (await response.json()) as { known?: unknown };
+  if (!Array.isArray(known)) {
+    throw new Error('The answer has no list of known keys.');
+  }
+
+  return tokens.find((token) => known.includes(token));
 }
 
 /**
  * The token to play with without the name screen: the saved one, or else the
  * newest set-aside one that the server knows again, which is saved once more
- * (#581). Undefined when there is neither.
+ * (#581). Undefined when there is neither. After a question with no answer it
+ * calls again with the pause to wait, and asks once more when that resolves
+ * to true (#667).
  */
 export async function rememberedToken(
+  again: (pauseMs: number) => Promise<boolean>,
   fetcher: typeof fetch = fetch,
   store?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 ): Promise<string | undefined> {
-  const saved = loadToken(store);
-  if (saved !== undefined) {
-    return saved;
-  }
-  const old = await knownToken(loadOldTokens(store), fetcher);
-  if (old !== undefined) {
-    reuseOldToken(old, store);
-  }
+  for (let failed = 0; ; failed++) {
+    // Read anew each time: another tab may have found or made a token meanwhile.
+    const saved = loadToken(store);
+    if (saved !== undefined) {
+      return saved;
+    }
+    try {
+      const old = await knownToken(loadOldTokens(store), fetcher);
+      if (old !== undefined) {
+        reuseOldToken(old, store);
+      }
 
-  return old;
+      return old;
+    } catch {
+      // No answer is not "not known".
+      if (!(await again(ASK_AGAIN_MS[failed] ?? MAX_ASK_AGAIN_MS))) {
+        return undefined;
+      }
+    }
+  }
+}
+
+/**
+ * Finds the remembered token, with a message over the page while the server
+ * doesn't answer (#667). Resolves with 'alone' when the player chooses to play
+ * alone instead of waiting.
+ */
+export function askRemembered(): Promise<{ token: string | undefined } | 'alone'> {
+  const screen = document.querySelector<HTMLElement>('#unanswered');
+  const alone = document.querySelector<HTMLButtonElement>('#unanswered-alone');
+
+  return new Promise((resolve) => {
+    let waiting = true;
+    const done = (found: { token: string | undefined } | 'alone'): void => {
+      waiting = false;
+      if (screen !== null) {
+        screen.hidden = true;
+      }
+      resolve(found);
+    };
+    alone?.addEventListener('click', () => {
+      done('alone');
+    });
+    const again = async (pauseMs: number): Promise<boolean> => {
+      if (screen !== null && waiting) {
+        screen.hidden = false;
+      }
+      await new Promise((wake) => setTimeout(wake, pauseMs));
+
+      return waiting;
+    };
+    void rememberedToken(again).then((token) => {
+      done({ token });
+    });
+  });
 }
 
 /** A refusal the player can act on, such as a name the server won't take. */

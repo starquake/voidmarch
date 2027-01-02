@@ -78,14 +78,35 @@ test('knownToken asks nothing without tokens', async () => {
   assert.equal(await knownToken([], noFetch), undefined);
 });
 
-test('knownToken is undefined when the server knows none or cannot answer', async () => {
+test('knownToken is undefined when the server knows none', async () => {
   assert.equal(await knownToken(['a'], knows([]).fetcher), undefined);
-  assert.equal(await knownToken(['a'], reply(200, {})), undefined);
-  assert.equal(await knownToken(['a'], reply(429, { error: 'too many questions' })), undefined);
-  assert.equal(await knownToken(['a'], reply(500, { known: ['a'] })), undefined);
-  assert.equal(await knownToken(['a'], noFetch), undefined);
+  assert.equal(await knownToken(['a'], knows(['other']).fetcher), undefined);
+});
+
+test('knownToken rejects when the server gives no answer, which is not "not known" (#667)', async () => {
   const notJSON = (() => Promise.resolve(new Response('<html>', { status: 200 }))) as typeof fetch;
-  assert.equal(await knownToken(['a'], notJSON), undefined);
+  const failures: Record<string, typeof fetch> = {
+    'no connection': noFetch,
+    'the limit': reply(429, { error: 'too many questions' }),
+    'a request timeout': reply(408, {}),
+    'a sign-in in front of the game': reply(401, {}),
+    'a block in front of the game': reply(403, {}),
+    'a proxy that does not know the page': reply(404, {}),
+    'a server error': reply(500, { known: ['a'] }),
+    'a proxy without its server': reply(502, {}),
+    'another page': notJSON,
+    'no list': reply(200, {}),
+    'null': reply(200, null),
+  };
+  for (const [name, fetcher] of Object.entries(failures)) {
+    await assert.rejects(knownToken(['a'], fetcher), name);
+  }
+});
+
+test('knownToken is undefined when the server refuses the question itself: asking again never helps (#667)', async () => {
+  for (const status of [400, 413, 415]) {
+    assert.equal(await knownToken(['a'], reply(status, { error: 'no' })), undefined, String(status));
+  }
 });
 
 test('knownToken gives up after its timeout, as after any other failure', async () => {
@@ -100,19 +121,48 @@ test('knownToken gives up after its timeout, as after any other failure', async 
       });
     });
   }) as typeof fetch;
-  assert.equal(await knownToken(['a'], stalled, 10), undefined);
+  await assert.rejects(knownToken(['a'], stalled, 10));
   assert.equal(signal?.aborted, true);
 });
+
+/** Waits for nothing, and records the pauses it was asked for; it stops the questions after the given number of them. */
+const pauses = (most = Infinity): { again: (ms: number) => Promise<boolean>; asked: number[] } => {
+  const asked: number[] = [];
+
+  return {
+    asked,
+    again: (ms) => {
+      asked.push(ms);
+
+      return Promise.resolve(asked.length < most);
+    },
+  };
+};
+
+/** A fetch that gives each answer in turn, and the last one from then on. */
+const inTurn = (...answers: (typeof fetch)[]): typeof fetch => {
+  let next = 0;
+
+  return (url, init) => {
+    const answer = answers[Math.min(next, answers.length - 1)] ?? noFetch;
+    next++;
+
+    return answer(url, init);
+  };
+};
+
+/** For a visit that gets its answer at once: it never pauses. */
+const never = (): Promise<boolean> => Promise.reject(new Error('paused'));
 
 test('rememberedToken uses the saved token without asking the server', async () => {
   const store = memoryStore();
   saveToken('saved', store);
   setTokenAside('old', store);
-  assert.equal(await rememberedToken(noFetch, store), 'saved');
+  assert.equal(await rememberedToken(never, noFetch, store), 'saved');
 });
 
 test('rememberedToken asks nothing on a first visit', async () => {
-  assert.equal(await rememberedToken(noFetch, memoryStore()), undefined);
+  assert.equal(await rememberedToken(never, noFetch, memoryStore()), undefined);
 });
 
 test('rememberedToken saves again the newest set-aside token the server knows (#581)', async () => {
@@ -120,7 +170,7 @@ test('rememberedToken saves again the newest set-aside token the server knows (#
   for (const token of ['older', 'old', 'unknown']) {
     setTokenAside(token, store);
   }
-  assert.equal(await rememberedToken(knows(['older', 'old']).fetcher, store), 'old');
+  assert.equal(await rememberedToken(never, knows(['older', 'old']).fetcher, store), 'old');
   assert.equal(loadToken(store), 'old');
   assert.deepEqual(loadOldTokens(store), ['unknown', 'older']);
 });
@@ -128,7 +178,49 @@ test('rememberedToken saves again the newest set-aside token the server knows (#
 test('rememberedToken keeps the set-aside tokens when the server knows none', async () => {
   const store = memoryStore();
   setTokenAside('unknown', store);
-  assert.equal(await rememberedToken(knows([]).fetcher, store), undefined);
+  assert.equal(await rememberedToken(never, knows([]).fetcher, store), undefined);
   assert.equal(loadToken(store), undefined);
   assert.deepEqual(loadOldTokens(store), ['unknown']);
+});
+
+test('rememberedToken asks again after a failed question, and gives the old account back (#667)', async () => {
+  const store = memoryStore();
+  for (const token of ['old', 'unknown']) {
+    setTokenAside(token, store);
+  }
+  const wait = pauses();
+  const fetcher = inTurn(noFetch, reply(429, {}), reply(500, {}), knows(['old']).fetcher);
+  assert.equal(await rememberedToken(wait.again, fetcher, store), 'old');
+  assert.deepEqual(wait.asked, [1000, 2000, 4000]);
+  assert.equal(loadToken(store), 'old');
+  assert.deepEqual(loadOldTokens(store), ['unknown']);
+});
+
+test('rememberedToken is undefined when a failed question is followed by a real "not known" (#667)', async () => {
+  const store = memoryStore();
+  setTokenAside('unknown', store);
+  const wait = pauses();
+  assert.equal(await rememberedToken(wait.again, inTurn(noFetch, knows([]).fetcher), store), undefined);
+  assert.deepEqual(wait.asked, [1000]);
+  assert.deepEqual(loadOldTokens(store), ['unknown']);
+});
+
+test('rememberedToken keeps asking at the longest pause, until it is told to stop (#667)', async () => {
+  const store = memoryStore();
+  setTokenAside('old', store);
+  const wait = pauses(8);
+  assert.equal(await rememberedToken(wait.again, noFetch, store), undefined);
+  assert.deepEqual(wait.asked, [1000, 2000, 4000, 8000, 15_000, 15_000, 15_000, 15_000]);
+  assert.deepEqual(loadOldTokens(store), ['old'], 'the token stays for the next visit');
+});
+
+test('rememberedToken uses the token another tab saved during a pause (#667)', async () => {
+  const store = memoryStore();
+  setTokenAside('old', store);
+  const again = (): Promise<boolean> => {
+    saveToken('other tab', store);
+
+    return Promise.resolve(true);
+  };
+  assert.equal(await rememberedToken(again, noFetch, store), 'other tab');
 });
