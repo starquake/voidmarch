@@ -136,16 +136,17 @@ func TestDreadnought_NeverWakesWithTheRingsOpen(t *testing.T) {
 	}
 }
 
-func TestDreadnought_KeepsItsShareAndScalesToThoseOnline(t *testing.T) {
+func TestDreadnought_KeepsItsShareAsPlayersComeOnline(t *testing.T) {
 	t.Parallel()
 
 	m := &world.Map{Name: "test", DreadnoughtAwake: true, NoEvents: true}
 	hub, tick := testHub(t, WithMap(m), WithDreadnought(sim.Klaed, 0.75))
 	a, _ := join(t, hub, "a")
 	d := dreadnoughtIn(must(latest(t, a, tick, 1, 0, 0)))
-	if got, want := d.GetHp(), float32(math.Round(0.75*sim.DreadnoughtMaxHP(1))); got != want ||
+	saved := float32(0.75 * sim.DreadnoughtMaxHP(1))
+	if d.GetHp() < saved || d.GetHp() > saved+1 ||
 		d.GetMaxHp() != float32(sim.DreadnoughtMaxHP(1)) {
-		t.Fatalf("Dreadnought %+v with one player online, want the saved share, %v", d, want)
+		t.Fatalf("Dreadnought %+v with one player online, want the saved share, %v", d, saved)
 	}
 	// A hundredth of its health an hour is 1/72,000 a tick, so 7,200 ticks
 	// give back a thousandth of it.
@@ -159,16 +160,10 @@ func TestDreadnought_KeepsItsShareAndScalesToThoseOnline(t *testing.T) {
 	b.Send(state(0, 0))
 	d = dreadnoughtIn(must(latest(t, a, tick, 1, 0, 0)))
 	drain(b)
-	// Both health figures are rounded, half a point of each.
-	share := float64(after) / sim.DreadnoughtMaxHP(1)
-	if got, want := d.GetMaxHp(), float32(sim.DreadnoughtMaxHP(2)); got != want ||
-		math.Abs(float64(d.GetHp()/want)-share) > 3e-4 {
-		t.Errorf(
-			"Dreadnought %+v with a second player far away, want %v of %v",
-			d,
-			share,
-			want,
-		)
+	if full := float32(sim.DreadnoughtMaxHP(1)); d.GetMaxHp() != full ||
+		d.GetHp() < after || d.GetHp() > after+1 {
+		t.Errorf("it shows %v / %v with a second player online, want %v / %v",
+			d.GetHp(), d.GetMaxHp(), after, full)
 	}
 }
 

@@ -119,11 +119,11 @@ func (e *enemy) wear() float64 {
 	b := e.boss()
 	switch {
 	case b != nil:
-		return lost(float64(e.hp+b.shield), float64(b.maxHP+b.fullShield))
+		return lost(b.left()+float64(b.shield), b.most()+float64(b.fullShield))
 	case e.dread != nil:
 		d := e.dread
 
-		return lost(d.share*d.maxHP()+float64(d.shield), d.maxHP()+sim.DreadnoughtShield)
+		return lost(d.left()+float64(d.shield), d.most()+sim.DreadnoughtShield)
 	default:
 		return lost(float64(e.hp), float64(e.maxHP))
 	}
@@ -138,11 +138,8 @@ func (e *enemy) repair() {
 		b.shield++
 	case e.dread != nil && e.dread.shield < sim.DreadnoughtShield:
 		e.dread.shield++
-	case b != nil:
-		e.hp = min(e.hp+1, b.maxHP)
-	case e.dread != nil:
-		e.dread.share = math.Min(1, e.dread.share+1/e.dread.maxHP())
-		e.hp = e.dread.hp()
+	case e.pool() != nil:
+		e.pool().repair()
 	default:
 		e.hp = min(e.hp+1, e.maxHP)
 	}

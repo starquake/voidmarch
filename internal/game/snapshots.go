@@ -177,8 +177,7 @@ func loadoutOf(l *pb.Loadout) loadoutInfo {
 }
 
 // enemyInfo is what a client is told about an enemy only when it is new to
-// them, or it changed (#240): a Dreadnought's full health follows the
-// players online.
+// them, or it changed (#240).
 type enemyInfo struct {
 	kind    pb.EnemyKind
 	faction pb.EnemyFaction

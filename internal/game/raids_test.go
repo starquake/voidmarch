@@ -264,12 +264,18 @@ func TestRaid_DrivenOffByATenthOfItsHealthGivesThoseNearAPart(t *testing.T) {
 	must(latest(t, a, tick, 1, x, y))
 	drain(far)
 
-	// A tenth of its health, behind its shield, and a little more.
+	full := float64(d.GetMaxHp())
+	if got := float64(d.GetLeavesAt()); full != sim.DreadnoughtMaxHP(1) ||
+		math.Abs(got-0.4*full) > 1e-3 {
+		t.Errorf("driven off at %v of %v, want 0.4 of the health for one player", got, full)
+	}
+
+	// A tenth of its health for the two online, behind its shield.
 	n := int(
 		math.Ceil(
-			(sim.DreadnoughtRaidShare*float64(d.GetMaxHp())+sim.DreadnoughtShield)/MaxHitDamage,
+			(sim.DreadnoughtRaidShare*sim.DreadnoughtMaxHP(2) + sim.DreadnoughtShield) / MaxHitDamage,
 		),
-	) + 2
+	)
 	hitRaider(a, d, n)
 	_, ended, snap := raidMessages(t, a, tick, 2, x, y)
 	if len(ended) != 1 || !ended[0].GetDrivenOff() || ended[0].GetEnemyId() != d.GetEnemyId() {

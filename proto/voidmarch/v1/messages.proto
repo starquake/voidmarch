@@ -409,7 +409,7 @@ message SeatState {
 message EnemyInfo {
   EnemyKind kind = 1;
   EnemyFaction faction = 2;
-  // A boss's full health (#89), which can change with the players online;
+  // A boss's full health for one player (#89), however many fight it (#610);
   // left at zero for the rest.
   float max_hp = 3;
 }
@@ -426,7 +426,8 @@ message EnemyStatus {
   // Velocity, for the closing speed of a ram (#48).
   sint32 vx = 6;
   sint32 vy = 7;
-  // A boss's health bar (#89); left at zero for the rest.
+  // A boss's health bar (#89), its health as a part of max_hp; left at zero
+  // for the rest.
   float hp = 8;
   // The shield's charge left, as damage it can still take.
   float shield = 9;

@@ -48,18 +48,17 @@ type frigateSpot struct {
 }
 
 // bossHealth is an encounter boss's health and shield (#89, #94): its
-// health follows the weight of the players online (#132), and its shield
-// recharges all at once after a while without a hit.
+// health follows the players near it (#610), and its shield recharges all at
+// once after a while without a hit.
 type bossHealth struct {
-	// full is its maximum health for a weight, fullShield its shield's.
-	full       func(weight float64) float64
+	healthPool
+
+	// fullShield is the most its shield takes.
 	fullShield int
 	// shieldTicks is how long it goes without a hit before the shield is back.
 	shieldTicks uint32
-	maxHP       int
 	shield      int
 	lastHit     uint32
-	weight      float64
 	// engaged is whether a ship has been near since it last healed.
 	engaged bool
 }
@@ -73,12 +72,19 @@ type frigateFight struct {
 	goal point
 }
 
-// frigateHealth is a fresh Frigate's health and shield, before reset.
-func frigateHealth() bossHealth {
+// newBossHealth is a fresh encounter boss's health and shield.
+func newBossHealth(
+	full func(weight float64) float64,
+	shield int,
+	shieldTicks uint32,
+) bossHealth {
 	return bossHealth{
-		full:        sim.FrigateHP,
-		fullShield:  sim.FrigateShield,
-		shieldTicks: frigateShieldTicks,
+		full:        full,
+		share:       1,
+		weight:      1,
+		fullShield:  shield,
+		shield:      shield,
+		shieldTicks: shieldTicks,
 	}
 }
 
@@ -144,9 +150,12 @@ func (h *Hub) spawnFrigates() {
 			angle:    quarterTurn,
 			cooldown: frigateRingEvery,
 			lastNear: h.tick,
-			frigate:  &frigateFight{bossHealth: frigateHealth(), spot: i, goal: at},
+			frigate: &frigateFight{
+				bossHealth: newBossHealth(sim.FrigateHP, sim.FrigateShield, frigateShieldTicks),
+				spot:       i,
+				goal:       at,
+			},
 		}
-		f.frigate.reset(f, h.onlineWeight())
 		h.enemies[f.id] = f
 		spot.enemyID = f.id
 		for n := range frigateEscorts {
@@ -189,25 +198,11 @@ func (h *Hub) holdDerelictBeside(i int, at point) {
 	h.derelicts[id].frigateSpot = i + 1
 }
 
-// reset heals the boss fully, scaled for weight.
-func (b *bossHealth) reset(e *enemy, weight float64) {
-	b.maxHP = int(b.full(weight))
+// reset heals the boss fully.
+func (b *bossHealth) reset() {
+	b.share = 1
 	b.shield = b.fullShield
-	b.weight = weight
 	b.engaged = false
-	e.hp = b.maxHP
-}
-
-// scale rescales the boss to weight, keeping its share of health left.
-func (b *bossHealth) scale(e *enemy, weight float64) {
-	if weight == b.weight {
-		return
-	}
-	maxHP := int(b.full(weight))
-	if e.hp > 0 {
-		e.hp = max(1, int(math.Round(float64(e.hp)*float64(maxHP)/float64(b.maxHP))))
-	}
-	b.maxHP, b.weight = maxHP, weight
 }
 
 // recharge puts the shield back once it's gone long enough without a hit.
@@ -217,12 +212,12 @@ func (b *bossHealth) recharge(tick uint32) {
 	}
 }
 
-// stepFrigate scales it to the players online, heals it once no ship near
+// stepFrigate scales it to the players near it, heals it once no ship near
 // is up, recharges the shield, and turns to the nearest ship and fires its
 // ring.
-func (h *Hub) stepFrigate(e *enemy, ships []upShip, online float64) {
+func (h *Hub) stepFrigate(e *enemy, ships []upShip) {
 	f := e.frigate
-	f.scale(e, online)
+	f.weight = h.weightNear(e)
 	e.lastNear = h.tick
 	at := point{e.x, e.y}
 	var near []upShip
@@ -238,7 +233,7 @@ func (h *Hub) stepFrigate(e *enemy, ships []upShip, online float64) {
 	}
 	if len(near) == 0 {
 		if f.engaged {
-			f.reset(e, online)
+			f.reset()
 		}
 
 		return
@@ -291,13 +286,12 @@ func (h *Hub) drift(e *enemy, goal *point, s sim.Sector, margin, speed, turn flo
 	}
 }
 
-// takeHit is the damage left after the shield takes what it can.
-func (b *bossHealth) takeHit(damage int, tick uint32) int {
+// takeHit takes damage, the shield first.
+func (b *bossHealth) takeHit(damage int, tick uint32) {
 	b.lastHit = tick
 	absorbed := min(b.shield, damage)
 	b.shield -= absorbed
-
-	return damage - absorbed
+	b.hurt(damage - absorbed)
 }
 
 // frigateDestroyed frees its spot until the Frigate comes back.
@@ -324,9 +318,25 @@ func (h *Hub) upShips() []upShip {
 }
 
 // onlineWeight is how many players are online, downed or not: what the
-// bosses scale for (#132).
+// Dreadnoughts scale for (#132).
 func (h *Hub) onlineWeight() float64 {
 	return float64(len(h.members))
+}
+
+// weightNear is how many players are within reach of e, downed or not, and
+// 1 with nobody there: what the Frigates and Battlecruisers scale for (#610).
+func (h *Hub) weightNear(e *enemy) float64 {
+	near := 0
+	for _, m := range h.members {
+		if m.state != nil && math.Hypot(
+			float64(m.state.GetX())-e.x,
+			float64(m.state.GetY())-e.y,
+		) <= sim.FrigateReach {
+			near++
+		}
+	}
+
+	return float64(max(1, near))
 }
 
 func shipPoints(ships []upShip) []point {

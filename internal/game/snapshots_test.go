@@ -243,21 +243,21 @@ func TestSnapshot_AnEnemyBackInRangeComesWithItsInfo(t *testing.T) {
 	}
 }
 
-func TestSnapshot_ABossesNewMaxHealthComesAgain(t *testing.T) {
+func TestSnapshot_ABossesInfoComesOnceAsPlayersComeAndGo(t *testing.T) {
 	t.Parallel()
 
 	hub, tick := testHub(t, WithMap(frigateMap))
 	a, _ := join(t, hub, "a")
 	b, _ := join(t, hub, "b")
 	x, y := inFrigateRange(t, a, tick)
-	b.Send(state(0, 0))
 	f := frigateIn(must(latest(t, a, tick, 1, x, y)))
-	b.Leave()
-	a.Send(state(x, y))
-	tick(1)
-	info := enemyToldIn(nextSnapshot(t, a), f.GetEnemyId())
-	if got, want := info.GetMaxHp(), float32(sim.FrigateHP(1)); got != want {
-		t.Errorf("the Frigate's info once b left = %v, want max hp %v", info, want)
+	for _, by := range []float32{y, 0} {
+		b.Send(state(x, by))
+		a.Send(state(x, y))
+		tick(1)
+		if info := enemyToldIn(nextSnapshot(t, a), f.GetEnemyId()); info != nil {
+			t.Errorf("the Frigate's info came again, %v, with b at %v, want it only once", info, by)
+		}
 	}
 }
 

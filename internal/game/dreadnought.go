@@ -36,10 +36,11 @@ const (
 )
 
 // dreadnoughtFight is the Dreadnought's state beyond an enemy's: its
-// shield, where it is in its turn of volleys, and its health, as the share
-// of its maximum left and the weight of the players online that the maximum
-// follows (#132).
+// shield, where it is in its turn of volleys, and its health, for the
+// players online (#132).
 type dreadnoughtFight struct {
+	healthPool
+
 	// sector is the sector it holds.
 	sector  sim.Sector
 	shield  int
@@ -55,8 +56,6 @@ type dreadnoughtFight struct {
 	// reversed is whether its latest spiral turned the negative way; the
 	// next one turns the other (#273).
 	reversed bool
-	share    float64
-	weight   float64
 	// dealt is each ship's damage to it in its current minute of fighting,
 	// by player id, for the log (#223).
 	dealt map[string]*dealing
@@ -77,18 +76,9 @@ type dealing struct {
 	since  uint32
 }
 
-// maxHP is its maximum health for the players online now.
-func (f *dreadnoughtFight) maxHP() float64 {
-	return sim.DreadnoughtMaxHP(f.weight)
-}
-
-// hp is its health, never 0 while any share is left.
-func (f *dreadnoughtFight) hp() int {
-	if f.share <= 0 {
-		return 0
-	}
-
-	return max(1, int(math.Round(f.share*f.maxHP())))
+// dreadnoughtHealth is a Dreadnought's health with share of it left.
+func dreadnoughtHealth(share, weight float64) healthPool {
+	return healthPool{full: sim.DreadnoughtMaxHP, share: share, weight: weight}
 }
 
 // WithDreadnought sets the share of a faction's Dreadnought's health left,
@@ -181,14 +171,12 @@ func (h *Hub) wakeDreadnought() {
 		angle:    quarterTurn,
 		lastNear: h.tick,
 		dread: &dreadnoughtFight{
-			sector: s,
-			shield: sim.DreadnoughtShield,
-			share:  h.dreadnoughtShare(faction),
-			weight: h.onlineWeight(),
-			dealt:  map[string]*dealing{},
+			healthPool: dreadnoughtHealth(h.dreadnoughtShare(faction), h.onlineWeight()),
+			sector:     s,
+			shield:     sim.DreadnoughtShield,
+			dealt:      map[string]*dealing{},
 		},
 	}
-	e.hp = e.dread.hp()
 	h.enemies[e.id] = e
 	h.dreadnoughtID = e.id
 	h.logDreadnoughtWoke(inside)
@@ -261,7 +249,6 @@ func (h *Hub) stepDreadnought(e *enemy, ships []upShip, online float64) {
 	e.lastNear = h.tick
 	f.weight = online
 	f.share = math.Min(1, f.share+regenPerTick)
-	e.hp = f.hp()
 	if h.tick%dreadnoughtSaveEvery == 0 {
 		h.saveDreadnoughtShare(e.faction, f.share)
 	}
@@ -349,22 +336,20 @@ func dreadnoughtGap(faction sim.EnemyFaction, ticks int) int {
 	return int(math.Round(float64(ticks) / sim.FactionStats(faction).Shots))
 }
 
-// takeHit takes shooter's damage, the shield first, off its share, counts
-// the health it took for the log, and returns its health after.
-func (f *dreadnoughtFight) takeHit(shooter string, damage int, tick uint32) int {
+// takeHit takes shooter's damage, the shield first, and counts the health it
+// took for the log.
+func (f *dreadnoughtFight) takeHit(shooter string, damage int, tick uint32) {
 	f.lastHit = tick
 	absorbed := min(f.shield, damage)
 	f.shield -= absorbed
-	before := f.share
-	f.share = math.Max(0, f.share-float64(damage-absorbed)/f.maxHP())
+	before := f.left()
+	f.hurt(damage - absorbed)
 	d := f.dealt[shooter]
 	if d == nil {
 		d = &dealing{since: tick}
 		f.dealt[shooter] = d
 	}
-	d.damage += (before - f.share) * f.maxHP()
-
-	return f.hp()
+	d.damage += before - f.left()
 }
 
 // logDreadnoughtDamage logs the health each ship took off e over its minute

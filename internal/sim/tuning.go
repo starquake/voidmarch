@@ -136,7 +136,7 @@ const (
 // The Frigate, an encounter boss (#89).
 const (
 	// FrigateBaseHP and FrigateHPPerPlayer make its health: the base plus a
-	// share per player online (#132).
+	// share per player near it (#610).
 	FrigateBaseHP      = 40
 	FrigateHPPerPlayer = 30
 	// FrigateReach is how close a ship is to count as in the fight.

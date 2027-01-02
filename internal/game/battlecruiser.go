@@ -87,26 +87,27 @@ func (h *Hub) spawnBattlecruisers() {
 			angle:    quarterTurn,
 			lastNear: h.tick,
 			cruiser: &cruiserFight{
-				full:        sim.BattlecruiserHP,
-				fullShield:  sim.BattlecruiserShield,
-				shieldTicks: battlecruiserShieldTicks,
-				spot:        i,
-				goal:        at,
+				bossHealth: newBossHealth(
+					sim.BattlecruiserHP,
+					sim.BattlecruiserShield,
+					battlecruiserShieldTicks,
+				),
+				spot: i,
+				goal: at,
 			},
 		}
-		e.cruiser.reset(e, h.onlineWeight())
 		h.enemies[e.id] = e
 		spot.enemyID = e.id
 	}
 }
 
-// stepBattlecruiser scales it to the players online, heals it and starts its
+// stepBattlecruiser scales it to the players near it, heals it and starts its
 // volleys over once no ship near is up, and recharges its shield. With no
 // ship in its fire range it patrols; with one it holds still, turns its
 // broadside toward the nearest, and fires its volleys in turn.
-func (h *Hub) stepBattlecruiser(e *enemy, ships []upShip, online float64) {
+func (h *Hub) stepBattlecruiser(e *enemy, ships []upShip) {
 	c := e.cruiser
-	c.scale(e, online)
+	c.weight = h.weightNear(e)
 	e.lastNear = h.tick
 	var near []upShip
 	for _, s := range ships {
@@ -122,7 +123,7 @@ func (h *Hub) stepBattlecruiser(e *enemy, ships []upShip, online float64) {
 	}
 	if len(near) == 0 {
 		if c.engaged {
-			c.reset(e, online)
+			c.reset()
 		}
 		c.salvo, c.step = false, 0
 

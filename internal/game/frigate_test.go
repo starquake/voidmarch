@@ -96,7 +96,7 @@ func TestFrigate_TakesASpotInItsSectorWithEscorts(t *testing.T) {
 	}
 	if full := float32(sim.FrigateHP(1)); f.GetHp() != full || f.GetMaxHp() != full ||
 		f.GetShield() != sim.FrigateShield {
-		t.Errorf("Frigate %+v, want full health for the one player online and a full shield", f)
+		t.Errorf("Frigate %+v, want full health for one player and a full shield", f)
 	}
 	escorts := 0
 	for _, e := range snap.GetEnemies() {
@@ -122,40 +122,6 @@ func TestFrigate_EscortsStayWhileItIsThere(t *testing.T) {
 	if got := len(snap.GetEnemies()); got != 1+FrigateEscorts {
 		t.Errorf("%d enemies long after anyone was near, want the Frigate and its %d escorts",
 			got, FrigateEscorts)
-	}
-}
-
-func TestFrigate_HealthScalesWithPlayersOnline(t *testing.T) {
-	t.Parallel()
-
-	hub, tick := testHub(t, WithMap(frigateMap))
-	a, _ := join(t, hub, "a")
-	b, _ := join(t, hub, "b")
-	c, _ := join(t, hub, "c")
-	x, y := inFrigateRange(t, a, tick)
-	b.Send(state(0, 0))
-	c.Send(state(0, 0))
-	f := frigateIn(must(latest(t, a, tick, 1, x, y)))
-	if got, want := f.GetMaxHp(), float32(sim.FrigateHP(3)); got != want {
-		t.Fatalf("Frigate %+v with one of three online near, want max hp %v", f, want)
-	}
-	for shot := range uint32(sim.FrigateShield/MaxHitDamage + 6) { //nolint:gosec // a few shots.
-		hitFrigate(a, f.GetEnemyId(), shot+1)
-	}
-	hurt := frigateIn(must(latest(t, a, tick, 1, x, y))).GetHp()
-	b.Leave()
-	c.Leave()
-	f = frigateIn(must(latest(t, a, tick, 1, x, y)))
-	if got, want := f.GetMaxHp(), float32(sim.FrigateHP(1)); got != want {
-		t.Errorf("Frigate %+v once two logged off, want max hp %v", f, want)
-	}
-	share := float64(hurt) / sim.FrigateHP(3)
-	if got, want := float64(f.GetHp()), share*sim.FrigateHP(1); math.Abs(got-want) > 1 {
-		t.Errorf(
-			"hp = %v once two logged off, want the same share of the smaller maximum, %v",
-			got,
-			want,
-		)
 	}
 }
 
@@ -213,10 +179,9 @@ func TestFrigate_ResetsWhenNobodyNearIsUp(t *testing.T) {
 		snap = next(t, a).GetSnapshot()
 	}
 	f = frigateIn(snap)
-	// Downed, the player is still online, so it heals for them.
 	if full := float32(sim.FrigateHP(1)); f.GetHp() != full || f.GetMaxHp() != full ||
 		f.GetShield() != sim.FrigateShield {
-		t.Errorf("Frigate %+v once its one player was down, want it healed for them", f)
+		t.Errorf("Frigate %+v once its one player was down, want it healed", f)
 	}
 }
 

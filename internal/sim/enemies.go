@@ -229,14 +229,14 @@ func DreadnoughtRegen(share, hours float64) float64 {
 	return math.Min(1, share+hours*DreadnoughtRegenPerHour)
 }
 
-// FrigateHP is a Frigate's hit points for the weight of the players online:
-// each player weighs 1.
+// FrigateHP is a Frigate's hit points for the weight of the players near
+// it: each player weighs 1.
 func FrigateHP(weight float64) float64 {
 	return FrigateBaseHP + FrigateHPPerPlayer*weight
 }
 
 // BattlecruiserHP is the Battlecruiser's hit points for the weight of the
-// players online: each player weighs 1.
+// players near it: each player weighs 1.
 func BattlecruiserHP(weight float64) float64 {
 	return BattlecruiserBaseHP + BattlecruiserHPPerPlayer*weight
 }
