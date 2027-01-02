@@ -1655,7 +1655,7 @@ export class NetPlay {
       enemy.lastSeen = snapshot.tick;
       enemy.repairing = state.repairing;
       if (state.maxHp > 0) {
-        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0 };
+        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0, captain: state.captain };
         enemy.view.setShield(state.shield > 0);
       }
       enemy.buffer.push(snapshot.tick, { x: state.x, y: state.y, angle: state.angle, vx: state.vx, vy: state.vy });

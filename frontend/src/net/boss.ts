@@ -1,6 +1,7 @@
 import { FACTION_NAMES, type EnemyFaction, type EnemyKind } from '../sim/enemies.ts';
 import { BATTLECRUISER_SHIELD, DREADNOUGHT_SHIELD, FRIGATE_REACH, FRIGATE_SHIELD } from '../sim/rules.gen.ts';
 import { BOSS_FALL_SHAKE_RANGE } from '../sim/tuning.ts';
+import { captainOf } from '../sim/captains.ts';
 
 /** A boss's health as the server sends it (#89). */
 export interface BossHealth {
@@ -9,6 +10,8 @@ export interface BossHealth {
   shield: number;
   /** Whether it's a Dreadnought raiding a sector (#223). */
   raiding: boolean;
+  /** Its captain (#417), by number; 0 for none. */
+  captain: number;
 }
 
 /** A boss as drawn, with its health. */
@@ -22,6 +25,8 @@ export interface DrawnBoss extends BossHealth {
 /** What the health bar at the top shows. */
 export interface BossBar {
   name: string;
+  /** A small line under it: where a captain who switched sides comes from (#417), or "". */
+  note: string;
   /** The health and the shield, each from 0 to 1. */
   health: number;
   shield: number;
@@ -53,8 +58,11 @@ export function bossBar(bosses: readonly DrawnBoss[], x: number, y: number): Bos
   const hp = Math.max(0, Math.ceil(nearest.hp));
   const max = Math.round(nearest.maxHp);
 
+  const captain = captainOf(nearest.captain);
+
   return {
-    name: `${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? ' · RAID' : ''}`,
+    name: `${captain === undefined ? '' : `${captain.name.toUpperCase()} · `}${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? ' · RAID' : ''}`,
+    note: captain === undefined || captain.fleet === nearest.faction ? '' : `On loan from the ${FACTION_NAMES[captain.fleet]}`,
     health: Math.min(hp / max, 1),
     shield: Math.min(Math.max(nearest.shield / boss.shield, 0), 1),
     text: `${String(hp)} / ${String(max)}`,

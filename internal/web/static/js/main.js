@@ -183,6 +183,23 @@ var LAYOUT = {
   bumpSize: 8,
   scratchSize: 1024
 };
+var CAPTAINS = [
+  { fleet: "klaed", name: "Ja'nokh Vi'zzar", title: "Warlord of the First Ring" },
+  { fleet: "klaed", name: "Ba'rrak Wa'rmokh", title: "Breaker of Shields" },
+  { fleet: "klaed", name: "E'rrok Gi'zrakh", title: "Eater of Hulls" },
+  { fleet: "klaed", name: "Pi'thakh Kra'akh", title: "Picker of Wrecks" },
+  { fleet: "klaed", name: "Sv'enn Ver'dinkh", title: "Burner of a Hundred Ships" },
+  { fleet: "klaed", name: "Bo'bbokh Gra'vvak", title: "Loudest Gun in the Fleet" },
+  { fleet: "nairan", name: "Yostan Naktiri", title: "Ambassador of Bad News" },
+  { fleet: "nairan", name: "Thysian Damaran", title: "Keeper of the Force Field" },
+  { fleet: "nairan", name: "Rhienar Sybaran", title: "Your Host for This Defeat" },
+  { fleet: "nairan", name: "Abramar Balkiri", title: "Collector of Derelicts" },
+  { fleet: "nautolan", name: "Ernosto Solun", title: "Older Than the Void" },
+  { fleet: "nautolan", name: "Olvero Wermulon", title: "Survivor of Nine Wars, Bored by All" },
+  { fleet: "nautolan", name: "Tomolotan Schoonolan", title: "Counter of Lost Pilots" },
+  { fleet: "nautolan", name: "Iddolan Havingul", title: "Guard of the Last Ring, Again" },
+  { fleet: "nautolan", name: "Kaimo Tellun", title: "Woken Up for This" }
+];
 
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
@@ -5157,6 +5174,11 @@ var WeaponAnimator = class {
   }
 };
 
+// src/sim/captains.ts
+function captainOf(id) {
+  return CAPTAINS[id - 1];
+}
+
 // src/net/boss.ts
 var BOSSES = {
   frigate: { name: "FRIGATE", shield: FRIGATE_SHIELD },
@@ -5179,8 +5201,10 @@ function bossBar(bosses, x, y) {
   }
   const hp = Math.max(0, Math.ceil(nearest.hp));
   const max = Math.round(nearest.maxHp);
+  const captain = captainOf(nearest.captain);
   return {
-    name: `${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? " \xB7 RAID" : ""}`,
+    name: `${captain === void 0 ? "" : `${captain.name.toUpperCase()} \xB7 `}${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? " \xB7 RAID" : ""}`,
+    note: captain === void 0 || captain.fleet === nearest.faction ? "" : `On loan from the ${FACTION_NAMES[captain.fleet]}`,
     health: Math.min(hp / max, 1),
     shield: Math.min(Math.max(nearest.shield / boss.shield, 0), 1),
     text: `${String(hp)} / ${String(max)}`
@@ -5869,11 +5893,13 @@ var TRACK_ALPHA = 0.8;
 var WIDTH_SHARE = 0.3;
 var TOP_PX = 8;
 var FONT_PX2 = 12;
+var NOTE_FONT_PX = 11;
 var HEALTH_PX = 10;
 var SHIELD_PX = 3;
 var GAP_PX = 2;
 var BossBarView = class {
   name;
+  note;
   text;
   bars;
   shown;
@@ -5883,8 +5909,9 @@ var BossBarView = class {
     const style = { fontFamily: UI_FONT, fontSize: `${String(FONT_PX2)}px` };
     this.name = scene.add.text(0, 0, "", { ...style, fontFamily: HEADING_FONT, color: NAME_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
     this.text = scene.add.text(0, 0, "", { ...style, color: TEXT_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
+    this.note = scene.add.text(0, 0, "", { ...style, color: TEXT_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
     this.bars = scene.add.graphics();
-    for (const object of [this.name, this.text, this.bars]) {
+    for (const object of [this.name, this.note, this.text, this.bars]) {
       hide(object);
     }
     this.show(void 0);
@@ -5899,22 +5926,31 @@ var BossBarView = class {
     this.scale = dpr;
     const x = width / 2;
     this.name.setFontSize(FONT_PX2 * dpr).setPosition(x, TOP_PX * dpr);
-    this.bars.setPosition(Math.round(x - this.width / 2), this.name.y + this.name.height + GAP_PX * dpr);
-    this.text.setFontSize(FONT_PX2 * dpr).setPosition(x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX) * dpr);
+    this.note.setFontSize(NOTE_FONT_PX * dpr).setPosition(x, this.name.y + this.name.height);
+    this.text.setFontSize(FONT_PX2 * dpr);
+    this.placeBars();
     this.draw();
+  }
+  /** Puts the bars and the health under the name, and under the note if there is one. */
+  placeBars() {
+    const note = this.note.text === "" ? 0 : this.note.height + GAP_PX * this.scale;
+    this.bars.setPosition(Math.round(this.name.x - this.width / 2), this.name.y + this.name.height + note + GAP_PX * this.scale);
+    this.text.setPosition(this.name.x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX) * this.scale);
   }
   /** Shows bar, or hides it when undefined. */
   show(bar) {
-    const same = bar?.name === this.shown?.name && bar?.health === this.shown?.health && bar?.shield === this.shown?.shield && bar?.text === this.shown?.text;
+    const same = bar?.name === this.shown?.name && bar?.note === this.shown?.note && bar?.health === this.shown?.health && bar?.shield === this.shown?.shield && bar?.text === this.shown?.text;
     this.shown = bar;
-    for (const object of [this.name, this.text, this.bars]) {
+    for (const object of [this.name, this.note, this.text, this.bars]) {
       object.setVisible(bar !== void 0);
     }
     if (bar === void 0 || same) {
       return;
     }
     this.name.setText(bar.name);
+    this.note.setText(bar.note);
     this.text.setText(bar.text);
+    this.placeBars();
     this.draw();
   }
   draw() {
@@ -6180,7 +6216,8 @@ var SnapshotReader = class {
         maxHp: info.maxHp,
         shield: status.shield,
         repairing: status.repairing,
-        leavesAt: status.leavesAt
+        leavesAt: status.leavesAt,
+        captain: info.captain
       });
     }
     this.enemies = known;
@@ -8621,7 +8658,7 @@ var NetPlay = class {
       enemy.lastSeen = snapshot.tick;
       enemy.repairing = state.repairing;
       if (state.maxHp > 0) {
-        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0 };
+        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0, captain: state.captain };
         enemy.view.setShield(state.shield > 0);
       }
       enemy.buffer.push(snapshot.tick, { x: state.x, y: state.y, angle: state.angle, vx: state.vx, vy: state.vy });

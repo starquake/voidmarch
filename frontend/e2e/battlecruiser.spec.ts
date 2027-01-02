@@ -48,6 +48,6 @@ test('the Battlecruiser is drawn from its sheets, and flying to it shows its hea
     await expect.poll(async () => (await state(page)).downed).toBe(false);
   }
   const near = await state(page);
-  expect(near.boss?.name).toBe("KLA'ED BATTLECRUISER");
+  expect(near.boss?.name).toMatch(/^[A-Z' ]+ · KLA'ED BATTLECRUISER$/);
   expect(near.boss?.text).toMatch(/^\d+ \/ \d+$/);
 });
