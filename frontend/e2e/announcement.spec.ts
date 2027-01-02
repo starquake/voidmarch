@@ -1,17 +1,61 @@
 import type { Page } from '@playwright/test';
 
-import { expect, registerPlayer, signIn, test } from './fixtures.ts';
+import { expect, registerPlayer, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 import { announcementCovered, clickThroughAnnouncement, hideAnnouncement, showAnnouncement } from './screens.ts';
 
 import type { DebugState } from '../src/debug.ts';
+import { gameSocketUrl } from '../src/net/early.ts';
 import { missionBanner } from '../src/sim/sectors.ts';
+
+// The game's own default, off in software WebGL: a frame costs half as much, and the spec looks only at the page's banner (#654).
+test.use({ effects: 'game' });
+
+// Every test boots a page, which builds its shaders in software: up to 43 s on a busy machine (#654).
+test.describe.configure({ timeout: 60_000 });
 
 /** The new squadron's mission is announced as the page comes online (#101). */
 const MISSION = /^Your squadron's mission: clear sector /;
 
 /** A mission's banner, as tall as the scene's, which the spec puts up over each screen once the scene's own has ended. */
 const SHOWN = missionBanner('E4').join('\n');
+
+/**
+ * A player with a squadron of their own, as a bare connection: a second page
+ * would build its shaders in software too, over half a minute on a busy
+ * machine (#654).
+ */
+async function hostSquadron(baseURL: string, token: string): Promise<{ close: () => void }> {
+  const socket = new WebSocket(gameSocketUrl(new URL(baseURL)));
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ hello: { token } }));
+      socket.send(JSON.stringify({ chooseSquadron: {} }));
+    });
+    socket.addEventListener('message', ({ data }) => {
+      if (String(data).includes('"squadronJoined"')) {
+        resolve();
+      }
+    });
+    socket.addEventListener('error', () => {
+      reject(new Error('the host could not connect'));
+    });
+    socket.addEventListener('close', () => {
+      reject(new Error('the host was disconnected'));
+    });
+  });
+  // The server drops a player after 10 s of silence.
+  const talk = setInterval(() => {
+    socket.send('{}');
+  }, 2000);
+
+  return {
+    close: () => {
+      clearInterval(talk);
+      socket.close();
+    },
+  };
+}
 
 /** What the banner showed, and the scene's banner, in the same frame. */
 interface Shown {
@@ -66,8 +110,8 @@ for (const viewport of [
     test.use({ viewport });
 
     test('an announcement shows over the HUD and each screen, and a click goes through it (#272)', async ({ page }) => {
-      // The mission's banner shows for 6 s before the screens' turn; the default 30 s is tight on a slow runner (#22).
-      test.setTimeout(60_000);
+      // After the boot, the mission's banner shows for 6 s, and each screen takes about ten steps: up to 57 s in all on a busy machine (#654).
+      test.setTimeout(90_000);
       await page.goto('/');
       await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
       await test.step('the mission\'s own, over the HUD, in the page', async () => {
@@ -104,27 +148,21 @@ for (const viewport of [
       }
     });
 
-    test('an announcement shows over the join screen, and a click goes through it (#272)', async ({ page, ownBrowser, baseURL }) => {
-      // Two pages in one test, each as large as the viewport; the default 30 s is tight on a slow runner (#22).
-      test.setTimeout(60_000);
+    test('an announcement shows over the join screen, and a click goes through it (#272)', async ({ page, request, baseURL }) => {
+      // The player meets the join screen, the host's squadron having room; no announcement reaches it there, as the E2E map has `noEvents`.
+      const host = await hostSquadron(baseURL ?? '', await registerPlayer(request, 'Host'));
       await page.goto('/');
-      await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-      // A second player meets the join screen, the first page's squadron having room; no announcement reaches it there, as the E2E map has `noEvents`.
-      const context = await (await ownBrowser()).newContext({ baseURL: baseURL ?? '', viewport });
-      await signIn(context, await registerPlayer(context.request, 'Joiner'));
-      const joiner = await context.newPage();
-      await joiner.goto('/');
-      await joiner.waitForFunction(() => window.voidmarch?.squadronScreen === true);
-      await expect(joiner.locator('#squadron-list .squadron').first()).toBeVisible();
-      await showAnnouncement(joiner);
-      await expectPlaced(joiner);
-      const { covered, over } = await announcementCovered(joiner);
+      await page.waitForFunction(() => window.voidmarch?.squadronScreen === true);
+      await expect(page.locator('#squadron-list .squadron').first()).toBeVisible();
+      await showAnnouncement(page);
+      await expectPlaced(page);
+      const { covered, over } = await announcementCovered(page);
       expect(covered).toEqual([]);
       expect(over).toContain('form#squadron-form');
-      const { under, reached } = await clickThroughAnnouncement(joiner);
+      const { under, reached } = await clickThroughAnnouncement(page);
       expect(under).not.toBe('div#announcement');
       expect(reached).toBe(under);
-      await context.close();
+      host.close();
     });
   });
 }
