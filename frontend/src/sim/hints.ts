@@ -225,7 +225,9 @@ export interface ShownHint {
  * unless it helps only right then: a callout, the gun's, the force field's
  * and clearing the sector's (#606, decision 16), or one its moment asks for
  * at once, as the respawn's right after a save (decision 35). Of the rest,
- * the gold arrow's goes first: it says where to fly.
+ * the gold arrow's goes first, since it says where to fly, and the one about
+ * the strengths of the parts last: it is due from the second part on, and
+ * the others only for a while.
  */
 export class Hints {
   private enabled: boolean;
@@ -398,10 +400,11 @@ export class Hints {
     this.showing = undefined;
   }
 
-  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over, the gold arrow's before the rest. */
+  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over: the gold arrow's before the rest, and the parts' after them. */
   private next(): ShownHint | undefined {
     const atOnce = this.waiting.findIndex((h) => h.atOnce);
-    const first = Math.max(0, this.waiting.findIndex((h) => h.id === 'arrow'));
+    const arrow = this.waiting.findIndex((h) => h.id === 'arrow');
+    const first = arrow >= 0 ? arrow : Math.max(0, this.waiting.findIndex((h) => h.id !== 'parts'));
     const at = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? first : -1;
 
     const next = at < 0 ? undefined : this.waiting.splice(at, 1)[0];

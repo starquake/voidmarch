@@ -589,3 +589,24 @@ test('opening a list ends the hint about the strengths only while it shows (#606
   assert.equal(h.step(HINT_GAP_MS, false), undefined, 'it shows once');
   assert.deepEqual(saved()?.seen, ['parts']);
 });
+
+test('the hint about the strengths goes last, so one that helps only at its moment shows first (#606, decision 36)', () => {
+  const { hints: h } = hints();
+  const order: HintId[] = [];
+  h.due('newWeapon', 'Rockets');
+  // A second part at 0 s, a ship that needs help on screen from 8 s, saved at 50 s.
+  for (let ms = 0; ms < 120_000; ms += FRAME_MS) {
+    h.due('parts');
+    if (ms >= 8_000 && ms < 50_000) {
+      h.due('rescue');
+    }
+    if (ms === 50_000) {
+      h.done('rescue');
+    }
+    const id = h.step(FRAME_MS, false)?.id;
+    if (id !== undefined && id !== order.at(-1)) {
+      order.push(id);
+    }
+  }
+  assert.deepEqual(order, ['newWeapon', 'rescue', 'parts']);
+});

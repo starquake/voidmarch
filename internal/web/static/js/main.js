@@ -2890,10 +2890,11 @@ var Hints = class {
     }
     this.showing = void 0;
   }
-  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over, the gold arrow's before the rest. */
+  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over: the gold arrow's before the rest, and the parts' after them. */
   next() {
     const atOnce = this.waiting.findIndex((h) => h.atOnce);
-    const first = Math.max(0, this.waiting.findIndex((h) => h.id === "arrow"));
+    const arrow = this.waiting.findIndex((h) => h.id === "arrow");
+    const first = arrow >= 0 ? arrow : Math.max(0, this.waiting.findIndex((h) => h.id !== "parts"));
     const at2 = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? first : -1;
     const next = at2 < 0 ? void 0 : this.waiting.splice(at2, 1)[0];
     return next === void 0 ? void 0 : { id: next.id, part: next.part };
