@@ -2543,7 +2543,7 @@ type EnemyInfo struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Kind    EnemyKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=voidmarch.v1.EnemyKind" json:"kind,omitempty"`
 	Faction EnemyFaction           `protobuf:"varint,2,opt,name=faction,proto3,enum=voidmarch.v1.EnemyFaction" json:"faction,omitempty"`
-	// A boss's full health (#89), which can change with the players online;
+	// A boss's full health for one player (#89), however many fight it (#610);
 	// left at zero for the rest.
 	MaxHp         float32 `protobuf:"fixed32,3,opt,name=max_hp,json=maxHp,proto3" json:"max_hp,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2614,7 +2614,8 @@ type EnemyStatus struct {
 	// Velocity, for the closing speed of a ram (#48).
 	Vx int32 `protobuf:"zigzag32,6,opt,name=vx,proto3" json:"vx,omitempty"`
 	Vy int32 `protobuf:"zigzag32,7,opt,name=vy,proto3" json:"vy,omitempty"`
-	// A boss's health bar (#89); left at zero for the rest.
+	// A boss's health bar (#89), its health as a part of max_hp; left at zero
+	// for the rest.
 	Hp float32 `protobuf:"fixed32,8,opt,name=hp,proto3" json:"hp,omitempty"`
 	// The shield's charge left, as damage it can still take.
 	Shield float32 `protobuf:"fixed32,9,opt,name=shield,proto3" json:"shield,omitempty"`

@@ -207,15 +207,13 @@ func (h *Hub) raiderArrives() {
 		angle:    quarterTurn,
 		lastNear: h.tick,
 		dread: &dreadnoughtFight{
-			sector: r.sector,
-			shield: sim.DreadnoughtShield,
-			share:  share,
-			weight: h.onlineWeight(),
-			dealt:  map[string]*dealing{},
-			raid:   r,
+			healthPool: dreadnoughtHealth(share, h.onlineWeight()),
+			sector:     r.sector,
+			shield:     sim.DreadnoughtShield,
+			dealt:      map[string]*dealing{},
+			raid:       r,
 		},
 	}
-	e.hp = e.dread.hp()
 	h.enemies[e.id] = e
 	r.enemyID, r.leaves = e.id, h.tick+raidTicks
 	r.floor = math.Max(0, share-sim.DreadnoughtRaidShare)

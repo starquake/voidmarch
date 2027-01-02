@@ -160,8 +160,9 @@ type enemy struct {
 	x, y    float64
 	vx, vy  float64
 	angle   float64
-	hp      int
-	// maxHP is the hp it starts with, the most a Support Ship repairs it to.
+	// hp is its hit points, and maxHP those it starts with, the most a
+	// Support Ship repairs it to; a boss has a healthPool instead.
+	hp       int
 	maxHP    int
 	cooldown int
 	lastNear uint32
@@ -220,12 +221,12 @@ func (h *Hub) stepEnemies() {
 	for _, id := range slices.Sorted(maps.Keys(h.enemies)) {
 		e := h.enemies[id]
 		if e.frigate != nil {
-			h.stepFrigate(e, ships, online)
+			h.stepFrigate(e, ships)
 
 			continue
 		}
 		if e.cruiser != nil {
-			h.stepBattlecruiser(e, ships, online)
+			h.stepBattlecruiser(e, ships)
 
 			continue
 		}
@@ -530,9 +531,9 @@ func (h *Hub) hit(shooter string, enemyID uint32, shot shotHit, damage uint32) {
 
 	switch {
 	case e.boss() != nil:
-		e.hp -= e.boss().takeHit(int(min(damage, maxHitDamage)), h.tick)
+		e.boss().takeHit(int(min(damage, maxHitDamage)), h.tick)
 	case e.dread != nil:
-		e.hp = e.dread.takeHit(shooter, int(min(damage, maxHitDamage)), h.tick)
+		e.dread.takeHit(shooter, int(min(damage, maxHitDamage)), h.tick)
 	default:
 		e.hp = damaged(e.hp, damage)
 	}
@@ -541,7 +542,7 @@ func (h *Hub) hit(shooter string, enemyID uint32, shot shotHit, damage uint32) {
 
 		return
 	}
-	if e.hp > 0 {
+	if !e.destroyed() {
 		return
 	}
 	// Counted first: the finale's fall reports the season's stats.
@@ -603,17 +604,17 @@ func (h *Hub) enemyViews() []*enemyView {
 		if _, ok := h.enemies[e.repairing]; ok {
 			status.Repairing = e.repairing
 		}
+		if p := e.pool(); p != nil {
+			status.Hp = float32(p.shown())
+			info.maxHP = float32(p.shownMost())
+		}
 		if b := e.boss(); b != nil {
-			status.Hp = float32(e.hp)
 			status.Shield = float32(b.shield)
-			info.maxHP = float32(b.maxHP)
 		}
 		if d := e.dread; d != nil {
-			status.Hp = float32(e.hp)
 			status.Shield = float32(d.shield)
-			info.maxHP = float32(d.maxHP())
 			if d.raid != nil {
-				status.LeavesAt = float32(d.raid.floor * d.maxHP())
+				status.LeavesAt = float32(d.raid.floor * d.shownMost())
 			}
 		}
 		told := proto.CloneOf(status)

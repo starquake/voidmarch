@@ -1107,7 +1107,7 @@ export declare type EnemyInfo = Message<"voidmarch.v1.EnemyInfo"> & {
   faction: EnemyFaction;
 
   /**
-   * A boss's full health (#89), which can change with the players online;
+   * A boss's full health for one player (#89), however many fight it (#610);
    * left at zero for the rest.
    *
    * @generated from field: float max_hp = 3;
@@ -1168,7 +1168,8 @@ export declare type EnemyStatus = Message<"voidmarch.v1.EnemyStatus"> & {
   vy: number;
 
   /**
-   * A boss's health bar (#89); left at zero for the rest.
+   * A boss's health bar (#89), its health as a part of max_hp; left at zero
+   * for the rest.
    *
    * @generated from field: float hp = 8;
    */
