@@ -54,7 +54,7 @@ From a checkout, `go run ./cmd/voidmarch -new-season` resets the file at
 | Input | Action |
 |---|---|
 | W / A / S / D | Move up / left / down / right on the screen |
-| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go, and every screen lets it go too. While the mouse is free, a Fullscreen switch shows in the top left; it is the only way to fullscreen. In fullscreen, Esc also leaves fullscreen: browsers tie both to Esc |
+| Mouse | Aim. The first click in the game keeps the mouse in the window and draws a crosshair; Esc lets it go, and every screen lets it go too. While the mouse is free, a Fullscreen switch shows in the top left; the browser's own key for fullscreen works too. After the switch, Esc also leaves fullscreen: browsers tie both to Esc. After the browser's own key, Esc only lets the mouse go |
 | Left button (hold) | Fire. The Big Space Gun charges for a moment before each shot; hold to keep firing |
 | 1 / 2 / 3 | Tap to switch the weapon / engine / shield to the next part you own, anywhere. The slot's list shows for 2 s after the last tap; Esc closes it. A new weapon fires after a half-second swap |
 | Click a part slot | Bottom left: a list of that slot's parts above it; click one to fit it, Esc or a click elsewhere closes it |
@@ -97,7 +97,8 @@ have, and KILLS, your kills this season. Top left, a panel
 names your squadron, the sector you're in, your mission and any alert. Under
 it, each squadmate has a card: their ship, their name, and their hull and
 shield, or DOWN and how far a revive has come. Notices, and the connection while it isn't
-online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen and F2 for the settings. On a
+online, show as toasts at the top. Bottom right, a hint names F1 for the intro screen,
+F2 for the settings, and the browser's own key for fullscreen (F11, or Ctrl+Cmd+F on a Mac). On a
 development server or offline, **F3** shows frames per second, with the
 worst frame of the last second.
 

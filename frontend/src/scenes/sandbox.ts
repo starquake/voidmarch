@@ -42,7 +42,7 @@ import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
 import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
-import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
+import { SHORT_KEY_HINT, connectionToast, downPanelHint, downPanelText, hullPips, keyHint, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
 import { ENGINES, SHIELD_STATS, SHIELDS, WEAPONS, damageState, type Loadout } from '../sim/loadout.ts';
 import { PART_HINTS, defaultUnlocks, nextPart, ownedParts, partLabel, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import { PartListTimer } from '../sim/partkeys.ts';
@@ -195,8 +195,7 @@ const DOWN_PANEL_PADDING_Y = 8;
 const DOWN_PANEL_Y = 0.8;
 /** How many frames in the bloom is checked for drawing the world black, once things have settled (#180). */
 const BLOOM_CHECK_FRAME = 30;
-/** Bottom right: the keys to the intro screen, which lists the rest (#193), and the settings. */
-const KEY_HINT = 'F1 help · F2 settings';
+const KEY_HINT = keyHint(navigator.userAgent);
 /** The gauge slot each part key switches, and whose list it shows (#191, #259). */
 const PART_KEY_SLOTS: ReadonlyMap<string, SlotKind> = new Map([
   ['Digit1', 'weapon'],
@@ -308,8 +307,8 @@ export class SandboxScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Text;
   private readonly versionText: string | undefined;
   private versionLabel: Phaser.GameObjects.Text | undefined;
-  /** The key hint alone, never drawn: the HUD's lines are right-aligned, so the hint's own width places the build beside it. */
-  private keyHintMeasure: Phaser.GameObjects.Text | undefined;
+  /** The key hints alone, longest first, never drawn: their widths say which one fits, and where the build goes. None on touch. */
+  private keyHints: readonly Phaser.GameObjects.Text[] = [];
   private bossBar!: BossBarView;
   private missionArrow!: Phaser.GameObjects.Graphics;
   /** The crosshair drawn while the mouse is kept in the window (#408). */
@@ -1085,12 +1084,13 @@ export class SandboxScene extends Phaser.Scene {
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
 
-    // What's left of the text HUD (#91): the F1 and F2 hint (#193, #408), frames per second, and ?diag=1.
+    // What's left of the text HUD (#91): the key hint (#193, #408, #675), frames per second, and ?diag=1.
     this.hud = this.add
       .text(8, 8, '', { fontFamily: UI_FONT, fontSize: '12px', color: '#d8f8ff', align: 'right' })
       .setOrigin(1, 1)
       .setShadow(1, 1, '#000000', 0);
     main.ignore(this.hud);
+    this.createKeyHints();
     this.createVersionLabel();
     this.downPanel = this.add
       .text(0, 0, '', {
@@ -1148,17 +1148,24 @@ export class SandboxScene extends Phaser.Scene {
     this.hudCamera.ignore(this.world);
   }
 
+  /** Measures the key hints, which are about keys, so a tablet goes without them (#180, decision 6). */
+  private createKeyHints(): void {
+    if (this.touchOn) {
+      return;
+    }
+    const style = { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px` };
+    this.keyHints = [KEY_HINT, SHORT_KEY_HINT].map((text) => this.make.text({ text, style }, false));
+  }
+
   /** The build, made once with its final text, for the HUD camera alone (#442). A click on it does nothing. */
   private createVersionLabel(): void {
     if (this.versionText === undefined) {
       return;
     }
-    const style = { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px` };
-    this.versionLabel = this.add.text(0, 0, this.versionText, { ...style, color: VERSION_LABEL_CSS }).setShadow(1, 1, '#000000', 0);
+    this.versionLabel = this.add
+      .text(0, 0, this.versionText, { fontFamily: UI_FONT, fontSize: `${String(HUD_FONT_PX)}px`, color: VERSION_LABEL_CSS })
+      .setShadow(1, 1, '#000000', 0);
     this.cameras.main.ignore(this.versionLabel);
-    if (!this.touchOn) {
-      this.keyHintMeasure = this.make.text({ text: KEY_HINT, style }, false);
-    }
   }
 
   private createInput(): void {
@@ -1976,7 +1983,9 @@ export class SandboxScene extends Phaser.Scene {
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
     this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
-    this.keyHintMeasure?.setFontSize(HUD_FONT_PX * dpr);
+    for (const hint of this.keyHints) {
+      hint.setFontSize(HUD_FONT_PX * dpr);
+    }
     this.layoutHud();
     this.maps.resize(width, height, dpr);
     this.bossBar.resize(width, dpr);
@@ -2571,15 +2580,32 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   private updateHud(): void {
+    const hint = this.keyHint();
     this.hud.setText([
-      // The hint is about keys, so a tablet goes without it (#180, decision 6).
-      ...(this.touchOn ? [] : [KEY_HINT]),
+      ...(hint === undefined ? [] : [hint.text]),
       ...(this.showFps ? [this.fpsLine()] : []),
       ...(this.diagnostics?.lines() ?? []),
       ...(this.diagnostics !== undefined && this.net?.status === 'online' ? [delayLine(this.net.delayTicks, this.net.targetDelayTicks)] : []),
     ]);
     this.layoutHud();
     this.updateHudView();
+  }
+
+  /** The key hint to show: the longest that has room beside the part slots and bars (#675), or none on touch. */
+  private keyHint(): Phaser.GameObjects.Text | undefined {
+    return this.keyHints.find((hint) => !this.overPageHud(this.hud.x - hint.width, this.hud.x, hint.height)) ?? this.keyHints.at(-1);
+  }
+
+  /** Whether text on the key hint's line, from left to right, would cover the page's HUD. */
+  private overPageHud(left: number, right: number, height: number): boolean {
+    const top = this.hudTop();
+
+    return this.pageHudBoxes.some((box) => left < box.x + box.width && right > box.x && top < box.y + box.height && top + height > box.y);
+  }
+
+  /** The top of the text HUD, where the key hint's line is. */
+  private hudTop(): number {
+    return this.hud.text === '' ? this.hud.y : this.hud.y - this.hud.displayHeight;
   }
 
   private layoutHud(): void {
@@ -2590,7 +2616,8 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * Puts the build on the key hint's line, left of it, wherever F3's lines
-   * push the hint (#442, decision 5). On touch, with no hint, it sits in the
+   * push the hint (#442, decision 5), or above the hint where a narrow window
+   * has the part slots and bars there (#675). On touch, with no hint, it sits in the
    * corner, inside a phone's safe area, and above any lines the HUD shows there.
    */
   private layoutVersionLabel(): void {
@@ -2599,13 +2626,20 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     const hud = this.hud;
-    const top = hud.text === '' ? hud.y : hud.y - hud.displayHeight;
-    if (this.keyHintMeasure === undefined) {
+    const top = this.hudTop();
+    const hint = this.keyHint();
+    if (hint === undefined) {
       label.setOrigin(1, 1).setPosition(hud.x - this.insets.right, Math.min(top, hud.y - this.insets.bottom));
 
       return;
     }
-    label.setOrigin(1, 0).setPosition(hud.x - this.keyHintMeasure.width - VERSION_LABEL_GAP_PX * this.dpr(), top);
+    const beside = hud.x - hint.width - VERSION_LABEL_GAP_PX * this.dpr();
+    if (this.overPageHud(beside - label.width, beside, label.height)) {
+      label.setOrigin(1, 1).setPosition(hud.x, top);
+
+      return;
+    }
+    label.setOrigin(1, 0).setPosition(beside, top);
   }
 
   /** Draws the gauge, the panel, the squadmates' cards under the panel and the toasts (#91). */

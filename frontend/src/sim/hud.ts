@@ -133,6 +133,14 @@ export function downPanelHint(state: DownPanelState): string | undefined {
   return `[J] respawn beside ${state.beside}: save a ship first`;
 }
 
+/** Bottom right: the keys to the intro screen, which lists the rest (#193), and the settings. */
+export const SHORT_KEY_HINT = 'F1 help · F2 settings';
+
+/** The short hint with the key for the browser's own fullscreen (#675). On a Mac, F11 shows the desktop instead. */
+export function keyHint(userAgent: string): string {
+  return `${SHORT_KEY_HINT} · ${userAgent.includes('Macintosh') ? 'Ctrl+Cmd+F' : 'F11'} fullscreen`;
+}
+
 /** The connection's toast, which stays up while the game isn't online; undefined when it is. */
 export function connectionToast(status: string | undefined): string | undefined {
   switch (status) {
