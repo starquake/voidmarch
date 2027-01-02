@@ -17,26 +17,43 @@ export interface DueSound extends Sound {
   delay: number;
 }
 
+/** What keeps a line from showing: a screen or a part list over the box, or the news or a hint, which it lets go first. */
+export interface Busy {
+  covered: boolean;
+  news: boolean;
+}
+
+/** A frame of the talk: the line to show, the fleet whose babble stops, and the sounds that start soon. */
+export interface TalkFrame {
+  shown: Talking | undefined;
+  stopped: CaptainLine['fleet'] | undefined;
+  sounds: DueSound[];
+}
+
 const SECOND_MS = 1000;
+/** Lines that come within this of each other, less than a server tick, came together. */
+const TOGETHER_MS = 25;
 
 /** The line waiting and the one showing; times are in ms from any one clock. */
 export class CaptainTalk {
   private waiting: { line: CaptainLine; babble: Babble; since: number } | undefined;
   private talking: { line: CaptainLine; babble: Babble; since: number; sounded: number } | undefined;
-  /** The line that came since the last step. */
-  private arrived: { last: boolean; distance: number } | undefined;
+  /** The line that came last. */
+  private arrived: { last: boolean; distance: number; at: number } | undefined;
+  /** The line whose babble may still sound. */
+  private heard: CaptainLine | undefined;
 
   /**
    * A captain, distance away, said line: it shows once it may, in place of
-   * any line before it. Of two that come in the same frame, last words win,
-   * and else the nearest captain's.
+   * any line before it. Of two that come together, last words win, and else
+   * the nearest captain's.
    */
   say(line: CaptainLine, babble: Babble, now: number, distance: number): void {
     const { arrived } = this;
-    if (arrived !== undefined && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
+    if (arrived !== undefined && now - arrived.at < TOGETHER_MS && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
       return;
     }
-    this.arrived = { last: line.last, distance };
+    this.arrived = { last: line.last, distance, at: now };
     this.talking = undefined;
     this.waiting = { line, babble, since: now };
   }
@@ -53,11 +70,19 @@ export class CaptainTalk {
   }
 
   /**
-   * The line to show now. One that waits starts unless blocked or another
-   * one is showing, and is dropped once it waited too long to fit the fight.
+   * What to show and play now. A line that waits starts once nothing keeps
+   * it, and is dropped once it waited too long to fit the fight. One that
+   * shows goes on under a screen, without its babble.
    */
-  step(now: number, blocked: boolean): Talking | undefined {
-    this.arrived = undefined;
+  step(now: number, { covered, news }: Busy): TalkFrame {
+    const shown = this.show(now, covered || news);
+    const { heard } = this;
+    this.heard = covered ? undefined : shown?.line;
+
+    return { shown, stopped: heard === this.heard ? undefined : heard?.fleet, sounds: covered ? [] : this.sounds(now) };
+  }
+
+  private show(now: number, blocked: boolean): Talking | undefined {
     if (this.talking !== undefined && now - this.talking.since >= this.talking.babble.seconds * SECOND_MS + CAPTAIN_READ_MS) {
       this.talking = undefined;
     }
@@ -82,10 +107,10 @@ export class CaptainTalk {
 
   /**
    * The sounds that start soon, each once, so the browser's audio clock
-   * times them and not the frames. One missed by more, as in a hidden tab,
-   * is left out.
+   * times them and not the frames. One missed by more, as in a hidden tab or
+   * under a screen, is left out.
    */
-  sounds(now: number): DueSound[] {
+  private sounds(now: number): DueSound[] {
     const { talking } = this;
     if (talking === undefined) {
       return [];

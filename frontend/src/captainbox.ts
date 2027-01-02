@@ -89,7 +89,11 @@ export class CaptainBox {
     this.face?.style.setProperty('--faces', `url(${captainFacesUrl()})`);
   }
 
-  /** Shows talking, or hides the box when undefined, and while covered by a screen; downPanel is the left edge of the panel a downed ship has. */
+  /**
+   * Shows talking, or hides the box when undefined, and while covered by a
+   * screen; downPanel is the left edge of the panel a downed ship has. Call it
+   * once the gauge shows or hides, which the box's place follows.
+   */
   show(talking: Talking | undefined, covered: boolean, downPanel: number | undefined): void {
     if (this.root === null) {
       return;
@@ -119,12 +123,12 @@ export class CaptainBox {
 
   /** Puts the box where the gauge leaves room for it. */
   layout(): void {
-    if (this.root === null || !this.visible) {
-      return;
-    }
     const gauge = this.gauge?.getBoundingClientRect();
     if (gauge !== undefined && gauge.width > 0) {
       this.gaugePlace = { right: gauge.right, height: gauge.height, below: window.innerHeight - gauge.bottom };
+    }
+    if (this.root === null || !this.visible) {
+      return;
     }
     const cards = this.cards?.getBoundingClientRect();
     const around = {

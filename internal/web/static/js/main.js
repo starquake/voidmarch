@@ -2965,7 +2965,11 @@ var CaptainBox = class {
     this.rest = doc.querySelector("#captain-rest");
     this.face?.style.setProperty("--faces", `url(${captainFacesUrl()})`);
   }
-  /** Shows talking, or hides the box when undefined, and while covered by a screen; downPanel is the left edge of the panel a downed ship has. */
+  /**
+   * Shows talking, or hides the box when undefined, and while covered by a
+   * screen; downPanel is the left edge of the panel a downed ship has. Call it
+   * once the gauge shows or hides, which the box's place follows.
+   */
   show(talking, covered, downPanel) {
     if (this.root === null) {
       return;
@@ -2994,12 +2998,12 @@ var CaptainBox = class {
   }
   /** Puts the box where the gauge leaves room for it. */
   layout() {
-    if (this.root === null || !this.visible) {
-      return;
-    }
     const gauge = this.gauge?.getBoundingClientRect();
     if (gauge !== void 0 && gauge.width > 0) {
       this.gaugePlace = { right: gauge.right, height: gauge.height, below: window.innerHeight - gauge.bottom };
+    }
+    if (this.root === null || !this.visible) {
+      return;
     }
     const cards = this.cards?.getBoundingClientRect();
     const around = {
@@ -3574,22 +3578,25 @@ function babble(text2, fleet, pitch, random) {
 
 // src/sim/captaintalk.ts
 var SECOND_MS = 1e3;
+var TOGETHER_MS = 25;
 var CaptainTalk = class {
   waiting;
   talking;
-  /** The line that came since the last step. */
+  /** The line that came last. */
   arrived;
+  /** The line whose babble may still sound. */
+  heard;
   /**
    * A captain, distance away, said line: it shows once it may, in place of
-   * any line before it. Of two that come in the same frame, last words win,
-   * and else the nearest captain's.
+   * any line before it. Of two that come together, last words win, and else
+   * the nearest captain's.
    */
   say(line, babble2, now2, distance) {
     const { arrived } = this;
-    if (arrived !== void 0 && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
+    if (arrived !== void 0 && now2 - arrived.at < TOGETHER_MS && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
       return;
     }
-    this.arrived = { last: line.last, distance };
+    this.arrived = { last: line.last, distance, at: now2 };
     this.talking = void 0;
     this.waiting = { line, babble: babble2, since: now2 };
   }
@@ -3603,11 +3610,17 @@ var CaptainTalk = class {
     this.talking = void 0;
   }
   /**
-   * The line to show now. One that waits starts unless blocked or another
-   * one is showing, and is dropped once it waited too long to fit the fight.
+   * What to show and play now. A line that waits starts once nothing keeps
+   * it, and is dropped once it waited too long to fit the fight. One that
+   * shows goes on under a screen, without its babble.
    */
-  step(now2, blocked) {
-    this.arrived = void 0;
+  step(now2, { covered, news }) {
+    const shown = this.show(now2, covered || news);
+    const { heard } = this;
+    this.heard = covered ? void 0 : shown?.line;
+    return { shown, stopped: heard === this.heard ? void 0 : heard?.fleet, sounds: covered ? [] : this.sounds(now2) };
+  }
+  show(now2, blocked) {
     if (this.talking !== void 0 && now2 - this.talking.since >= this.talking.babble.seconds * SECOND_MS + CAPTAIN_READ_MS) {
       this.talking = void 0;
     }
@@ -3630,8 +3643,8 @@ var CaptainTalk = class {
   }
   /**
    * The sounds that start soon, each once, so the browser's audio clock
-   * times them and not the frames. One missed by more, as in a hidden tab,
-   * is left out.
+   * times them and not the frames. One missed by more, as in a hidden tab or
+   * under a screen, is left out.
    */
   sounds(now2) {
     const { talking } = this;
@@ -6186,6 +6199,16 @@ function shotDetune(random) {
   return (random() * 2 - 1) * DETUNE_CENTS;
 }
 
+// src/soundcut.ts
+function playCut(manager, key, cut, config) {
+  const sound = manager.add(key);
+  sound.once("complete", () => {
+    sound.destroy();
+  });
+  sound.addMarker({ ...cut });
+  sound.play(cut.name, config);
+}
+
 // src/scenes/audio.ts
 var SHOT_VOLUME = 0.35;
 var REMOTE_SHOT_VOLUME = 0.5;
@@ -6334,10 +6357,10 @@ var ShipAudio = class {
       this.effect(TELEPORT_SOUND, { volume: RAID_WARNING_VOLUME, detune: RAID_WARNING_DETUNE, delay });
     }
   }
-  /** A syllable of a captain's babble (#417), cut from its fleet's file. */
+  /** A syllable of a captain's babble (#417), cut from its fleet's file. Returns whether it plays. */
   captainSyllable(fleet, { clip: clip2, rate, delay }) {
     const { slot } = VOICES[fleet];
-    this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip2), start: clip2 * slot, duration: slot });
+    return this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip2), start: clip2 * slot, duration: slot }) !== void 0;
   }
   /** Stops fleet's babble (#417), for a line that took its place. */
   stopCaptain(fleet) {
@@ -6448,7 +6471,11 @@ var ShipAudio = class {
       return void 0;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
-    sound.play(key, cut === void 0 ? { ...config, volume } : { ...cut, config: { ...config, volume } });
+    if (cut === void 0) {
+      sound.play(key, { ...config, volume });
+    } else {
+      playCut(sound, key, cut, { ...config, volume });
+    }
     this.effectsPlayed++;
     this.mark(`sound ${key}`);
     return volume;
@@ -10634,6 +10661,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.updateCaptain();
     this.updateHints(deltaMs);
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
+    this.drawCaptain();
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
@@ -10687,22 +10715,27 @@ var SandboxScene = class extends Phaser17.Scene {
     const boss = this.net?.bosses.find((b) => b.captain === captain);
     return boss === void 0 ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
   }
-  /** Shows the captain's line and plays its babble (#417): it starts after the news and the hints, and never over a screen or a part list. */
+  /** Steps the captain's line and plays its babble (#417): it starts after the news and the hints, and never under a screen or a part list. */
   updateCaptain() {
-    const now2 = performance.now();
-    const covered = this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== void 0 || this.touchOn && this.portrait.matches;
-    const blocked = covered || this.announcementUntil !== void 0 || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== void 0;
-    const before = this.captainShown?.line;
-    this.captainShown = this.captainTalk.step(now2, blocked);
-    if (before !== void 0 && before !== this.captainShown?.line) {
-      this.audio.stopCaptain(before.fleet);
+    const news = this.announcementUntil !== void 0 || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== void 0;
+    const { shown, stopped, sounds } = this.captainTalk.step(performance.now(), { covered: this.captainCovered, news });
+    this.captainShown = shown;
+    if (stopped !== void 0) {
+      this.audio.stopCaptain(stopped);
     }
-    for (const sound of this.captainTalk.sounds(now2)) {
-      this.captainSyllables++;
-      this.audio.captainSyllable(this.captainShown?.line.fleet ?? "klaed", sound);
+    for (const sound of sounds) {
+      if (shown !== void 0 && this.audio.captainSyllable(shown.line.fleet, sound)) {
+        this.captainSyllables++;
+      }
     }
+  }
+  get captainCovered() {
+    return this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== void 0 || this.touchOn && this.portrait.matches;
+  }
+  /** Draws the captain's box (#417), after the gauge beside it showed or hid. */
+  drawCaptain() {
     const downPanel = this.sim.downed ? canvasBox(this.downPanel).x / this.cssRatio() : void 0;
-    this.captainBox.show(this.captainShown, covered, downPanel);
+    this.captainBox.show(this.captainShown, this.captainCovered, downPanel);
   }
   /**
    * The one-time hints (#410): their moments, what the player did, and the

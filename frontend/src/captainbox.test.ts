@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { boxPlace, type Around } from './captainbox.ts';
+import { boxPlace, CaptainBox, type Around } from './captainbox.ts';
 
 const NO_CARDS = { right: 0, above: Infinity };
 const desktop: Around = { gauge: { right: 412, height: 60, below: 12 }, cards: NO_CARDS, downPanel: undefined };
@@ -27,4 +27,46 @@ test('cards that come down to the box narrow it, and it stays out of the right t
 test("while the ship is down, the box takes the gauge's place, left of the panel in the middle", () => {
   assert.deepEqual(boxPlace({ ...desktop, downPanel: 490 }, BIG, 1280), { left: 12, bottom: 12, width: 402 });
   assert.deepEqual(boxPlace({ ...phone, downPanel: 243 }, SMALL, 667), { left: 12, bottom: 12, width: 223 });
+});
+
+/** A page with the box and a gauge that hides, as far as the box asks. */
+function page(): { doc: Document; box: { hidden: boolean; style: Record<string, string> }; gauge: { shown: boolean } } {
+  const gauge = { shown: true };
+  const element = (rect: () => object): object => ({
+    hidden: true,
+    textContent: '',
+    dataset: {},
+    style: { setProperty: () => undefined },
+    classList: { toggle: () => undefined },
+    offsetWidth: BIG.width,
+    offsetHeight: BIG.height,
+    getBoundingClientRect: rect,
+  });
+  const box = element(() => ({}));
+  const gaugeElement = element(() => (gauge.shown ? { right: 412, height: 60, width: 400, bottom: 708 } : { right: 0, height: 0, width: 0, bottom: 0 }));
+  const other = element(() => ({ right: 0, width: 0, bottom: 0 }));
+  const doc = { querySelector: (id: string) => (id === '#captain' ? box : id === '#hud-gauge' ? gaugeElement : other) };
+
+  return { doc: doc as unknown as Document, box: box as { hidden: boolean; style: Record<string, string> }, gauge };
+}
+
+test('a first line that comes while the ship is down keeps clear of the gauge once it is up again', (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { value: { innerWidth: 1280, innerHeight: 720 }, configurable: true });
+  t.after(() => {
+    if (before === undefined) {
+      Reflect.deleteProperty(globalThis, 'window');
+    } else {
+      Object.defineProperty(globalThis, 'window', before);
+    }
+  });
+  const { doc, box, gauge } = page();
+  gauge.shown = false;
+  const captain = new CaptainBox(doc);
+  const talking = { line: { who: 'Somebody, Somewhere', text: 'Ha', fleet: 'klaed', row: 0, mood: 'normal', pitch: 1, last: false } as const, letters: 2 };
+  captain.show(talking, false, 490);
+  assert.equal(box.style.left, '12px', "in the hidden gauge's place");
+  gauge.shown = true;
+  captain.show(talking, false, undefined);
+  assert.equal(box.style.left, '440px', 'beside the gauge');
 });

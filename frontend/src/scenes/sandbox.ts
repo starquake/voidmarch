@@ -692,6 +692,7 @@ export class SandboxScene extends Phaser.Scene {
     this.updateHints(deltaMs);
     // Every frame, so a screen opening never has the HUD over it.
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
+    this.drawCaptain();
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
@@ -751,23 +752,30 @@ export class SandboxScene extends Phaser.Scene {
     return boss === undefined ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
   }
 
-  /** Shows the captain's line and plays its babble (#417): it starts after the news and the hints, and never over a screen or a part list. */
+  /** Steps the captain's line and plays its babble (#417): it starts after the news and the hints, and never under a screen or a part list. */
   private updateCaptain(): void {
-    const now = performance.now();
-    const covered = this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== undefined || (this.touchOn && this.portrait.matches);
-    const blocked = covered || this.announcementUntil !== undefined || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== undefined;
-    const before = this.captainShown?.line;
-    this.captainShown = this.captainTalk.step(now, blocked);
-    if (before !== undefined && before !== this.captainShown?.line) {
-      this.audio.stopCaptain(before.fleet);
+    const news = this.announcementUntil !== undefined || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== undefined;
+    const { shown, stopped, sounds } = this.captainTalk.step(performance.now(), { covered: this.captainCovered, news });
+    this.captainShown = shown;
+    if (stopped !== undefined) {
+      this.audio.stopCaptain(stopped);
     }
-    for (const sound of this.captainTalk.sounds(now)) {
-      this.captainSyllables++;
-      this.audio.captainSyllable(this.captainShown?.line.fleet ?? 'klaed', sound);
+    for (const sound of sounds) {
+      if (shown !== undefined && this.audio.captainSyllable(shown.line.fleet, sound)) {
+        this.captainSyllables++;
+      }
     }
+  }
+
+  private get captainCovered(): boolean {
+    return this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== undefined || (this.touchOn && this.portrait.matches);
+  }
+
+  /** Draws the captain's box (#417), after the gauge beside it showed or hid. */
+  private drawCaptain(): void {
     // The down panel is drawn on the canvas, in its pixels.
     const downPanel = this.sim.downed ? canvasBox(this.downPanel).x / this.cssRatio() : undefined;
-    this.captainBox.show(this.captainShown, covered, downPanel);
+    this.captainBox.show(this.captainShown, this.captainCovered, downPanel);
   }
 
   /**

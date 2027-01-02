@@ -9,6 +9,7 @@ import type { MusicPlace } from '../sim/music.ts';
 import type { EnemyFaction } from '../sim/rules.gen.ts';
 import { isWeapon, type FrameEvents, type Ship } from '../simwasm.ts';
 import { ENGINE_MIX_STEP, ENGINE_STATS, WEAPON_STATS } from '../sim/tuning.ts';
+import { playCut, type Cut } from '../soundcut.ts';
 import {
   CAPTAIN_VOICES,
   CHARGE_SOUNDS,
@@ -198,10 +199,11 @@ export class ShipAudio {
     }
   }
 
-  /** A syllable of a captain's babble (#417), cut from its fleet's file. */
-  captainSyllable(fleet: EnemyFaction, { clip, rate, delay }: DueSound): void {
+  /** A syllable of a captain's babble (#417), cut from its fleet's file. Returns whether it plays. */
+  captainSyllable(fleet: EnemyFaction, { clip, rate, delay }: DueSound): boolean {
     const { slot } = VOICES[fleet];
-    this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip), start: clip * slot, duration: slot });
+
+    return this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip), start: clip * slot, duration: slot }) !== undefined;
   }
 
   /** Stops fleet's babble (#417), for a line that took its place. */
@@ -322,13 +324,17 @@ export class ShipAudio {
    * With cut it plays only that part of the file. Returns the volume it
    * played at, or undefined when it didn't play.
    */
-  private effect(key: string, config: Phaser.Types.Sound.SoundConfig, cut?: { name: string; start: number; duration: number }): number | undefined {
+  private effect(key: string, config: Phaser.Types.Sound.SoundConfig, cut?: Cut): number | undefined {
     const sound = this.scene.sound;
     if (this.settings.sound <= 0 || (sound instanceof Phaser.Sound.WebAudioSoundManager && sound.context.state !== 'running')) {
       return undefined;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
-    sound.play(key, cut === undefined ? { ...config, volume } : { ...cut, config: { ...config, volume } });
+    if (cut === undefined) {
+      sound.play(key, { ...config, volume });
+    } else {
+      playCut(sound, key, cut, { ...config, volume });
+    }
     this.effectsPlayed++;
     this.mark(`sound ${key}`);
 
