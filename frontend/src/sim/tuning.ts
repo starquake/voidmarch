@@ -307,3 +307,12 @@ export const CROSSHAIR_EDGE_ALPHA = 0.55;
 export const VERSION_LABEL_CSS = '#8f84ad';
 /** The room between the build and the key hint, in CSS pixels (#442). */
 export const VERSION_LABEL_GAP_PX = 12;
+
+/** The captains' lines (#417): how long one stays after its last letter, and how long one waits for the news and the hints, last words longer since the news of the fall comes first. */
+export const CAPTAIN_READ_MS = 4000;
+export const CAPTAIN_WAIT_MS = 12_000;
+export const CAPTAIN_LAST_WAIT_MS = 20_000;
+/** How long before its time a syllable is handed to the browser's audio. */
+export const CAPTAIN_SOUND_AHEAD_MS = 150;
+/** How far the lowest and the highest of a fleet's captains are from its voice. */
+export const CAPTAIN_PITCH_SPREAD = 0.1;
