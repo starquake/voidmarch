@@ -12,11 +12,14 @@ import { HINT_GAP_MS } from '../src/sim/tuning.ts';
  * between the real ones.
  */
 
+// The game's own default, off in software WebGL: a frame costs about half as much, and the spec looks only at the hints' words (#681).
+test.use({ effects: 'game' });
+
 /** A server message in protobuf JSON, as far as these specs look into it. */
 interface Message {
   batch?: { messages?: Message[] };
   welcome?: { spawnX?: number; spawnY?: number; frontier?: object; unlocks?: object[] };
-  snapshot?: { seats?: object[]; derelicts?: object[] };
+  snapshot?: { seats?: object[]; derelicts?: object[]; enemyStatuses?: object[] };
   frontier?: object;
   [kind: string]: object | undefined;
 }
@@ -326,19 +329,15 @@ test('the force field hint names the 4 sectors while the Dreadnought sleeps, and
     if (message.frontier !== undefined) {
       message.frontier = asleep;
     }
+    if (message.snapshot !== undefined) {
+      // E3's enemies could take the ship down, which hides the hint (#681).
+      message.snapshot.enemyStatuses = [];
+    }
   });
+  const s = await state(page);
+  await aimAt(page, s, s.ship.x + out.x * 150, s.ship.y + out.y * 150);
   await page.keyboard.down('w');
-  await expect
-    .poll(
-      async () => {
-        const s = await state(page);
-        await aimAt(page, s, s.ship.x + out.x * 150, s.ship.y + out.y * 150);
-
-        return s.hint;
-      },
-      { message: 'the field zaps the ship', timeout: 30_000 },
-    )
-    .toBe(words('forceField'));
+  await showsHint(page, words('forceField'), 'the field zaps the ship');
   // Another sector of ring 2, so the field ahead stays.
   send({ frontier: { openRings: 1, opened: ['B4'] } });
   await showsHint(page, words('forceField', true), 'the Dreadnought woke');
