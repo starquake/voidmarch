@@ -3577,14 +3577,20 @@ var SECOND_MS = 1e3;
 var CaptainTalk = class {
   waiting;
   talking;
+  /** The line that came since the last step. */
+  arrived;
   /**
-   * A captain said line: it shows once it may, in place of one still
-   * waiting. Last words cut off a line that is showing, too.
+   * A captain, distance away, said line: it shows once it may, in place of
+   * any line before it. Of two that come in the same frame, last words win,
+   * and else the nearest captain's.
    */
-  say(line, babble2, now2) {
-    if (line.last) {
-      this.talking = void 0;
+  say(line, babble2, now2, distance) {
+    const { arrived } = this;
+    if (arrived !== void 0 && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
+      return;
     }
+    this.arrived = { last: line.last, distance };
+    this.talking = void 0;
     this.waiting = { line, babble: babble2, since: now2 };
   }
   /** Whether last words are showing or waiting to: the victory screen lets them finish. */
@@ -3601,6 +3607,7 @@ var CaptainTalk = class {
    * one is showing, and is dropped once it waited too long to fit the fight.
    */
   step(now2, blocked) {
+    this.arrived = void 0;
     if (this.talking !== void 0 && now2 - this.talking.since >= this.talking.babble.seconds * SECOND_MS + CAPTAIN_READ_MS) {
       this.talking = void 0;
     }
@@ -6331,6 +6338,10 @@ var ShipAudio = class {
   captainSyllable(fleet, { clip: clip2, rate, delay }) {
     const { slot } = VOICES[fleet];
     this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip2), start: clip2 * slot, duration: slot });
+  }
+  /** Stops fleet's babble (#417), for a line that took its place. */
+  stopCaptain(fleet) {
+    this.scene.sound.removeByKey(CAPTAIN_VOICES[fleet]);
   }
   shieldSwitched() {
     this.effect(SHIELD_SOUND, { volume: UI_VOLUME });
@@ -10668,15 +10679,24 @@ var SandboxScene = class extends Phaser17.Scene {
   captainSpoke(spoke) {
     const line = this.taunts ? captainLine(spoke, fromEnemyKind(spoke.kind)) : void 0;
     if (line !== void 0) {
-      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now());
+      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now(), this.captainDistance(spoke.captain));
     }
+  }
+  /** How far the boss of captain is from the ship. */
+  captainDistance(captain) {
+    const boss = this.net?.bosses.find((b) => b.captain === captain);
+    return boss === void 0 ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
   }
   /** Shows the captain's line and plays its babble (#417): it starts after the news and the hints, and never over a screen or a part list. */
   updateCaptain() {
     const now2 = performance.now();
     const covered = this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== void 0 || this.touchOn && this.portrait.matches;
     const blocked = covered || this.announcementUntil !== void 0 || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== void 0;
+    const before = this.captainShown?.line;
     this.captainShown = this.captainTalk.step(now2, blocked);
+    if (before !== void 0 && before !== this.captainShown?.line) {
+      this.audio.stopCaptain(before.fleet);
+    }
     for (const sound of this.captainTalk.sounds(now2)) {
       this.captainSyllables++;
       this.audio.captainSyllable(this.captainShown?.line.fleet ?? "klaed", sound);

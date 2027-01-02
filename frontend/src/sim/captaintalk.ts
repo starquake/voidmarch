@@ -23,15 +23,21 @@ const SECOND_MS = 1000;
 export class CaptainTalk {
   private waiting: { line: CaptainLine; babble: Babble; since: number } | undefined;
   private talking: { line: CaptainLine; babble: Babble; since: number; sounded: number } | undefined;
+  /** The line that came since the last step. */
+  private arrived: { last: boolean; distance: number } | undefined;
 
   /**
-   * A captain said line: it shows once it may, in place of one still
-   * waiting. Last words cut off a line that is showing, too.
+   * A captain, distance away, said line: it shows once it may, in place of
+   * any line before it. Of two that come in the same frame, last words win,
+   * and else the nearest captain's.
    */
-  say(line: CaptainLine, babble: Babble, now: number): void {
-    if (line.last) {
-      this.talking = undefined;
+  say(line: CaptainLine, babble: Babble, now: number, distance: number): void {
+    const { arrived } = this;
+    if (arrived !== undefined && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
+      return;
     }
+    this.arrived = { last: line.last, distance };
+    this.talking = undefined;
     this.waiting = { line, babble, since: now };
   }
 
@@ -51,6 +57,7 @@ export class CaptainTalk {
    * one is showing, and is dropped once it waited too long to fit the fight.
    */
   step(now: number, blocked: boolean): Talking | undefined {
+    this.arrived = undefined;
     if (this.talking !== undefined && now - this.talking.since >= this.talking.babble.seconds * SECOND_MS + CAPTAIN_READ_MS) {
       this.talking = undefined;
     }

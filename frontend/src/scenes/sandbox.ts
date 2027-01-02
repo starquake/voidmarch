@@ -740,8 +740,15 @@ export class SandboxScene extends Phaser.Scene {
   private captainSpoke(spoke: CaptainSpoke): void {
     const line = this.taunts ? captainLine(spoke, fromEnemyKind(spoke.kind)) : undefined;
     if (line !== undefined) {
-      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now());
+      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now(), this.captainDistance(spoke.captain));
     }
+  }
+
+  /** How far the boss of captain is from the ship. */
+  private captainDistance(captain: number): number {
+    const boss = this.net?.bosses.find((b) => b.captain === captain);
+
+    return boss === undefined ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
   }
 
   /** Shows the captain's line and plays its babble (#417): it starts after the news and the hints, and never over a screen or a part list. */
@@ -749,7 +756,11 @@ export class SandboxScene extends Phaser.Scene {
     const now = performance.now();
     const covered = this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== undefined || (this.touchOn && this.portrait.matches);
     const blocked = covered || this.announcementUntil !== undefined || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== undefined;
+    const before = this.captainShown?.line;
     this.captainShown = this.captainTalk.step(now, blocked);
+    if (before !== undefined && before !== this.captainShown?.line) {
+      this.audio.stopCaptain(before.fleet);
+    }
     for (const sound of this.captainTalk.sounds(now)) {
       this.captainSyllables++;
       this.audio.captainSyllable(this.captainShown?.line.fleet ?? 'klaed', sound);

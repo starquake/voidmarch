@@ -204,6 +204,11 @@ export class ShipAudio {
     this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip), start: clip * slot, duration: slot });
   }
 
+  /** Stops fleet's babble (#417), for a line that took its place. */
+  stopCaptain(fleet: EnemyFaction): void {
+    this.scene.sound.removeByKey(CAPTAIN_VOICES[fleet]);
+  }
+
   shieldSwitched(): void {
     this.effect(SHIELD_SOUND, { volume: UI_VOLUME });
   }

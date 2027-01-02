@@ -21,7 +21,7 @@ const OVER = 1500 + CAPTAIN_READ_MS;
 
 test('a line shows its letters with the babble, and goes a while after the last one', () => {
   const talk = new CaptainTalk();
-  talk.say(line(), said, 1000);
+  talk.say(line(), said, 1000, 0);
   assert.equal(talk.step(1000, false)?.letters, 2);
   assert.equal(talk.step(1499, false)?.letters, 2);
   assert.equal(talk.step(1500, false)?.letters, 5);
@@ -32,7 +32,7 @@ test('a line shows its letters with the babble, and goes a while after the last 
 
 test('a line waits while something else is on the screen, and is not cut off by it later', () => {
   const talk = new CaptainTalk();
-  talk.say(line(), said, 0);
+  talk.say(line(), said, 0, 0);
   assert.equal(talk.step(5000, true), undefined);
   assert.equal(talk.step(5016, false)?.letters, 2, 'from its start');
   assert.equal(talk.step(6016, true)?.letters, 8);
@@ -40,45 +40,63 @@ test('a line waits while something else is on the screen, and is not cut off by 
 
 test('a line that waited too long is dropped, the last words later than the others', () => {
   const talk = new CaptainTalk();
-  talk.say(line(), said, 0);
+  talk.say(line(), said, 0, 0);
   assert.equal(talk.step(CAPTAIN_WAIT_MS + 1, false), undefined);
-  talk.say(line({ last: true }), said, 0);
+  talk.say(line({ last: true }), said, 0, 0);
   assert.notEqual(talk.step(CAPTAIN_WAIT_MS + 1, false), undefined);
   talk.clear();
-  talk.say(line({ last: true }), said, 0);
+  talk.say(line({ last: true }), said, 0, 0);
   assert.equal(talk.step(CAPTAIN_LAST_WAIT_MS + 1, false), undefined);
 });
 
-test('the next line takes the place of a waiting one, and waits for the one showing', () => {
+test('the next line takes the place of a waiting one and of the one showing', () => {
   const talk = new CaptainTalk();
-  talk.say(line({ text: 'first' }), said, 0);
-  talk.say(line({ text: 'second' }), said, 1);
+  talk.say(line({ text: 'first' }), said, 0, 0);
+  assert.equal(talk.step(0, true), undefined);
+  talk.say(line({ text: 'second' }), said, 1, 0);
   assert.equal(talk.step(2, false)?.line.text, 'second');
-  talk.say(line({ text: 'third' }), said, 3);
-  assert.equal(talk.step(4, false)?.line.text, 'second');
-  assert.equal(talk.step(2 + OVER, false)?.line.text, 'third');
+  talk.sounds(2);
+  talk.say(line({ text: 'third' }), said, 500, 0);
+  assert.deepEqual(talk.step(516, false), { line: line({ text: 'third' }), letters: 2 });
+  assert.deepEqual(
+    talk.sounds(516).map((s) => s.clip),
+    [0],
+    'its own babble, from the start',
+  );
+  talk.say(line({ text: 'fourth' }), said, 600, 0);
+  assert.equal(talk.step(600, true), undefined, 'also when it has to wait itself');
 });
 
-test('last words take the place of a line that is showing, from any captain', () => {
-  const talk = new CaptainTalk();
-  talk.say(line({ text: 'first' }), said, 0);
-  talk.step(0, false);
-  talk.say(line({ text: 'farewell', last: true }), said, 500);
-  assert.deepEqual(talk.step(516, false), { line: line({ text: 'farewell', last: true }), letters: 2 });
+test('of two lines in one frame the nearest captain is heard, but last words come first', () => {
+  const near = { text: 'near' };
+  const far = { text: 'far' };
+  for (const [name, lines, want] of [
+    ['near, then far', [[near, 100], [far, 500]], 'near'],
+    ['far, then near', [[far, 500], [near, 100]], 'near'],
+    ['last words from afar, then another line', [[{ ...far, last: true }, 500], [near, 100]], 'far'],
+    ['a line, then last words from afar', [[near, 100], [{ ...far, last: true }, 500]], 'far'],
+    ['two bosses fall', [[{ ...far, last: true }, 500], [{ ...near, last: true }, 100]], 'near'],
+  ] as const) {
+    const talk = new CaptainTalk();
+    for (const [over, distance] of lines) {
+      talk.say(line(over), said, 0, distance);
+    }
+    assert.equal(talk.step(0, false)?.line.text, want, name);
+  }
 });
 
 test('last words count as said until they were read or dropped', () => {
   const talk = new CaptainTalk();
-  talk.say(line(), said, 0);
+  talk.say(line(), said, 0, 0);
   talk.step(0, false);
   assert.equal(talk.lastWords, false);
-  talk.say(line({ last: true }), said, 10);
+  talk.say(line({ last: true }), said, 10, 0);
   assert.equal(talk.lastWords, true, 'waiting');
   talk.step(10, false);
   assert.equal(talk.lastWords, true, 'showing');
   talk.step(10 + OVER, false);
   assert.equal(talk.lastWords, false, 'read');
-  talk.say(line({ last: true }), said, 0);
+  talk.say(line({ last: true }), said, 0, 0);
   talk.step(CAPTAIN_LAST_WAIT_MS + 1, true);
   assert.equal(talk.lastWords, false, 'dropped');
 });
@@ -86,7 +104,7 @@ test('last words count as said until they were read or dropped', () => {
 test('each sound is handed over once, a little early, with the time left until it starts', () => {
   const talk = new CaptainTalk();
   assert.deepEqual(talk.sounds(0), []);
-  talk.say(line(), said, 0);
+  talk.say(line(), said, 0, 0);
   talk.step(0, false);
   assert.deepEqual(
     talk.sounds(0).map((s) => [s.clip, s.delay]),
