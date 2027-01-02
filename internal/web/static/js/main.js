@@ -3016,13 +3016,13 @@ var HintView = class _HintView {
 };
 
 // src/sim/hintmoments.ts
-var NO_HINT_MEMO = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: void 0, kills: 0 };
+var NO_HINT_MEMO = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: void 0, restIn: void 0, kills: 0 };
 function hintMoments(frame, memo) {
   const due = [];
   const done = [];
   const over = [];
   const secondStep = [];
-  const mission = missionMoments(frame, memo, due, done);
+  const mission = missionMoments(frame, memo, due, done, over);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push("map");
   }
@@ -3095,8 +3095,13 @@ function rescueMoments(frame, memo, due, done, over, secondStep) {
   }
   return ships.filter((s) => s.onScreen || memo.ships.includes(s.id)).map((s) => s.id);
 }
-function missionMoments(frame, memo, due, done) {
+function missionMoments(frame, memo, due, done, over) {
   const { here, mission } = frame;
+  let { restIn } = memo;
+  if (restIn !== void 0 && frame.cleared.has(restIn)) {
+    over.push("comeBack");
+    restIn = void 0;
+  }
   if (frame.missionArrow && !frame.attackShown) {
     due.push("arrow");
   }
@@ -3104,15 +3109,16 @@ function missionMoments(frame, memo, due, done) {
     const left = memo.shotIn;
     if (left !== void 0 && here !== left && !frame.cleared.has(left)) {
       due.push("comeBack");
+      restIn = left;
     }
-    return { shotIn: void 0, kills: frame.enemiesDestroyed };
+    return { shotIn: void 0, restIn, kills: frame.enemiesDestroyed };
   }
   done.push("arrow");
   if (frame.cleared.has(mission)) {
-    return { shotIn: void 0, kills: frame.enemiesDestroyed };
+    return { shotIn: void 0, restIn, kills: frame.enemiesDestroyed };
   }
   due.push("clear");
-  return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
+  return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, restIn, kills: memo.kills };
 }
 function gunMoment(frame, shotsBefore) {
   const fitted = frame.weapon === "bigSpaceGun";

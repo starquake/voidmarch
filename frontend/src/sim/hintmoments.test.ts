@@ -64,9 +64,19 @@ test('leaving the mission\'s sector after destroying enemies there brings the co
   assert.equal(stays.memo.shotIn, 'C3', 'remembered while the ship stays');
   const left = moments({ here: 'D4', enemiesDestroyed: 5 }, stays.memo);
   assert.ok(left.due.includes('comeBack'));
-  assert.deepEqual(left.memo, { ...NO_HINT_MEMO, kills: 5 });
+  assert.deepEqual(left.memo, { ...NO_HINT_MEMO, kills: 5, restIn: 'C3' });
   assert.ok(!moments({ here: 'D4', enemiesDestroyed: 5, cleared: new Set(['C3']) }, stays.memo).due.includes('comeBack'), 'cleared: nothing to come back for');
   assert.ok(!moments({ here: 'D4' }, { ...NO_HINT_MEMO, kills: 0 }).due.includes('comeBack'), 'no kills there, no hint');
+});
+
+test('the come-back hint is over once squadmates cleared the sector it is about: there is no rest (#606, decision 34)', () => {
+  const left = moments({ here: 'D4', enemiesDestroyed: 1 }, { ...NO_HINT_MEMO, shotIn: 'C3', kills: 1 });
+  assert.deepEqual([left.due, overIn(left)], [['comeBack'], []]);
+  const other = moments({ here: 'D4', enemiesDestroyed: 1, mission: 'E3', cleared: new Set(['D3']) }, left.memo);
+  assert.deepEqual(overIn(other), [], 'another sector cleared');
+  const cleared = moments({ here: 'D4', enemiesDestroyed: 1, mission: 'E3', cleared: new Set(['D3', 'C3']) }, other.memo);
+  assert.deepEqual(overIn(cleared), ['comeBack']);
+  assert.equal(cleared.memo.restIn, undefined);
 });
 
 test('no come-back hint after an attack took the sector: all its enemies are new (#606, decision 34)', () => {

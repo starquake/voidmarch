@@ -68,6 +68,8 @@ export interface HintMemo {
   saved: number;
   /** The mission's sector, once the player destroyed enemies in it, until they leave. */
   shotIn: string | undefined;
+  /** The sector the come-back hint is about, until it is cleared. */
+  restIn: string | undefined;
   kills: number;
 }
 
@@ -83,7 +85,7 @@ export interface HintMoments {
 }
 
 /** A memo for a page that has not played yet. */
-export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: undefined, kills: 0 };
+export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: undefined, restIn: undefined, kills: 0 };
 
 /** The moments of a frame of online play (#606, decision 12). */
 export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
@@ -91,7 +93,7 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   const done: HintId[] = [];
   const over: HintId[] = [];
   const secondStep: HintId[] = [];
-  const mission = missionMoments(frame, memo, due, done);
+  const mission = missionMoments(frame, memo, due, done, over);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push('map');
   }
@@ -186,13 +188,19 @@ function rescueMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: Hi
 /**
  * The hints about the mission (#606): the gold arrow while it shows, which
  * the news of the mission comes before, but not during an attack the player
- * knows of, since a sector can be lost then (decision 32); clearing the sector, once in it;
- * and coming back for the rest, on leaving it after destroying enemies
- * there. Enemies destroyed while it is cleared are an attack's, and a sector
- * an attack takes gets all new ones, so those don't count (decision 34).
+ * knows of, since a sector can be lost then (decision 32); clearing the
+ * sector, once in it; and coming back for the rest, on leaving it after
+ * destroying enemies there, until it is cleared. Enemies destroyed while it
+ * is cleared are an attack's, and a sector an attack takes gets all new
+ * ones, so those don't count (decision 34).
  */
-function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[]): Pick<HintMemo, 'shotIn' | 'kills'> {
+function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[], over: HintId[]): Pick<HintMemo, 'shotIn' | 'restIn' | 'kills'> {
   const { here, mission } = frame;
+  let { restIn } = memo;
+  if (restIn !== undefined && frame.cleared.has(restIn)) {
+    over.push('comeBack');
+    restIn = undefined;
+  }
   if (frame.missionArrow && !frame.attackShown) {
     due.push('arrow');
   }
@@ -200,17 +208,18 @@ function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: H
     const left = memo.shotIn;
     if (left !== undefined && here !== left && !frame.cleared.has(left)) {
       due.push('comeBack');
+      restIn = left;
     }
 
-    return { shotIn: undefined, kills: frame.enemiesDestroyed };
+    return { shotIn: undefined, restIn, kills: frame.enemiesDestroyed };
   }
   done.push('arrow');
   if (frame.cleared.has(mission)) {
-    return { shotIn: undefined, kills: frame.enemiesDestroyed };
+    return { shotIn: undefined, restIn, kills: frame.enemiesDestroyed };
   }
   due.push('clear');
 
-  return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
+  return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, restIn, kills: memo.kills };
 }
 
 /** What the Big Space Gun's hint needs to know of a frame: the fire button, the ship, the weapon fitted and the shots fired so far. */
