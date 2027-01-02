@@ -39,12 +39,11 @@ board.
 ## Hard rules
 
 - **Art: only what exists in Foozle's Void packs** (CC0,
-  https://foozlecc.itch.io/). Mechanics and items need a sprite in those packs;
-  recoloring and tinting are allowed. The PNGs live in
-  `internal/web/static/assets/`, with their license in `LICENSE.md` there.
+  https://foozlecc.itch.io/), except the bosses' faces (#417). Mechanics and
+  items need a sprite there; recoloring and tinting are fine.
+  The PNGs and their `LICENSE.md` are in `internal/web/static/assets/`.
   Things intentionally absent: currency, stations, outposts, base building, a
-  player ship explosion. Exception: the boss captains' faces
-  (`assets/captains/`) are Kenney's (#417). A font isn't a sprite: the game's text, announcements
+  player ship explosion. A font isn't a sprite: the game's text, announcements
   included (#254), is Exo 2 and its titles Orbitron (both SIL OFL), self-hosted in
   `internal/web/static/fonts/` (#170); Phaser text takes `UI_FONT` or
   `HEADING_FONT` from `frontend/src/sim/tuning.ts`.
@@ -161,7 +160,8 @@ versions so Dependabot sees new releases. TinyGo and Binaryen (its `wasm-opt`) u
   and shield go out in `EnemyStatus`, their scaling in `EnemyInfo`.
 - **There are no companions** (#433): all 16 seats (`MaxPlayers`) are
   players, and a squadron holds 4 of them. The protocol's companion and
-  hangar fields are reserved.
+  hangar fields are reserved, and an old client's `Summon` reads as an empty
+  message, which the hub ignores.
 - **Persistence** (`internal/store`, #76): a SQLite file at `DB_PATH` through
   `modernc.org/sqlite`, pure Go so the build stays cgo-free. Migrations are
   embedded `internal/store/migrations/NNN_*.sql`, applied in order and
