@@ -209,8 +209,9 @@ func finale(faction sim.EnemyFaction) bool {
 // #140): ring 1 falling back closes rings 2 and 3, ring 2 falling back ring
 // 3. Reopening a ring takes its Dreadnought again. A Dreadnought awake
 // beyond the new edge goes back to sleep, keeping its share, and so does
-// the finale when ring 3 itself falls back (#153). A won season keeps every
-// ring open (#10 decision 4).
+// the finale when ring 3 itself falls back (#153). A squadron sent beyond the
+// new edge gets its next mission (#650). A won season keeps every ring open
+// (#10 decision 4).
 func (h *Hub) closeRingsIfFallenBack() {
 	if h.seasonWon {
 		return
@@ -225,6 +226,9 @@ func (h *Hub) closeRingsIfFallenBack() {
 		}
 		h.sleepDreadnought()
 		h.broadcastFrontier()
+		if h.moveMissionsFrom(func(s sim.Sector) bool { return !h.frontier.Open(s) }) {
+			h.broadcastSquadrons()
+		}
 
 		return
 	}

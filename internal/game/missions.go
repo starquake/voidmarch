@@ -38,13 +38,19 @@ func (h *Hub) underAttack(s sim.Sector) bool {
 }
 
 // moveMissionsOn gives every squadron sent to s, now cleared or held, its
-// next default mission, near its first member, and reports whether any
-// moved.
+// next default mission, and reports whether any moved.
 func (h *Hub) moveMissionsOn(s sim.Sector) bool {
+	return h.moveMissionsFrom(func(mission sim.Sector) bool { return mission == s })
+}
+
+// moveMissionsFrom gives every squadron whose mission left reports true for
+// its next default mission, near its first member, and reports whether any
+// moved.
+func (h *Hub) moveMissionsFrom(left func(mission sim.Sector) bool) bool {
 	moved := false
 	for _, name := range slices.Sorted(maps.Keys(h.squadrons)) {
 		sq := h.squadrons[name]
-		if !sq.hasMission || sq.mission != s {
+		if !sq.hasMission || !left(sq.mission) {
 			continue
 		}
 		var first *member
