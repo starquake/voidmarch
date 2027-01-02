@@ -10,6 +10,9 @@ the frontier outward by defeating each alien faction's Dreadnought.
 The game is in early development. The design is in [docs/design.md](docs/design.md);
 the work is tracked on the [project board](https://github.com/users/starquake/projects/6).
 
+This is a personal project. The source is public, but I don't accept outside
+issues or pull requests.
+
 ## Run it
 
 With Docker:
