@@ -13,8 +13,8 @@ type Moment int
 const (
 	// Enter is a fight that starts.
 	Enter Moment = iota + 1
-	// Down is a ship that goes down for the first time in the fight, and
-	// Again one that went down in it before.
+	// Down is a ship that goes down, and Again one that already did in the
+	// last 10 minutes, in this fight or an earlier one with this captain.
 	Down
 	Again
 	// AllDown is the last ship near that goes down.

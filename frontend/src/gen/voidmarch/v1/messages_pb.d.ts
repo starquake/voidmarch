@@ -2404,7 +2404,8 @@ export enum CaptainMoment {
   ENTER = 1,
 
   /**
-   * A ship goes down, for the first time in the fight or again.
+   * A ship goes down, and one that already did in the last 10 minutes, in
+   * this fight or an earlier one with this captain.
    *
    * @generated from enum value: CAPTAIN_MOMENT_DOWN = 2;
    */

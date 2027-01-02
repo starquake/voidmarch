@@ -320,6 +320,9 @@ func TestCaptain_SaysItWhenTheBossIsLowAndWhenItFalls(t *testing.T) {
 	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_LOW {
 		t.Errorf("heard %v, want the captain complain that the boss is low", got)
 	}
+	// Once a fight.
+	c.step(CaptainPause + 1)
+	c.silent(a)
 	damageOf(a, d, sim.DreadnoughtShield+int(d.GetMaxHp()))
 	c.step(1)
 	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_FALL ||
@@ -772,5 +775,62 @@ func TestCaptain_SaysEveryLineOnceBeforeOneComesAgainAndNoneTwiceInARow(t *testi
 				t.Errorf("seed %d: lines %v, want none twice in a row", seed, said)
 			}
 		}
+	}
+}
+
+func TestCaptain_TheLinesAboutTheTraitorSayWhoItIs(t *testing.T) {
+	t.Parallel()
+
+	records := captains.Assign(seededRand(3), nil, nil)
+	const traitor = captains.ID(2)
+	sector, _ := sim.ParseSector("E2")
+	for i := range records {
+		if records[i].ID == traitor {
+			records[i].Post = captains.FrigatePost(sector)
+		}
+	}
+	about := 0
+	for seed := range uint64(20) {
+		c := newCrew(t, 1, siege(WithSeed(seed), WithCaptains(records))...)
+		a := c.pilots[0]
+		fly(dreadnoughtIn(c.snap), inFightAt, a)
+		c.step(CaptainSettle + 1)
+		got := c.one(a)
+		if captains.ID(got.GetTraitor()) != traitor {
+			t.Errorf("seed %d: heard %v, want the traitor in it, %d", seed, got, traitor)
+		}
+		if strings.Contains(got.text(t), captains.TraitorPlace) {
+			about++
+		}
+	}
+	if about == 0 {
+		t.Error("no greeting in 20 fights was about the traitor")
+	}
+}
+
+func TestCaptain_EachCaptainRemembersOnlyTheirOwn(t *testing.T) {
+	t.Parallel()
+
+	c := newCrew(t, 1, twoBosses(1)...)
+	a := c.pilots[0]
+	for _, tc := range []struct {
+		boss func(*snapshot) *enemy
+		want pb.CaptainMoment
+	}{
+		{cruiserIn, pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN},
+		{dreadnoughtIn, pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN},
+		{cruiserIn, pb.CaptainMoment_CAPTAIN_MOMENT_AGAIN},
+	} {
+		boss := tc.boss(c.snap)
+		fly(boss, 100, a)
+		a.down = true
+		c.step(1)
+		if got := c.one(a); got.GetEnemyId() != boss.GetEnemyId() || got.GetMoment() != tc.want {
+			t.Errorf("heard %v by the %v, want %v", got, boss.GetKind(), tc.want)
+		}
+		a.down = false
+		fly(boss, 3*awayAt, a)
+		c.step(CaptainPause + CaptainSettle)
+		a.heard = nil
 	}
 }

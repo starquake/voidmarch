@@ -588,7 +588,8 @@ enum CaptainMoment {
   CAPTAIN_MOMENT_UNSPECIFIED = 0;
   // A fight starts.
   CAPTAIN_MOMENT_ENTER = 1;
-  // A ship goes down, for the first time in the fight or again.
+  // A ship goes down, and one that already did in the last 10 minutes, in
+  // this fight or an earlier one with this captain.
   CAPTAIN_MOMENT_DOWN = 2;
   CAPTAIN_MOMENT_AGAIN = 3;
   // Every ship near is down.

@@ -326,7 +326,8 @@ const (
 	CaptainMoment_CAPTAIN_MOMENT_UNSPECIFIED CaptainMoment = 0
 	// A fight starts.
 	CaptainMoment_CAPTAIN_MOMENT_ENTER CaptainMoment = 1
-	// A ship goes down, for the first time in the fight or again.
+	// A ship goes down, and one that already did in the last 10 minutes, in
+	// this fight or an earlier one with this captain.
 	CaptainMoment_CAPTAIN_MOMENT_DOWN  CaptainMoment = 2
 	CaptainMoment_CAPTAIN_MOMENT_AGAIN CaptainMoment = 3
 	// Every ship near is down.
