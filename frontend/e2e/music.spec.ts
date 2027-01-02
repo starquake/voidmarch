@@ -2,6 +2,9 @@ import { sectorRing } from '../src/sim/sectors.ts';
 import { expect, test } from './fixtures.ts';
 import { flyOut, state } from './hunt.ts';
 
+// The game's own default, off in software WebGL: the flight takes about 6 s instead of 10 on a busy machine, and the test only listens (#659).
+test.use({ effects: 'game' });
+
 /** The music's volume, in audio.ts. */
 const MUSIC_VOLUME = 0.3;
 
@@ -14,6 +17,8 @@ const music = async (
 };
 
 test('Title Screen plays at home, and crossfades to the ring\'s Level track in D5 (#187)', async ({ page }) => {
+  // The page builds its shaders in software as it starts, 17 s on a busy machine, and the flight and the crossfade come after (#659).
+  test.setTimeout(60_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
   // Browsers keep audio locked until the first input.
