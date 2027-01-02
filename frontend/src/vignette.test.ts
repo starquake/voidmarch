@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { vignetteDarkness, vignetteImage } from './vignette.ts';
+import { edgeImage, vignetteDarkness, vignetteImage } from './vignette.ts';
 
 const VIGNETTE = { x: 0.5, y: 0.5, radius: 0.9, strength: 0.35 };
 
@@ -22,4 +22,15 @@ test('the vignette image is black at that darkness everywhere', () => {
   const [r, g, b, middle] = at(4, 4);
   assert.deepEqual([r, g, b], [0, 0, 0]);
   assert.ok((middle ?? 255) < (at(0, 0)[3] ?? 0), 'clearer in the middle than in the corner');
+});
+
+test('the edge image is clear in the middle and the color at the edges (#605)', () => {
+  const size = 16;
+  const data = edgeImage(size, 0xff2010, 0.5);
+  const at = (x: number, y: number): number[] => [...data.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)];
+  const [r, g, b, corner = 0] = at(0, 0);
+  assert.deepEqual([r, g, b], [0xff, 0x20, 0x10], 'the color');
+  assert.equal(at(8, 8)[3], 0, 'clear in the middle');
+  const edge = at(0, 8)[3] ?? 0;
+  assert.ok(edge > 0 && edge < corner, `the middle of the left edge ${String(edge)}, under the corner ${String(corner)}`);
 });

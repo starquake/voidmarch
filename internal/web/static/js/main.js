@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser18 from "./vendor/phaser.js";
+import Phaser20 from "./vendor/phaser.js";
 
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
@@ -189,6 +189,17 @@ var VIEW_WIDTH = 640;
 var VIEW_HEIGHT = 360;
 var VOLUME_STEP = 5;
 var ROTATION_SNAP_STEPS = 16;
+var TRAIL_SPACING = 5;
+var TRAIL_MAX_GAP = 60;
+var TRAIL_LIFESPAN_MS = 320;
+var TRAIL_ALPHA = 0.35;
+var TRAIL_END_SCALE = 0.4;
+var TRAIL_MAX_FLAMES = 1024;
+var RED_EDGE_COLOR = 16719904;
+var RED_EDGE_PERIOD_S = 1;
+var RED_EDGE_MIN_ALPHA = 0.25;
+var RED_EDGE_MAX_ALPHA = 0.7;
+var RED_EDGE_INNER = 0.45;
 var ASTEROID_SEED = 20260927;
 var ASTEROID_COUNT = 60;
 var ASTEROID_CLEAR_RADIUS = 260;
@@ -1328,7 +1339,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser17 from "./vendor/phaser.js";
+import Phaser19 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -6728,6 +6739,31 @@ import Phaser10 from "./vendor/phaser.js";
 // src/scenes/shipview.ts
 import Phaser8 from "./vendor/phaser.js";
 
+// src/sim/smalleffects.ts
+var lowHull = (damage, downed) => !downed && damage === MAX_DAMAGE - 1;
+function redEdgeAlpha(seconds) {
+  const wave = 0.5 + 0.5 * Math.cos(2 * Math.PI * seconds / RED_EDGE_PERIOD_S);
+  return RED_EDGE_MIN_ALPHA + (RED_EDGE_MAX_ALPHA - RED_EDGE_MIN_ALPHA) * wave;
+}
+function redEdge(damage, downed, now2, since) {
+  if (!lowHull(damage, downed)) {
+    return { alpha: 0, since: void 0 };
+  }
+  const start2 = since ?? now2;
+  return { alpha: redEdgeAlpha(now2 - start2), since: start2 };
+}
+function trailFlames(from, to) {
+  const d = Math.hypot(to.x - from.x, to.y - from.y);
+  if (d > TRAIL_MAX_GAP) {
+    return { flames: [], last: to };
+  }
+  const flames = [];
+  for (let along = TRAIL_SPACING; along <= d; along += TRAIL_SPACING) {
+    flames.push({ x: from.x + (to.x - from.x) * along / d, y: from.y + (to.y - from.y) * along / d });
+  }
+  return { flames, last: flames.at(-1) ?? from };
+}
+
 // src/scenes/labels.ts
 import "./vendor/phaser.js";
 var LABEL_FONT_SIZE = "8px";
@@ -6781,12 +6817,16 @@ var ShipView = class {
   layer;
   loadout;
   thrusting = false;
+  /** Where its engine's trail is left (#605), and where the last flame was while it thrusts. */
+  trails;
+  trailFrom;
   /** The state last drawn, so a drop flashes; undefined until the first. */
   damage;
   charges;
-  constructor(scene, layer, x, y) {
+  constructor(scene, layer, x, y, trails) {
     this.scene = scene;
     this.layer = layer;
+    this.trails = trails;
     this.engine = scene.add.image(0, 0, keys.engine("base"));
     this.flame = scene.add.sprite(0, 0, keys.flameIdle("base"));
     this.hull = scene.add.image(0, 0, keys.hull("fullHealth"));
@@ -6882,6 +6922,20 @@ var ShipView = class {
     const down = y + (this.label === void 0 ? DOWN_OFFSET : DOWN_UNDER_NAME + (this.partLabel === void 0 ? 0 : LABEL_LINE));
     this.downLabel?.setPosition(x, down);
     this.reviveBar?.setPosition(x - REVIVE_BAR_WIDTH / 2, down + REVIVE_BAR_BELOW);
+    this.leaveTrail();
+  }
+  /** Leaves copies of the flame along the way while the engine pushes. */
+  leaveTrail() {
+    const here = { x: this.root.x, y: this.root.y };
+    if (this.trails === void 0 || !this.thrusting || this.trailFrom === void 0) {
+      this.trailFrom = this.thrusting ? here : void 0;
+      return;
+    }
+    const { flames, last } = trailFlames(this.trailFrom, here);
+    for (const flame of flames) {
+      this.trails.emit(this.loadout?.engine ?? "base", flame.x, flame.y, this.root.rotation);
+    }
+    this.trailFrom = last;
   }
   /**
    * Shows DOWN under a downed ship (#47), and under it a bar of its revive
@@ -8661,7 +8715,7 @@ var NetPlay = class {
   /** Another player's ship. */
   add(id, name, color, squadron) {
     const { scene, ships } = this.options;
-    const view = new ShipView(scene, ships, 0, 0);
+    const view = new ShipView(scene, ships, 0, 0, this.options.trails);
     view.setLabel(scene, ships, playerLabel(name, squadron), color, this.options.labelResolution());
     const remote = {
       view,
@@ -8884,6 +8938,100 @@ function vignetteImage(size, vignette) {
   }
   return data;
 }
+function edgeImage(size, color, inner) {
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(2 * (x + 0.5) / size - 1, 2 * (y + 0.5) / size - 1);
+      const t = Math.min(Math.max((d - inner) / (Math.SQRT2 - inner), 0), 1);
+      const i = (y * size + x) * 4;
+      data[i] = color >> 16 & 255;
+      data[i + 1] = color >> 8 & 255;
+      data[i + 2] = color & 255;
+      data[i + 3] = Math.round(t * t * 255);
+    }
+  }
+  return data;
+}
+
+// src/scenes/rededge.ts
+import Phaser14 from "./vendor/phaser.js";
+var KEY = "red-edge";
+var SIZE = 256;
+var RedEdge = class {
+  image;
+  /** When the hull got low, in seconds, or undefined while it isn't. */
+  since;
+  constructor(scene) {
+    if (!scene.textures.exists(KEY)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = SIZE;
+      canvas.height = SIZE;
+      canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(edgeImage(SIZE, RED_EDGE_COLOR, RED_EDGE_INNER)), SIZE, SIZE), 0, 0);
+      scene.textures.addCanvas(KEY, canvas)?.setFilter(Phaser14.Textures.FilterMode.LINEAR);
+    }
+    this.image = scene.add.image(0, 0, KEY).setOrigin(0, 0).setVisible(false);
+  }
+  /** Shows it for the ship's damage at now, in seconds. */
+  update(damage, downed, now2) {
+    const { alpha, since } = redEdge(damage, downed, now2, this.since);
+    this.since = since;
+    this.image.setVisible(alpha > 0).setAlpha(alpha);
+  }
+  /** Its alpha while it shows, else 0, for the E2E tests. */
+  get shown() {
+    return this.image.visible ? this.image.alpha : 0;
+  }
+};
+
+// src/scenes/trails.ts
+import Phaser15 from "./vendor/phaser.js";
+var Trails = class {
+  emitters;
+  /** The rotation of the next flame, in degrees, read as it is emitted. */
+  rotate = 0;
+  on = true;
+  constructor(scene, layer) {
+    const emitter = (engine) => {
+      const key = keys.flamePowering(engine);
+      const frames = scene.textures.get(key).getFrameNames();
+      return scene.add.particles(0, 0, key, {
+        frame: frames,
+        lifespan: TRAIL_LIFESPAN_MS,
+        speed: 0,
+        alpha: { start: TRAIL_ALPHA, end: 0 },
+        scale: { start: 1, end: TRAIL_END_SCALE },
+        rotate: () => this.rotate,
+        blendMode: Phaser15.BlendModes.ADD,
+        emitting: false,
+        maxAliveParticles: TRAIL_MAX_FLAMES
+      });
+    };
+    this.emitters = Object.fromEntries(ENGINES.map((engine) => [engine, emitter(engine)]));
+    layer.add(Object.values(this.emitters));
+  }
+  /** Leaves one flame of engine at (x, y), turned by rotation in radians, as the ship's own is drawn. */
+  emit(engine, x, y, rotation) {
+    if (!this.on) {
+      return;
+    }
+    this.rotate = Phaser15.Math.RadToDeg(rotation);
+    this.emitters[engine].emitParticleAt(x, y, 1);
+  }
+  /** Follows the Effects setting: off leaves no trail and clears the one drawn. */
+  setOn(on) {
+    this.on = on;
+    if (!on) {
+      for (const e of Object.values(this.emitters)) {
+        e.killAll();
+      }
+    }
+  }
+  /** How many flames show, for the E2E tests. */
+  get shown() {
+    return Object.values(this.emitters).reduce((n, e) => n + e.getAliveParticleCount(), 0);
+  }
+};
 
 // src/scenes/touchview.ts
 var UI = 9427199;
@@ -8942,7 +9090,7 @@ var TouchView = class {
 };
 
 // src/scenes/blend.ts
-import Phaser14 from "./vendor/phaser.js";
+import Phaser16 from "./vendor/phaser.js";
 var FRAGMENT2 = [
   "#pragma phaserTemplate(shaderName)",
   // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
@@ -8989,12 +9137,12 @@ var FRAGMENT2 = [
   "}"
 ].join("\n");
 function modeOf(blendMode) {
-  if (blendMode === Phaser14.BlendModes.COPY) {
+  if (blendMode === Phaser16.BlendModes.COPY) {
     return 2;
   }
-  return blendMode === Phaser14.BlendModes.ADD ? 1 : 0;
+  return blendMode === Phaser16.BlendModes.ADD ? 1 : 0;
 }
-var SmallBlendNode = class extends Phaser14.Renderer.WebGL.RenderNodes.BaseFilterShader {
+var SmallBlendNode = class extends Phaser16.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager) {
     super("FilterBlend", manager, void 0, FRAGMENT2);
   }
@@ -9120,7 +9268,7 @@ function isSoftwareRenderer(name) {
 }
 
 // src/scenes/warmup.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser17 from "./vendor/phaser.js";
 
 // src/warmup.ts
 function warmUpDraws(texturesPerBatch) {
@@ -9168,7 +9316,7 @@ function warmUp(scene) {
   warmUpGlyphs();
   measureLabelFont(scene);
   const renderer = scene.renderer;
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const draws = warmUpDraws(renderer.renderNodes.maxParallelTextureUnits);
@@ -9192,7 +9340,7 @@ function warmUp(scene) {
   }
 }
 function finishDrawing(renderer) {
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const gl = renderer.gl;
@@ -9486,7 +9634,7 @@ async function copyText(text2, clipboard) {
 }
 
 // src/scenes/stutterhooks.ts
-import Phaser16 from "./vendor/phaser.js";
+import Phaser18 from "./vendor/phaser.js";
 var textRecorder;
 function hookTexts(recorder) {
   const hooked = textRecorder !== void 0;
@@ -9494,7 +9642,7 @@ function hookTexts(recorder) {
   if (hooked) {
     return;
   }
-  const proto = Phaser16.GameObjects.Text.prototype;
+  const proto = Phaser18.GameObjects.Text.prototype;
   const updateText = Reflect.get(proto, "updateText");
   proto.updateText = function() {
     const text2 = updateText.call(this);
@@ -9521,14 +9669,14 @@ function hookGl(gl, recorder) {
 function hookStutters(scene, recorder) {
   hookTexts(recorder);
   const renderer = scene.renderer;
-  if (renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer) {
+  if (renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer) {
     hookGl(renderer.gl, recorder);
   }
-  scene.sys.events.on(Phaser16.Scenes.Events.ADDED_TO_SCENE, (object) => {
+  scene.sys.events.on(Phaser18.Scenes.Events.ADDED_TO_SCENE, (object) => {
     recorder.mark(`add ${object.type}`);
   });
-  scene.textures.on(Phaser16.Textures.Events.ADD, (key, texture) => {
-    recorder.mark(`texture ${textureName(key, texture instanceof Phaser16.Textures.CanvasTexture)}`);
+  scene.textures.on(Phaser18.Textures.Events.ADD, (key, texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser18.Textures.CanvasTexture)}`);
   });
   document.addEventListener("visibilitychange", () => {
     recorder.setHidden(document.hidden);
@@ -9575,7 +9723,7 @@ var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser17.Scene {
+var SandboxScene = class extends Phaser19.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -9653,6 +9801,10 @@ var SandboxScene = class extends Phaser17.Scene {
   bloomBroken = false;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
   vignette;
+  /** The red edge while one more hit takes the ship down, over the vignette (#605). */
+  redEdge;
+  /** The players' engine trails, under the ships and the bullets (#605). */
+  trails;
   hudCamera;
   hud;
   versionText;
@@ -9779,9 +9931,10 @@ var SandboxScene = class extends Phaser17.Scene {
     const pickupLayer = this.add.layer();
     this.world.add(pickupLayer);
     this.pickups = new PickupsView(this, pickupLayer);
+    this.trails = new Trails(this, this.world);
     this.ships = this.add.container(0, 0);
     this.world.add(this.ships);
-    this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y);
+    this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y, this.trails);
     this.createProjectiles();
     this.createParticles();
     this.createCameras();
@@ -9801,15 +9954,15 @@ var SandboxScene = class extends Phaser17.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.rendererLabel = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
-    this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
+    this.rendererLabel = renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
+    this.softwareRenderer = renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
     const slow = Number(asked.get("slow"));
     this.askedSlowFps = slow > 0 ? slow : void 0;
-    this.game.events.on(Phaser17.Core.Events.PRE_STEP, () => {
+    this.game.events.on(Phaser19.Core.Events.PRE_STEP, () => {
       this.stepStartedAt = performance.now();
     });
-    this.game.events.on(Phaser17.Core.Events.POST_RENDER, () => {
+    this.game.events.on(Phaser19.Core.Events.POST_RENDER, () => {
       this.cpuMs = performance.now() - this.stepStartedAt;
     });
     const sizedFor = drawnResolution(this.displaySettings.resolution, loadAutoSteps(Date.now(), void 0));
@@ -9823,14 +9976,14 @@ var SandboxScene = class extends Phaser17.Scene {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
     this.resize();
-    this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser19.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -9897,6 +10050,8 @@ var SandboxScene = class extends Phaser17.Scene {
       enemyFireGlow: false,
       field: { distance: null, zaps: 0, dots: 0 },
       hitsTaken: 0,
+      trailFlames: 0,
+      redEdge: 0,
       rams: 0,
       downed: false,
       revive: 0,
@@ -9961,7 +10116,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (this.bloom !== void 0) {
       this.bloom.active = !this.bloomBroken;
     }
-    this.game.events.once(Phaser17.Core.Events.POST_RENDER, () => {
+    this.game.events.once(Phaser19.Core.Events.POST_RENDER, () => {
       finishDrawing(this.renderer);
       this.setEffects(this.effects);
       this.ready();
@@ -9991,6 +10146,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.drawTouch();
     this.diagnostics?.check();
     this.drawShip(events);
+    this.redEdge.update(this.sim.ship.damage, this.sim.downed, this.gameMs / 1e3);
     this.countRevive();
     this.updateDownPanel();
     if (net !== void 0) {
@@ -10208,7 +10364,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser17.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser19.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -10219,7 +10375,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser17.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser19.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -10247,7 +10403,7 @@ var SandboxScene = class extends Phaser17.Scene {
       after: (ms, callback) => window.setTimeout(callback, ms),
       noticeMs: NEW_VERSION_NOTICE_MS
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       version.stop();
     });
     this.net = new NetPlay({
@@ -10272,9 +10428,10 @@ var SandboxScene = class extends Phaser17.Scene {
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
-      stutters: this.stutters
+      stutters: this.stutters,
+      trails: this.trails
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -10284,7 +10441,7 @@ var SandboxScene = class extends Phaser17.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -10319,7 +10476,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser19.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -10328,7 +10485,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser19.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -10340,7 +10497,7 @@ var SandboxScene = class extends Phaser17.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
@@ -10348,7 +10505,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser17.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser19.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
   }
@@ -10362,7 +10519,7 @@ var SandboxScene = class extends Phaser17.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser17.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser19.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -10374,6 +10531,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.createBloom(main);
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
+    this.redEdge = new RedEdge(this);
+    main.ignore(this.redEdge.image);
     this.hud = this.add.text(8, 8, "", { fontFamily: UI_FONT, fontSize: "12px", color: "#d8f8ff", align: "right" }).setOrigin(1, 1).setShadow(1, 1, "#000000", 0);
     main.ignore(this.hud);
     this.createKeyHints();
@@ -10410,7 +10569,7 @@ var SandboxScene = class extends Phaser17.Scene {
         pageHud.observe(el);
       }
     }
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       pageHud.disconnect();
     });
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
@@ -10440,7 +10599,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser17.Input.Keyboard.KeyCodes;
+    const codes = Phaser19.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -10506,7 +10665,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser17.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser19.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -10522,7 +10681,7 @@ var SandboxScene = class extends Phaser17.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser17.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser19.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -10536,7 +10695,7 @@ var SandboxScene = class extends Phaser17.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -11160,6 +11319,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
     }
     this.vignette.setDisplaySize(width, height);
+    this.redEdge.image.setDisplaySize(width, height);
     this.hintView.layout(zoom / this.cssRatio());
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
@@ -11225,7 +11385,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -11570,7 +11730,7 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -11578,20 +11738,21 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser17.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser19.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser19.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
-  /** Turns the bloom and the vignette on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
+  /** Turns the bloom, the vignette and the engine trails on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
   setEffects(on) {
     this.effects = on;
     if (this.bloom !== void 0) {
       this.bloom.active = on && !this.bloomBroken;
     }
     this.vignette.setVisible(on);
+    this.trails.setOn(on);
     this.updateHud();
   }
   /**
@@ -11602,7 +11763,7 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   checkBloom() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
       return;
     }
     if (loadBloomBroken()) {
@@ -11616,7 +11777,7 @@ var SandboxScene = class extends Phaser17.Scene {
       if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
         return;
       }
-      renderer.off(Phaser17.Renderer.Events.POST_RENDER, check);
+      renderer.off(Phaser19.Renderer.Events.POST_RENDER, check);
       const gl = renderer.gl;
       const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -11632,7 +11793,7 @@ var SandboxScene = class extends Phaser17.Scene {
         saveBloomBroken();
       }
     };
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser19.Renderer.Events.POST_RENDER, check);
   }
   /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
   markFrame() {
@@ -11683,7 +11844,7 @@ var SandboxScene = class extends Phaser17.Scene {
       dpr: window.devicePixelRatio,
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
-      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
+      renderer: renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
       resolution: optionRows(this.options()).find((row) => row.id === "resolution")?.value ?? "",
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
@@ -11867,6 +12028,8 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.enemiesDestroyed = this.net?.enemiesDestroyed ?? 0;
     this.debug.lastEnemyDestroyed = this.net?.lastEnemyDestroyed;
     this.debug.hitsTaken = this.net?.hitsTaken ?? 0;
+    this.debug.trailFlames = this.trails.shown;
+    this.debug.redEdge = this.redEdge.shown;
     this.debug.rams = this.net?.rams ?? 0;
     this.debug.downed = this.sim.downed;
     this.debug.revive = ship.revive;
@@ -11966,8 +12129,8 @@ function start({ door, intro, token, rules, displayRate }) {
       displayRate
     })
   });
-  const game = new Phaser18.Game({
-    type: Phaser18.AUTO,
+  const game = new Phaser20.Game({
+    type: Phaser20.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -11976,7 +12139,7 @@ function start({ door, intro, token, rules, displayRate }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser18.Scale.NONE,
+      mode: Phaser20.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom

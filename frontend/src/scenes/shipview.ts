@@ -3,7 +3,9 @@ import Phaser from 'phaser';
 import { keys } from '../sprites.ts';
 import { damageState, type Loadout } from '../sim/loadout.ts';
 import { tierColor } from '../sim/parts.ts';
+import { trailFlames, type Point } from '../sim/smalleffects.ts';
 import { addLabel } from './labels.ts';
+import type { Trails } from './trails.ts';
 
 /** Sprites face up; Phaser's rotation 0 faces right. */
 export const SPRITE_FACING = Math.PI / 2;
@@ -52,13 +54,17 @@ export class ShipView {
   private readonly layer: ShipParent;
   private loadout: Loadout | undefined;
   private thrusting = false;
+  /** Where its engine's trail is left (#605), and where the last flame was while it thrusts. */
+  private readonly trails: Trails | undefined;
+  private trailFrom: Point | undefined;
   /** The state last drawn, so a drop flashes; undefined until the first. */
   private damage: number | undefined;
   private charges: number | undefined;
 
-  constructor(scene: Phaser.Scene, layer: ShipParent, x: number, y: number) {
+  constructor(scene: Phaser.Scene, layer: ShipParent, x: number, y: number, trails?: Trails) {
     this.scene = scene;
     this.layer = layer;
+    this.trails = trails;
     this.engine = scene.add.image(0, 0, keys.engine('base'));
     this.flame = scene.add.sprite(0, 0, keys.flameIdle('base'));
     this.hull = scene.add.image(0, 0, keys.hull('fullHealth'));
@@ -165,6 +171,22 @@ export class ShipView {
       y + (this.label === undefined ? DOWN_OFFSET : DOWN_UNDER_NAME + (this.partLabel === undefined ? 0 : LABEL_LINE));
     this.downLabel?.setPosition(x, down);
     this.reviveBar?.setPosition(x - REVIVE_BAR_WIDTH / 2, down + REVIVE_BAR_BELOW);
+    this.leaveTrail();
+  }
+
+  /** Leaves copies of the flame along the way while the engine pushes. */
+  private leaveTrail(): void {
+    const here = { x: this.root.x, y: this.root.y };
+    if (this.trails === undefined || !this.thrusting || this.trailFrom === undefined) {
+      this.trailFrom = this.thrusting ? here : undefined;
+
+      return;
+    }
+    const { flames, last } = trailFlames(this.trailFrom, here);
+    for (const flame of flames) {
+      this.trails.emit(this.loadout?.engine ?? 'base', flame.x, flame.y, this.root.rotation);
+    }
+    this.trailFrom = last;
   }
 
   /**

@@ -33,6 +33,25 @@ export const VOLUME_STEP = 5;
 /** 0 is free rotation; 16 snaps to 16 directions (see docs/design.md, "Controls & feel"). */
 export const ROTATION_SNAP_STEPS = 16;
 
+/**
+ * A thrusting player's ship leaves a copy of its flame every TRAIL_SPACING
+ * art pixels it flies, whatever the frame rate, which fades and shrinks over
+ * its lifespan (#605). A jump further than TRAIL_MAX_GAP, a respawn, leaves none.
+ */
+export const TRAIL_SPACING = 5;
+export const TRAIL_MAX_GAP = 60;
+export const TRAIL_LIFESPAN_MS = 320;
+export const TRAIL_ALPHA = 0.35;
+export const TRAIL_END_SCALE = 0.4;
+/** A cap on each engine's live flames, as a safety net: 16 ships at 300 px/s leave about 500, a 12-flame frame each included. */
+export const TRAIL_MAX_FLAMES = 1024;
+/** The red edge while one more hit takes the ship down (#605): its color, its pulse, and where it starts from the middle (0) to the edge (1). */
+export const RED_EDGE_COLOR = 0xff2020;
+export const RED_EDGE_PERIOD_S = 1;
+export const RED_EDGE_MIN_ALPHA = 0.25;
+export const RED_EDGE_MAX_ALPHA = 0.7;
+export const RED_EDGE_INNER = 0.45;
+
 export const ASTEROID_SEED = 20260927;
 export const ASTEROID_COUNT = 60;
 /** Keeps asteroids away from the home planet. */
