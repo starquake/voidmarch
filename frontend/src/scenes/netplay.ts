@@ -50,7 +50,7 @@ import { ENEMY_RADIUS, type EnemyFaction, type EnemyKind } from '../sim/enemies.
 import type { WeaponId } from '../sim/loadout.ts';
 import { defaultUnlocks, partLabel, tierColor, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import type { PlayerVitals } from '../sim/cards.ts';
-import { PICKUP_REACH, REVIVE_RADIUS, SHIELD_STATS } from '../sim/rules.gen.ts';
+import { PICKUP_REACH, SHIELD_STATS } from '../sim/rules.gen.ts';
 import { isWeapon, type BumpBody, type FrameEvents, type Sandbox, type ShipTarget, type ShotSpawn, type Target } from '../simwasm.ts';
 import {
   ENEMY_SOUND_RANGE,
@@ -71,7 +71,7 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
-import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
+import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside } from '../net/derelict.ts';
 import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionBanner, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
@@ -485,9 +485,7 @@ export class NetPlay {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
           this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : undefined));
           this.chargeEarned = false;
-          const saved = this.derelicts.get(rescued.derelictId)?.state;
-          const { ship } = this.options.sim;
-          if (saved !== undefined && !this.options.sim.downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS) {
+          if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
           }
           if (rescued.playerId === this.playerId) {

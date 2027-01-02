@@ -7130,6 +7130,9 @@ function heldLabel(holders2) {
 function guardsGone(wasHeld, held2) {
   return wasHeld === true && !held2;
 }
+function savedBeside(ship, downed, saved) {
+  return saved !== void 0 && !downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS;
+}
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
@@ -7537,9 +7540,7 @@ var NetPlay = class {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
           this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
-          const saved = this.derelicts.get(rescued.derelictId)?.state;
-          const { ship } = this.options.sim;
-          if (saved !== void 0 && !this.options.sim.downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS) {
+          if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
           }
           if (rescued.playerId === this.playerId) {

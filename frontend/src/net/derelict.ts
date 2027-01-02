@@ -1,4 +1,4 @@
-import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES } from '../sim/rules.gen.ts';
+import { DERELICT_HOLD_RADIUS, MAX_RESPAWN_CHARGES, REVIVE_RADIUS } from '../sim/rules.gen.ts';
 
 /** A derelict's label (#52): that the ship needs help (#606), and the time left before it drifts off, as m:ss. */
 export function derelictLabel(goneTick: number, tick: number, tickRate: number): string {
@@ -21,6 +21,11 @@ export function heldLabel(holders: number): string {
 /** Whether the guards of a derelict just left: it was held, and isn't now. A new one, held from the start (#114), is no such news. */
 export function guardsGone(wasHeld: boolean | undefined, held: boolean): boolean {
   return wasHeld === true && !held;
+}
+
+/** Whether the player's ship was up and next to a derelict as it was saved, for the hint about it (#606). Saved is undefined for one not seen. */
+export function savedBeside(ship: { x: number; y: number }, downed: boolean, saved: { x: number; y: number } | undefined): boolean {
+  return saved !== undefined && !downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS;
 }
 
 /** How many of the enemies are near enough to hold a derelict at (x, y). */

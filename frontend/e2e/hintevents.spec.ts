@@ -128,7 +128,7 @@ test('the rescue hint leaves out the guards once they are gone, stays next to th
   await showsHint(page, undefined, 'saved');
   there = true;
   await aSecond(page);
-  expect((await state(page)).hint, 'done, so the next ship brings none').toBeUndefined();
+  expect((await state(page)).hint, 'seen, so the next ship brings none').toBeUndefined();
 });
 
 test('the revive hint stays next to a downed friend until they are back, and the respawn hint waits for a squadmate (#606, decision 34)', async ({ page }) => {
@@ -163,6 +163,38 @@ test('the revive hint stays next to a downed friend until they are back, and the
   expect((await state(page)).hint, 'it stays while the ship is next to them').toBe(words('revive'));
   seat.damage = MAX_DAMAGE - 1;
   await showsHint(page, undefined, 'the friend is back');
+});
+
+test('a ship saved and a friend brought back next to the player use up their hints, even behind the map (#606, decision 34)', async ({ page }) => {
+  const ship = { derelictId: 4_000_000_000, x: 0, y: 0, angle: 0, rescue: 0, goneTick: 4_000_000_000, held: false };
+  const seat = { seat: 16, info: { playerId: 'mate', name: 'Mira', color: 0xffffff, squadron: '', loadout: {} }, x: 0, y: 0, damage: MAX_DAMAGE };
+  let there = false;
+  const send = await play(page, ['rescue', 'revive'], (message) => {
+    if (message.snapshot !== undefined && there) {
+      message.snapshot.derelicts = [ship];
+      message.snapshot.seats = [...(message.snapshot.seats ?? []), seat];
+    }
+  });
+  /** The two hints the page has saved as seen. A hint that only ends is not saved while it waits; one that is done is. */
+  const seen = (): Promise<string[]> =>
+    page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('voidmarch.hints') ?? '{}') as { seen?: string[] };
+
+      return (saved.seen ?? []).filter((id) => id === 'rescue' || id === 'revive').sort();
+    });
+  await page.keyboard.press('m');
+  await expect.poll(async () => (await state(page)).mapOpen).toBe(true);
+  const s = await state(page);
+  Object.assign(ship, { x: s.ship.x + 60, y: s.ship.y });
+  Object.assign(seat, { x: Math.round((s.ship.x - 60) * WIRE_UNITS_PER_PIXEL), y: Math.round(s.ship.y * WIRE_UNITS_PER_PIXEL) });
+  there = true;
+  await expect.poll(async () => (await state(page)).net.others.length).toBe(1);
+  await aSecond(page);
+  expect(await seen(), 'both hints wait behind the map').toEqual([]);
+  send({ derelictRescued: { derelictId: ship.derelictId, playerId: s.net.playerId, tick: 1 } });
+  await expect.poll(seen).toEqual(['rescue']);
+  seat.damage = MAX_DAMAGE - 1;
+  await expect.poll(seen).toEqual(['rescue', 'revive']);
 });
 
 test('the force field hint names the 4 sectors while the Dreadnought sleeps, and the map once it is awake (#606, decisions 33 and 34)', async ({ page }) => {
