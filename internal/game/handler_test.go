@@ -191,6 +191,35 @@ func joinWS(t *testing.T, s *wsServer, name string, format wire.Format) (*wsClie
 	return c, welcome
 }
 
+// watch joins a player straight on the hub and returns a function that waits
+// for the hub to tell them a message match accepts. The hub tells them without
+// a tick, so a test waits for what another player's connection still brings,
+// and no silent player is dropped meanwhile (#680).
+func (s *wsServer) watch(t *testing.T) func(match func(*pb.ServerMessage) bool) {
+	t.Helper()
+
+	watcher, _ := join(t, s.hub, "watcher")
+
+	return func(match func(*pb.ServerMessage) bool) {
+		t.Helper()
+
+		timeout := time.After(10 * time.Second)
+		for {
+			select {
+			case msg, ok := <-watcher.Out:
+				if !ok {
+					t.Fatal("the watcher's session closed")
+				}
+				if match(msg) {
+					return
+				}
+			case <-timeout:
+				t.Fatal("the hub never told the watcher")
+			}
+		}
+	}
+}
+
 func closeStatus(t *testing.T, c *wsClient) websocket.StatusCode {
 	t.Helper()
 
@@ -229,6 +258,7 @@ func TestHandleWS_PlayersSeeEachOther(t *testing.T) {
 	// Mo reads JSON: the snapshots' fixed-point numbers and infos too (#240).
 	mo, _ := joinWS(t, s, "Mo", wire.JSON)
 	seen := newClient()
+	waitFor := s.watch(t)
 
 	sanne.send(&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{X: 42, Y: 7}}})
 	sanne.send(
@@ -238,6 +268,8 @@ func TestHandleWS_PlayersSeeEachOther(t *testing.T) {
 			},
 		},
 	)
+
+	waitFor(func(msg *pb.ServerMessage) bool { return msg.GetShot() != nil })
 
 	var sawShot, sawShip bool
 	for !sawShot || !sawShip {
@@ -266,6 +298,7 @@ func TestHandleWS_ATicksMessagesComeInOneFrame(t *testing.T) {
 			s := newWSServer(t)
 			sanne, _ := joinWS(t, s, "Sanne", wire.Binary)
 			mo, _ := joinWS(t, s, "Mo", format)
+			waitFor := s.watch(t)
 			sanne.send(
 				&pb.ClientMessage{Kind: &pb.ClientMessage_State{State: &pb.ShipState{X: 42}}},
 			)
@@ -276,6 +309,10 @@ func TestHandleWS_ATicksMessagesComeInOneFrame(t *testing.T) {
 					},
 				)
 			}
+
+			waitFor(func(msg *pb.ServerMessage) bool {
+				return msg.GetShot().GetShot().GetId() == 3
+			})
 
 			var shots []uint32
 			var batched bool
@@ -405,8 +442,12 @@ func TestHandleWS_LeavingTellsOthers(t *testing.T) {
 	s := newWSServer(t)
 	sanne, welcome := joinWS(t, s, "Sanne", wire.Binary)
 	mo, _ := joinWS(t, s, "Mo", wire.Binary)
+	waitFor := s.watch(t)
 
 	_ = sanne.conn.Close(websocket.StatusNormalClosure, "")
+	waitFor(func(msg *pb.ServerMessage) bool {
+		return msg.GetLeft().GetPlayerId() == welcome.GetPlayerId()
+	})
 
 	for {
 		// The news goes out with the next tick's snapshot.
