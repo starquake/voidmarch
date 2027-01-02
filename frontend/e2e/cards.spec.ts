@@ -42,7 +42,8 @@ async function intoSquadron(page: Page, squadron: string | undefined): Promise<s
  * is trusted for its own ship, so this is what the others would get.
  */
 async function other(browser: Browser, baseURL: string, name: string, squadron: string | undefined): Promise<Other> {
-  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 180 } });
+  // A mouse player: an option left out here comes from the test's own `use`.
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 180 }, hasTouch: false });
   await signIn(context, await registerPlayer(context.request, name));
   const page = await context.newPage();
   const vitals: { current: Vitals | undefined } = { current: undefined };
@@ -278,6 +279,6 @@ test.describe(() => {
       );
       expect(spilled, `${size}: everything on a card is inside it`).toEqual([]);
     }
-    // The fixtures close every page once the test has passed: a page closed in here first writes its whole trace to disk, up to 25 s on a busy machine (#647).
+    // The fixtures close the pages: closing one in the test saves its trace as a zip file, up to 25 s on a busy machine (#647).
   });
 });
