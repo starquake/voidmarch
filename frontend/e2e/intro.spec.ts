@@ -38,6 +38,7 @@ fresh('a first visit shows the short intro after the name screen, and Play close
   await expect(page.locator('#intro-controls'), 'not all the keys').toBeHidden();
   await expect(page.getByText('How it works'), 'nor how it works').toBeHidden();
   await expect(page.locator('#intro-link'), 'nor the link to share').toBeHidden();
+  expect(await scrolls(page), 'it fits a small window too').toBe(false);
   expect((await state(page)).introScreen).toBe(true);
   // The news of the first mission waits for the intro to close, so it is seen (#606, after the test of #611).
   await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-Z]\d$/);
@@ -93,7 +94,7 @@ for (const { name, viewport, touch } of [
   fresh.describe(`on ${name}`, () => {
     fresh.use({ viewport, hasTouch: touch });
 
-    fresh('the short intro is a bar at the bottom that fits without scrolling, while the game loads and after (#606, decision 29)', async ({ page }) => {
+    fresh('the short intro is a box in the middle that fits without scrolling, while the game loads and after (#675)', async ({ page }) => {
       // The enemies' sheets wait, so the loading strip stays up under the screen.
       let release = (): void => undefined;
       const held = new Promise<void>((resolve) => {
@@ -112,9 +113,9 @@ for (const { name, viewport, touch } of [
       await expect(strip).toBeVisible();
       await expect(page.locator('#intro-more')).toHaveText(touch ? 'Help, top left, explains more.' : 'F1 shows all the keys.');
       expect(await scrolls(page), 'while the game loads').toBe(false);
-      const introBox = await page.locator('#intro-form').boundingBox();
+      const loadingBox = await page.locator('#intro-form').boundingBox();
       const stripBox = await strip.boundingBox();
-      expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
+      expect((loadingBox?.y ?? 0) + (loadingBox?.height ?? 0), 'above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
       release();
       // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
       await expect(strip).toBeHidden({ timeout: 0 });
@@ -124,13 +125,28 @@ for (const { name, viewport, touch } of [
       await expect(page.locator('#intro-play')).toBeInViewport({ ratio: 1 });
       await expect(page.locator('.intro-title'), 'no title: the name screen had it').toBeHidden();
       await expect(page.locator('.intro-goal h2')).toHaveText('Goal');
-      const bar = await page.locator('#intro-form').boundingBox();
-      expect(bar?.y ?? 0, 'below the ship, which stays in sight').toBeGreaterThan(viewport.height / 2 + 40);
-      expect((bar?.y ?? 0) + (bar?.height ?? 0), 'at the bottom').toBeGreaterThan(viewport.height - 60);
-      expect(bar?.height ?? 0, 'a low bar').toBeLessThan(touch ? 110 : 100);
+      const box = await page.locator('#intro-form').boundingBox();
+      if (box === null) {
+        throw new Error('no intro box');
+      }
+      expect(Math.abs(box.x + box.width / 2 - viewport.width / 2), 'in the middle, across').toBeLessThan(2);
+      expect(Math.abs(box.y + box.height / 2 - viewport.height / 2), 'in the middle, up and down').toBeLessThan(2);
+      expect(Math.abs(box.y - (loadingBox?.y ?? 0)), 'where it was while the game loaded').toBeLessThan(2);
+      const play = await page.locator('#intro-play').boundingBox();
+      const goal = await page.locator('.intro-goal').boundingBox();
+      expect(play?.width ?? 0, "Play over the box's full width").toBeCloseTo(goal?.width ?? 0, 0);
+      expect(play?.width ?? 0).toBeGreaterThan(box.width - 60);
+      await expect(page.locator('#intro-form'), 'not see-through: the ship is right behind it').toHaveCSS('background-color', 'rgb(5, 3, 10)');
       await expect.poll(async () => (await state(page)).missionArrowTip, { message: 'the gold arrow shows' }).toBeDefined();
       const arrow = (await state(page)).missionArrowTip;
-      expect(arrow?.y ?? 0, 'above the bar').toBeLessThan(bar?.y ?? 0);
+      const behind = arrow !== undefined && arrow.x > box.x && arrow.x < box.x + box.width && arrow.y > box.y && arrow.y < box.y + box.height;
+      expect(behind, 'not behind the box').toBe(false);
+      if (touch) {
+        await page.locator('#intro-play').tap();
+      } else {
+        await page.keyboard.press('Enter');
+      }
+      await expect(page.locator('#intro-form'), touch ? 'a tap on Play plays' : 'Enter plays').toBeHidden();
     });
   });
 }

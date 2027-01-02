@@ -21,6 +21,7 @@ async function online(page: Page, path = '/'): Promise<void> {
 }
 
 test('the bottom right names the server build left of the key hint, also when F3 adds lines (#442)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   const info = (await (await request.get('/version')).json()) as VersionInfo;
   await online(page);
 
@@ -44,6 +45,53 @@ test('the bottom right names the server build left of the key hint, also when F3
   expect(moved?.y).toBeCloseTo(after.hudText.y, 0);
   expect(moved?.y).toBeLessThan(label.y);
   expect(moved === undefined ? undefined : right(moved)).toBeCloseTo(right(label), 0);
+});
+
+test('on a narrow window the build goes above the key hint, clear of the part slots (#675)', async ({ page }) => {
+  await online(page);
+  // The part slots and bars show, and are measured, a moment after the game is online.
+  await expect
+    .poll(
+      async () => {
+        const { versionLabel, hudText } = await state(page);
+
+        return versionLabel === undefined ? undefined : hudText.y - (versionLabel.box.y + versionLabel.box.height);
+      },
+      { message: 'above the hint' },
+    )
+    .toBeGreaterThanOrEqual(-1);
+  const s = await state(page);
+  const box = s.versionLabel?.box;
+  if (box === undefined) {
+    throw new Error('no label');
+  }
+  expect(right(box), 'in line with its right edge').toBeCloseTo(right(s.hudText), 0);
+  const gauge = await page.locator('#hud-gauge').boundingBox();
+  expect(s.hudText.x, 'the hint clears the slots and bars').toBeGreaterThan((gauge?.x ?? 0) + (gauge?.width ?? 0));
+});
+
+test.describe('on a Mac', () => {
+  // Playwright's browsers say they run on Windows; a Mac's fullscreen key has the longer name.
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15', viewport: { width: 1280, height: 720 } });
+
+  test('the key hint leaves out the fullscreen key where a narrow window has no room for it (#675)', async ({ page }) => {
+    await online(page);
+    const full = (await state(page)).hudText.width;
+    // How far the hint stays clear of the part slots and bars, in CSS pixels.
+    const clear = async (): Promise<number> => {
+      const gauge = await page.locator('#hud-gauge').boundingBox();
+
+      return (await state(page)).hudText.x - (gauge === null ? Infinity : gauge.x + gauge.width);
+    };
+    expect(await clear(), 'room for all of it').toBeGreaterThan(0);
+
+    await page.setViewportSize({ width: 640, height: 360 });
+    await expect.poll(async () => (await state(page)).hudText.width, { message: 'shorter' }).toBeLessThan(full * 0.75);
+    expect(await clear(), 'clear of the slots and bars').toBeGreaterThan(0);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(async () => (await state(page)).hudText.width, { message: 'all of it again' }).toBeCloseTo(full, 0);
+  });
 });
 
 test('a preview names its pull request and the commit (#442)', async ({ page }) => {

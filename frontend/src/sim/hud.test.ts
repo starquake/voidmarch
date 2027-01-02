@@ -6,6 +6,7 @@ import {
   downPanelHint,
   downPanelText,
   hullPips,
+  keyHint,
   noticeAt,
   panelRows,
   rejoinPips,
@@ -144,4 +145,22 @@ test('J needs a respawn charge: without one it leaves the line, and a gray line 
   assert.equal(downPanelHint(none), '[J] respawn beside Mira: save a ship first');
   assert.equal(downPanelHint({ ...none, beside: undefined }), undefined, 'no squadmate up, no J');
   assert.equal(downPanelHint({ ...none, canRespawn: false }), undefined, 'not before H');
+});
+
+test("the corner names the browser's own key for fullscreen on the player's system (#675)", () => {
+  const mac = 'F1 help · F2 settings · Ctrl+Cmd+F fullscreen';
+  for (const userAgent of [
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+  ]) {
+    assert.equal(keyHint(userAgent), mac, userAgent);
+  }
+  const others = 'F1 help · F2 settings · F11 fullscreen';
+  for (const userAgent of [
+    'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+  ]) {
+    assert.equal(keyHint(userAgent), others, userAgent);
+  }
 });

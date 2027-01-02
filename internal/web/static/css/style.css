@@ -739,34 +739,36 @@ body.touch .name-screen .settings-row input[type="range"] {
   cursor: default;
 }
 
-/* The first visit's short screen (#606, decision 29, mockup C): a bar at the bottom, below the ship and clear of the gold arrow. */
+/* The first visit's short screen (#675): a box in the middle, with Play over its full width. Not see-through, since the ship is right behind it. */
 .intro-screen[data-version="short"] {
-  top: auto;
-  bottom: calc(2.25rem + var(--safe-bottom));
-  margin: 0 auto;
-  width: min(51rem, calc(100% - 2rem - var(--safe-x)));
-  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(34rem, calc(100% - 2rem - var(--safe-x)));
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "goal play"
-    "basics more";
-  align-items: center;
-  gap: 0.35rem 1.5rem;
-  padding: 0.55rem 1.1rem;
-  font-size: 15px;
-}
-
-.intro-screen[data-version="short"] .intro-goal {
-  display: flex;
-  align-items: baseline;
+    "goal"
+    "basics"
+    "play"
+    "more";
   gap: 0.9rem;
+  padding: 1.2rem 1.5rem;
+  background: #05030a;
+  font-size: 15px;
+  text-align: center;
 }
 
 .intro-screen[data-version="short"] .intro-premise {
-  margin: 0;
+  max-width: 22rem;
+  margin: 0.2rem auto 0;
+  text-wrap: balance;
 }
 
 .intro-screen[data-version="short"] .intro-play {
-  justify-self: center;
+  justify-self: stretch;
+  padding: 0.6rem;
+  font-size: 20px;
+}
+
+.intro-screen[data-version="short"] .intro-play:enabled {
+  background: #2a2410;
 }
 
 .intro-basics {
@@ -774,11 +776,12 @@ body.touch .name-screen .settings-row input[type="range"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem 0.5rem;
 }
 
 /* Room between one control and the next. */
-.intro-basics > :nth-child(even) {
+.intro-basics > :nth-child(even):not(:last-child) {
   margin-right: 1.1rem;
 }
 
@@ -896,6 +899,13 @@ body.touch .name-screen .settings-row input[type="range"] {
   max-height: calc(100% - var(--strip-height) - max(0.5rem, var(--safe-bottom)) - var(--safe-top) - 1rem);
 }
 
+/* As much room above the short screen as the strip takes below, so it stays in the middle and doesn't move when the strip goes (#675). */
+:root.loading .intro-screen[data-version="short"] {
+  --strip-room: calc(var(--strip-height) + max(0.5rem - var(--safe-bottom), 0px));
+  top: calc(var(--safe-top) + var(--strip-room));
+  max-height: calc(100% - var(--safe-y) - 2 * var(--strip-room));
+}
+
 @media (max-width: 560px) {
   .loading-strip {
     padding: 0 0.8rem;
@@ -907,11 +917,14 @@ body.touch .name-screen .settings-row input[type="range"] {
   }
 }
 
-/* A phone held sideways: the bar sits lower, with nothing under it. */
+/* A phone held sideways: a smaller box, just wide enough for the controls. */
 @media (max-height: 500px) {
   .intro-screen[data-version="short"] {
-    bottom: max(0.75rem, var(--safe-bottom));
-    padding: 0.55rem 1rem;
+    width: fit-content;
+    min-width: min(27rem, calc(100% - 2rem - var(--safe-x)));
+    max-width: calc(100% - 2rem - var(--safe-x));
+    gap: 0.6rem;
+    padding: 0.9rem 1.2rem;
   }
 }
 
