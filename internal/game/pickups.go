@@ -87,7 +87,7 @@ func (h *Hub) dropPickup(e *enemy) {
 			behind = append(behind, m.unlocks)
 		}
 	}
-	chance := sim.DropChance(simEnemyKind(e.kind))
+	chance := sim.DropChance(simEnemyKind(e.kind), nearby)
 	if h.dropChanceSet {
 		chance = h.dropChance
 	}
