@@ -21,8 +21,9 @@ type droppedBy struct {
 
 // dropOnDown has the ship of id, which just went down at state, drop one of
 // its fitted parts above plain (#413). The part is a tier lower at once,
-// until the owner or a squadmate brings it back. A player with a part still
-// lying there drops nothing more.
+// until the owner or a squadmate brings it back, but that is saved only when
+// its time is up, so a crash costs no tier (#666). A player with a part
+// still lying there drops nothing more.
 func (h *Hub) dropOnDown(id string, m *member, state *pb.ShipState) {
 	if h.droppedOf(id) != 0 {
 		return
@@ -33,7 +34,6 @@ func (h *Hub) dropOnDown(id string, m *member, state *pb.ShipState) {
 	}
 	tier := m.unlocks[part]
 	m.unlocks.Lower(part)
-	h.queueUnlockSave(id, part, m.unlocks[part])
 	x, y := sim.DownDropSpot(
 		float64(state.GetX()), float64(state.GetY()),
 		float64(state.GetVx()), float64(state.GetVy()), float64(state.GetAngle()), h.frontier,
@@ -77,8 +77,7 @@ func (h *Hub) bringBack(id string, m *member, pickupID uint32, p *pickup) {
 	if id != p.dropped.owner && (m.squadron == "" || m.squadron != h.ownerSquadron(p.dropped)) {
 		return
 	}
-	gain := h.giveBack(p)
-	delete(h.pickups, pickupID)
+	gain := h.giveBack(pickupID, p)
 	h.broadcast(&pb.ServerMessage{Kind: &pb.ServerMessage_PickupTaken{PickupTaken: &pb.PickupTaken{
 		Id:       pickupID,
 		PlayerId: id,
@@ -86,10 +85,11 @@ func (h *Hub) bringBack(id string, m *member, pickupID uint32, p *pickup) {
 	}}}, "")
 }
 
-// giveBack raises the dropped part p a tier for its owner, here or away, and
-// saves it. It raises from the tier the owner has now, so a tier they gained
-// meanwhile stays theirs.
-func (h *Hub) giveBack(p *pickup) *pb.PickupGain {
+// giveBack takes the dropped part p off the ground, raises it a tier for its
+// owner, here or away, and saves it. It raises from the tier the owner has
+// now, so a tier they gained meanwhile stays theirs.
+func (h *Hub) giveBack(pickupID uint32, p *pickup) *pb.PickupGain {
+	delete(h.pickups, pickupID)
 	owner := p.dropped.owner
 	tier := p.dropped.tier
 	if unlocks := h.unlocksOf(owner); unlocks != nil {
@@ -109,8 +109,7 @@ func (h *Hub) giveBack(p *pickup) *pb.PickupGain {
 func (h *Hub) giveBackDropped() {
 	for pickupID, p := range h.pickups {
 		if p.dropped != nil {
-			h.giveBack(p)
-			delete(h.pickups, pickupID)
+			h.giveBack(pickupID, p)
 		}
 	}
 }
@@ -159,12 +158,26 @@ func (h *Hub) forgetDroppedSquadron(name string) {
 	}
 }
 
-// queueUnlockSave saves that player owns part at tier, off the tick
-// goroutine, if the hub has a saver.
-func (h *Hub) queueUnlockSave(player string, part sim.Part, tier sim.Tier) {
-	if h.saveUnlock != nil {
-		h.saves <- func() { h.saveUnlock(player, part, tier) }
+// loseDropped saves the lower tier of the dropped part p, whose time is up
+// and which is off the ground.
+func (h *Hub) loseDropped(p *pickup) {
+	if unlocks := h.unlocksOf(p.dropped.owner); unlocks != nil {
+		h.queueUnlockSave(p.dropped.owner, p.part, unlocks[p.part])
 	}
+}
+
+// queueUnlockSave saves that player owns part at tier, off the tick
+// goroutine, if the hub has a saver. While their own dropped one still lies
+// there, it saves the tier they would have with that one back, as when the
+// hub stops (#666).
+func (h *Hub) queueUnlockSave(player string, part sim.Part, tier sim.Tier) {
+	if h.saveUnlock == nil {
+		return
+	}
+	if p, ok := h.pickups[h.droppedOf(player)]; ok && p.part == part {
+		tier = min(tier+1, sim.TierHyper)
+	}
+	h.saves <- func() { h.saveUnlock(player, part, tier) }
 }
 
 // devRaiseWeapon raises the weapon player's ship has fitted one tier, on a
