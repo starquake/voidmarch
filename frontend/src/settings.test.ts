@@ -21,10 +21,12 @@ import {
   saveBloomBroken,
   saveControlMode,
   saveDisplaySettings,
+  loadTaunts,
   saveHints,
   saveIntroSeen,
   saveLastSquadron,
   saveSeenSeason,
+  saveTaunts,
   saveToken,
   saveViewSettings,
   reuseOldToken,
@@ -342,5 +344,18 @@ test('the hints are on with none seen until saved, and come back as saved (#410)
   assert.deepEqual(loadHints(brokenStore), { on: true, seen: [] });
   assert.doesNotThrow(() => {
     saveHints({ on: true, seen: [] }, brokenStore);
+  });
+});
+
+test('the boss captains talk until the player turns them off (#417)', () => {
+  const store = memoryStore();
+  assert.equal(loadTaunts(store), true);
+  saveTaunts(false, store);
+  assert.equal(loadTaunts(store), false);
+  saveTaunts(true, store);
+  assert.equal(loadTaunts(store), true);
+  assert.equal(loadTaunts(brokenStore), true);
+  assert.doesNotThrow(() => {
+    saveTaunts(false, brokenStore);
   });
 });

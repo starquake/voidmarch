@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 
 import type {
+  CaptainSpoke,
   DerelictState,
   EnemyDestroyed,
   EnemyFired,
@@ -130,6 +131,8 @@ export interface NetPlayOptions {
   squadronScreen: SquadronScreen;
   /** Where pickups are drawn (#77). */
   pickups: PickupsView;
+  /** A boss's captain said a line (#417). */
+  onCaptain: (spoke: CaptainSpoke) => void;
   /** Records late snapshots and the messages each frame (#481). */
   stutters: StutterRecorder;
 }
@@ -485,6 +488,9 @@ export class NetPlay {
           if (banner !== undefined) {
             this.banners.push(banner);
           }
+        },
+        captainSpoke: (spoke) => {
+          options.onCaptain(spoke);
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');

@@ -29,6 +29,7 @@ test('F2 opens the settings, the ship holds still, and changes apply and are rem
     // The specs keep the mouse free and the hints off (fixtures.ts).
     'Mousefree',
     'Hintsoff',
+    'Boss tauntson',
   ]);
 
   await page.keyboard.down('w');

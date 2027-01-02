@@ -156,6 +156,7 @@ function setup(
     raidWarned: (w) => log.events.push(`raid on ${w.sector}`),
     raidEnded: (e) => log.events.push(`raider ${String(e.enemyId)} ${e.drivenOff ? 'driven off' : 'left'}`),
     respawnCharges: (charges) => log.events.push(`respawn charges ${String(charges)}`),
+    captainSpoke: (s) => log.events.push(`captain ${String(s.captain)} line ${String(s.line)}`),
   };
   const conn = new Connection({
     url: 'ws://test/ws',
@@ -301,6 +302,7 @@ test('server messages reach their events', () => {
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'raidWarned', value: { sector: 'E4' } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'raidEnded', value: { enemyId: 8, drivenOff: true } } }));
   socket.deliver(create(ServerMessageSchema, { kind: { case: 'respawnCharges', value: { charges: 2 } } }));
+  socket.deliver(create(ServerMessageSchema, { kind: { case: 'captainSpoke', value: { captain: 3, line: 4 } } }));
   assert.deepEqual(log.events, [
     'welcome me',
     'snapshot 7',
@@ -322,6 +324,7 @@ test('server messages reach their events', () => {
     'raid on E4',
     'raider 8 driven off',
     'respawn charges 2',
+    'captain 3 line 4',
   ]);
   assert.equal(conn.connected, true);
 });

@@ -3,10 +3,14 @@ import Phaser from 'phaser';
 import { LoopLevel, engineMix, nextVariant, randomVariant, shotDetune } from '../mix.ts';
 import type { AudioSettings } from '../settings.ts';
 import type { EngineId, WeaponId } from '../sim/loadout.ts';
+import { VOICES } from '../sim/babble.ts';
+import type { DueSound } from '../sim/captaintalk.ts';
 import type { MusicPlace } from '../sim/music.ts';
+import type { EnemyFaction } from '../sim/rules.gen.ts';
 import { isWeapon, type FrameEvents, type Ship } from '../simwasm.ts';
 import { ENGINE_MIX_STEP, ENGINE_STATS, WEAPON_STATS } from '../sim/tuning.ts';
 import {
+  CAPTAIN_VOICES,
   CHARGE_SOUNDS,
   ENEMY_EXPLOSION_SOUND,
   ENEMY_SHOT_SOUND,
@@ -34,6 +38,7 @@ const CHARGE_DETUNE = 300;
 const EXPIRE_VOLUME = 0.3;
 const UI_VOLUME = 0.3;
 const TELEPORT_VOLUME = 0.3;
+const CAPTAIN_VOLUME = 0.45;
 /** A raid's warning (#223): the teleport an octave down, in cents, played at these delays in seconds. */
 const RAID_WARNING_VOLUME = 0.5;
 const RAID_WARNING_DETUNE = -1200;
@@ -193,6 +198,12 @@ export class ShipAudio {
     }
   }
 
+  /** A syllable of a captain's babble (#417), cut from its fleet's file. */
+  captainSyllable(fleet: EnemyFaction, { clip, rate, delay }: DueSound): void {
+    const { slot } = VOICES[fleet];
+    this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip), start: clip * slot, duration: slot });
+  }
+
   shieldSwitched(): void {
     this.effect(SHIELD_SOUND, { volume: UI_VOLUME });
   }
@@ -303,15 +314,16 @@ export class ShipAudio {
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
    * Its volume is scaled by the Sound setting, and at off it doesn't play.
-   * Returns the volume it played at, or undefined when it didn't play.
+   * With cut it plays only that part of the file. Returns the volume it
+   * played at, or undefined when it didn't play.
    */
-  private effect(key: string, config: Phaser.Types.Sound.SoundConfig): number | undefined {
+  private effect(key: string, config: Phaser.Types.Sound.SoundConfig, cut?: { name: string; start: number; duration: number }): number | undefined {
     const sound = this.scene.sound;
     if (this.settings.sound <= 0 || (sound instanceof Phaser.Sound.WebAudioSoundManager && sound.context.state !== 'running')) {
       return undefined;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
-    sound.play(key, { ...config, volume });
+    sound.play(key, cut === undefined ? { ...config, volume } : { ...cut, config: { ...config, volume } });
     this.effectsPlayed++;
     this.mark(`sound ${key}`);
 

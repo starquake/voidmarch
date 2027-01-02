@@ -50,4 +50,17 @@ test('the Battlecruiser is drawn from its sheets, and flying to it shows its hea
   const near = await state(page);
   expect(near.boss?.name).toMatch(/^[A-Z' ]+ · KLA'ED BATTLECRUISER$/);
   expect(near.boss?.text).toMatch(/^\d+ \/ \d+$/);
+
+  // Its captain talks (#417): a greeting, or a word about the ship that went down.
+  const box = page.locator('#captain');
+  await expect.poll(async () => (await state(page)).captainLines.length, { message: 'the captain talks', timeout: 30_000 }).toBeGreaterThan(0);
+  const line = (await state(page)).captainLines[0] ?? '';
+  const name = near.boss?.name.split(' · ')[0] ?? '';
+  expect(line.toUpperCase().startsWith(`${name}, `), `${line} is said by ${name}`).toBe(true);
+  // Seen here, or said and gone while the ship flew back.
+  if (await box.isVisible()) {
+    await expect.poll(async () => (await state(page)).captain?.letters, { message: 'the letters come' }).not.toBe(0);
+  }
+  await expect(box, 'the box goes after the line').toBeHidden({ timeout: 15_000 });
+  expect((await state(page)).captainSyllables, 'the line is babbled').toBeGreaterThan(5);
 });

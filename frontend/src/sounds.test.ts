@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { CHARGE_SOUNDS, ENEMY_EXPLOSION_SOUND, ENEMY_SHOT_SOUND, ENGINE_LOOPS, EXPIRE_SOUNDS, MUSIC, PART_SWITCH_SOUND, SHIELD_SOUND, SHOT_SOUNDS, TELEPORT_SOUND, effectFiles, musicFiles } from './sounds.ts';
+import { CAPTAIN_VOICES, CHARGE_SOUNDS, ENEMY_EXPLOSION_SOUND, ENEMY_SHOT_SOUND, ENGINE_LOOPS, EXPIRE_SOUNDS, MUSIC, PART_SWITCH_SOUND, SHIELD_SOUND, SHOT_SOUNDS, TELEPORT_SOUND, effectFiles, musicFiles } from './sounds.ts';
 
 const STATIC_DIR = path.join(import.meta.dirname, '../../internal/web/static');
 
@@ -18,8 +18,10 @@ test('every sound file exists in both formats', () => {
 
 test('every sound effect file on disk is loaded', () => {
   const loaded = new Set(effectFiles().flatMap((s) => s.urls.map((url) => url.replace(/^\/static\//, ''))));
-  for (const file of readdirSync(path.join(STATIC_DIR, 'audio/sfx'))) {
-    assert.ok(loaded.has(`audio/sfx/${file}`), file);
+  for (const dir of ['audio/sfx', 'audio/captains']) {
+    for (const file of readdirSync(path.join(STATIC_DIR, dir))) {
+      assert.ok(loaded.has(`${dir}/${file}`), file);
+    }
   }
 });
 
@@ -35,6 +37,7 @@ test('every sound the game plays is loaded', () => {
     ENEMY_SHOT_SOUND,
     PART_SWITCH_SOUND,
     TELEPORT_SOUND,
+    ...Object.values(CAPTAIN_VOICES),
     ...Object.values(MUSIC),
   ];
   for (const key of used) {

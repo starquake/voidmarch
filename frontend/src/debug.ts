@@ -144,6 +144,10 @@ export interface DebugState {
   /** The one-time hint showing, as its words (#410), and the hints shown on this page, by id. */
   hint: string | undefined;
   hintsShown: string[];
+  /** The captain's box as shown (#417), the lines it showed on this page, and the syllables played. */
+  captain: { who: string; text: string; letters: number; mood: string } | undefined;
+  captainLines: string[];
+  captainSyllables: number;
   /** The news shown at the top on this page, in order, each banner's lines joined (#606). */
   bannersShown: string[];
   /** The rows the season-so-far tables show on the join screen and above the down panel, 0 while hidden (#167). */

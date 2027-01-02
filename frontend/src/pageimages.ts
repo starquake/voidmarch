@@ -1,7 +1,7 @@
 import { STATIC, versioned } from './net/static.ts';
 import { DAMAGE_STATES, type DamageState } from './sim/loadout.ts';
 import { PARTS } from './sim/parts.ts';
-import { hullUrl, pickupFile } from './sprites.ts';
+import { CAPTAIN_FACES_URL, hullUrl, pickupFile } from './sprites.ts';
 
 /** The page images decoded at boot, held so the browser keeps them ready for the HUD (#465). */
 const held: HTMLImageElement[] = [];
@@ -12,8 +12,11 @@ export const portraitUrl = (state: DamageState): string => versioned(hullUrl(sta
 /** The URL of a part's icon in the HUD's gauge and part lists (#191): its pickup's strip, by its file name. */
 export const partIconUrl = (file: string): string => versioned(`${STATIC}assets/pickups/${file}.png`);
 
-/** Every picture the HUD can show during play: each hull portrait and each part's icon. */
-export const pageImageUrls = (): string[] => [...DAMAGE_STATES.map(portraitUrl), ...PARTS.map((part) => partIconUrl(pickupFile(part)))];
+/** The URL of the sheet with the boss captains' faces (#417). */
+export const captainFacesUrl = (): string => versioned(CAPTAIN_FACES_URL);
+
+/** Every picture the page can show during play: each hull portrait, each part's icon and the captains' faces. */
+export const pageImageUrls = (): string[] => [...DAMAGE_STATES.map(portraitUrl), ...PARTS.map((part) => partIconUrl(pickupFile(part))), captainFacesUrl()];
 
 /**
  * Loads and decodes the HUD's pictures as page images, so a card or a part

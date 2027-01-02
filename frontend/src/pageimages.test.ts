@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decodePageImages, pageImageUrls, partIconUrl, portraitUrl } from './pageimages.ts';
+import { captainFacesUrl, decodePageImages, pageImageUrls, partIconUrl, portraitUrl } from './pageimages.ts';
 import { DAMAGE_STATES } from './sim/loadout.ts';
 import { PARTS } from './sim/parts.ts';
 import { pickupFile } from './sprites.ts';
@@ -14,6 +14,7 @@ test('the boot decodes every picture the HUD can show: each portrait and each pa
   for (const part of PARTS) {
     assert.ok(urls.includes(partIconUrl(pickupFile(part))), part);
   }
+  assert.ok(urls.includes(captainFacesUrl()), "the captains' faces");
   assert.equal(new Set(urls).size, urls.length);
 });
 

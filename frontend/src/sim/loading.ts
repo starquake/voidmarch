@@ -19,12 +19,14 @@ export const LOAD_CATEGORY_NAMES: Readonly<Record<LoadCategory, string>> = {
 };
 
 const SHIP_PREFIXES = ['hull-', 'engine-', 'flame-', 'shield-', 'weapon-', 'projectile-', 'pickup-'];
+/** The boss captains' faces (#417). */
+export const CAPTAIN_FACES_KEY = 'captain-faces';
 const SPACE_KEYS = ['planet', 'asteroid'];
 
 /** The category of a loader key, or undefined for one the strip doesn't know. */
 export function loadCategory(key: string): LoadCategory | undefined {
   // Before the ship prefixes: an enemy's shield is `<faction>-<kind>-shield`.
-  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
+  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`)) || key === CAPTAIN_FACES_KEY) {
     return 'enemies';
   }
   if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {

@@ -14,6 +14,7 @@ test('each kind of key has its category', () => {
     ['pickup-bigSpaceGun', 'ships'],
     ['klaed-scout-base', 'enemies'],
     ['nairan-frigate-shield', 'enemies'],
+    ['captain-faces', 'enemies'],
     ['nautolan-bomb', 'enemies'],
     ['background-void', 'space'],
     ['planet', 'space'],
