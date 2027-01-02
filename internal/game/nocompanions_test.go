@@ -6,6 +6,7 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/encoding/protowire"
 
+	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/wire"
 )
 
@@ -29,10 +30,15 @@ func TestHandleWS_AnOldSummonIsIgnored(t *testing.T) {
 
 			s := newWSServer(t)
 			c, _ := joinWS(t, s, "Mo", tc.format)
+			waitFor := s.watch(t)
 			if err := c.conn.Write(t.Context(), tc.typ, tc.data); err != nil {
 				t.Fatalf("Write() error = %v", err)
 			}
 			c.send(chooseSquadron(""))
+			// The squadrons change too when the connection ends, and then
+			// frame fails below.
+			waitFor(func(msg *pb.ServerMessage) bool { return msg.GetSquadrons() != nil })
+
 			for range 200 {
 				s.tick(1)
 				msgs, err := c.frame()
