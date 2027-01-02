@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
-# promote_test.sh: runs promote.sh against a stub docker, which logs its
-# calls, and a stub git, which lists the repository's tags, and checks which
-# tags each release gets.
+# promote_test.sh: runs promote.sh against a stub docker and a stub cosign,
+# which log their calls, and a stub git, which lists the repository's tags, and
+# checks which tags each release gets.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 sha="$(printf '%040d' 7)"
 image=ghcr.io/starquake/voidmarch
+digest="sha256:$(printf '%064d' 8)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/repo"
-# INSPECT_FAIL: main built no image for the commit.
+# INSPECT_FAIL: main built no image for the commit. With --format, inspect
+# prints its digest, or DIGEST.
 cat > "$work/bin/docker" <<'STUB'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
-[ "$3" != inspect ] || [ -z "${INSPECT_FAIL:-}" ]
+[ "$3" = inspect ] || exit 0
+[ -z "${INSPECT_FAIL:-}" ] || exit 1
+[ "${5:-}" != --format ] || echo "${DIGEST-sha256:$(printf '%064d' 8)}"
+STUB
+# UNSIGNED: cosign finds no signature of main's CI on the image.
+cat > "$work/bin/cosign" <<'STUB'
+#!/bin/sh
+echo "cosign $*" >> "$CALLS"
+[ -z "${UNSIGNED:-}" ]
 STUB
 # The stub lists the tags in TAGS, one per line, as ls-remote does; GIT_FAIL
 # makes it fail, like a lost connection.
@@ -62,8 +72,13 @@ expect() {
     return
   fi
   [[ "$(created)" == "$want" ]] || fail "promote.sh $2 ($*): tags '$(created)', want '$want'"
-  grep -q "^docker buildx imagetools create .* $image:sha-$sha\$" "$work/calls" ||
+  # The digest that was checked, not the tag, which could move in between.
+  grep -q "^docker buildx imagetools create .* $image@$digest\$" "$work/calls" ||
     fail "promote.sh $2 ($*) did not retag main's image: $(cat "$work/calls")"
+  grep -q "^docker buildx imagetools inspect $image:sha-$sha --format" "$work/calls" ||
+    fail "promote.sh $2 ($*) did not look up the image of the tag's commit: $(cat "$work/calls")"
+  grep -q "^cosign verify $image@$digest .*ci.*yml@refs/heads/main" "$work/calls" ||
+    fail "promote.sh $2 ($*) did not check the signature: $(cat "$work/calls")"
 }
 
 # refuse VERSION TAG [VAR=value...]: promote.sh fails and tags nothing.
@@ -128,6 +143,13 @@ done
 # No image from main for the commit, or no list of tags: nothing is tagged.
 refuse 1.1.0 v1.1.0 INSPECT_FAIL=1
 grep -q "sha-$sha" "$work/out" || fail "a missing image does not say which: $(cat "$work/out")"
+# No signature of main's CI on it, as when a run stopped between the push and
+# the signature: no tag moves, latest included, also for a release candidate.
+for tag in v1.1.0 v1.1.0-rc.1; do
+  refuse 1.1.0 "$tag" UNSIGNED=1
+  grep -q "sha-$sha.* not signed" "$work/out" || fail "$tag on an unsigned image does not say so: $(cat "$work/out")"
+done
+refuse 1.1.0 v1.1.0 DIGEST=
 refuse 1.1.0 v1.1.0 GIT_FAIL=1
 refuse 1.1.0 v1.1.0 SHA=main
 refuse 1.1.0 v1.1.0 IMAGE=
