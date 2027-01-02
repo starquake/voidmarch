@@ -70,6 +70,7 @@ import {
 import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
+import type { ExplosionsView } from './explosionsview.ts';
 import { DerelictView } from './derelictview.ts';
 import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside } from '../net/derelict.ts';
 import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
@@ -77,7 +78,7 @@ import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionBanner, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
 import { AttackReminder, EventAnnouncer, eventLine } from '../net/events.ts';
-import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
+import type { BossHealth, DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
 import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
@@ -132,6 +133,8 @@ export interface NetPlayOptions {
   pickups: PickupsView;
   /** Records late snapshots and the messages each frame (#481). */
   stutters: StutterRecorder;
+  /** Draws enemies exploding (#604). */
+  explosions: ExplosionsView;
 }
 
 interface Enemy {
@@ -174,8 +177,6 @@ interface EnemyVolley {
 export interface NetFrame {
   enemyHits: { x: number; y: number }[];
   hitsOnMe: { x: number; y: number }[];
-  /** The bosses shot down on or near the screen this frame (#355). */
-  bossFalls: number;
 }
 
 /** A derelict waiting to be rescued, for the E2E tests (#52). */
@@ -389,6 +390,7 @@ export class NetPlay {
             enemy.view.destroy(false);
             this.enemies.delete(id);
           }
+          options.explosions.clear();
           this.syncDerelicts([], 0);
           this.resetTimeline(this.tickRate);
           options.pickups.clear();
@@ -896,7 +898,7 @@ export class NetPlay {
    * their shots, and test hits. Returns where hits landed.
    */
   update(events: FrameEvents): NetFrame {
-    const frame: NetFrame = { enemyHits: [], hitsOnMe: [], bossFalls: 0 };
+    const frame: NetFrame = { enemyHits: [], hitsOnMe: [] };
     const nowMs = now();
     const seconds = nowMs / 1000;
     this.connection.sendState(this.options.sim.ship, nowMs);
@@ -988,7 +990,7 @@ export class NetPlay {
       }
     }
 
-    this.drawEnemies(renderTick, frame);
+    this.drawEnemies(renderTick);
     // Rockets seek among the enemies as drawn: ours for real, the others' for the picture (#72).
     const stepSeconds = events.ticks * TICK_SECONDS;
     sim.steer('own', stepSeconds, this.enemyTargets());
@@ -1059,7 +1061,7 @@ export class NetPlay {
     logNotice(this.notices, text);
   }
 
-  private drawEnemies(renderTick: number, frame: NetFrame): void {
+  private drawEnemies(renderTick: number): void {
     for (const enemy of this.enemies.values()) {
       if (enemy.destroyedAt === undefined && enemy.lastSeen === this.latestSnapshot) {
         this.options.stutters.beyond(enemy.buffer.beyond(renderTick));
@@ -1081,7 +1083,7 @@ export class NetPlay {
       this.fireVolley(volley, ageSeconds);
     }
     for (const { item: destroyed } of this.destructions.due(renderTick)) {
-      this.destroyEnemy(destroyed, frame);
+      this.destroyEnemy(destroyed);
     }
     // Missing from a newer snapshot and passed on the timeline: it despawned.
     // One shot down waits for its destruction instead: the hub applies a hit
@@ -1318,7 +1320,7 @@ export class NetPlay {
     });
   }
 
-  private destroyEnemy(destroyed: EnemyDestroyed, frame: NetFrame): void {
+  private destroyEnemy(destroyed: EnemyDestroyed): void {
     const enemy = this.enemies.get(destroyed.enemyId);
     if (enemy === undefined) {
       return;
@@ -1326,13 +1328,14 @@ export class NetPlay {
     this.enemies.delete(destroyed.enemyId);
     this.noteGone(destroyed.enemyId, true);
     const ship = this.options.sim.ship;
-    if (Math.hypot(enemy.view.x - ship.x, enemy.view.y - ship.y) <= ENEMY_SOUND_RANGE) {
-      this.options.audio.enemyDestroyed();
-    }
-    if (bossFallShakes(fromEnemyKind(destroyed.kind), enemy.view.x, enemy.view.y, ship.x, ship.y)) {
-      frame.bossFalls++;
-    }
-    enemy.view.destroy(true);
+    const kind = fromEnemyKind(destroyed.kind);
+    const heard = Math.hypot(enemy.view.x - ship.x, enemy.view.y - ship.y) <= ENEMY_SOUND_RANGE;
+    // A boss's bang comes at the end of its chain (#604).
+    this.options.explosions.explode(enemy.view, kind, enemy.buffer.sample(destroyed.tick), now() / 1000, () => {
+      if (heard) {
+        this.options.audio.enemyDestroyed();
+      }
+    });
     if (destroyed.byPlayerId === this.playerId) {
       this.enemiesDestroyed++;
       this.lastEnemyDestroyed = destroyed.enemyId;

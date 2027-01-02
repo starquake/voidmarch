@@ -1,5 +1,6 @@
 import type { BossBar } from './net/boss.ts';
 import type { NoticeLog } from './net/noticelog.ts';
+import type { ExplosionsDebug } from './scenes/explosionsview.ts';
 import type { DerelictDebug, EnemyDebug, EnemyGone, NetStatus, RemoteDebug } from './scenes/netplay.ts';
 import type { ResolutionSetting } from './settings.ts';
 import type { AutoSteps } from './sim/autoquality.ts';
@@ -53,8 +54,8 @@ export interface DebugState {
   projectiles: number;
   /** This player's own burst shards in flight (#72). */
   ownShards: number;
-  /** Camera shakes so far, one per frame a boss falls near the ship (#355). */
-  shakes: number;
+  /** The explosions drawn with effects so far, and the pieces, waves, flashes and bosses' ends running now (#604). */
+  explosions: ExplosionsDebug;
   /** The parts this player owns, at their tiers, and the pickups on the ground (#77), with the owner of a part a ship dropped, '' for none (#413). */
   unlocks: Record<string, number>;
   pickups: { id: number; part: string; x: number; y: number; owner: string }[];

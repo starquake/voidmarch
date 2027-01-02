@@ -20,6 +20,16 @@ declare global {
     shadersBeforePlay?: string[];
     /** How many times a derelict came into view: each one makes its label, a text (#471, decision 3). */
     derelictsShown?: number;
+    /** The counts before the frame the first explosion began, and on the frame its last piece was gone (#604). */
+    madeAtExplosion?: Made;
+    madeAfterExplosion?: Made;
+    /** Every texture made, in order, and the canvas each was first filled from. */
+    texturesMade?: WebGLTexture[];
+    filledFrom?: WeakMap<WebGLTexture, object>;
+    /** When each canvas last had text drawn on it, as `performance.now()`. */
+    textDrawnAt?: WeakMap<object, number>;
+    /** When the frame before the first explosion began, as `performance.now()`. */
+    explosionFrameAt?: number;
   }
 }
 
@@ -170,6 +180,133 @@ test('the full map opens with its sector names already made (#471)', async ({ pa
   const after = await made(page);
   expect(after?.measured, 'texts measured as the map opened').toBe(before?.measured);
   expect(after?.textures, 'textures made as the map opened').toBe(before?.textures);
+});
+
+test('an explosion builds no shader and makes no texture: its pieces and bend are made at boot (#604)', async ({ page }) => {
+  test.setTimeout(240_000);
+  await countMade(page);
+  await page.addInitScript(() => {
+    // Texts come and go in play, such as a dropped part's owner label: each draws on a canvas and fills a texture from it, which isn't the explosion's.
+    const textures: WebGLTexture[] = [];
+    const filledFrom = new WeakMap<WebGLTexture, object>();
+    const textDrawnAt = new WeakMap<object, number>();
+    window.texturesMade = textures;
+    window.filledFrom = filledFrom;
+    window.textDrawnAt = textDrawnAt;
+    const contexts = [CanvasRenderingContext2D.prototype, ...(typeof OffscreenCanvasRenderingContext2D === 'undefined' ? [] : [OffscreenCanvasRenderingContext2D.prototype])];
+    for (const context of contexts) {
+      const methods = context as unknown as Record<string, (...args: unknown[]) => unknown>;
+      // Phaser's Text draws every line, an empty one included, with fillText (strokeText for an outline).
+      for (const name of ['fillText', 'strokeText']) {
+        const draw = methods[name];
+        if (draw === undefined) {
+          continue;
+        }
+        methods[name] = function (this: { canvas: object }, ...args: unknown[]): unknown {
+          textDrawnAt.set(this.canvas, performance.now());
+
+          return draw.apply(this, args);
+        };
+      }
+    }
+    // Phaser binds a texture only when its unit doesn't hold it already, so a fill goes to what the active unit holds.
+    const units = new WeakMap<object, { active: number; bound: Map<number, WebGLTexture | null> }>();
+    const unitsOf = (gl: object): { active: number; bound: Map<number, WebGLTexture | null> } => {
+      let u = units.get(gl);
+      if (u === undefined) {
+        u = { active: WebGLRenderingContext.TEXTURE0, bound: new Map() };
+        units.set(gl, u);
+      }
+
+      return u;
+    };
+    for (const gl of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      const methods = gl as unknown as Record<string, (...args: unknown[]) => unknown>;
+      const create = methods.createTexture;
+      const activate = methods.activeTexture;
+      const bind = methods.bindTexture;
+      const fill = methods.texImage2D;
+      if (create === undefined || activate === undefined || bind === undefined || fill === undefined) {
+        continue;
+      }
+      methods.createTexture = function (this: object, ...args: unknown[]): unknown {
+        const texture = create.apply(this, args) as WebGLTexture;
+        textures.push(texture);
+
+        return texture;
+      };
+      methods.activeTexture = function (this: object, ...args: unknown[]): unknown {
+        unitsOf(this).active = args[0] as number;
+
+        return activate.apply(this, args);
+      };
+      methods.bindTexture = function (this: object, ...args: unknown[]): unknown {
+        const u = unitsOf(this);
+        u.bound.set(u.active, args[1] as WebGLTexture | null);
+
+        return bind.apply(this, args);
+      };
+      methods.texImage2D = function (this: object, ...args: unknown[]): unknown {
+        const source = args.at(-1);
+        const u = unitsOf(this);
+        const texture = u.bound.get(u.active);
+        const canvas = source instanceof HTMLCanvasElement || (typeof OffscreenCanvas !== 'undefined' && source instanceof OffscreenCanvas);
+        if (texture && canvas && !filledFrom.has(texture)) {
+          filledFrom.set(texture, source);
+        }
+
+        return fill.apply(this, args);
+      };
+    }
+    // This runs before the game's own frame, so what the frame an explosion starts in makes comes after the counts of the frame before.
+    let before: Made | undefined;
+    let beforeAt = 0;
+    const watch = (): void => {
+      const fx = window.voidmarch?.explosions;
+      const made = window.made;
+      if (fx !== undefined && made !== undefined) {
+        if (window.madeAtExplosion === undefined && fx.started > 0 && before !== undefined) {
+          window.madeAtExplosion = before;
+          window.explosionFrameAt = beforeAt;
+        } else if (window.madeAtExplosion !== undefined && window.madeAfterExplosion === undefined && fx.pieces === 0 && fx.chains === 0) {
+          window.madeAfterExplosion = { ...made };
+        }
+        before = { ...made };
+        beforeAt = performance.now();
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.madeAtPlay !== undefined && window.voidmarch?.net.status === 'online');
+  test.skip(!(await drawsWithWebGL(page)), 'no WebGL, so no shaders');
+  const shaders = await page.evaluate(() => window.shadersBeforePlay ?? []);
+  expect(shaders.filter((name) => name.startsWith('FilterShockwave')), "the shockwave's bend, built before play").toHaveLength(1);
+
+  await shootOneDown(page);
+  await page.waitForFunction(() => window.madeAfterExplosion !== undefined, undefined, { timeout: 10_000 });
+  // A margin, so what the last frame made has settled before it is read.
+  await ticksPass(page, 10);
+
+  const { at, after, fromTexts } = await page.evaluate(() => {
+    const start = window.madeAtExplosion?.textures ?? 0;
+    const end = window.madeAfterExplosion?.textures ?? 0;
+    const made = (window.texturesMade ?? []).slice(start, end);
+
+    const since = window.explosionFrameAt ?? 0;
+    // A texture filled from a canvas that text was drawn on in that time: a text's, made at its start or as it drew.
+    const fromText = (t: WebGLTexture): boolean => {
+      const canvas = window.filledFrom?.get(t);
+
+      return canvas !== undefined && (window.textDrawnAt?.get(canvas) ?? -1) >= since;
+    };
+
+    return { at: window.madeAtExplosion, after: window.madeAfterExplosion, fromTexts: made.filter(fromText).length };
+  });
+  expect(at?.programs, 'an explosion began').toBeDefined();
+  expect(after?.programs, 'shader programs built while the pieces flew').toBe(at?.programs);
+  expect((after?.textures ?? 0) - (at?.textures ?? 0) - fromTexts, 'textures made while the pieces flew, besides texts').toBe(0);
 });
 
 // The game's own default Effects: off on a software renderer, as in CI's Chromium (#234), so the bloom first draws when turned on.

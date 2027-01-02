@@ -1,5 +1,5 @@
 // src/main.ts
-import Phaser18 from "./vendor/phaser.js";
+import Phaser20 from "./vendor/phaser.js";
 
 // src/sim/rules.gen.ts
 var WEAPONS = ["autoCannon", "rockets", "bigSpaceGun", "zapper"];
@@ -194,9 +194,6 @@ var ASTEROID_COUNT = 60;
 var ASTEROID_CLEAR_RADIUS = 260;
 var ENEMY_VOLLEY_RANGE = 800;
 var ENEMY_SOUND_RANGE = 400;
-var BOSS_FALL_SHAKE_RANGE = 500;
-var BOSS_FALL_SHAKE_MS = 400;
-var BOSS_FALL_SHAKE_INTENSITY = 6e-3;
 var ENGINE_MIX_STEP = 0.01;
 var ENEMY_FIRE_GLOW_COLOR = 4172031;
 var BOMBER_WARN_TINT = 2053248;
@@ -342,6 +339,37 @@ var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var VERSION_LABEL_CSS = "#8f84ad";
 var VERSION_LABEL_GAP_PX = 12;
+var PIECE_GRID = 3;
+var PIECE_MIN_FILL = 0.3;
+var PIECES_PER_ENEMY = 4;
+var PIECE_POOL = 64;
+var PIECE_SPEED_MIN = 40;
+var PIECE_SPEED_MAX = 110;
+var PIECE_CARRY = 1;
+var PIECE_DRAG = 1.6;
+var PIECE_SPIN = 6;
+var PIECE_LIFE_S = 1;
+var PIECE_FADE_S = 0.5;
+var PIECE_TINT = 11842740;
+var LARGE_SHIPS = ["frigate", "battlecruiser", "dreadnought"];
+var SHOCKWAVE_RADIUS = 240;
+var SHOCKWAVE_S = 0.7;
+var SHOCKWAVE_WIDTH = 3;
+var SHOCKWAVE_COLOR = 16767400;
+var SHOCKWAVE_ALPHA = 0.4;
+var SHOCKWAVE_BEND = 6;
+var SHOCKWAVE_BAND = 22;
+var SHOCKWAVES_AT_ONCE = 4;
+var BOSS_CHAIN_S = 1.5;
+var BOSS_CHAIN_BLASTS = 7;
+var BOSS_BLAST_SCALE = 0.6;
+var BOSS_BLAST_SPREAD = 0.9;
+var BOSS_BLAST_POOL = 16;
+var BOSS_FLASH_RADIUS = 110;
+var BOSS_FLASH_ALPHA = 0.45;
+var BOSS_FLASH_RISE_S = 0.08;
+var BOSS_FLASH_FADE_S = 0.45;
+var BOSS_FLASH_COLOR = 16773590;
 
 // src/sim/zoom.ts
 function viewZoom(width, height, pixelPerfect) {
@@ -959,6 +987,7 @@ var keys = {
   enemyBulletGlow: (id) => `${BULLET_FRAMES[id].faction}-${BULLET_FRAMES[id].file}-glow`,
   pickup: (part) => `pickup-${part}`
 };
+var PIECE_FRAME_PREFIX = "piece-";
 var LAYER_WIDTH = 640;
 var LAYER_HEIGHT = 360;
 var LAYER_FRAMES = 9;
@@ -1168,6 +1197,123 @@ async function decodePageImages(urls = pageImageUrls(), doc = document) {
   );
 }
 
+// src/sim/explosions.ts
+function pieceCells(width, height, columns, rows) {
+  const cells = [];
+  for (let row = 0; row < rows; row++) {
+    const y = Math.floor(row * height / rows);
+    const h = Math.floor((row + 1) * height / rows) - y;
+    for (let column = 0; column < columns; column++) {
+      const x = Math.floor(column * width / columns);
+      const w = Math.floor((column + 1) * width / columns) - x;
+      cells.push({ x, y, width: w, height: h, dx: x + w / 2 - width / 2, dy: y + h / 2 - height / 2 });
+    }
+  }
+  return cells;
+}
+function cellHoldsHull(alpha, frameWidth, cell) {
+  let covered = 0;
+  for (let y = cell.y; y < cell.y + cell.height; y++) {
+    for (let x = cell.x; x < cell.x + cell.width; x++) {
+      if ((alpha[y * frameWidth + x] ?? 0) >= 128) {
+        covered++;
+      }
+    }
+  }
+  return cell.width * cell.height > 0 && covered / (cell.width * cell.height) >= PIECE_MIN_FILL;
+}
+function hullCells(alpha, width, height, columns, rows) {
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if ((alpha[y * width + x] ?? 0) >= 128) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  if (right < 0) {
+    return [];
+  }
+  return pieceCells(right - left + 1, bottom - top + 1, columns, rows).map((cell) => {
+    const x = cell.x + left;
+    const y = cell.y + top;
+    return { ...cell, x, y, dx: x + cell.width / 2 - width / 2, dy: y + cell.height / 2 - height / 2 };
+  }).filter((cell) => cellHoldsHull(alpha, width, cell));
+}
+function rotateOffset(dx, dy, rotation) {
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+}
+function launchPiece(hull, cell, random) {
+  const at2 = rotateOffset(cell.dx, cell.dy, hull.rotation);
+  const out = Math.hypot(at2.x, at2.y) > 0 ? Math.atan2(at2.y, at2.x) : random() * 2 * Math.PI;
+  const heading = out + (random() - 0.5);
+  const speed = PIECE_SPEED_MIN + random() * (PIECE_SPEED_MAX - PIECE_SPEED_MIN);
+  return {
+    x: hull.x + at2.x,
+    y: hull.y + at2.y,
+    vx: hull.vx * PIECE_CARRY + Math.cos(heading) * speed,
+    vy: hull.vy * PIECE_CARRY + Math.sin(heading) * speed,
+    rotation: hull.rotation,
+    spin: (random() * 2 - 1) * PIECE_SPIN
+  };
+}
+function pieceAt(piece, t) {
+  if (t >= PIECE_LIFE_S) {
+    return void 0;
+  }
+  const s = Math.max(t, 0);
+  const travel = (1 - Math.exp(-PIECE_DRAG * s)) / PIECE_DRAG;
+  return {
+    x: piece.x + piece.vx * travel,
+    y: piece.y + piece.vy * travel,
+    rotation: piece.rotation + piece.spin * s,
+    alpha: Math.min(1, (PIECE_LIFE_S - s) / PIECE_FADE_S)
+  };
+}
+function ringAt(t) {
+  if (t >= SHOCKWAVE_S) {
+    return void 0;
+  }
+  const p = Math.max(t, 0) / SHOCKWAVE_S;
+  const left = 1 - p;
+  return { radius: SHOCKWAVE_RADIUS * (1 - left * left), alpha: SHOCKWAVE_ALPHA * left, bend: SHOCKWAVE_BEND * left };
+}
+function pieceCount(large, cells) {
+  return large ? cells : Math.min(cells, PIECES_PER_ENEMY);
+}
+function screenWave(x, y, ring2, view, zoom) {
+  return { x: (x - view.x) * zoom, y: (y - view.y) * zoom, radius: ring2.radius * zoom, bend: ring2.bend * zoom };
+}
+function shaderWave(wave, height, scale) {
+  return [wave.x * scale, height - wave.y * scale, wave.radius * scale, wave.bend * scale];
+}
+function flashAt(t) {
+  if (t < 0 || t >= BOSS_FLASH_RISE_S + BOSS_FLASH_FADE_S) {
+    return 0;
+  }
+  if (t < BOSS_FLASH_RISE_S) {
+    return BOSS_FLASH_ALPHA * t / BOSS_FLASH_RISE_S;
+  }
+  const left = 1 - (t - BOSS_FLASH_RISE_S) / BOSS_FLASH_FADE_S;
+  return BOSS_FLASH_ALPHA * left * left;
+}
+function bossBlasts(radius, random) {
+  const step = BOSS_CHAIN_S / BOSS_CHAIN_BLASTS;
+  return Array.from({ length: BOSS_CHAIN_BLASTS }, (_, i) => {
+    const angle = random() * 2 * Math.PI;
+    const reach = Math.sqrt(random()) * radius * BOSS_BLAST_SPREAD;
+    return { at: step * (i + random() * 0.5), dx: Math.cos(angle) * reach, dy: Math.sin(angle) * reach };
+  });
+}
+
 // src/scenes/dynamictexture.ts
 import Phaser from "./vendor/phaser.js";
 function addDynamicTexture(textures, key, width, height) {
@@ -1303,6 +1449,32 @@ var BootScene = class extends Phaser2.Scene {
     }
     this.registry.set("layerTextures", glTextures);
   }
+  /** Cuts each enemy hull's picture into the pieces it breaks into (#604), as frames of its texture. */
+  cutHullPieces() {
+    const reader = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (reader === null) {
+      return;
+    }
+    for (const faction of ENEMY_FACTIONS) {
+      for (const kind of ENEMY_KINDS) {
+        const key = keys.enemyBase(faction, kind);
+        if (!this.textures.exists(key)) {
+          continue;
+        }
+        const texture = this.textures.get(key);
+        const base = texture.get(0);
+        reader.canvas.width = base.width;
+        reader.canvas.height = base.height;
+        reader.clearRect(0, 0, base.width, base.height);
+        reader.drawImage(texture.getSourceImage(), base.cutX, base.cutY, base.width, base.height, 0, 0, base.width, base.height);
+        const rgba = reader.getImageData(0, 0, base.width, base.height).data;
+        const alpha = rgba.filter((_, i) => i % 4 === 3);
+        hullCells(alpha, base.width, base.height, PIECE_GRID, PIECE_GRID).forEach((cell, i) => {
+          texture.add(`${PIECE_FRAME_PREFIX}${String(i)}`, 0, base.cutX + cell.x, base.cutY + cell.y, cell.width, cell.height);
+        });
+      }
+    }
+  }
   create() {
     for (const sheet of sheets()) {
       if (sheet.fps > 0) {
@@ -1316,6 +1488,7 @@ var BootScene = class extends Phaser2.Scene {
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
+    this.cutHullPieces();
     const images = decodePageImages();
     void Promise.all([this.options.go, images]).then(([token]) => {
       this.registry.set("token", token);
@@ -1326,7 +1499,7 @@ var BootScene = class extends Phaser2.Scene {
 };
 
 // src/scenes/sandbox.ts
-import Phaser17 from "./vendor/phaser.js";
+import Phaser19 from "./vendor/phaser.js";
 
 // src/background.ts
 var BACKGROUND_INTERVAL_MS = 50;
@@ -5186,9 +5359,6 @@ function bossBar(bosses, x, y) {
     text: `${String(hp)} / ${String(max)}`
   };
 }
-function bossFallShakes(kind, x, y, shipX, shipY) {
-  return BOSSES[kind] !== void 0 && Math.hypot(x - shipX, y - shipY) <= BOSS_FALL_SHAKE_RANGE;
-}
 
 // src/net/clock.ts
 var ServerClock = class _ServerClock {
@@ -6996,6 +7166,14 @@ var EnemyView = class {
   get y() {
     return this.root.y;
   }
+  /** The rotation it's drawn at, in radians. */
+  get rotation() {
+    return this.root.rotation;
+  }
+  /** Moves it, keeping its rotation. */
+  moveTo(x, y) {
+    this.root.setPosition(x, y);
+  }
   place(x, y, angle) {
     this.root.setPosition(x, y).setRotation(angle + SPRITE_FACING);
   }
@@ -7481,6 +7659,7 @@ var NetPlay = class {
             enemy.view.destroy(false);
             this.enemies.delete(id);
           }
+          options.explosions.clear();
           this.syncDerelicts([], 0);
           this.resetTimeline(this.tickRate);
           options.pickups.clear();
@@ -7932,7 +8111,7 @@ var NetPlay = class {
    * their shots, and test hits. Returns where hits landed.
    */
   update(events) {
-    const frame = { enemyHits: [], hitsOnMe: [], bossFalls: 0 };
+    const frame = { enemyHits: [], hitsOnMe: [] };
     const nowMs = now();
     const seconds = nowMs / 1e3;
     this.connection.sendState(this.options.sim.ship, nowMs);
@@ -8017,7 +8196,7 @@ var NetPlay = class {
         sim.burst(e.kind, "remote", e.x, e.y, e.shotId, e.owner);
       }
     }
-    this.drawEnemies(renderTick, frame);
+    this.drawEnemies(renderTick);
     const stepSeconds = events.ticks * TICK_SECONDS;
     sim.steer("own", stepSeconds, this.enemyTargets());
     sim.steer("remote", stepSeconds, this.enemyTargets());
@@ -8078,7 +8257,7 @@ var NetPlay = class {
     this.notice = startNotice(text2, now());
     logNotice(this.notices, text2);
   }
-  drawEnemies(renderTick, frame) {
+  drawEnemies(renderTick) {
     for (const enemy of this.enemies.values()) {
       if (enemy.destroyedAt === void 0 && enemy.lastSeen === this.latestSnapshot) {
         this.options.stutters.beyond(enemy.buffer.beyond(renderTick));
@@ -8100,7 +8279,7 @@ var NetPlay = class {
       this.fireVolley(volley, ageSeconds);
     }
     for (const { item: destroyed } of this.destructions.due(renderTick)) {
-      this.destroyEnemy(destroyed, frame);
+      this.destroyEnemy(destroyed);
     }
     for (const [id, enemy] of this.enemies) {
       if (enemy.destroyedAt === void 0 && enemy.lastSeen < this.latestSnapshot && enemy.lastSeen < renderTick) {
@@ -8310,7 +8489,7 @@ var NetPlay = class {
       y: fired.y
     });
   }
-  destroyEnemy(destroyed, frame) {
+  destroyEnemy(destroyed) {
     const enemy = this.enemies.get(destroyed.enemyId);
     if (enemy === void 0) {
       return;
@@ -8318,13 +8497,13 @@ var NetPlay = class {
     this.enemies.delete(destroyed.enemyId);
     this.noteGone(destroyed.enemyId, true);
     const ship = this.options.sim.ship;
-    if (Math.hypot(enemy.view.x - ship.x, enemy.view.y - ship.y) <= ENEMY_SOUND_RANGE) {
-      this.options.audio.enemyDestroyed();
-    }
-    if (bossFallShakes(fromEnemyKind(destroyed.kind), enemy.view.x, enemy.view.y, ship.x, ship.y)) {
-      frame.bossFalls++;
-    }
-    enemy.view.destroy(true);
+    const kind = fromEnemyKind(destroyed.kind);
+    const heard = Math.hypot(enemy.view.x - ship.x, enemy.view.y - ship.y) <= ENEMY_SOUND_RANGE;
+    this.options.explosions.explode(enemy.view, kind, enemy.buffer.sample(destroyed.tick), now() / 1e3, () => {
+      if (heard) {
+        this.options.audio.enemyDestroyed();
+      }
+    });
     if (destroyed.byPlayerId === this.playerId) {
       this.enemiesDestroyed++;
       this.lastEnemyDestroyed = destroyed.enemyId;
@@ -8836,6 +9015,287 @@ function registerResample(renderer) {
   }
 }
 
+// src/scenes/explosionsview.ts
+import Phaser14 from "./vendor/phaser.js";
+var FLASH_STEPS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
+var isLarge = (kind) => LARGE_SHIPS.includes(kind);
+var ExplosionsView = class {
+  shockwave;
+  cells = /* @__PURE__ */ new Map();
+  freePieces;
+  freeBlasts;
+  lines;
+  flying = [];
+  waves = [];
+  flashes = [];
+  chains = [];
+  enabled = true;
+  /** Whether the bend draws regardless, so its shader is built in the first frame (#471). */
+  warming = true;
+  started = 0;
+  constructor(scene, layer, shockwave) {
+    this.shockwave = shockwave;
+    for (const faction of ENEMY_FACTIONS) {
+      for (const kind of ENEMY_KINDS) {
+        const key = keys.enemyBase(faction, kind);
+        if (scene.textures.exists(key)) {
+          this.cells.set(key, pieceFrames2(scene.textures.get(key)));
+        }
+      }
+    }
+    const anyBase = [...this.cells.keys()][0] ?? "__MISSING";
+    this.freePieces = Array.from({ length: PIECE_POOL }, () => scene.add.image(0, 0, anyBase).setVisible(false).setTint(PIECE_TINT));
+    this.freeBlasts = Array.from({ length: BOSS_BLAST_POOL }, () => {
+      const sprite = scene.add.sprite(0, 0, keys.enemyDestruction("klaed", "scout")).setVisible(false).setScale(BOSS_BLAST_SCALE);
+      sprite.on(Phaser14.Animations.Events.ANIMATION_COMPLETE, () => {
+        sprite.setVisible(false);
+        this.freeBlasts.push(sprite);
+      });
+      return sprite;
+    });
+    this.lines = scene.add.graphics().setBlendMode(Phaser14.BlendModes.ADD);
+    layer.add([...this.freePieces, ...this.freeBlasts, this.lines]);
+  }
+  /** Turns the effects on or off, with the Effects setting; off finishes what runs now. */
+  setEnabled(on) {
+    this.enabled = on;
+    if (!on) {
+      this.finish();
+    }
+  }
+  /** Lets the bend go off once the first frame has drawn it (#471). */
+  warmed() {
+    this.warming = false;
+  }
+  /**
+   * Explodes an enemy at now, in seconds: the pack's explosion, and bang for
+   * its sound. A boss's comes at the end of its chain.
+   */
+  explode(view, kind, pose, now2, bang) {
+    if (!this.enabled) {
+      view.destroy(true);
+      bang();
+      return;
+    }
+    this.started++;
+    const hull = { x: view.x, y: view.y, vx: pose?.vx ?? 0, vy: pose?.vy ?? 0, rotation: view.rotation };
+    if (isLarge(kind)) {
+      view.setShield(false);
+      this.chains.push({ view, kind, hull, start: now2, blasts: bossBlasts(ENEMY_RADIUS[view.faction][kind], Math.random), bang });
+      return;
+    }
+    this.burst(view, kind, hull, now2);
+    bang();
+  }
+  /** Draws everything running at now, in seconds, on the camera's view. */
+  update(now2, camera) {
+    this.chains = this.chains.filter((chain) => this.stepChain(chain, now2));
+    this.flying = this.flying.filter((f) => {
+      const at2 = pieceAt(f.piece, now2 - f.start);
+      if (at2 === void 0) {
+        f.image.setVisible(false);
+        this.freePieces.push(f.image);
+        return false;
+      }
+      f.image.setPosition(at2.x, at2.y).setRotation(at2.rotation).setAlpha(at2.alpha);
+      return true;
+    });
+    this.lines.clear();
+    this.flashes = this.flashes.filter((f) => {
+      const alpha = flashAt(now2 - f.start);
+      for (const share of FLASH_STEPS) {
+        this.lines.fillStyle(BOSS_FLASH_COLOR, alpha / FLASH_STEPS.length).fillCircle(f.x, f.y, BOSS_FLASH_RADIUS * share);
+      }
+      return alpha > 0 || now2 - f.start <= 0;
+    });
+    const bends = [];
+    this.waves = this.waves.filter((w) => {
+      const ring2 = ringAt(now2 - w.start);
+      if (ring2 === void 0) {
+        return false;
+      }
+      this.lines.lineStyle(SHOCKWAVE_WIDTH, SHOCKWAVE_COLOR, ring2.alpha).strokeCircle(w.x, w.y, ring2.radius);
+      if (bends.length < SHOCKWAVES_AT_ONCE) {
+        bends.push(screenWave(w.x, w.y, ring2, camera.worldView, camera.zoom));
+      }
+      return true;
+    });
+    if (this.shockwave !== void 0) {
+      this.shockwave.waves = bends;
+      this.shockwave.band = SHOCKWAVE_BAND * camera.zoom;
+      this.shockwave.active = this.warming || bends.length > 0;
+    }
+  }
+  /** Ends everything at once, the hulls of bosses still going out included, without their bang: the connection dropped. */
+  clear() {
+    for (const chain of this.chains) {
+      chain.view.destroy(false);
+    }
+    this.chains = [];
+    this.hideAll();
+  }
+  get debug() {
+    return { started: this.started, pieces: this.flying.length, waves: this.waves.length, flashes: this.flashes.length, chains: this.chains.length };
+  }
+  /** The pack's explosion, the pieces, and a large ship's shockwave. */
+  burst(view, kind, hull, now2) {
+    const texture = view.texture;
+    view.destroy(true);
+    const cells = shuffled(this.cells.get(texture) ?? []);
+    const count = pieceCount(isLarge(kind), cells.length);
+    for (const cell of cells.slice(0, count)) {
+      const image = this.freePieces.pop();
+      if (image === void 0) {
+        break;
+      }
+      const piece = launchPiece(hull, cell, Math.random);
+      image.setTexture(texture, cell.frame).setPosition(piece.x, piece.y).setRotation(piece.rotation).setAlpha(1).setVisible(true);
+      this.flying.push({ image, piece, start: now2 });
+    }
+    if (isLarge(kind)) {
+      this.waves.push({ x: hull.x, y: hull.y, start: now2 });
+    }
+  }
+  /** Steps a boss's chain at now; false once it has burst. */
+  stepChain(chain, now2) {
+    const t = now2 - chain.start;
+    const due = chain.blasts.filter((b) => b.at <= t);
+    chain.blasts = chain.blasts.filter((b) => b.at > t);
+    for (const blast of due) {
+      const sprite = this.freeBlasts.pop();
+      if (sprite === void 0) {
+        break;
+      }
+      const at2 = rotateOffset(blast.dx, blast.dy, chain.hull.rotation);
+      sprite.setPosition(chain.view.x + at2.x, chain.view.y + at2.y).setRotation(Math.random() * 2 * Math.PI).setVisible(true);
+      sprite.play(keys.enemyDestruction(chain.view.faction, "scout"));
+    }
+    if (t < BOSS_CHAIN_S) {
+      chain.view.moveTo(chain.hull.x + chain.hull.vx * t, chain.hull.y + chain.hull.vy * t);
+      return true;
+    }
+    this.burst(chain.view, chain.kind, { ...chain.hull, x: chain.view.x, y: chain.view.y }, now2);
+    this.flashes.push({ x: chain.view.x, y: chain.view.y, start: now2 });
+    chain.bang();
+    return false;
+  }
+  /** Bursts every boss going out now, and hides the rest: Effects went off. */
+  finish() {
+    for (const chain of this.chains) {
+      chain.view.destroy(true);
+      chain.bang();
+    }
+    this.chains = [];
+    this.hideAll();
+  }
+  hideAll() {
+    for (const f of this.flying) {
+      f.image.setVisible(false);
+      this.freePieces.push(f.image);
+    }
+    this.flying = [];
+    this.waves = [];
+    this.flashes = [];
+    this.lines.clear();
+    if (this.shockwave !== void 0) {
+      this.shockwave.waves = [];
+      this.shockwave.active = this.warming;
+    }
+  }
+};
+function pieceFrames2(texture) {
+  const base = texture.get(0);
+  return texture.getFrameNames().filter((name) => name.startsWith(PIECE_FRAME_PREFIX)).map((name) => {
+    const f = texture.get(name);
+    return { frame: name, dx: f.cutX + f.width / 2 - (base.cutX + base.width / 2), dy: f.cutY + f.height / 2 - (base.cutY + base.height / 2) };
+  });
+}
+function shuffled(items) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = out[i];
+    const b = out[j];
+    if (a !== void 0 && b !== void 0) {
+      out[i] = b;
+      out[j] = a;
+    }
+  }
+  return out;
+}
+
+// src/scenes/shockwave.ts
+import Phaser15 from "./vendor/phaser.js";
+var SHOCKWAVE_NODE = "FilterShockwave";
+var FRAGMENT2 = [
+  "#pragma phaserTemplate(shaderName)",
+  // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+  "precision highp float;",
+  "#else",
+  "precision mediump float;",
+  "#endif",
+  "uniform sampler2D uMainSampler;",
+  "uniform vec2 inputSize;",
+  "uniform float band;",
+  ...Array.from({ length: SHOCKWAVES_AT_ONCE }, (_, i) => `uniform vec4 wave${String(i)};`),
+  "varying vec2 outTexCoord;",
+  "#pragma phaserTemplate(fragmentHeader)",
+  "vec2 bend (vec2 p, vec4 wave)",
+  "{",
+  "    vec2 d = p - wave.xy;",
+  "    float dist = max(length(d), 0.001);",
+  "    float k = (dist - wave.z) / band;",
+  "    return d / dist * wave.w * k * exp(-k * k);",
+  "}",
+  "void main ()",
+  "{",
+  "    vec2 p = outTexCoord * inputSize;",
+  "    vec2 offset = vec2(0.0);",
+  ...Array.from({ length: SHOCKWAVES_AT_ONCE }, (_, i) => `    offset += bend(p, wave${String(i)});`),
+  "    gl_FragColor = texture2D(uMainSampler, (p - offset) / inputSize);",
+  "}"
+].join("\n");
+var Shockwave = class extends Phaser15.Filters.Controller {
+  /** The waves running, at most SHOCKWAVES_AT_ONCE of them. */
+  waves = [];
+  /** How wide a wave's band is, in the camera's pixels. */
+  band = SHOCKWAVE_BAND;
+  constructor(camera) {
+    super(camera, SHOCKWAVE_NODE);
+  }
+};
+var ShockwaveNode = class extends Phaser15.Renderer.WebGL.RenderNodes.BaseFilterShader {
+  inputSize = [1, 1];
+  waves = [];
+  band = SHOCKWAVE_BAND;
+  scale = 1;
+  constructor(manager) {
+    super(SHOCKWAVE_NODE, manager, void 0, FRAGMENT2);
+  }
+  run(controller, inputDrawingContext, outputDrawingContext) {
+    this.waves = controller instanceof Shockwave ? controller.waves : [];
+    this.band = controller instanceof Shockwave ? controller.band : SHOCKWAVE_BAND;
+    this.inputSize = [inputDrawingContext.width, inputDrawingContext.height];
+    this.scale = inputDrawingContext.width / Math.max(1, controller.camera.width);
+    return super.run(controller, inputDrawingContext, outputDrawingContext, new Phaser15.Geom.Rectangle());
+  }
+  setupUniforms() {
+    const [, height] = this.inputSize;
+    this.programManager.setUniform("inputSize", this.inputSize);
+    this.programManager.setUniform("band", this.band * this.scale);
+    for (let i = 0; i < SHOCKWAVES_AT_ONCE; i++) {
+      const w = this.waves[i];
+      this.programManager.setUniform(`wave${String(i)}`, w === void 0 ? [0, 0, 0, 0] : shaderWave(w, height, this.scale));
+    }
+  }
+};
+function registerShockwave(renderer) {
+  if (renderer.renderNodes.getNode(SHOCKWAVE_NODE) === null) {
+    renderer.renderNodes.addNodeConstructor(SHOCKWAVE_NODE, ShockwaveNode);
+  }
+}
+
 // src/vignette.ts
 function vignetteDarkness(u, v, vignette) {
   const d = Math.hypot(u - vignette.x, v - vignette.y);
@@ -8911,8 +9371,8 @@ var TouchView = class {
 };
 
 // src/scenes/blend.ts
-import Phaser14 from "./vendor/phaser.js";
-var FRAGMENT2 = [
+import Phaser16 from "./vendor/phaser.js";
+var FRAGMENT3 = [
   "#pragma phaserTemplate(shaderName)",
   // mediump can be 16 bits on a phone, too coarse for pixel positions past 2048 (#180).
   "#ifdef GL_FRAGMENT_PRECISION_HIGH",
@@ -8958,14 +9418,14 @@ var FRAGMENT2 = [
   "}"
 ].join("\n");
 function modeOf(blendMode) {
-  if (blendMode === Phaser14.BlendModes.COPY) {
+  if (blendMode === Phaser16.BlendModes.COPY) {
     return 2;
   }
-  return blendMode === Phaser14.BlendModes.ADD ? 1 : 0;
+  return blendMode === Phaser16.BlendModes.ADD ? 1 : 0;
 }
-var SmallBlendNode = class extends Phaser14.Renderer.WebGL.RenderNodes.BaseFilterShader {
+var SmallBlendNode = class extends Phaser16.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager) {
-    super("FilterBlend", manager, void 0, FRAGMENT2);
+    super("FilterBlend", manager, void 0, FRAGMENT3);
   }
   setupTextures(controller, textures) {
     textures[1] = controller.glTexture;
@@ -9089,7 +9549,7 @@ function isSoftwareRenderer(name) {
 }
 
 // src/scenes/warmup.ts
-import Phaser15 from "./vendor/phaser.js";
+import Phaser17 from "./vendor/phaser.js";
 
 // src/warmup.ts
 function warmUpDraws(texturesPerBatch) {
@@ -9137,7 +9597,7 @@ function warmUp(scene) {
   warmUpGlyphs();
   measureLabelFont(scene);
   const renderer = scene.renderer;
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const draws = warmUpDraws(renderer.renderNodes.maxParallelTextureUnits);
@@ -9161,7 +9621,7 @@ function warmUp(scene) {
   }
 }
 function finishDrawing(renderer) {
-  if (!(renderer instanceof Phaser15.Renderer.WebGL.WebGLRenderer)) {
+  if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
     return;
   }
   const gl = renderer.gl;
@@ -9455,7 +9915,7 @@ async function copyText(text2, clipboard) {
 }
 
 // src/scenes/stutterhooks.ts
-import Phaser16 from "./vendor/phaser.js";
+import Phaser18 from "./vendor/phaser.js";
 var textRecorder;
 function hookTexts(recorder) {
   const hooked = textRecorder !== void 0;
@@ -9463,7 +9923,7 @@ function hookTexts(recorder) {
   if (hooked) {
     return;
   }
-  const proto = Phaser16.GameObjects.Text.prototype;
+  const proto = Phaser18.GameObjects.Text.prototype;
   const updateText = Reflect.get(proto, "updateText");
   proto.updateText = function() {
     const text2 = updateText.call(this);
@@ -9490,14 +9950,14 @@ function hookGl(gl, recorder) {
 function hookStutters(scene, recorder) {
   hookTexts(recorder);
   const renderer = scene.renderer;
-  if (renderer instanceof Phaser16.Renderer.WebGL.WebGLRenderer) {
+  if (renderer instanceof Phaser18.Renderer.WebGL.WebGLRenderer) {
     hookGl(renderer.gl, recorder);
   }
-  scene.sys.events.on(Phaser16.Scenes.Events.ADDED_TO_SCENE, (object) => {
+  scene.sys.events.on(Phaser18.Scenes.Events.ADDED_TO_SCENE, (object) => {
     recorder.mark(`add ${object.type}`);
   });
-  scene.textures.on(Phaser16.Textures.Events.ADD, (key, texture) => {
-    recorder.mark(`texture ${textureName(key, texture instanceof Phaser16.Textures.CanvasTexture)}`);
+  scene.textures.on(Phaser18.Textures.Events.ADD, (key, texture) => {
+    recorder.mark(`texture ${textureName(key, texture instanceof Phaser18.Textures.CanvasTexture)}`);
   });
   document.addEventListener("visibilitychange", () => {
     recorder.setHidden(document.hidden);
@@ -9544,7 +10004,7 @@ var PART_KEY_SLOTS = /* @__PURE__ */ new Map([
   ["Digit2", "engine"],
   ["Digit3", "shield"]
 ]);
-var SandboxScene = class extends Phaser17.Scene {
+var SandboxScene = class extends Phaser19.Scene {
   sim = sandbox();
   world;
   backgrounds = [];
@@ -9618,6 +10078,11 @@ var SandboxScene = class extends Phaser17.Scene {
   puff;
   bloom;
   bloomBlur;
+  /** The shockwaves' bend, before the bloom (#604). */
+  shockwave;
+  /** Pieces, shockwaves and bosses' ends, under the enemy bullets (#604). */
+  explosionsLayer;
+  explosions;
   /** Set where the bloom draws the world black, so it stays off (#180). */
   bloomBroken = false;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
@@ -9750,10 +10215,13 @@ var SandboxScene = class extends Phaser17.Scene {
     this.pickups = new PickupsView(this, pickupLayer);
     this.ships = this.add.container(0, 0);
     this.world.add(this.ships);
+    this.explosionsLayer = this.add.layer();
+    this.world.add(this.explosionsLayer);
     this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y);
     this.createProjectiles();
     this.createParticles();
     this.createCameras();
+    this.explosions = new ExplosionsView(this, this.explosionsLayer, this.shockwave);
     this.timeGpu();
     this.checkBloom();
     this.createInput();
@@ -9770,15 +10238,15 @@ var SandboxScene = class extends Phaser17.Scene {
       this.sim.setRotationSnap(ROTATION_SNAP_STEPS);
     }
     const renderer = this.renderer;
-    this.rendererLabel = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
-    this.softwareRenderer = renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
+    this.rendererLabel = renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER;
+    this.softwareRenderer = renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer && isSoftwareRenderer(this.rendererLabel);
     this.effectsPicked = view.effects;
     const slow = Number(asked.get("slow"));
     this.askedSlowFps = slow > 0 ? slow : void 0;
-    this.game.events.on(Phaser17.Core.Events.PRE_STEP, () => {
+    this.game.events.on(Phaser19.Core.Events.PRE_STEP, () => {
       this.stepStartedAt = performance.now();
     });
-    this.game.events.on(Phaser17.Core.Events.POST_RENDER, () => {
+    this.game.events.on(Phaser19.Core.Events.POST_RENDER, () => {
       this.cpuMs = performance.now() - this.stepStartedAt;
     });
     const sizedFor = drawnResolution(this.displaySettings.resolution, loadAutoSteps(Date.now(), void 0));
@@ -9792,14 +10260,14 @@ var SandboxScene = class extends Phaser17.Scene {
       this.setEffects(false);
     }
     if (asked.get("diag") === "1") {
-      this.diagnostics = new Diagnostics(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
+      this.diagnostics = new Diagnostics(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? renderer.gl : void 0, this.game.canvas);
     }
     this.applyLoadout();
     this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
     this.resize();
-    this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
+    this.scale.on(Phaser19.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
       this.resize();
     });
@@ -9821,7 +10289,7 @@ var SandboxScene = class extends Phaser17.Scene {
       softwareRenderer: this.softwareRenderer,
       projectiles: 0,
       ownShards: 0,
-      shakes: 0,
+      explosions: this.explosions.debug,
       unlocks: {},
       pickups: [],
       droppedParts: [],
@@ -9930,8 +10398,9 @@ var SandboxScene = class extends Phaser17.Scene {
     if (this.bloom !== void 0) {
       this.bloom.active = !this.bloomBroken;
     }
-    this.game.events.once(Phaser17.Core.Events.POST_RENDER, () => {
+    this.game.events.once(Phaser19.Core.Events.POST_RENDER, () => {
       finishDrawing(this.renderer);
+      this.explosions.warmed();
       this.setEffects(this.effects);
       this.ready();
       this.net?.start();
@@ -9968,6 +10437,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.drawProjectiles();
     this.updatePartList();
     this.playEffects(events);
+    this.explosions.update(performance.now() / 1e3, this.cameras.main);
     this.audio.update(this.sim.ship, events);
     this.scrollBackgrounds(time, deltaMs);
     this.bossBar.show(bossBar(this.net?.bosses ?? [], this.sim.ship.x, this.sim.ship.y));
@@ -10177,7 +10647,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.backgrounds = keys.background.map((key, i) => {
       const layout = this.cache.json.get(keys.layerLayout(key));
       const texture = layout === void 0 ? void 0 : this.textures.get(keys.layerFrame(key));
-      const pieces = layout !== void 0 && texture instanceof Phaser17.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
+      const pieces = layout !== void 0 && texture instanceof Phaser19.Textures.DynamicTexture ? { sheet: key, layout, texture } : void 0;
       const sprite = (pieces === void 0 ? this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, key, 0) : this.add.tileSprite(0, 0, VIEW_WIDTH, VIEW_HEIGHT, pieces.texture)).setScrollFactor(0);
       this.world.add(sprite);
       return { sprite, factor: PARALLAX[i] ?? 0, pieces };
@@ -10188,7 +10658,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.world.add(this.sectorLines);
     this.closedLayer = this.add.graphics();
     this.world.add(this.closedLayer);
-    this.fieldLayer = this.add.graphics().setBlendMode(Phaser17.BlendModes.ADD);
+    this.fieldLayer = this.add.graphics().setBlendMode(Phaser19.BlendModes.ADD);
     this.world.add(this.fieldLayer);
     this.fieldGlow = new FieldGlow(this, this.world, this.fieldLayer);
     for (const rock of asteroidField()) {
@@ -10216,7 +10686,7 @@ var SandboxScene = class extends Phaser17.Scene {
       after: (ms, callback) => window.setTimeout(callback, ms),
       noticeMs: NEW_VERSION_NOTICE_MS
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       version.stop();
     });
     this.net = new NetPlay({
@@ -10241,9 +10711,10 @@ var SandboxScene = class extends Phaser17.Scene {
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
-      stutters: this.stutters
+      stutters: this.stutters,
+      explosions: this.explosions
     });
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => this.net?.stop());
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => this.net?.stop());
     const background = new BackgroundTicker(
       (deltaMs) => {
         this.stepHidden(deltaMs);
@@ -10253,7 +10724,7 @@ var SandboxScene = class extends Phaser17.Scene {
       () => performance.now()
     );
     background.start();
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       background.stop();
     });
   }
@@ -10268,6 +10739,7 @@ var SandboxScene = class extends Phaser17.Scene {
     const events = this.sim.advance(deltaMs / 1e3, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    this.explosions.update(performance.now() / 1e3, this.cameras.main);
     this.hintMemo = { ...this.hintMemo, hullHits: this.net?.hullHitsPastShield ?? this.hintMemo.hullHits };
     this.autoQuality.frame(deltaMs, 0, performance.now(), false);
     this.refreshDebug();
@@ -10288,7 +10760,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 10, max: 40 },
       scale: { start: 0.35, end: 0 },
       alpha: { start: 0.9, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser19.BlendModes.ADD,
       emitting: false
     });
     this.puff = this.add.particles(0, 0, keys.projectile("bigSpaceGun"), {
@@ -10297,7 +10769,7 @@ var SandboxScene = class extends Phaser17.Scene {
       speed: { min: 15, max: 60 },
       scale: { start: 0.4, end: 0 },
       alpha: { start: 0.8, end: 0 },
-      blendMode: Phaser17.BlendModes.ADD,
+      blendMode: Phaser19.BlendModes.ADD,
       emitting: false
     });
     this.world.add([this.muzzleFlash, this.puff]);
@@ -10309,15 +10781,18 @@ var SandboxScene = class extends Phaser17.Scene {
    * full-size pass between (#234).
    */
   createBloom(main) {
-    if (!(this.renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(this.renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     registerResample(this.renderer);
     registerSmallBlend(this.renderer);
+    registerShockwave(this.renderer);
+    this.shockwave = new Shockwave(main);
+    main.filters.external.add(this.shockwave);
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 16777215, BLOOM_BLUR_STEPS);
-    bloom.blend.blendMode = Phaser17.BlendModes.ADD;
+    bloom.blend.blendMode = Phaser19.BlendModes.ADD;
     bloom.blend.amount = BLOOM_AMOUNT;
     this.bloom = bloom;
   }
@@ -10331,7 +10806,7 @@ var SandboxScene = class extends Phaser17.Scene {
       canvas.width = VIGNETTE_SIZE;
       canvas.height = VIGNETTE_SIZE;
       canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(vignetteImage(VIGNETTE_SIZE, VIGNETTE)), VIGNETTE_SIZE, VIGNETTE_SIZE), 0, 0);
-      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser17.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(VIGNETTE_KEY, canvas)?.setFilter(Phaser19.Textures.FilterMode.LINEAR);
     }
     return this.add.image(0, 0, VIGNETTE_KEY).setOrigin(0, 0);
   }
@@ -10378,7 +10853,7 @@ var SandboxScene = class extends Phaser17.Scene {
         pageHud.observe(el);
       }
     }
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       pageHud.disconnect();
     });
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
@@ -10404,7 +10879,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (keyboard === null) {
       throw new Error("keyboard input is disabled");
     }
-    const codes = Phaser17.Input.Keyboard.KeyCodes;
+    const codes = Phaser19.Input.Keyboard.KeyCodes;
     this.moveKeys = {
       up: keyboard.addKey(codes.W),
       down: keyboard.addKey(codes.S),
@@ -10470,7 +10945,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.standingsHeld = false;
       this.dropFire();
     };
-    this.input.on(Phaser17.Input.Events.POINTER_DOWN, (pointer) => {
+    this.input.on(Phaser19.Input.Events.POINTER_DOWN, (pointer) => {
       if (this.touchOn) {
         return;
       }
@@ -10486,7 +10961,7 @@ var SandboxScene = class extends Phaser17.Scene {
         this.net?.pickMission(sector);
       }
     });
-    this.input.on(Phaser17.Input.Events.POINTER_UP, () => {
+    this.input.on(Phaser19.Input.Events.POINTER_UP, () => {
       this.switchPressed = false;
     });
     const onMouseMove = (event) => {
@@ -10500,7 +10975,7 @@ var SandboxScene = class extends Phaser17.Scene {
     window.addEventListener("blur", onBlur);
     document.addEventListener("mousemove", onMouseMove);
     document.addEventListener("pointerlockchange", onLockChange);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -11187,7 +11662,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.victoryScreen.hide();
     };
     victory?.addEventListener("click", closeVictory);
-    this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser19.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener("touchstart", onStart);
       canvas.removeEventListener("touchmove", onMove);
       canvas.removeEventListener("touchend", onEnd);
@@ -11495,17 +11970,13 @@ var SandboxScene = class extends Phaser17.Scene {
       this.puff.explode(4, p.x, p.y);
     }
   }
-  /** Sparks where shots land, a hull flash when an enemy bullet hits us, and a shake when a boss falls near us (#355). */
+  /** Sparks where shots land, and a hull flash when an enemy bullet hits us. */
   showHits(net) {
     for (const hit of net.enemyHits) {
       this.puff.explode(HIT_SPARKS, hit.x, hit.y);
     }
     for (const hit of net.hitsOnMe) {
       this.puff.explode(HIT_SPARKS, hit.x, hit.y);
-    }
-    if (this.effects && net.bossFalls > 0) {
-      this.cameras.main.shake(BOSS_FALL_SHAKE_MS, BOSS_FALL_SHAKE_INTENSITY);
-      this.debug.shakes++;
     }
   }
   /** Scrolls each layer at its parallax factor and tints it for the ship's ring; TileSprites cannot play animations, so frames step here. */
@@ -11532,7 +12003,7 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Times the GPU's work for each frame, where the browser can (#143). */
   timeGpu() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer)) {
+    if (!(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer)) {
       return;
     }
     const timer = new GpuTimer(renderer.gl);
@@ -11540,20 +12011,21 @@ var SandboxScene = class extends Phaser17.Scene {
       return;
     }
     this.gpuTimer = timer;
-    renderer.on(Phaser17.Renderer.Events.PRE_RENDER, () => {
+    renderer.on(Phaser19.Renderer.Events.PRE_RENDER, () => {
       timer.begin();
     });
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, () => {
+    renderer.on(Phaser19.Renderer.Events.POST_RENDER, () => {
       timer.end();
     });
   }
-  /** Turns the bloom and the vignette on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
+  /** Turns the bloom, the vignette and the livelier explosions on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
   setEffects(on) {
     this.effects = on;
     if (this.bloom !== void 0) {
       this.bloom.active = on && !this.bloomBroken;
     }
     this.vignette.setVisible(on);
+    this.explosions.setEnabled(on);
     this.updateHud();
   }
   /**
@@ -11564,7 +12036,7 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   checkBloom() {
     const renderer = this.renderer;
-    if (!(renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
+    if (!(renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer) || this.bloom === void 0) {
       return;
     }
     if (loadBloomBroken()) {
@@ -11578,7 +12050,7 @@ var SandboxScene = class extends Phaser17.Scene {
       if (frames < BLOOM_CHECK_FRAME || this.bloom?.active !== true) {
         return;
       }
-      renderer.off(Phaser17.Renderer.Events.POST_RENDER, check);
+      renderer.off(Phaser19.Renderer.Events.POST_RENDER, check);
       const gl = renderer.gl;
       const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -11594,7 +12066,7 @@ var SandboxScene = class extends Phaser17.Scene {
         saveBloomBroken();
       }
     };
-    renderer.on(Phaser17.Renderer.Events.POST_RENDER, check);
+    renderer.on(Phaser19.Renderer.Events.POST_RENDER, check);
   }
   /** Tells the stutter recorder a frame ended, and of a screen that opened or closed in it (#481). */
   markFrame() {
@@ -11645,7 +12117,7 @@ var SandboxScene = class extends Phaser17.Scene {
       dpr: window.devicePixelRatio,
       canvas: `${String(this.game.canvas.width)}x${String(this.game.canvas.height)}`,
       window: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
-      renderer: renderer instanceof Phaser17.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
+      renderer: renderer instanceof Phaser19.Renderer.WebGL.WebGLRenderer ? rendererName(renderer.gl) : CANVAS_RENDERER,
       resolution: optionRows(this.options()).find((row) => row.id === "resolution")?.value ?? "",
       pixelPerfect: this.displaySettings.pixelPerfect,
       effects: this.effects,
@@ -11765,6 +12237,7 @@ var SandboxScene = class extends Phaser17.Scene {
     };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
+    this.debug.explosions = this.explosions.debug;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
     const distance = nearestSide(this.closedSides, this.sim.ship);
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
@@ -11908,8 +12381,8 @@ function start({ door, intro, token, rules, displayRate }) {
       displayRate
     })
   });
-  const game = new Phaser18.Game({
-    type: Phaser18.AUTO,
+  const game = new Phaser20.Game({
+    type: Phaser20.AUTO,
     parent: "game",
     backgroundColor: "#05030a",
     pixelArt: true,
@@ -11918,7 +12391,7 @@ function start({ door, intro, token, rules, displayRate }) {
     // Sized in device pixels and shown at CSS size, so pixel art stays even
     // at any display scaling (see display.ts).
     scale: {
-      mode: Phaser18.Scale.NONE,
+      mode: Phaser20.Scale.NONE,
       width: size.width,
       height: size.height,
       zoom: size.zoom

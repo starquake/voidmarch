@@ -3,6 +3,8 @@
  * hearing. The rules' numbers are the Go sim's (internal/sim/tuning.go),
  * generated into rules.gen.ts and passed on here.
  */
+import type { EnemyKind } from './enemies.ts';
+
 export {
   ENGINE_STATS,
   HOME_SPAWN_Y,
@@ -45,11 +47,6 @@ export const ASTEROID_CLEAR_RADIUS = 260;
 export const ENEMY_VOLLEY_RANGE = 800;
 /** Enemies explode audibly only this close to the ship, about the view. */
 export const ENEMY_SOUND_RANGE = 400;
-/** A Frigate or Dreadnought shot down this close to the ship shakes the camera (#355): the view's corner is about 370 px away. */
-export const BOSS_FALL_SHAKE_RANGE = 500;
-/** The boss fall's camera shake, in ms and as Phaser's intensity, a fraction of the view. */
-export const BOSS_FALL_SHAKE_MS = 400;
-export const BOSS_FALL_SHAKE_INTENSITY = 0.006;
 /** How far the engine loop's rate or volume moves before it is set again: each rate change restarts the loop's source (#263). */
 export const ENGINE_MIX_STEP = 0.01;
 
@@ -307,3 +304,69 @@ export const CROSSHAIR_EDGE_ALPHA = 0.55;
 export const VERSION_LABEL_CSS = '#8f84ad';
 /** The room between the build and the key hint, in CSS pixels (#442). */
 export const VERSION_LABEL_GAP_PX = 12;
+
+/**
+ * Ships breaking apart (#604): a hull's picture is cut into a grid at boot,
+ * and the cells that hold enough of the hull fly off as pieces. They carry
+ * on with the ship's velocity, spin, slow down and fade within their life.
+ * Darker than the enemy bullets, which stay on top (#604, decision 6).
+ */
+export const PIECE_GRID = 3;
+/** The share of a cell's pixels the hull must cover for the cell to be a piece. */
+export const PIECE_MIN_FILL = 0.3;
+/** The most pieces a small enemy throws; a boss throws every cell it has. */
+export const PIECES_PER_ENEMY = 4;
+/** How many piece images there are, made at boot: more at once are not drawn. */
+export const PIECE_POOL = 64;
+/** A piece's speed away from the hull's center, in world px per second. */
+export const PIECE_SPEED_MIN = 40;
+export const PIECE_SPEED_MAX = 110;
+/** How much of the ship's own velocity a piece keeps. */
+export const PIECE_CARRY = 1;
+/** How fast a piece slows, per second: its speed falls to 1/e in 1/PIECE_DRAG s. */
+export const PIECE_DRAG = 1.6;
+/** The fastest a piece spins, in radians per second, either way. */
+export const PIECE_SPIN = 6;
+/** How long a piece flies, and how long of that it fades at the end, in seconds. */
+export const PIECE_LIFE_S = 1;
+export const PIECE_FADE_S = 0.5;
+/** The pieces' tint: the hull's own colors, darkened. */
+export const PIECE_TINT = 0xb4b4b4;
+
+/**
+ * The large ships, the bosses (#604, decisions 4 and 5): each ends in a
+ * chain of small explosions, then sends out a shockwave, one ring drawn by
+ * code with a bend of the picture where it passes. Small enemies get none.
+ */
+export const LARGE_SHIPS: readonly EnemyKind[] = ['frigate', 'battlecruiser', 'dreadnought'];
+/** How far the ring reaches, in world px, and how long it takes, in seconds. */
+export const SHOCKWAVE_RADIUS = 240;
+export const SHOCKWAVE_S = 0.7;
+/** The ring's line: its width in world px, its color and its alpha at the start. */
+export const SHOCKWAVE_WIDTH = 3;
+export const SHOCKWAVE_COLOR = 0xffd9a8;
+export const SHOCKWAVE_ALPHA = 0.4;
+/** How far the bend moves the picture at the start, in world px, and how wide its band is. */
+export const SHOCKWAVE_BEND = 6;
+export const SHOCKWAVE_BAND = 22;
+/** How many waves bend the picture at once; more only draw their ring. */
+export const SHOCKWAVES_AT_ONCE = 4;
+
+/**
+ * A boss's end (#604, decision 5): small explosions run over its hull, then
+ * one soft flash, the shockwave, the pack's explosion and the sound; the
+ * camera doesn't move (decision 11).
+ */
+export const BOSS_CHAIN_S = 1.5;
+export const BOSS_CHAIN_BLASTS = 7;
+/** The small explosions' scale, and how far from the center they go, as a share of the hull's radius. */
+export const BOSS_BLAST_SCALE = 0.6;
+export const BOSS_BLAST_SPREAD = 0.9;
+/** How many small-explosion sprites there are, made at boot. */
+export const BOSS_BLAST_POOL = 16;
+/** The flash: one soft disc that rises and fades once, never over the whole screen (#604, decision 7). */
+export const BOSS_FLASH_RADIUS = 110;
+export const BOSS_FLASH_ALPHA = 0.45;
+export const BOSS_FLASH_RISE_S = 0.08;
+export const BOSS_FLASH_FADE_S = 0.45;
+export const BOSS_FLASH_COLOR = 0xfff1d6;

@@ -51,8 +51,6 @@ import { StandingsPanel } from '../standings.ts';
 import { MapView, polygon } from './mapview.ts';
 import { isWeapon, sandbox, type FrameEvents } from '../simwasm.ts';
 import {
-  BOSS_FALL_SHAKE_INTENSITY,
-  BOSS_FALL_SHAKE_MS,
   HOME_SPAWN_Y,
   RESPAWN_DELAY,
   RESPAWN_SPACING,
@@ -135,6 +133,8 @@ import { FieldGlow } from './fieldglow.ts';
 import { NetPlay, type NetFrame } from './netplay.ts';
 import { PickupsView } from './pickups.ts';
 import { Resample, registerResample } from './resample.ts';
+import { ExplosionsView } from './explosionsview.ts';
+import { Shockwave, registerShockwave } from './shockwave.ts';
 import { vignetteImage } from '../vignette.ts';
 import { SPRITE_FACING, ShipView } from './shipview.ts';
 import { TouchView } from './touchview.ts';
@@ -300,6 +300,11 @@ export class SandboxScene extends Phaser.Scene {
   private puff!: Phaser.GameObjects.Particles.ParticleEmitter;
   private bloom: Phaser.Filters.ParallelFilters | undefined;
   private bloomBlur: Phaser.Filters.Blur | undefined;
+  /** The shockwaves' bend, before the bloom (#604). */
+  private shockwave: Shockwave | undefined;
+  /** Pieces, shockwaves and bosses' ends, under the enemy bullets (#604). */
+  private explosionsLayer!: Phaser.GameObjects.Layer;
+  private explosions!: ExplosionsView;
   /** Set where the bloom draws the world black, so it stays off (#180). */
   private bloomBroken = false;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
@@ -435,10 +440,13 @@ export class SandboxScene extends Phaser.Scene {
     this.pickups = new PickupsView(this, pickupLayer);
     this.ships = this.add.container(0, 0);
     this.world.add(this.ships);
+    this.explosionsLayer = this.add.layer();
+    this.world.add(this.explosionsLayer);
     this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y);
     this.createProjectiles();
     this.createParticles();
     this.createCameras();
+    this.explosions = new ExplosionsView(this, this.explosionsLayer, this.shockwave);
     this.timeGpu();
     this.checkBloom();
     this.createInput();
@@ -509,7 +517,7 @@ export class SandboxScene extends Phaser.Scene {
       softwareRenderer: this.softwareRenderer,
       projectiles: 0,
       ownShards: 0,
-      shakes: 0,
+      explosions: this.explosions.debug,
       unlocks: {},
       pickups: [],
       droppedParts: [],
@@ -621,6 +629,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
       finishDrawing(this.renderer);
+      this.explosions.warmed();
       this.setEffects(this.effects);
       this.ready();
       this.net?.start();
@@ -658,6 +667,7 @@ export class SandboxScene extends Phaser.Scene {
     this.drawProjectiles();
     this.updatePartList();
     this.playEffects(events);
+    this.explosions.update(performance.now() / 1000, this.cameras.main);
     this.audio.update(this.sim.ship, events);
     this.scrollBackgrounds(time, deltaMs);
     this.bossBar.show(bossBar(this.net?.bosses ?? [], this.sim.ship.x, this.sim.ship.y));
@@ -970,6 +980,7 @@ export class SandboxScene extends Phaser.Scene {
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
       stutters: this.stutters,
+      explosions: this.explosions,
     });
     // Started once the game is ready (readyAfterFirstFrame): its hello puts the ship in the world (#560).
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.net?.stop());
@@ -1000,6 +1011,8 @@ export class SandboxScene extends Phaser.Scene {
     const events = this.sim.advance(deltaMs / 1000, idle, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     this.net?.update(events);
+    // So a boss that fell while hidden doesn't burst when the tab shows again.
+    this.explosions.update(performance.now() / 1000, this.cameras.main);
     // Only a hit seen in play brings the front shield hint.
     this.hintMemo = { ...this.hintMemo, hullHits: this.net?.hullHitsPastShield ?? this.hintMemo.hullHits };
     // The first frame drawn after the tab shows again spans the time it was hidden.
@@ -1052,6 +1065,9 @@ export class SandboxScene extends Phaser.Scene {
     }
     registerResample(this.renderer);
     registerSmallBlend(this.renderer);
+    registerShockwave(this.renderer);
+    this.shockwave = new Shockwave(main);
+    main.filters.external.add(this.shockwave);
     const bloom = main.filters.external.addParallelFilters();
     bloom.top.add(new Resample(main, BLOOM_SCALE, BLOOM_THRESHOLD));
     this.bloomBlur = bloom.top.addBlur(0, BLOOM_BLUR * BLOOM_SCALE, BLOOM_BLUR * BLOOM_SCALE, 1, 0xffffff, BLOOM_BLUR_STEPS);
@@ -2387,17 +2403,13 @@ export class SandboxScene extends Phaser.Scene {
     }
   }
 
-  /** Sparks where shots land, a hull flash when an enemy bullet hits us, and a shake when a boss falls near us (#355). */
+  /** Sparks where shots land, and a hull flash when an enemy bullet hits us. */
   private showHits(net: NetFrame): void {
     for (const hit of net.enemyHits) {
       this.puff.explode(HIT_SPARKS, hit.x, hit.y);
     }
     for (const hit of net.hitsOnMe) {
       this.puff.explode(HIT_SPARKS, hit.x, hit.y);
-    }
-    if (this.effects && net.bossFalls > 0) {
-      this.cameras.main.shake(BOSS_FALL_SHAKE_MS, BOSS_FALL_SHAKE_INTENSITY);
-      this.debug.shakes++;
     }
   }
 
@@ -2442,13 +2454,14 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** Turns the bloom and the vignette on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
+  /** Turns the bloom, the vignette and the livelier explosions on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
   private setEffects(on: boolean): void {
     this.effects = on;
     if (this.bloom !== undefined) {
       this.bloom.active = on && !this.bloomBroken;
     }
     this.vignette.setVisible(on);
+    this.explosions.setEnabled(on);
     this.updateHud();
   }
 
@@ -2679,6 +2692,7 @@ export class SandboxScene extends Phaser.Scene {
     };
     this.debug.pixelPerfect = this.displaySettings.pixelPerfect;
     this.debug.enemyFireGlow = this.effects;
+    this.debug.explosions = this.explosions.debug;
     this.debug.hud = { panel: this.hudView.rowTexts, toasts: this.hudView.toastTexts, cards: this.hudView.cardIds };
     const distance = nearestSide(this.closedSides, this.sim.ship);
     this.debug.field = { distance: Number.isFinite(distance) ? distance : null, zaps: this.fieldZaps, dots: this.fieldGlow.drawn };
