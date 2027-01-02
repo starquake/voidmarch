@@ -19,6 +19,7 @@ const QUIET: HintFrame = {
   respawnsBeside: 0,
   zapping: false,
   missionArrow: false,
+  attackShown: false,
   here: 'D4',
   mission: 'C3',
   cleared: new Set(),
@@ -37,6 +38,13 @@ test('the gold arrow hint is due while the arrow shows, and done in the mission\
   assert.deepEqual([there.due, there.done], [['clear'], ['arrow']]);
   assert.deepEqual(moments({ here: 'C3', cleared: new Set(['C3']) }).due, [], 'nothing to clear in a cleared sector');
   assert.deepEqual(moments({ mission: undefined }).due, []);
+});
+
+test('the gold arrow hint waits while an attack runs that the player was told of, and comes after it (#606, decision 32)', () => {
+  assert.deepEqual(moments({ missionArrow: true, attackShown: true }).due, []);
+  assert.deepEqual(moments({ missionArrow: true, attackShown: true, here: 'E4' }).due, [], 'in the attacked sector too, where no red arrow shows');
+  assert.deepEqual(moments({ missionArrow: true }).due, ['arrow'], 'the attack is over, and the gold arrow still shows');
+  assert.deepEqual(moments({ here: 'C3', attackShown: true }).done, ['arrow'], 'the mission reached during an attack does it all the same');
 });
 
 test('leaving the mission\'s sector after destroying enemies there brings the come-back hint, unless it got cleared', () => {

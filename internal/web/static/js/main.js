@@ -3022,7 +3022,7 @@ function hintMoments(frame, memo) {
 }
 function missionMoments(frame, memo, due, done) {
   const { here, mission } = frame;
-  if (frame.missionArrow) {
+  if (frame.missionArrow && !frame.attackShown) {
     due.push("arrow");
   }
   if (mission === void 0 || here !== mission) {
@@ -9949,6 +9949,7 @@ var SandboxScene = class extends Phaser17.Scene {
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
         missionArrow: this.missionArrowTip !== void 0,
+        attackShown: net.shownEvent?.kind === WorldEventKind.ATTACK,
         here: sectorName(ship.x, ship.y),
         mission: net.mission,
         cleared: net.clearedSectors,

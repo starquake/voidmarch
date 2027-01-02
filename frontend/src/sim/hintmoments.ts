@@ -26,6 +26,8 @@ export interface HintFrame {
   zapping: boolean;
   /** Whether the gold arrow shows. */
   missionArrow: boolean;
+  /** Whether an attack runs that the player was told of, its arrow on screen or not. */
+  attackShown: boolean;
   /** The sector the ship is in, and the squadron's mission. */
   here: string | undefined;
   mission: string | undefined;
@@ -105,12 +107,13 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
 
 /**
  * The hints about the mission (#606): the gold arrow while it shows, which
- * the news of the mission comes before; clearing the sector, once in it;
+ * the news of the mission comes before, but not during an attack the player
+ * knows of, since a sector can be lost then (decision 32); clearing the sector, once in it;
  * and coming back for the rest, on leaving it after destroying enemies there.
  */
 function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[]): Pick<HintMemo, 'shotIn' | 'kills'> {
   const { here, mission } = frame;
-  if (frame.missionArrow) {
+  if (frame.missionArrow && !frame.attackShown) {
     due.push('arrow');
   }
   if (mission === undefined || here !== mission) {

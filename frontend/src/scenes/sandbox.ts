@@ -38,6 +38,7 @@ import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
 import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
+import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
 import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
@@ -782,6 +783,7 @@ export class SandboxScene extends Phaser.Scene {
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
         missionArrow: this.missionArrowTip !== undefined,
+        attackShown: net.shownEvent?.kind === WorldEventKind.ATTACK,
         here: sectorName(ship.x, ship.y),
         mission: net.mission,
         cleared: net.clearedSectors,

@@ -183,6 +183,24 @@ test('a moment\'s hint cut short by a block, its moment over, can come again', (
   assert.equal(h.step(FRAME_MS, false)?.id, 'frontShield', 'the next hit brings it');
 });
 
+test('the gold arrow hint that the news of an attack hides is gone after the news, and comes again only if it was barely seen (#606, decision 32)', () => {
+  for (const { shownMs, again } of [
+    { shownMs: HINT_RETURN_MS, again: false },
+    { shownMs: HINT_RETURN_MS - FRAME_MS, again: true },
+  ]) {
+    const { hints: h } = hints();
+    h.due('arrow');
+    assert.equal(h.step(FRAME_MS, false)?.id, 'arrow');
+    h.due('arrow');
+    h.step(shownMs, false);
+    assert.equal(h.step(FRAME_MS, true), undefined, 'the news of the attack replaces it');
+    assert.equal(h.step(FRAME_MS, false), undefined, 'and it stays away while the attack runs');
+    h.step(HINT_GAP_MS, false);
+    h.due('arrow');
+    assert.equal(h.step(FRAME_MS, false)?.id, again ? 'arrow' : undefined, 'after the attack');
+  }
+});
+
 test('a moment\'s hint waits only while its moment lasts', () => {
   const { hints: h, saved } = hints();
   h.due('pickup');
