@@ -138,7 +138,7 @@ func TestBattlecruiserHP_IsThreeFrigates(t *testing.T) {
 func TestBattlecruiser_IsABoss(t *testing.T) {
 	t.Parallel()
 
-	if got := DropChance(EnemyBattlecruiser); got != FrigateDropChance {
+	if got := DropChance(EnemyBattlecruiser, nil); got != FrigateDropChance {
 		t.Errorf("DropChance(battlecruiser) = %v, want a boss's %v", got, FrigateDropChance)
 	}
 	r := EnemyRadius(EnemyBattlecruiser, Klaed)

@@ -148,17 +148,25 @@ func Behind(player Unlocks, squadmates []Unlocks) bool {
 }
 
 // DropChance is the chance a kill of kind drops a part, before catch-up.
-func DropChance(kind EnemyKind) float64 {
+// nearby are the players within DropReach: once they all own every part, an
+// enemy that isn't a boss drops UpgradeDrops as often (#612).
+func DropChance(kind EnemyKind, nearby []Unlocks) float64 {
+	var chance float64
 	switch kind {
 	case EnemyFighter, EnemyBomber, EnemyTorpedo:
-		return FighterDropChance
+		chance = FighterDropChance
 	case EnemyFrigate, EnemyDreadnought, EnemyBattlecruiser:
 		return FrigateDropChance
 	case EnemyScout, EnemySupport:
 		fallthrough
 	default:
-		return ScoutDropChance
+		chance = ScoutDropChance
 	}
+	if len(partsWhere(nearby, Unlocks.Lacks)) == 0 {
+		chance *= UpgradeDrops
+	}
+
+	return chance
 }
 
 // DropFor rolls a kill's drop at chance (DropChance for its kind), pure and

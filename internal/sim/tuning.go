@@ -627,11 +627,14 @@ const (
 	// fire rate, acceleration or recharge, so Hyper is about 1.45 times plain.
 	TierBoost = 0.15
 	// ScoutDropChance and FighterDropChance are the chances a kill drops a
-	// part; catch-up doubles them.
+	// part while a player nearby lacks one; catch-up doubles them.
 	ScoutDropChance   = 0.1
 	FighterDropChance = 0.3
 	FrigateDropChance = 1
 	CatchUpDrops      = 2
+	// UpgradeDrops is the factor on a Scout's and a Fighter's chance once
+	// every player nearby owns every part, so upgrades last a season (#612).
+	UpgradeDrops = 0.5
 	// DropReach is how close to a kill a player counts as nearby: the part
 	// favors what they lack, and a player behind their squadron makes drops
 	// likelier.

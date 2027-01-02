@@ -1,6 +1,7 @@
 package sim_test
 
 import (
+	"maps"
 	"math"
 	"testing"
 
@@ -238,14 +239,47 @@ func TestDropFor_CatchUpDoublesTheChance(t *testing.T) {
 func TestDropChance(t *testing.T) {
 	t.Parallel()
 
-	if got, want := DropChance(EnemyScout), ScoutDropChance; got != want {
-		t.Errorf("DropChance(scout) = %v, want %v", got, want)
+	everything := Unlocks{}
+	for _, p := range Parts() {
+		everything[p] = TierPlain
 	}
-	if got, want := DropChance(EnemyFighter), FighterDropChance; got != want {
-		t.Errorf("DropChance(fighter) = %v, want %v", got, want)
+	allButOne := Unlocks{}
+	maps.Copy(allButOne, everything)
+	delete(allButOne, Part(ShieldRound))
+
+	tests := []struct {
+		name   string
+		kind   EnemyKind
+		nearby []Unlocks
+		want   float64
+	}{
+		{"scout, a new player", EnemyScout, []Unlocks{DefaultUnlocks()}, 0.1},
+		{"fighter, a new player", EnemyFighter, []Unlocks{DefaultUnlocks()}, 0.3},
+		{"scout, one part lacking", EnemyScout, []Unlocks{allButOne}, 0.1},
+		{"scout, one of two lacks a part", EnemyScout, []Unlocks{everything, allButOne}, 0.1},
+		{"fighter, one of two lacks a part", EnemyFighter, []Unlocks{allButOne, everything}, 0.3},
+		{"scout, every part owned", EnemyScout, []Unlocks{everything}, 0.05},
+		{"support, every part owned", EnemySupport, []Unlocks{everything}, 0.05},
+		{"fighter, every part owned", EnemyFighter, []Unlocks{everything}, 0.15},
+		{"bomber, every part owned", EnemyBomber, []Unlocks{everything}, 0.15},
+		{
+			"torpedo, every part owned by both",
+			EnemyTorpedo,
+			[]Unlocks{everything, everything},
+			0.15,
+		},
+		{"frigate, every part owned", EnemyFrigate, []Unlocks{everything}, 1},
+		{"battlecruiser, every part owned", EnemyBattlecruiser, []Unlocks{everything}, 1},
+		{"dreadnought, every part owned", EnemyDreadnought, []Unlocks{everything}, 1},
 	}
-	if got, want := DropChance(EnemyFrigate), 1.0; got != want {
-		t.Errorf("DropChance(frigate) = %v, want %v", got, want)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got, want := DropChance(tc.kind, tc.nearby), tc.want; math.Abs(got-want) > 1e-9 {
+				t.Errorf("DropChance() = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

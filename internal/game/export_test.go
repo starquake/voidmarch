@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/coder/websocket"
@@ -310,4 +311,39 @@ func WithHelloTimeout(d time.Duration) WSOption {
 	return func(o *wsOptions) {
 		o.helloTimeout = d
 	}
+}
+
+// NearDrop is a player for [Hub.DropsOf], x pixels from the kill.
+type NearDrop struct {
+	Unlocks  sim.Unlocks
+	Squadron string
+	X        float32
+}
+
+// DropsOf puts players in a hub that isn't running and returns how many of
+// rolls kills of kind leave a pickup.
+func (h *Hub) DropsOf(kind pb.EnemyKind, rolls int, players ...NearDrop) int {
+	for i, p := range players {
+		h.members[strconv.Itoa(i)] = &member{
+			session:  &Session{queue: make(chan *pb.ServerMessage, rolls)},
+			unlocks:  p.Unlocks,
+			squadron: p.Squadron,
+			state:    &pb.ShipState{X: p.X},
+		}
+	}
+	for range rolls {
+		h.dropPickup(&enemy{kind: kind})
+	}
+
+	return len(h.pickups)
+}
+
+// ClearRewards clears a sector with a player for each of unlocks in a hub
+// that isn't running, and returns how many of them gain a part.
+func (h *Hub) ClearRewards(unlocks ...sim.Unlocks) int {
+	for i, u := range unlocks {
+		h.members[strconv.Itoa(i)] = &member{unlocks: u}
+	}
+
+	return len(h.rewardClear())
 }
