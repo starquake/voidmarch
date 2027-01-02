@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 import { pickOption } from './settings.ts';
 
-// The game's own default, off in software WebGL: a frame at full resolution costs less than half, and every step waits for frames (#672).
+// The game's own default, off in software WebGL: a frame at full resolution costs about half, and every step waits for frames (#672).
 test.use({ effects: 'game' });
 
 interface Placement {
@@ -116,7 +116,7 @@ test.describe('on a 1x screen', () => {
   test.use({ deviceScaleFactor: 1 });
 
   test('the canvas follows the window when it gets smaller (#444)', async ({ page }) => {
-    // The page builds its shaders in software as it starts: the whole test took up to 32 s on a busy machine (#672).
+    // The page builds its shaders in software as it starts: the whole test ran out of 30 s on a busy machine (#672).
     test.setTimeout(60_000);
     await page.goto('/');
     await online(page);
