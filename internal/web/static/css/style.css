@@ -113,6 +113,35 @@ body {
   color: #ff9a8a;
 }
 
+/* The screen that asks for a name, with the start of the story (#656), scrolling where a phone's keyboard leaves it little room. */
+#name-form {
+  box-sizing: border-box;
+  width: min(27rem + 2px, calc(100% - 2rem - var(--safe-x)));
+  max-height: calc(100% - var(--safe-y));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the focused field's ring. */
+  scroll-padding: 4px;
+}
+
+/* Or the scrolling box squeezes the rows instead. */
+#name-form > * {
+  flex-shrink: 0;
+}
+
+.name-story {
+  margin: 0.5rem 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  font-size: 15px;
+  color: #8fd8ff;
+}
+
+.name-story p {
+  margin: 0;
+}
+
 /* The screen of a tab another tab of the same player took over (#353), in the name screen's style. */
 .elsewhere-screen p {
   margin: 0;
@@ -391,8 +420,14 @@ body.touch .name-screen .settings-row input[type="range"] {
   font-size: 13px;
 }
 
-.victory-screen .squadron-why {
+.victory-screen .squadron-why,
+.victory-story {
   margin: 0;
+}
+
+.victory-story {
+  font-size: 13px;
+  color: #8fd8ff;
 }
 
 .victory-stats {
@@ -1398,6 +1433,8 @@ body.touch .standings-float {
   border: 1px solid #8fd8ff;
   padding: 6px 14px;
   font-size: 14px;
+  text-align: center;
+  white-space: pre-line;
   opacity: 1;
   transition: opacity 0.6s;
 }
@@ -1538,6 +1575,16 @@ body.touch .standings-float {
     font-size: 11px;
   }
 
+  #name-form {
+    padding: 1rem 1.5rem;
+    gap: 0.5rem;
+  }
+
+  /* An error that offers to play alone needs the story's room. */
+  #name-form:has(#play-alone:not([hidden])) .name-story {
+    display: none;
+  }
+
   .hud-hint {
     padding: 6px 14px;
     font-size: 15px;
@@ -1552,6 +1599,11 @@ body.touch .standings-float {
     padding: 6px 12px;
     font-size: 14px;
     line-height: 21px;
+  }
+
+  /* The news starts at 22% of the window, so notices make way for it (#656): there is room above it for one, of up to three lines. */
+  body:has(#announcement:not([hidden])) .hud-toasts {
+    top: 4px;
   }
 
   /* One line a row, so the Alert row can't wrap and push the cards onto the gauge. */
@@ -1605,6 +1657,23 @@ body.touch .standings-float {
     grid-row: 1;
     grid-column: 2 / -1;
     align-self: center;
+  }
+}
+
+/* A phone with its browser's own bars: the name screen with the story still fits. */
+@media (max-height: 350px) {
+  #name-form {
+    padding-block: 0.6rem;
+    gap: 0.4rem;
+  }
+
+  #name-form h1 {
+    margin: 0;
+  }
+
+  .name-story {
+    margin: 0 0 0.5rem;
+    gap: 0.4em;
   }
 }
 

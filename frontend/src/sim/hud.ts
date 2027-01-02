@@ -29,9 +29,17 @@ export interface Notice {
   untilMs: number;
 }
 
-/** A notice of text shown from nowMs, for NOTICE_MS. */
-export function startNotice(text: string, nowMs: number): Notice {
-  return { text, untilMs: nowMs + NOTICE_MS };
+/** A notice with a time of its own to stay, in place of NOTICE_MS. */
+export interface TimedNotice {
+  text: string;
+  ms: number;
+}
+
+/** A notice shown from nowMs, for NOTICE_MS unless it has a time of its own. */
+export function startNotice(notice: string | TimedNotice, nowMs: number): Notice {
+  const { text, ms } = typeof notice === 'string' ? { text: notice, ms: NOTICE_MS } : notice;
+
+  return { text, untilMs: nowMs + ms };
 }
 
 /** The notice's text while it lasts at nowMs, so the toast fades when it ends. */

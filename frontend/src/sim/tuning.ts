@@ -116,9 +116,13 @@ export const MAX_CARDS = 3;
 
 /** How long a notice (a rescue, a squadron move) stays in the HUD's toasts (#91). */
 export const NOTICE_MS = 4000;
+/** How long a rescue's notice stays: it has the saved ship's thanks to read too (#656). */
+export const RESCUE_NOTICE_MS = 6000;
 /** A new mission's banner (#101): how long it shows, and how far down the screen it sits. */
 export const MISSION_BANNER_MS = 6000;
 export const MISSION_BANNER_Y = 0.22;
+/** How long the banner stays when it also introduces a fleet, which makes it up to four lines (#656). */
+export const STORY_BANNER_MS = 8000;
 /** The banner's box: black at this opacity, with a gold border this thick in CSS pixels. */
 export const MISSION_BANNER_ALPHA = 0.6;
 export const MISSION_BANNER_BORDER_PX = 1;

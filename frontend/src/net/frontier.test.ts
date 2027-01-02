@@ -1,16 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bossFellBanner, RaidAnnouncer, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedBanner } from './frontier.ts';
+import { bannerMs, bossFellBanner, RaidAnnouncer, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedBanner } from './frontier.ts';
+import { MISSION_BANNER_MS, STORY_BANNER_MS } from '../sim/tuning.ts';
 
 test('the fall is announced with what it opened and the part won', () => {
   assert.deepEqual(bossFellBanner('dreadnought', 'klaed', 'Mega Zapper'), [
     "The Kla'ed Dreadnought is destroyed",
     'Ring 2 is open.',
+    'The Nairan say it was always theirs. Expect a polite letter.',
     'Reward: Mega Zapper',
   ]);
-  assert.deepEqual(bossFellBanner('dreadnought', 'nairan', undefined), ['The Nairan Dreadnought is destroyed', 'Ring 3 is open.']);
+  assert.deepEqual(bossFellBanner('dreadnought', 'nairan', undefined), [
+    'The Nairan Dreadnought is destroyed',
+    'Ring 3 is open.',
+    'The Nautolan were here before the stars. You are too loud.',
+  ]);
   assert.deepEqual(bossFellBanner('dreadnought', 'nautolan', undefined), ['The Nautolan Dreadnought is destroyed', 'The season is won.']);
+});
+
+test('news that introduces a fleet stays longer than the rest, to be read (#656)', () => {
+  assert.equal(bannerMs(bossFellBanner('dreadnought', 'klaed', 'Mega Zapper')), STORY_BANNER_MS);
+  assert.equal(bannerMs(bossFellBanner('dreadnought', 'nairan', undefined)), STORY_BANNER_MS);
+  assert.equal(bannerMs(bossFellBanner('dreadnought', 'nautolan', undefined)), MISSION_BANNER_MS);
+  assert.equal(bannerMs(raidBanner('klaed', 'E4')), MISSION_BANNER_MS);
 });
 
 test("a Battlecruiser's fall opens no ring, and names the part won (#94)", () => {

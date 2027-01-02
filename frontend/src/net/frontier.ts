@@ -1,13 +1,26 @@
 import { FACTION_NAMES, type EnemyKind } from '../sim/enemies.ts';
 import { GRID_RINGS, RING_FACTIONS, type EnemyFaction } from '../sim/rules.gen.ts';
+import { MISSION_BANNER_MS, STORY_BANNER_MS } from '../sim/tuning.ts';
 
 /** The ring a faction's Dreadnought opens: the one beyond the last ring that faction holds (#140). */
 export const ringOpenedBy = (faction: EnemyFaction): number => RING_FACTIONS.lastIndexOf(faction) + 1;
 
+/** The line that introduces the fleet of a ring that opens (#656, decision 6). */
+const FLEET_LINES: Readonly<Record<number, string>> = {
+  2: 'The Nairan say it was always theirs. Expect a polite letter.',
+  3: 'The Nautolan were here before the stars. You are too loud.',
+};
+
+/** How long a banner of lines stays: longer when it introduces a fleet. */
+export function bannerMs(lines: readonly string[]): number {
+  return Object.values(FLEET_LINES).some((line) => lines.includes(line)) ? STORY_BANNER_MS : MISSION_BANNER_MS;
+}
+
 /**
  * The banner when a boss falls with a part for those near it: a Dreadnought
- * says what it opened, or the season won for the finale (#125, #140, #153),
- * a Battlecruiser only that it fell (#94); then the part this player won, if any.
+ * says what it opened and whose ring that is (#656), or the season won for the
+ * finale (#125, #140, #153), a Battlecruiser only that it fell (#94); then the
+ * part this player won, if any.
  */
 export function bossFellBanner(kind: EnemyKind, faction: EnemyFaction, part: string | undefined): string[] {
   const ring = ringOpenedBy(faction);
@@ -15,6 +28,10 @@ export function bossFellBanner(kind: EnemyKind, faction: EnemyFaction, part: str
     kind === 'dreadnought'
       ? [`The ${FACTION_NAMES[faction]} Dreadnought is destroyed`, ring > GRID_RINGS ? 'The season is won.' : `Ring ${String(ring)} is open.`]
       : [`The ${FACTION_NAMES[faction]} Battlecruiser is destroyed`];
+  const fleet = FLEET_LINES[ring];
+  if (kind === 'dreadnought' && fleet !== undefined) {
+    lines.push(fleet);
+  }
   if (part !== undefined) {
     lines.push(`Reward: ${part}`);
   }

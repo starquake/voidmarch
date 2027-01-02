@@ -233,8 +233,10 @@ var EDGE_ARROW_DEPTH = 1002;
 var CROSSHAIR_DEPTH = 2e3;
 var MAX_CARDS = 3;
 var NOTICE_MS = 4e3;
+var RESCUE_NOTICE_MS = 6e3;
 var MISSION_BANNER_MS = 6e3;
 var MISSION_BANNER_Y = 0.22;
+var STORY_BANNER_MS = 8e3;
 var MISSION_BANNER_ALPHA = 0.6;
 var MISSION_BANNER_BORDER_PX = 1;
 var NEW_VERSION_NOTICE_MS = 2e3;
@@ -2191,8 +2193,9 @@ function shieldPips(shield, strength) {
 function rejoinPips(charges, online) {
   return online ? { on: Math.min(MAX_RESPAWN_CHARGES, Math.max(0, Math.floor(charges))), of: MAX_RESPAWN_CHARGES } : void 0;
 }
-function startNotice(text2, nowMs) {
-  return { text: text2, untilMs: nowMs + NOTICE_MS };
+function startNotice(notice, nowMs) {
+  const { text: text2, ms } = typeof notice === "string" ? { text: notice, ms: NOTICE_MS } : notice;
+  return { text: text2, untilMs: nowMs + ms };
 }
 function noticeAt(notice, nowMs) {
   return notice !== void 0 && nowMs < notice.untilMs ? notice.text : void 0;
@@ -5437,6 +5440,71 @@ var AttackReminder = class {
   }
 };
 
+// src/net/frontier.ts
+var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
+var FLEET_LINES = {
+  2: "The Nairan say it was always theirs. Expect a polite letter.",
+  3: "The Nautolan were here before the stars. You are too loud."
+};
+function bannerMs(lines) {
+  return Object.values(FLEET_LINES).some((line) => lines.includes(line)) ? STORY_BANNER_MS : MISSION_BANNER_MS;
+}
+function bossFellBanner(kind, faction, part) {
+  const ring2 = ringOpenedBy(faction);
+  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought is destroyed`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser is destroyed`];
+  const fleet = FLEET_LINES[ring2];
+  if (kind === "dreadnought" && fleet !== void 0) {
+    lines.push(fleet);
+  }
+  if (part !== void 0) {
+    lines.push(`Reward: ${part}`);
+  }
+  return lines;
+}
+function ringNames(first, last) {
+  if (first === last) {
+    return `Ring ${String(last)} has`;
+  }
+  const rings = Array.from({ length: last - first + 1 }, (_, i) => String(first + i));
+  return `Rings ${rings.slice(0, -1).join(", ")} and ${rings.at(-1) ?? ""} have`;
+}
+function ringsClosedBanner(before, after) {
+  if (before < 2 || after >= before) {
+    return void 0;
+  }
+  return [
+    `${ringNames(after + 1, before)} closed`,
+    `Ring ${String(after)} has fewer than 4 cleared sectors now. Clear them again to bring a new Dreadnought.`
+  ];
+}
+function raidBanner(faction, sector) {
+  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It attacks sector ${sector}.`];
+}
+var RaidAnnouncer = class {
+  /** The raid last warned about, by faction, sector and arrival tick. */
+  warnedOf;
+  /** A raid's warning; returns its banner unless this page showed it already. */
+  warned(faction, sector, tick) {
+    const raid = `${faction}:${sector}@${String(tick)}`;
+    if (raid === this.warnedOf) {
+      return void 0;
+    }
+    this.warnedOf = raid;
+    return raidBanner(faction, sector);
+  }
+};
+function raidEndedBanner(faction, drivenOff, part) {
+  const name = `${FACTION_NAMES[faction]} Dreadnought`;
+  if (!drivenOff) {
+    return [`The ${name} flew away`];
+  }
+  const lines = [`We drove the ${name} away`, "Its damage stays."];
+  if (part !== void 0) {
+    lines.push(`Reward: ${part}`);
+  }
+  return lines;
+}
+
 // src/net/version.ts
 function versionAction({ page, server, reloadedFor, hidden }) {
   if (page === "" || server === "" || page === server || reloadedFor === void 0 || reloadedFor === server) {
@@ -7171,63 +7239,22 @@ function savedBeside(ship, downed, saved) {
 function holders(x, y, enemies) {
   return enemies.filter((e) => Math.hypot(e.x - x, e.y - y) < DERELICT_HOLD_RADIUS).length;
 }
-function rescueNotice(name, charges) {
+var THANKS = [
+  "I was only parked here.",
+  "Is the war still on? Oh.",
+  "I told them to turn left.",
+  "Tell nobody I ran out of fuel.",
+  "I had it under control.",
+  "Finally. I ate the last snack on Tuesday."
+];
+function shipThanks(tick) {
+  return THANKS[tick % THANKS.length] ?? THANKS[0];
+}
+function rescueNotice(name, tick, charges) {
   const rescued = `${name} rescued a ship`;
-  return charges === void 0 ? rescued : `${rescued} \xB7 respawn charge ${String(charges)} of ${String(MAX_RESPAWN_CHARGES)}`;
-}
-
-// src/net/frontier.ts
-var ringOpenedBy = (faction) => RING_FACTIONS.lastIndexOf(faction) + 1;
-function bossFellBanner(kind, faction, part) {
-  const ring2 = ringOpenedBy(faction);
-  const lines = kind === "dreadnought" ? [`The ${FACTION_NAMES[faction]} Dreadnought is destroyed`, ring2 > GRID_RINGS ? "The season is won." : `Ring ${String(ring2)} is open.`] : [`The ${FACTION_NAMES[faction]} Battlecruiser is destroyed`];
-  if (part !== void 0) {
-    lines.push(`Reward: ${part}`);
-  }
-  return lines;
-}
-function ringNames(first, last) {
-  if (first === last) {
-    return `Ring ${String(last)} has`;
-  }
-  const rings = Array.from({ length: last - first + 1 }, (_, i) => String(first + i));
-  return `Rings ${rings.slice(0, -1).join(", ")} and ${rings.at(-1) ?? ""} have`;
-}
-function ringsClosedBanner(before, after) {
-  if (before < 2 || after >= before) {
-    return void 0;
-  }
-  return [
-    `${ringNames(after + 1, before)} closed`,
-    `Ring ${String(after)} has fewer than 4 cleared sectors now. Clear them again to bring a new Dreadnought.`
-  ];
-}
-function raidBanner(faction, sector) {
-  return [`The ${FACTION_NAMES[faction]} Dreadnought is coming`, `It attacks sector ${sector}.`];
-}
-var RaidAnnouncer = class {
-  /** The raid last warned about, by faction, sector and arrival tick. */
-  warnedOf;
-  /** A raid's warning; returns its banner unless this page showed it already. */
-  warned(faction, sector, tick) {
-    const raid = `${faction}:${sector}@${String(tick)}`;
-    if (raid === this.warnedOf) {
-      return void 0;
-    }
-    this.warnedOf = raid;
-    return raidBanner(faction, sector);
-  }
-};
-function raidEndedBanner(faction, drivenOff, part) {
-  const name = `${FACTION_NAMES[faction]} Dreadnought`;
-  if (!drivenOff) {
-    return [`The ${name} flew away`];
-  }
-  const lines = [`We drove the ${name} away`, "Its damage stays."];
-  if (part !== void 0) {
-    lines.push(`Reward: ${part}`);
-  }
-  return lines;
+  const earned = charges === void 0 ? "" : ` \xB7 respawn\xA0charge\xA0${String(charges)}\xA0of\xA0${String(MAX_RESPAWN_CHARGES)}`;
+  return { text: `${rescued}${earned}
+"${shipThanks(tick)}"`, ms: RESCUE_NOTICE_MS };
 }
 
 // src/net/repair.ts
@@ -7578,7 +7605,7 @@ var NetPlay = class {
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
-          this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : void 0));
+          this.say(rescueNotice(name, rescued.tick, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
           if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
             this.shipsSaved++;
@@ -8074,9 +8101,9 @@ var NetPlay = class {
     this.regradePickups();
   }
   /** Shows a notice in the HUD for a few seconds. */
-  say(text2) {
-    this.notice = startNotice(text2, now());
-    logNotice(this.notices, text2);
+  say(notice) {
+    this.notice = startNotice(notice, now());
+    logNotice(this.notices, this.notice.text);
   }
   drawEnemies(renderTick, frame) {
     for (const enemy of this.enemies.values()) {
@@ -9097,7 +9124,7 @@ function warmUpDraws(texturesPerBatch) {
   const batches = Array.from({ length: most }, (_, i) => ({ kind: "batch", textures: i + 1 }));
   return [...batches, { kind: "glow" }];
 }
-var WARM_UP_GLYPHS = "\xB7\u2013\u2026\u2192\u25A0\u25A1\u25CF\u25B2\u25C6";
+var WARM_UP_GLYPHS = "\xA0\xB7\u2013\u2026\u2192\u25A0\u25A1\u25CF\u25B2\u25C6";
 
 // src/scenes/warmup.ts
 var TARGET_KEY = "warm-up";
@@ -10016,7 +10043,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (next !== void 0) {
       this.announcement.show(next);
       this.bannersShown.push(next.join("\n"));
-      this.announcementUntil = time + MISSION_BANNER_MS;
+      this.announcementUntil = time + bannerMs(next);
     } else if (this.announcementUntil !== void 0) {
       this.announcement.hide();
       this.announcementUntil = void 0;
