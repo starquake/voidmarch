@@ -15,7 +15,7 @@ import { HINT_GAP_MS } from '../src/sim/tuning.ts';
 /** A server message in protobuf JSON, as far as these specs look into it. */
 interface Message {
   batch?: { messages?: Message[] };
-  welcome?: { spawnX?: number; spawnY?: number; frontier?: object };
+  welcome?: { spawnX?: number; spawnY?: number; frontier?: object; unlocks?: object[] };
   snapshot?: { seats?: object[]; derelicts?: object[] };
   frontier?: object;
   [kind: string]: object | undefined;
@@ -23,9 +23,11 @@ interface Message {
 
 /**
  * Plays over JSON with only the hints in left to show, each message from the
- * server changed first, and gives a way to send the page a message.
+ * server changed first, and gives a way to send the page a message. With
+ * joinDelayMs, the answer that the player is in a squadron, and all after
+ * it, comes that much later, as over a slow link.
  */
-async function play(page: Page, left: readonly HintId[], change: (message: Message) => void = () => undefined): Promise<(message: Message) => void> {
+async function play(page: Page, left: readonly HintId[], change: (message: Message) => void = () => undefined, joinDelayMs = 0): Promise<(message: Message) => void> {
   let toPage: ((message: string) => void) | undefined;
   const changeAll = (message: Message): void => {
     change(message);
@@ -33,6 +35,7 @@ async function play(page: Page, left: readonly HintId[], change: (message: Messa
   };
   await page.routeWebSocket('**/ws', (ws) => {
     const server = ws.connectToServer();
+    let late = false;
     toPage = (message) => {
       ws.send(message);
     };
@@ -44,7 +47,15 @@ async function play(page: Page, left: readonly HintId[], change: (message: Messa
       }
       const message = JSON.parse(text) as Message;
       changeAll(message);
-      ws.send(JSON.stringify(message));
+      late ||= joinDelayMs > 0 && text.includes('"squadronJoined"');
+      if (!late) {
+        ws.send(JSON.stringify(message));
+
+        return;
+      }
+      setTimeout(() => {
+        ws.send(JSON.stringify(message));
+      }, joinDelayMs);
     });
     ws.onMessage((message) => {
       server.send(message);
@@ -247,6 +258,21 @@ test('a respawn from an earlier visit lets the gold arrow hint go first (#606, d
   await mate.join(page);
   await showsHint(page, words('arrow'), 'where to fly comes first');
   expect((await state(page)).hintsShown).toEqual(['arrow']);
+});
+
+test('a returning player with two weapons gets the gold arrow hint first, also when the mission comes late (#606, decision 36)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await play(
+    page,
+    ['arrow', 'parts'],
+    (message) => {
+      message.welcome?.unlocks?.push({ part: { weapon: 'WEAPON_ROCKETS' } });
+    },
+    2_000,
+  );
+  await expect.poll(async () => Object.keys((await state(page)).unlocks)).toContain('rockets');
+  await showsHint(page, words('arrow'), 'where to fly comes first');
+  expect((await state(page)).hintsShown, 'nothing showed before the news of the mission').toEqual(['arrow']);
 });
 
 for (const { name, kept } of [

@@ -718,14 +718,15 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen, the down panel, the
+   * hint to show, never before the squadron and so its mission's news is
+   * known, nor with a banner, a screen, the down panel, the
    * standings Tab shows, the rotate notice or a part list, which a callout
    * would cover.
    */
   private updateHints(deltaMs: number): void {
     const net = this.net;
     const blocked =
-      (net !== undefined && net.status !== 'online') ||
+      (net !== undefined && (net.status !== 'online' || net.squadronInfo === undefined)) ||
       this.screenOpen ||
       this.squadronScreen.open ||
       this.sim.downed ||
