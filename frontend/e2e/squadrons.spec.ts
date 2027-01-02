@@ -31,6 +31,11 @@ test('a second player joins the first one\'s squadron from the screen', async ({
   try {
     // The second player picks it on the join screen, under the season so far: Enter joins the picked one.
     await expect.poll(async () => (await state(mo)).squadronScreen).toBe(true);
+    // What a squadron is, and what to pick when unsure (#606).
+    await expect(mo.locator('#squadron-form .squadron-why')).toHaveText(
+      'A squadron is a team of up to 4 players. You have the same mission and share the parts you find. You also bring each other back faster.',
+    );
+    await expect(mo.locator('#squadron-form .squadron-unsure')).toHaveText('Not sure? Join your friends. You can change later, when your ship is down.');
     await expect.poll(async () => (await state(mo)).standings.join, { message: 'the join screen shows the season so far' }).toBeGreaterThan(0);
     await mo.keyboard.press('Enter');
     await expect.poll(async () => (await state(mo)).squadron).toBe(squadron);

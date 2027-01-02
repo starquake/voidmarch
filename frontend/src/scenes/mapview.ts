@@ -197,6 +197,14 @@ export class MapView {
     return within(this.miniLayout, x, y);
   }
 
+  /** Where the minimap and the line under it are drawn, in device pixels: the edge arrows keep clear of them (#606, after the test of #611). */
+  minimapBoxes(): { x: number; y: number; width: number; height: number }[] {
+    const { left, top, width, height } = this.miniBox;
+    const line = this.miniLabel.visible && this.miniLabel.text !== '' ? [this.miniLabel.getBounds()] : [];
+
+    return [{ x: left, y: top, width, height }, ...line.map(({ x, y, width: w, height: h }) => ({ x, y, width: w, height: h }))];
+  }
+
   /** Whether (x, y) is on the open full map's grid, so a tap beside it closes it (#180). */
   onFull(x: number, y: number): boolean {
     return this.open && within(this.fullLayout, x, y);

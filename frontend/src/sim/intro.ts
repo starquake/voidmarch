@@ -1,9 +1,7 @@
-import { DROPPED_PART_LIFETIME, GRID_RINGS, MAX_DAMAGE, MAX_RESPAWN_CHARGES, RESPAWN_DELAY } from './rules.gen.ts';
-import { duration } from './duration.ts';
-import { HOME_SECTOR, SECTOR_NAMES } from './sectors.ts';
+import { EVENT_COLOR, FIELD_COLOR, HELP_COLOR, MISSION_COLOR } from './tuning.ts';
 
-/** How a run of text stands out: a gold, blue or red word, or a key's name. */
-export type Mark = 'gold' | 'blue' | 'red' | 'key';
+/** How a run of text stands out: a key's name. */
+export type Mark = 'key';
 
 /** A run of text, marked or plain. */
 export interface Span {
@@ -14,168 +12,190 @@ export interface Span {
 /** A line of text in runs. */
 export type Line = readonly Span[];
 
-/** One control: the keys, buttons or gestures, and what they do. */
+/** One control: keycaps, or gold words for the mouse, a thumb or a touch button, and what it does. */
 export interface ControlRow {
   keys: readonly string[];
+  style: 'keys' | 'words';
   text: string;
 }
 
-/** A column of controls: keycaps for a keyboard, gold names for touch buttons, plain names for the rest. */
-export interface ControlColumn {
+/** Controls under a header, sorted by what you want to do (#606, decision 29). */
+export interface ControlGroup {
   title: string;
-  style: 'keys' | 'buttons' | 'plain';
   rows: readonly ControlRow[];
-  note?: string;
 }
 
-/** What the intro screen says (#193), for keyboard and mouse or for touch. */
+/**
+ * A fact's picture, as the game draws it: an edge arrow or the force field in
+ * its color, or a sprite the game loads at boot: a hull, or a pickup's first
+ * frame. A downed hull is gray, as on a downed player's card.
+ */
+export type Picture =
+  | { kind: 'arrow'; color: string }
+  | { kind: 'field'; color: string }
+  | { kind: 'hull'; file: string; down: boolean }
+  | { kind: 'pickup'; file: string };
+
+/** One fact of how the game works, with its picture (#606, decision 29). */
+export interface Fact {
+  title: string;
+  text: string;
+  picture: Picture;
+}
+
+/** What the long intro screen says (#193), from F1 or Help, for keyboard and mouse or for touch. */
 export interface IntroContent {
   premise: Line;
   /** How to open and close the screen, beside the title. */
   hint: Line;
-  controls: readonly [ControlColumn, ControlColumn];
-  sectors: readonly Line[];
-  extras: readonly Line[];
+  controls: readonly ControlGroup[];
+  /** How the game works: the same facts as the hints (#606, decision 17). */
+  howItWorks: readonly Fact[];
   friends: string;
 }
 
-const plain = (text: string): Span => ({ text });
-const gold = (text: string): Span => ({ text, mark: 'gold' });
-const blue = (text: string): Span => ({ text, mark: 'blue' });
-const red = (text: string): Span => ({ text, mark: 'red' });
-const key = (text: string): Span => ({ text, mark: 'key' });
-
-const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
-
-/** A small number as a word, capitalized to start a sentence. */
-function numberWord(n: number, capital = false): string {
-  const word = NUMBER_WORDS[n] ?? String(n);
-
-  return capital ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+/** What the short intro screen of the first visit says (#606, decision 1): the goal, how to move, aim and fire, and where the rest is. */
+export interface ShortIntro {
+  premise: Line;
+  basics: readonly ControlRow[];
+  more: Line;
 }
 
-// #193's decision 3, without companions or the hangar (#433); pinned by intro.test.ts.
-const PREMISE: Line = [
-  plain('The '),
-  gold("Kla'ed"),
-  plain(', '),
-  gold('Nairan'),
-  plain(' and '),
-  gold('Nautolan'),
-  plain(
-    " fleets hold the sectors around your home planet. Clear them ring by ring with your friends. Rescue derelict ships, and bring down each ring's Dreadnought to open the next. Win the season together.",
-  ),
+const plain = (text: string): Span => ({ text });
+const key = (text: string): Span => ({ text, mark: 'key' });
+const keys = (names: readonly string[], text: string): ControlRow => ({ keys: names, style: 'keys', text });
+const words = (name: string, text: string): ControlRow => ({ keys: [name], style: 'words', text });
+
+const GOAL = 'Destroy the enemies around your home planet, together with your friends.';
+
+const WHEN_DOWN = 'When your ship is down';
+
+const KEYBOARD: readonly ControlGroup[] = [
+  {
+    title: 'Fly and fight',
+    rows: [
+      keys(['W', 'A', 'S', 'D'], 'Move'),
+      words('Mouse', 'Aim'),
+      words('Hold left button', 'Fire. The Big Space Gun charges for a moment before each shot. Hold to keep firing.'),
+      keys(['1', '2', '3'], 'Tap to change weapon, engine or shield'),
+      words('Click a slot', 'Bottom left: choose another part you have'),
+    ],
+  },
+  {
+    title: WHEN_DOWN,
+    rows: [keys(['H'], 'Respawn at home'), keys(['J'], 'Respawn next to a friend'), keys(['C'], 'Change squadron')],
+  },
+  {
+    title: 'Map and scores',
+    rows: [
+      keys(['M'], 'Map. Click a sector to send your squadron there.'),
+      keys(['Tab'], 'Hold to see the scores'),
+      keys(['O'], 'The victory screen, once the season is won'),
+    ],
+  },
+  {
+    title: 'Screens and mouse',
+    rows: [
+      keys(['F1'], 'This screen'),
+      keys(['F2'], 'Settings. There, W can also fly toward the mouse.'),
+      words('Click the game', 'Keep the mouse in the window. Esc lets it go.'),
+    ],
+  },
 ];
 
-const KEYBOARD: ControlColumn = {
-  title: 'Keyboard',
-  style: 'keys',
-  rows: [
-    { keys: ['W', 'A', 'S', 'D'], text: 'move' },
-    { keys: ['1', '2', '3'], text: 'tap to switch weapon, engine, shield; the list shows for 2 s' },
-    { keys: ['M'], text: 'map' },
-    { keys: ['Tab'], text: 'hold for the standings' },
-    { keys: ['H', 'J'], text: 'when down: respawn home, or by a squadmate' },
-    { keys: ['C'], text: 'when down: switch squadrons' },
-    { keys: ['O'], text: "the season's victory screen" },
-    { keys: ['F2'], text: 'settings' },
-    { keys: ['F1'], text: 'this screen' },
-  ],
-};
-
-const MOUSE: ControlColumn = {
-  title: 'Mouse',
-  style: 'plain',
-  rows: [
-    { keys: ['point'], text: 'aim' },
-    { keys: ['hold left'], text: 'fire; the big space gun charges, and fires when you let go' },
-    { keys: ['click'], text: 'on the map: send your squadron to a sector' },
-    { keys: ['click a slot'], text: 'bottom left: pick another part you own' },
-    { keys: ['click the game'], text: 'keep the mouse in; Esc lets it go' },
-  ],
-  note: 'W flies up the screen, or toward the mouse with ship-relative controls in the settings.',
-};
-
-const THUMBS: ControlColumn = {
-  title: 'Thumbs',
-  style: 'plain',
-  rows: [
-    { keys: ['left half'], text: 'a stick where your thumb lands: move that way' },
-    { keys: ['right half'], text: 'a stick: aim that way and fire while pushed; the big space gun fires on release' },
-    { keys: ['minimap'], text: 'the full map: tap a sector to send your squadron there' },
-    { keys: ['a slot'], text: 'bottom left: tap it, then a part you own' },  ],
-};
-
-const BUTTONS: ControlColumn = {
-  title: 'Buttons',
-  style: 'buttons',
-  rows: [
-    { keys: ['Respawn'], text: 'when down: at home, or beside a squadmate' },
-    { keys: ['Squadron'], text: 'when down: switch squadrons' },
-    { keys: ['Settings'], text: 'sound, controls, effects' },
-    { keys: ['Help'], text: 'this screen' },
-  ],
-};
-
-const SECTORS: readonly Line[] = [
-  [
-    plain('The world is '),
-    blue(`${String(SECTOR_NAMES.length)} hexagonal sectors`),
-    plain(`: home in ${HOME_SECTOR} and ${numberWord(GRID_RINGS)} rings around it.`),
-  ],
-  [plain("Destroy a sector's whole garrison to "), blue('clear it'), plain(' for good. Its losses stay, so you can wear it down over several visits.')],
-  [
-    plain("Your squadron's "),
-    gold('mission'),
-    plain(' is the nearest uncleared sector: the '),
-    gold('gold arrow'),
-    plain(" at the screen's edge points the way."),
-  ],
-  [plain('A '), red('red force field'), plain(" closes the outer rings until the ring's Dreadnought falls.")],
+const TOUCH: readonly ControlGroup[] = [
+  {
+    title: 'Fly and fight',
+    rows: [
+      words('Left half', 'A stick shows where your thumb lands. Push it to move.'),
+      words('Right half', 'Push the stick to aim and fire. The Big Space Gun charges for a moment before each shot. Hold to keep firing.'),
+      words('A slot', 'Bottom left: tap it, then choose a part you have'),
+    ],
+  },
+  {
+    title: WHEN_DOWN,
+    rows: [words('Respawn', 'At home, or next to a friend'), words('Squadron', 'Change squadron')],
+  },
+  {
+    title: 'Map and screens',
+    rows: [
+      words('Small map', 'Opens the map. Tap a sector to send your squadron there.'),
+      words('Settings', 'Sound, controls, effects'),
+      words('Help', 'This screen'),
+    ],
+  },
 ];
 
-/** The five extras (decision 5), with the parts line for keys or for touch. */
-function extras(touch: boolean): Line[] {
-  return [
-    [blue('Derelicts'), plain(' are lost ships: they wait beside Frigates, call for help, or drift in when a Dreadnought falls. Hover beside one until its bar fills to rescue it.')],
-    [
-      blue('Parts'),
-      plain(
-        ` drop from enemies: fly over one to take it for your squadron, or raise its tier. Switch anywhere with ${
-          touch ? 'the slots bottom left' : '1, 2, 3 or the slots'
-        }.`,
-      ),
-    ],
-    [
-      blue('Going down:'),
-      plain(
-        ` ${numberWord(MAX_DAMAGE, true)} hull hits. A friend hovering beside you revives you, or after ${String(RESPAWN_DELAY)} s respawn at home, or beside a squadmate for a respawn charge. A rescue earns one, up to ${numberWord(MAX_RESPAWN_CHARGES)}. REJOIN, bottom left, counts them. If a part on your ship has a raised tier, one drops and goes down a tier: you or a squadmate have ${duration(DROPPED_PART_LIFETIME)} to fetch it back.`,
-      ),
-    ],
-    [blue('Squadrons'), plain(' are up to 4 players.')],
-    [blue('The season'), plain(" is won when the Nautolan Dreadnought in ring 3 falls; the victory screen then shows everyone's stats.")],
-  ];
+const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+// The same facts as the hints in hints.ts (#606, decision 17): a change to one is made to the other.
+const HOW_IT_WORKS: readonly Fact[] = [
+  {
+    title: 'Mission',
+    text: 'Destroy all enemies in the sector. Reward: a new part for everyone. Most destroyed enemies stay gone, so you can come back later.',
+    picture: { kind: 'arrow', color: hex(MISSION_COLOR) },
+  },
+  { title: 'Red arrow', text: 'Enemies attack a sector. Stop them, or we lose it.', picture: { kind: 'arrow', color: hex(EVENT_COLOR) } },
+  {
+    title: 'Blue arrow',
+    text: 'A ship needs help. Destroy the guards and stay next to the ship. Reward: a new part, and 1 respawn next to a friend.',
+    picture: { kind: 'arrow', color: hex(HELP_COLOR) },
+  },
+  {
+    title: 'Force field',
+    text: 'Clear 4 sectors of this ring. Then destroy the Dreadnought to open it.',
+    picture: { kind: 'field', color: hex(FIELD_COLOR) },
+  },
+  { title: 'Parts', text: "Fly over a part to take it. Your whole squadron gets it. Each part has its own strengths: read them in its slot's list.", picture: { kind: 'pickup', file: 'weapon-rockets' } },
+  { title: 'Shield', text: 'Your first shield only protects the front of your ship. Aim at the enemy.', picture: { kind: 'pickup', file: 'shield-front' } },
+  { title: 'Friend down', text: 'Stay next to your friend to bring them back.', picture: { kind: 'hull', file: 'hull-very-damaged', down: true } },
+  { title: 'Squadron', text: 'A team of up to 4 players with the same mission.', picture: { kind: 'hull', file: 'hull-full-health', down: false } },
+];
+
+/** The path under assets/ of a picture's sprite, or undefined for one drawn as a shape. */
+export function pictureAsset(picture: Picture): string | undefined {
+  switch (picture.kind) {
+    case 'hull':
+      return `mainship/${picture.file}.png`;
+    case 'pickup':
+      return `pickups/${picture.file}.png`;
+    case 'arrow':
+    case 'field':
+      return undefined;
+  }
+}
+
+const BASIC_KEYS: readonly ControlRow[] = [keys(['W', 'A', 'S', 'D'], 'Move'), words('Mouse', 'Aim'), words('Hold left button', 'Fire')];
+
+const BASIC_THUMBS: readonly ControlRow[] = [words('Left thumb', 'Move'), words('Right thumb', 'Aim and fire')];
+
+/** The first visit's short screen (#606, decision 1), with the controls of the device. */
+export function shortIntro(touch: boolean): ShortIntro {
+  return {
+    premise: [plain(GOAL)],
+    basics: touch ? BASIC_THUMBS : BASIC_KEYS,
+    more: touch ? [key('Help'), plain(', top left, explains more.')] : [key('F1'), plain(' shows all the keys.')],
+  };
 }
 
 /** How to open and close the screen; while the game loads behind it (#227), it closes only once that is done. */
 function hint(touch: boolean, loading: boolean): Line {
   if (touch) {
-    return [key('Help'), plain(loading ? ', top left, opens this again' : ', top left, opens this again · tap beside it to close')];
+    return [key('Help'), plain(loading ? ', top left, opens this again' : ', top left, opens this again · Tap beside it to close')];
   }
 
   return loading
     ? [key('F1'), plain(' opens and closes this')]
-    : [key('F1'), plain(' opens and closes this · '), key('Esc'), plain(' closes · the world keeps playing behind it')];
+    : [key('F1'), plain(' opens and closes this · '), key('Esc'), plain(' closes it · The game goes on behind it')];
 }
 
-/** The intro screen's content, with the controls of the device: keyboard and mouse, or touch (decision 6). */
+/** The long intro screen's content, with the controls of the device: keyboard and mouse, or touch (decision 6). */
 export function introContent(touch: boolean, loading = false): IntroContent {
   return {
-    premise: PREMISE,
+    premise: [plain(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`)],
     hint: hint(touch, loading),
-    controls: touch ? [THUMBS, BUTTONS] : [KEYBOARD, MOUSE],
-    sectors: SECTORS,
-    extras: extras(touch),
+    controls: touch ? TOUCH : KEYBOARD,
+    howItWorks: HOW_IT_WORKS,
     friends: 'Everyone with this link plays in the same world, up to 16 ships.',
   };
 }

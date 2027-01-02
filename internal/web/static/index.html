@@ -34,7 +34,8 @@
     <form id="squadron-form" class="name-screen squadron-screen" novalidate hidden>
       <h1>Voidmarch</h1>
       <h2>Pick a squadron</h2>
-      <p class="squadron-why">Squadmates share the parts they pick up, revive each other faster, and can respawn beside each other.</p>
+      <p class="squadron-why">A squadron is a team of up to 4 players. You have the same mission and share the parts you find. You also bring each other back faster.</p>
+      <p class="squadron-unsure">Not sure? Join your friends. You can change later, when your ship is down.</p>
       <div id="squadron-list"></div>
       <div id="standings-join" class="standings" hidden></div>
       <p id="squadron-full" class="squadron-full"></p>
@@ -49,31 +50,31 @@
         <tbody id="victory-players"></tbody>
         <tfoot id="victory-totals"></tfoot>
       </table>
-      <p class="loadout-keys"><b>O</b> opens and closes this · <b>Esc</b> closes · the world keeps playing behind it</p>
+      <p class="loadout-keys"><b>O</b> opens and closes this · <b>Esc</b> closes it · The game goes on behind it</p>
     </form>
     <form id="settings-form" class="name-screen loadout-screen settings-screen" novalidate hidden>
       <h2>Settings <span>kept in this browser</span></h2>
       <div id="settings-rows" class="settings-rows"></div>
       <button id="settings-report" type="button">Copy debug report</button>
-      <p class="loadout-keys"><b>F2</b> opens and closes this · <b>Esc</b> closes · <b>&uarr;&darr;</b> choose · <b>Enter</b>, <b>&larr;&rarr;</b>, <b>click</b> or <b>drag</b> to change · the world keeps playing behind it</p>
+      <p class="loadout-keys"><b>F2</b> opens and closes this · <b>Esc</b> closes it · <b>&uarr;&darr;</b> choose · <b>Enter</b>, <b>&larr;&rarr;</b>, <b>click</b> or <b>drag</b> to change · The game goes on behind it</p>
     </form>
-    <form id="intro-form" class="name-screen intro-screen" novalidate hidden>
-      <div class="intro-head"><h1>Voidmarch</h1><p id="intro-hint" class="intro-hint"></p></div>
-      <p id="intro-premise" class="intro-premise"></p>
-      <section class="intro-friends">
+    <form id="intro-form" class="name-screen intro-screen" data-version="long" novalidate hidden>
+      <h1 class="intro-title intro-long">Voidmarch</h1>
+      <p id="intro-hint" class="intro-hint intro-long"></p>
+      <div class="intro-goal"><h2>Goal</h2><p id="intro-premise" class="intro-premise"></p></div>
+      <div id="intro-basics" class="intro-basics intro-short"></div>
+      <p id="intro-more" class="intro-hint intro-more intro-short"></p>
+      <section id="intro-controls" class="intro-controls intro-long" aria-label="Controls"></section>
+      <section class="intro-facts intro-long"><h2>How it works</h2><ul id="intro-how" class="intro-how"></ul></section>
+      <section class="intro-friends intro-long">
         <div class="intro-friends-text"><h2>Better with friends</h2><p id="intro-friends"></p></div>
         <div class="intro-friends-buttons">
           <input id="intro-link" readonly aria-label="The game's link" spellcheck="false">
           <button id="intro-copy" type="button">Copy link</button>
           <button id="intro-share" type="button" hidden>Share</button>
-          <button id="intro-play" class="intro-play" type="submit">Play</button>
         </div>
       </section>
-      <div class="intro-grid">
-        <section class="intro-panel"><h2>Controls</h2><div id="intro-controls" class="intro-columns"></div></section>
-        <section class="intro-panel"><h2>The sectors</h2><ul id="intro-sectors" class="intro-list"></ul></section>
-      </div>
-      <section class="intro-panel"><h2>Good to know</h2><ul id="intro-extras" class="intro-list intro-extras"></ul></section>
+      <button id="intro-play" class="intro-play" type="submit">Play</button>
     </form>
     <form id="elsewhere-form" class="name-screen elsewhere-screen" novalidate hidden>
       <h1>Voidmarch</h1>

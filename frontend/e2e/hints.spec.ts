@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { collectAPart, state } from './hunt.ts';
 import { changeOption } from './settings.ts';
+import { HINT_IDS } from '../src/sim/hints.ts';
 import { HINT_BELOW_SHIP, MAP_HINT_AFTER_MS } from '../src/sim/tuning.ts';
 
 /** What the browser saved about the hints (#410), the seen ones sorted. */
@@ -26,8 +27,9 @@ async function upAgain(page: Page): Promise<Awaited<ReturnType<typeof state>>> {
   return s;
 }
 
-/** Turns the hints on, with seen already seen, and plays again: the fixtures turn them off. */
-async function hintsOn(page: Page, seen: string[] = []): Promise<void> {
+/** Turns on only the hints in left, the others already seen, and plays again: the fixtures turn them off. */
+async function hintsOn(page: Page, left: readonly string[]): Promise<void> {
+  const seen = HINT_IDS.filter((id) => !left.includes(id));
   await page.evaluate((s) => {
     localStorage.setItem('voidmarch.hints', JSON.stringify({ on: true, seen: s }));
   }, seen);
@@ -45,7 +47,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   test.setTimeout(90_000);
   await play(page);
   // Earlier tests on this server leave parts and downed ships about: only the map's hint is left to show.
-  await hintsOn(page, ['pickup', 'frontShield', 'revive']);
+  await hintsOn(page, ['map']);
   const hint = page.locator('#hud-hints .hud-hint:not([hidden])');
   const canvas = await page.locator('#game canvas').boundingBox();
   const canvasPx = await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game canvas')?.width ?? 0);
@@ -57,7 +59,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
       async () => {
         const s = await state(page);
         const box = (await hint.count()) === 1 ? await hint.boundingBox() : null;
-        if (s.hint !== 'Press M for the map of all sectors' || box === null || canvas === null) {
+        if (s.hint !== 'Press M to open the map. You can choose another mission there.' || box === null || canvas === null) {
           return 'no hint';
         }
         const ship = { x: canvas.x + s.shipOnCanvas.x * cssPerCanvasPx, y: canvas.y + s.shipOnCanvas.y * cssPerCanvasPx };
@@ -78,7 +80,7 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   await page.keyboard.press('m');
   await expect.poll(async () => (await state(page)).mapOpen).toBe(false);
   expect((await state(page)).hintsShown).toEqual(['map']);
-  const seen = ['frontShield', 'map', 'pickup', 'revive'];
+  const seen = [...HINT_IDS].sort();
   expect(await savedHints(page)).toEqual({ on: true, seen });
 
   await page.keyboard.press('F2');
@@ -92,6 +94,21 @@ test('the map hint comes into play below the ship, goes when the map opens, and 
   expect(await savedHints(page), 'on again, every hint shows once more').toEqual({ on: true, seen: [] });
 });
 
+test('the first hint comes right after the news of the mission, and points at the gold arrow (#606)', async ({ page }) => {
+  // Two boots, 30 s each on a busy machine, and the news's 6 s.
+  test.setTimeout(90_000);
+  await play(page);
+  await hintsOn(page, ['arrow']);
+  const arrow = 'Follow the gold arrow to your mission.';
+  await expect.poll(async () => (await state(page)).hint, { message: 'the gold arrow hint shows', timeout: 20_000 }).toBe(arrow);
+  const s = await state(page);
+  expect(s.missionBanner, 'never with the news').toBeUndefined();
+  expect(s.bannersShown[0], 'the news of the mission came first').toMatch(/^Your squadron's mission: clear sector /);
+  expect(s.edgeArrows, 'the arrow it means').toContain(`Mission ${s.mission ?? ''}`);
+  await expect(page.locator('#hud-hints .hud-hint:not([hidden])')).toContainText(arrow);
+  await expect(page.locator('#hud-hints .hud-hint:not([hidden]) i'), 'in capitals (#606, decision 31)').toHaveText('HINT');
+});
+
 const SLOT_KEYS: Readonly<Record<string, string>> = { weapon: '1', engine: '2', shield: '3' };
 
 // The E2E server sets DROP_CHANCE=1, so every kill drops a part (#77).
@@ -99,7 +116,7 @@ test('a new part gets a callout above its slot, and a click on it opens the slot
   test.setTimeout(420_000);
   await play(page);
   // The hunt can take hits and meet downed ships: only the part's hints are left to show.
-  await hintsOn(page, ['map', 'frontShield', 'revive']);
+  await hintsOn(page, ['newWeapon', 'newEngine', 'newShield']);
   await collectAPart(page, Object.keys((await state(page)).unlocks).length);
 
   const callout = /^New (weapon|engine|shield): .+\n(Press [123] or click here to switch\.)$/;
@@ -165,3 +182,43 @@ test('a game that starts with the mouse kept in the window, the players\' defaul
     await expect(callout.locator('.line[data-input="mouseFree"]')).toHaveAttribute('hidden', '');
   }
 });
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a laptop', viewport: { width: 1366, height: 657 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+
+    test('every hint below the ship fits on the screen with each of its lines (#606, decision 33)', async ({ page }) => {
+      await page.goto(touch ? '/?touch=1' : '/');
+      await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      // The boxes as the game made them at boot, each shown for a moment.
+      const off = await page.locator('#hud-hints .hud-hint').evaluateAll((boxes) =>
+        boxes.flatMap((el) => {
+          const box = el as HTMLElement;
+          const lines = [...box.querySelectorAll<HTMLElement>('.line')];
+          const were = lines.map((line) => line.hidden);
+          box.hidden = false;
+          const out = lines.flatMap((line) => {
+            for (const l of lines) {
+              l.hidden = l !== line;
+            }
+            const r = box.getBoundingClientRect();
+            const fits = r.width > 0 && r.left >= 8 && r.right <= window.innerWidth - 8 && r.bottom <= window.innerHeight - 8;
+
+            return fits ? [] : [`${line.textContent}: ${String(Math.round(r.left))} to ${String(Math.round(r.right))}, down to ${String(Math.round(r.bottom))}`];
+          });
+          box.hidden = true;
+          lines.forEach((line, i) => {
+            line.hidden = were[i] ?? false;
+          });
+
+          return out;
+        }),
+      );
+      expect(off).toEqual([]);
+    });
+  });
+}

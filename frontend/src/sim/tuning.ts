@@ -97,6 +97,9 @@ export const MISSION_ARROW_SIZE_PX = 24;
 export const MISSION_ARROW_MARGIN_PX = 44;
 /** How far in from an edge arrow its sector label sits, in arrow lengths. */
 export const MISSION_LABEL_OFFSET = 1.4;
+/** How far an edge arrow and its label keep from the HUD, and the steps it slides along the edge to get there, in CSS pixels (#606, after the test of #611). */
+export const EDGE_ARROW_HUD_GAP_PX = 6;
+export const EDGE_ARROW_STEP_PX = 2;
 /**
  * The HUD camera's drawing order, bottom up: the minimap and the full map
  * (their sector names one above), the touch buttons, their labels, then the
@@ -124,17 +127,24 @@ export const NEW_VERSION_NOTICE_MS = 2000;
 /** The one-time hints (#410): how long a hint or a new part's callout shows, long enough to finish a fight first, and how long into play the map's hint comes. */
 export const HINT_MS = 20_000;
 export const MAP_HINT_AFTER_MS = 20_000;
+/** The least time between two hints, so they never become a stream (#606, decision 16). */
+export const HINT_GAP_MS = 20_000;
 /** The least a hint shows again after a banner or a screen hid it, so it never comes back for a single frame. */
 export const HINT_RETURN_MS = 2000;
+/** The least a hint shows once the player did what it says, so its words can be read (#606, after the test of #611). */
+export const HINT_READ_MS = 4000;
 /** The hint's top edge below the screen's middle, where the ship is, in world pixels (#410, decision 11). */
 export const HINT_BELOW_SHIP = 46;
 /** An attack's time left, in seconds, when its warning shows once more (#272). */
 export const ATTACK_REMINDER_SECONDS = 60;
 /** How long Shift+K's attack lasts on a development server: short enough to watch a sector fall (#411). */
 export const DEV_SHORT_ATTACK_SECONDS = 45;
-/** A world event's arrow and label (#102), in the enemy coral. */
+/** An attack's arrow and label (#102), in the enemy coral: red means something to lose (#606, decision 11). */
 export const EVENT_COLOR = 0xff5a4a;
-export const EVENT_CSS = '#ff5a4a';
+/** The arrow and label toward a ship that needs help (#606, decision 11). */
+export const HELP_COLOR = 0x8fd8ff;
+/** How much play after the first join an event's news and arrow wait, so the mission and its hint come first (#606, decision 8). */
+export const JOIN_EVENT_WAIT_MS = 30_000;
 /** Gray for a choice that needs something first: J and its touch button without a respawn charge (#433). */
 export const DIM_COLOR = 0x8a93a0;
 export const DIM_CSS = '#8a93a0';

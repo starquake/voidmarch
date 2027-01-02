@@ -37,7 +37,9 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
-import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
+import { Hints, anyOnScreen, calloutFor, calloutKind, choosesParts, newPartCallout, type HintId } from '../sim/hints.ts';
+import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
+import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
 import { connectionToast, downPanelHint, downPanelText, hullPips, panelRows, rejoinPips, shieldPips } from '../sim/hud.ts';
@@ -56,15 +58,16 @@ import {
   RESPAWN_SPACING,
   ROTATION_SNAP_STEPS,
   EVENT_COLOR,
+  HELP_COLOR,
   DIM_CSS,
-  EVENT_CSS,
   MISSION_ARROW_MARGIN_PX,
+  EDGE_ARROW_HUD_GAP_PX,
+  EDGE_ARROW_STEP_PX,
   MISSION_ARROW_SIZE_PX,
   MISSION_LABEL_OFFSET,
   MISSION_BANNER_MS,
   NEW_VERSION_NOTICE_MS,
   MISSION_COLOR,
-  MISSION_CSS,
   SECTOR_LINE_ALPHA,
   SECTOR_LINE_COLOR,
   SECTOR_VIEW_MARGIN,
@@ -92,17 +95,20 @@ import {
   NOTICE_MS,
   VERSION_LABEL_CSS,
   VERSION_LABEL_GAP_PX,
-  MAP_HINT_AFTER_MS,
 } from '../sim/tuning.ts';
 import { fieldColor, fieldSides, nearestSide, sparks, zapVolume, type Side } from '../sim/forcefield.ts';
 import { TouchControls, buttonAt, mouseButtons, touchButtons, touchLayout, touchMode, touchUnit, type ButtonRect, type Point } from '../sim/touch.ts';
 import {
   ALL_OPEN,
+  arrowEdge,
+  arrowFootprint,
+  clearOfHud,
   fadeColor,
   closedEdges,
   goldArrowSector,
   missionArrow,
-  missionBanner,
+  missionArrowLabel,
+  missionNewsWaits,
   ringTint,
   sectorCorners,
   sectorLine,
@@ -111,6 +117,7 @@ import {
   sectorOpen,
   sectorsInView,
   type Insets,
+  type ScreenBox,
 } from '../sim/sectors.ts';
 import { musicPlace } from '../sim/music.ts';
 import { asteroidField } from '../sim/world.ts';
@@ -120,6 +127,7 @@ import { SquadronScreen } from '../squadrons.ts';
 import { WeaponAnimator } from '../weaponframes.ts';
 import { bossBar } from '../net/boss.ts';
 import { delayLine } from '../net/timeline.ts';
+import { eventArrow } from '../net/events.ts';
 import { NEW_VERSION_BANNER, VersionCheck } from '../net/version.ts';
 import { ShipAudio } from './audio.ts';
 import { BossBarView } from './bossbar.ts';
@@ -146,7 +154,11 @@ const PARALLAX = [0.05, 0.15, 0.3] as const;
 const CAMERA_LERP = 0.15;
 /** The renderer's name in the report and Auto's memory when the game draws without WebGL. */
 const CANVAS_RENDERER = 'canvas';
+/** A 0xrrggbb color as CSS. */
+const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
+/** The page's HUD that the edge arrows keep clear of: the panel, the squadmates' cards, and the part slots with the bars (#606, after the test of #611). */
+const PAGE_HUD = ['#hud-panel', '#hud-cards', '#hud-gauge'] as const;
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
 /** What counts as bright enough to bloom, how many blur rounds, and how much of the bloom adds to the scene. */
@@ -265,6 +277,10 @@ export class SandboxScene extends Phaser.Scene {
   private switchPressed = false;
   /** The safe area's insets in canvas pixels, read on resize (#180, #442, #549). */
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** The page's HUD boxes the edge arrows keep clear of, in canvas pixels, read when they change size, when a part shows or hides, and on resize. */
+  private pageHudBoxes: ScreenBox[] = [];
+  /** What each edge arrow's label and arrow cover now, in canvas pixels. */
+  private readonly edgeArrowBoxes = new Map<Phaser.GameObjects.Text, ScreenBox>();
   private maps!: MapView;
   /** The sector edges near the view (#99) and the closed ones' shade (#123), with the frontier and the sectors they were drawn for (#265). */
   private sectorLines!: Phaser.GameObjects.Graphics;
@@ -303,10 +319,13 @@ export class SandboxScene extends Phaser.Scene {
   /** Where the cursor was when the lock was asked for: the crosshair starts there. */
   private lockStart: ScreenPoint | undefined;
   private missionLabel!: Phaser.GameObjects.Text;
-  private eventLabel!: Phaser.GameObjects.Text;
+  private attackLabel!: Phaser.GameObjects.Text;
+  private helpLabel!: Phaser.GameObjects.Text;
   /** The announcement banner, a page element over everything (#272, decision 3). */
   private readonly announcement = new AnnouncementView();
   private announcedMission: string | undefined;
+  /** Whether this page told of a mission yet. */
+  private missionTold = false;
   /** The new version's announcement shows until the page reloads (#462). */
   private newVersion = false;
   /** When the announcement showing ends, or undefined while none shows. */
@@ -373,10 +392,18 @@ export class SandboxScene extends Phaser.Scene {
   private hintView!: HintView;
   /** The slot the callout showing points at. */
   private calloutSlot: SlotKind | undefined;
-  /** Time played online, for the map's hint, and what the hints saw last frame: the parts collected and the hits past the shield. */
+  /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   private playMs = 0;
-  private hintCollected = 0;
-  private hintHullHits = 0;
+  private hintMemo: HintMemo = NO_HINT_MEMO;
+  /** The hints whose first step is done, which then have other words (#606, decision 34). */
+  private hintSecondSteps: readonly HintId[] = [];
+  /** The shots fired as the hints last looked, for the gun's hint. */
+  private hintShots = 0;
+  /** Whether the fire button is held, and the force field zaps the ship, this frame. */
+  private fireHeld = false;
+  private zapping = false;
+  /** The news shown on this page, for the E2E tests. */
+  private readonly bannersShown: string[] = [];
 
   constructor(options: SandboxOptions) {
     super('sandbox');
@@ -549,6 +576,7 @@ export class SandboxScene extends Phaser.Scene {
       introScreen: false,
       hint: undefined,
       hintsShown: [],
+      bannersShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
       touchButtons: [],
@@ -562,6 +590,9 @@ export class SandboxScene extends Phaser.Scene {
       sector: '',
       mission: undefined,
       missionArrowTip: undefined,
+      edgeArrows: [],
+      edgeArrowBoxes: [],
+      hudBoxes: [],
       worldEvent: undefined,
       lastClear: undefined,
       clearedSectors: [],
@@ -606,7 +637,9 @@ export class SandboxScene extends Phaser.Scene {
       document.exitPointerLock();
     }
     this.drawCrosshair();
-    const events = this.sim.advance(deltaMs / 1000, this.readInput(), this.net?.squadmateDistance, this.net?.friendDistance);
+    const input = this.readInput();
+    this.fireHeld = input.fire;
+    const events = this.sim.advance(deltaMs / 1000, input, this.net?.squadmateDistance, this.net?.friendDistance);
     this.burstExpired(events);
     const net = this.net?.update(events);
     if (loadoutKey(this.sim.ship.loadout) !== this.shownLoadout) {
@@ -633,6 +666,9 @@ export class SandboxScene extends Phaser.Scene {
     this.drawMaps();
     this.drawSectors();
     this.drawField(time);
+    if (this.net?.status === 'online' && !this.screenOpen && !this.squadronScreen.open) {
+      this.net.play(deltaMs);
+    }
     this.announceMission(time);
     this.updateHints(deltaMs);
     // Every frame, so a screen opening never has the HUD over it.
@@ -640,6 +676,11 @@ export class SandboxScene extends Phaser.Scene {
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
+    }
+    if (this.hudView.takeShown()) {
+      // Read now, one layout on this frame only: the ResizeObserver's read comes after this frame is drawn.
+      this.readPageHud();
+      this.drawMissionArrow();
     }
     this.refreshDebug();
   }
@@ -654,16 +695,20 @@ export class SandboxScene extends Phaser.Scene {
       return;
     }
     const mission = net.mission;
-    if (mission !== undefined && mission !== this.announcedMission) {
-      net.banners.push(missionBanner(mission, mission === net.attackSector));
+    if (!missionNewsWaits(this.missionTold, this.introScreen.open)) {
+      if (mission !== undefined && mission !== this.announcedMission) {
+        net.banners.push(net.missionNews(mission));
+        this.missionTold = true;
+      }
+      this.announcedMission = mission;
     }
-    this.announcedMission = mission;
     if (this.announcementUntil !== undefined && time <= this.announcementUntil) {
       return;
     }
     const next = net.banners.shift();
     if (next !== undefined) {
       this.announcement.show(next);
+      this.bannersShown.push(next.join('\n'));
       this.announcementUntil = time + MISSION_BANNER_MS;
     } else if (this.announcementUntil !== undefined) {
       this.announcement.hide();
@@ -673,14 +718,15 @@ export class SandboxScene extends Phaser.Scene {
 
   /**
    * The one-time hints (#410): their moments, what the player did, and the
-   * hint to show, never with a banner, a screen, the down panel, the
+   * hint to show, never before the squadron and so its mission's news is
+   * known, nor with a banner, a screen, the down panel, the
    * standings Tab shows, the rotate notice or a part list, which a callout
    * would cover.
    */
   private updateHints(deltaMs: number): void {
     const net = this.net;
     const blocked =
-      net?.status !== 'online' ||
+      (net !== undefined && (net.status !== 'online' || net.squadronInfo === undefined)) ||
       this.screenOpen ||
       this.squadronScreen.open ||
       this.sim.downed ||
@@ -690,12 +736,21 @@ export class SandboxScene extends Phaser.Scene {
       this.standingsHeld ||
       (this.touchOn && this.portrait.matches);
     if (net?.status === 'online') {
-      this.hintMoments(net, blocked, deltaMs);
+      this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== undefined) {
-      this.hintHullHits = net.hullHitsPastShield;
+      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield };
+    }
+    // Playing alone, only the gun's hint has its moment: there are no enemies to hit the hull (#606, decision 20).
+    const gun = gunMoment({ fireHeld: this.fireHeld, downed: this.sim.downed, weapon: this.sim.ship.loadout.weapon, shots: this.shotsFired }, this.hintShots);
+    this.hintShots = this.shotsFired;
+    if (gun.due) {
+      this.hints.due('gun');
+    }
+    if (gun.done) {
+      this.hints.doneOnceRead('gun');
     }
     const shown = this.hints.step(deltaMs, blocked);
-    this.hintView.show(shown);
+    this.hintView.show(shown, shown !== undefined && this.hintSecondSteps.includes(shown.id));
     const slot = shown === undefined ? undefined : calloutKind(shown.id);
     if (slot !== this.calloutSlot) {
       this.calloutSlot = slot;
@@ -704,35 +759,58 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   /** Tells the hints what came and what the player did this frame. */
-  private hintMoments(net: NetPlay, blocked: boolean, deltaMs: number): void {
+  private reportHintMoments(net: NetPlay, blocked: boolean, deltaMs: number): void {
     const { ship } = this.sim;
     const view = this.cameras.main.worldView;
     if (!blocked) {
       this.playMs += deltaMs;
     }
-    if (this.playMs >= MAP_HINT_AFTER_MS) {
-      this.hints.due('map');
+    const distance = (p: { x: number; y: number }): number => Math.hypot(p.x - ship.x, p.y - ship.y);
+    const moments = hintMoments(
+      {
+        playMs: this.playMs,
+        mapOpen: this.maps.open,
+        pickupOnScreen: anyOnScreen(
+          this.pickups.items.filter((p) => net.canTake(p)),
+          view,
+        ),
+        partsCollected: net.partsCollected,
+        hullHitsPastShield: net.hullHitsPastShield,
+        frontShield: ship.loadout.shield === 'front',
+        friends: net.friendShips.map((f) => ({
+          id: f.id,
+          damage: f.damage,
+          onScreen: anyOnScreen([f], view),
+          near: !this.sim.downed && distance(f) <= REVIVE_RADIUS,
+        })),
+        ships: net.derelictList.map((d) => ({ id: d.id, held: d.held, onScreen: anyOnScreen([d], view), distance: distance(d) })),
+        shipsSaved: net.shipsSaved,
+        respawnCharges: net.respawnCharges,
+        chargesEarned: net.chargesEarned,
+        squadmateOnline: net.squadmateOnline,
+        respawnsBeside: net.respawnsBeside,
+        zapping: this.zapping,
+        dreadnoughtAwake: net.frontier.opened.size > 0,
+        missionArrow: this.missionArrowTip !== undefined,
+        attackShown: net.shownEvent?.kind === WorldEventKind.ATTACK,
+        here: sectorName(ship.x, ship.y),
+        mission: net.mission,
+        cleared: net.clearedSectors,
+        enemiesDestroyed: net.enemiesDestroyed,
+        choosesParts: choosesParts(net.unlocks),
+      },
+      this.hintMemo,
+    );
+    this.hintMemo = moments.memo;
+    this.hintSecondSteps = moments.secondStep;
+    for (const id of moments.due) {
+      this.hints.due(id, '', moments.atOnce.includes(id));
     }
-    if (this.maps.open) {
-      this.hints.done('map');
+    for (const id of moments.done) {
+      this.hints.done(id);
     }
-    if (anyOnScreen(this.pickups.items.filter((p) => net.canTake(p)), view)) {
-      this.hints.due('pickup');
-    }
-    if (net.partsCollected !== this.hintCollected) {
-      this.hintCollected = net.partsCollected;
-      this.hints.done('pickup');
-    }
-    if (net.hullHitsPastShield !== this.hintHullHits) {
-      this.hintHullHits = net.hullHitsPastShield;
-      this.hints.due('frontShield');
-    }
-    const downed = net.downedShips;
-    if (anyOnScreen(downed, view)) {
-      this.hints.due('revive');
-    }
-    if (!this.sim.downed && downed.some((s) => Math.hypot(s.x - ship.x, s.y - ship.y) <= REVIVE_RADIUS)) {
-      this.hints.done('revive');
+    for (const id of moments.over) {
+      this.hints.over(id);
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);
@@ -743,45 +821,75 @@ export class SandboxScene extends Phaser.Scene {
     const open = this.hudView.dropOpen;
     if (open !== undefined) {
       this.hints.done(calloutFor(open));
+      this.hints.doneIfShown('parts');
     }
   }
 
   /**
-   * The arrows at the screen's edge: gold toward the squadron's mission (#101),
-   * red toward a world event (#102), each while the ship is elsewhere; only
-   * the red one toward a mission to defend the sector under attack (#409).
+   * The arrows at the screen's edge, each saying what it points at (#606):
+   * gold toward the squadron's mission (#101), red toward an attack and
+   * light blue toward a ship that needs help (#102), each while the ship is
+   * elsewhere; only the event's toward an event in the mission's sector
+   * (#409).
    */
   private drawMissionArrow(): void {
     const g = this.missionArrow.clear();
-    this.missionArrowTip = this.drawArrow(g, this.missionLabel, goldArrowSector(this.net?.mission, this.net?.attackSector), MISSION_COLOR);
-    this.drawArrow(g, this.eventLabel, this.net?.worldEvent?.sector, EVENT_COLOR);
+    const event = this.net?.shownEvent;
+    const mission = goldArrowSector(this.net?.mission, event);
+    const hud = this.hudBoxes();
+    this.missionArrowTip = this.drawArrow(g, this.missionLabel, mission === undefined ? undefined : { sector: mission, label: missionArrowLabel(mission), color: MISSION_COLOR }, hud);
+    const arrow = event === undefined ? undefined : { sector: event.sector, ...eventArrow(event) };
+    // Each color has a label of its own, made at boot, so a label never redraws for its color.
+    this.drawArrow(g, this.attackLabel, arrow?.color === EVENT_COLOR ? arrow : undefined, hud);
+    this.drawArrow(g, this.helpLabel, arrow?.color === HELP_COLOR ? arrow : undefined, hud);
   }
 
-  /** Draws one edge arrow and its label, and gives where its tip is, in canvas pixels. */
+  /** What the edge arrows keep clear of, in canvas pixels: the buttons, the page's HUD, the minimap and the text at the bottom right (#606, after the test of #611). */
+  private hudBoxes(): ScreenBox[] {
+    const version = this.versionLabel?.visible === true && this.versionLabel.text !== '' ? [canvasBox(this.versionLabel)] : [];
+
+    return [...this.touchButtonRects, ...this.pageHudBoxes, ...this.maps.minimapBoxes(), canvasBox(this.hud), ...version];
+  }
+
+  /** Reads where the page's HUD sits, in canvas pixels: the panel, the squadmates' cards and the part slots with the bars. */
+  private readPageHud(): void {
+    const toCanvas = this.scale.width / Math.max(1, window.innerWidth);
+    this.pageHudBoxes = PAGE_HUD.flatMap((selector) => {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+
+      return r === undefined ? [] : [{ x: r.left * toCanvas, y: r.top * toCanvas, width: r.width * toCanvas, height: r.height * toCanvas }];
+    });
+  }
+
+  /** Draws one edge arrow toward a sector, with its label and color, clear of hud, and gives where its tip is, in canvas pixels. */
   private drawArrow(
     g: Phaser.GameObjects.Graphics,
     label: Phaser.GameObjects.Text,
-    sector: string | undefined,
-    color: number,
+    target: { sector: string; label: string; color: number } | undefined,
+    hud: readonly ScreenBox[],
   ): { x: number; y: number } | undefined {
-    const mission = sector;
     const { width, height } = this.scale;
     const dpr = this.dpr();
-    const at = mission === undefined ? undefined : missionArrow(this.sim.ship, mission, width, height, MISSION_ARROW_MARGIN_PX * dpr, this.insets);
-    label.setVisible(at !== undefined);
-    if (at === undefined || mission === undefined) {
+    const margin = MISSION_ARROW_MARGIN_PX * dpr;
+    const pointed = target === undefined ? undefined : missionArrow(this.sim.ship, target.sector, width, height, margin, this.insets);
+    label.setVisible(pointed !== undefined);
+    if (pointed === undefined || target === undefined) {
+      this.edgeArrowBoxes.delete(label);
+
       return undefined;
     }
     const size = MISSION_ARROW_SIZE_PX * dpr;
+    // Measured before it moves, so the label's own size says where it fits.
+    label.setText(target.label).setFontSize(HUD_FONT_PX * dpr);
+    const footprint = arrowFootprint(pointed.angle, size, MISSION_LABEL_OFFSET, label);
+    const at = clearOfHud(pointed, arrowEdge(width, height, margin, this.insets), footprint, hud, EDGE_ARROW_STEP_PX * dpr, EDGE_ARROW_HUD_GAP_PX * dpr);
+    this.edgeArrowBoxes.set(label, footprint(at.x, at.y));
     const tip = { x: at.x + Math.cos(at.angle) * size, y: at.y + Math.sin(at.angle) * size };
     const side = (turn: number) => ({ x: at.x + Math.cos(at.angle + turn) * size * 0.7, y: at.y + Math.sin(at.angle + turn) * size * 0.7 });
     const left = side(Math.PI / 2);
     const right = side(-Math.PI / 2);
-    g.fillStyle(color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
-    label
-      .setText(mission)
-      .setFontSize(HUD_FONT_PX * dpr)
-      .setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
+    g.fillStyle(target.color, 1).fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
+    label.setPosition(at.x - Math.cos(at.angle) * size * MISSION_LABEL_OFFSET, at.y - Math.sin(at.angle) * size * MISSION_LABEL_OFFSET);
 
     return tip;
   }
@@ -893,7 +1001,7 @@ export class SandboxScene extends Phaser.Scene {
     this.burstExpired(events);
     this.net?.update(events);
     // Only a hit seen in play brings the front shield hint.
-    this.hintHullHits = this.net?.hullHitsPastShield ?? this.hintHullHits;
+    this.hintMemo = { ...this.hintMemo, hullHits: this.net?.hullHitsPastShield ?? this.hintMemo.hullHits };
     // The first frame drawn after the tab shows again spans the time it was hidden.
     this.autoQuality.frame(deltaMs, 0, performance.now(), false);
     this.refreshDebug();
@@ -1010,17 +1118,29 @@ export class SandboxScene extends Phaser.Scene {
     main.ignore(this.downPanelHint);
     this.bossBar = new BossBarView(this, (object) => main.ignore(object));
     this.missionArrow = this.add.graphics().setDepth(EDGE_ARROW_DEPTH);
-    this.missionLabel = this.add
-      .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: MISSION_CSS })
-      .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0)
-      .setDepth(EDGE_ARROW_DEPTH);
-    this.eventLabel = this.add
-      .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: EVENT_CSS })
-      .setOrigin(0.5)
-      .setShadow(1, 1, '#000000', 0)
-      .setDepth(EDGE_ARROW_DEPTH);
-    main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
+    const edgeLabel = (color: number): Phaser.GameObjects.Text =>
+      this.add
+        .text(0, 0, '', { fontFamily: UI_FONT, fontSize: '12px', color: cssColor(color) })
+        .setOrigin(0.5)
+        .setShadow(1, 1, '#000000', 0)
+        .setDepth(EDGE_ARROW_DEPTH);
+    this.missionLabel = edgeLabel(MISSION_COLOR);
+    this.attackLabel = edgeLabel(EVENT_COLOR);
+    this.helpLabel = edgeLabel(HELP_COLOR);
+    main.ignore([this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]);
+    // Read after the page's layout, only when a box changes size, so no frame waits for it.
+    const pageHud = new ResizeObserver(() => {
+      this.readPageHud();
+    });
+    for (const selector of PAGE_HUD) {
+      const el = document.querySelector(selector);
+      if (el !== null) {
+        pageHud.observe(el);
+      }
+    }
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      pageHud.disconnect();
+    });
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
     this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
@@ -1265,6 +1385,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     this.fieldGlow.end();
     const volume = zapVolume(nearestSide(this.closedSides, ship), this.sim.downed);
+    this.zapping = volume > 0;
     if (volume > 0 && time - this.lastZap >= FIELD_ZAP_EVERY_MS) {
       this.lastZap = time;
       this.fieldZaps++;
@@ -1284,7 +1405,7 @@ export class SandboxScene extends Phaser.Scene {
       this.debug.droppedOnMap = state?.dropped.length ?? 0;
     }
     const alpha = this.maps.open ? 0 : 1;
-    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.eventLabel]) {
+    for (const o of [this.hud, this.missionArrow, this.missionLabel, this.attackLabel, this.helpLabel]) {
       o.setAlpha(alpha);
     }
     this.versionLabel?.setAlpha(alpha);
@@ -1365,8 +1486,13 @@ export class SandboxScene extends Phaser.Scene {
     }
   }
 
-  /** Opens the intro screen in place of any other screen, map or list, or closes it. */
+  /** Opens the long intro screen in place of any other screen, map or list, turns the short one into it, or closes it. */
   private toggleIntro(): void {
+    if (this.introScreen.shown === 'short') {
+      this.introScreen.expand();
+
+      return;
+    }
     if (this.introScreen.open) {
       this.introScreen.hide();
 
@@ -1832,6 +1958,7 @@ export class SandboxScene extends Phaser.Scene {
     // Centered at once: the follow eases, and would slide the ship in from the old middle (#444).
     this.cameras.main.setZoom(zoom).centerOn(this.ship.root.x, this.ship.root.y);
     this.insets = this.safeInsets();
+    this.readPageHud();
     if (this.touchOn) {
       this.publishTouchLayout();
     }
@@ -2619,6 +2746,7 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.introScreen = this.introScreen.open;
     this.debug.hint = this.hintView.text;
     this.debug.hintsShown = [...this.hintView.history];
+    this.debug.bannersShown = [...this.bannersShown];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);
     this.debug.touchSticks = this.touch.sticks().map((s) => s.role);
@@ -2630,6 +2758,13 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.boss = this.bossBar.current;
     this.debug.mission = this.net?.mission;
     const toCss = window.innerWidth / Math.max(1, this.scale.width);
+    this.debug.edgeArrows = [this.missionLabel, this.attackLabel, this.helpLabel].filter((label) => label.visible).map((label) => label.text);
+    this.debug.edgeArrowBoxes = [this.missionLabel, this.attackLabel, this.helpLabel].flatMap((label) => {
+      const box = this.edgeArrowBoxes.get(label);
+
+      return label.visible && box !== undefined ? [{ text: label.text, box: { ...box } }] : [];
+    });
+    this.debug.hudBoxes = this.hudBoxes().map(({ x, y, width, height }) => ({ x, y, width, height }));
     this.debug.missionArrowTip = this.missionArrowTip === undefined ? undefined : { x: this.missionArrowTip.x * toCss, y: this.missionArrowTip.y * toCss };
     this.debug.lastClear = this.net?.lastClear;
     this.debug.clearedSectors = this.net?.status === 'online' ? [...this.net.clearedSectors].sort() : [];

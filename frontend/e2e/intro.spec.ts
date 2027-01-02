@@ -4,26 +4,50 @@ import { touchButtons } from '../src/sim/touch.ts';
 import { expect, fresh, keepMouseFree, quietHints, registerPlayer, test } from './fixtures.ts';
 import { state, thrustSeen, ticksPass } from './hunt.ts';
 
+// Each test boots the game, which waits for the GPU to build the shaders (#471): up to 25 s by itself on a busy machine (#627).
+test.describe.configure({ timeout: 60_000 });
+
 const online = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
 };
 
-fresh('a first visit shows the intro after the name screen, and Play closes it for good', async ({ page }) => {
-  // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
-  test.setTimeout(60_000);
+/** The goal, the short screen's whole premise. */
+const GOAL = 'Destroy the enemies around your home planet, together with your friends.';
+
+/** Whether the intro screen scrolls: its content is taller than the screen. */
+const scrolls = (page: Page): Promise<boolean> =>
+  page.locator('#intro-form').evaluate((form) => form.scrollHeight > form.clientHeight || form.getBoundingClientRect().bottom > window.innerHeight);
+
+/** Names the first visit's player, past the name screen, to the short intro. */
+async function firstVisit(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Newcomer');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+}
+
+fresh('a first visit shows the short intro after the name screen, and Play closes it for good (#606)', async ({ page }) => {
+  // Two boots, each waiting for the GPU to build the shaders (#471): up to 25 s each on a busy machine (#627).
+  test.setTimeout(90_000);
+  await firstVisit(page);
   await online(page);
   const intro = page.locator('#intro-form');
   await expect(intro).toBeVisible();
-  await expect(intro).toContainText("The Kla'ed, Nairan and Nautolan fleets hold the sectors around your home planet.");
-  await expect(page.locator('#intro-controls')).toContainText('Keyboard');
+  await expect(page.locator('#intro-premise')).toHaveText(GOAL);
+  await expect(page.locator('#intro-basics')).toHaveText(/WASDMove\s*MouseAim\s*Hold left buttonFire/);
+  await expect(page.locator('#intro-more')).toHaveText('F1 shows all the keys.');
+  await expect(page.locator('#intro-controls'), 'not all the keys').toBeHidden();
+  await expect(page.getByText('How it works'), 'nor how it works').toBeHidden();
+  await expect(page.locator('#intro-link'), 'nor the link to share').toBeHidden();
   expect((await state(page)).introScreen).toBe(true);
+  // The news of the first mission waits for the intro to close, so it is seen (#606, after the test of #611).
+  await expect.poll(async () => (await state(page)).mission).toMatch(/^[A-Z]\d$/);
+  await ticksPass(page, 20);
+  expect((await state(page)).bannersShown.filter((b) => b.startsWith("Your squadron's mission")), 'no news over the intro').toEqual([]);
 
   await page.locator('#intro-play').click();
   await expect(intro).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('voidmarch.introSeen'))).toBe('1');
+  await expect.poll(async () => (await state(page)).missionBanner, { message: 'the news shows once the intro closes' }).toMatch(/^Your squadron's mission: clear sector /);
 
   await page.reload();
   await online(page);
@@ -32,8 +56,147 @@ fresh('a first visit shows the intro after the name screen, and Play closes it f
   await expect(intro).toBeHidden();
 });
 
+fresh('F1 turns the short intro into the long one, with all the keys and how it works (#606)', async ({ page }) => {
+  await firstVisit(page);
+  await online(page);
+  await expect(page.locator('#intro-basics')).toBeVisible();
+  await page.keyboard.press('F1');
+  await expect(page.locator('#intro-controls h2')).toHaveText(['Fly and fight', 'When your ship is down', 'Map and scores', 'Screens and mouse']);
+  await expect(page.locator('#intro-how')).toContainText('Red arrow');
+  await expect(page.locator('.intro-goal h2'), 'the goal has its header (#606, decision 29)').toHaveText('Goal');
+  await expect(page.locator('#intro-link')).toBeVisible();
+  await expect(page.locator('#intro-basics')).toBeHidden();
+  await expect(page.locator('#intro-premise')).toHaveText(`${GOAL} In each ring, destroy the Dreadnought to open the next ring.`);
+  // The title, the headers and Play in capitals, the rest as written (#606, decision 31).
+  const inCapitals = await page
+    .locator('#intro-form')
+    .evaluate((form) => [...form.querySelectorAll('h1, h2, button, kbd, b, span, p')].filter((el) => getComputedStyle(el).textTransform === 'uppercase').map((el) => el.textContent));
+  expect(inCapitals).toEqual([
+    'Voidmarch',
+    'Goal',
+    'Fly and fight',
+    'When your ship is down',
+    'Map and scores',
+    'Screens and mouse',
+    'How it works',
+    'Better with friends',
+    'Play',
+  ]);
+  await page.keyboard.press('F1');
+  await expect(page.locator('#intro-form')).toBeHidden();
+});
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  fresh.describe(`on ${name}`, () => {
+    fresh.use({ viewport, hasTouch: touch });
+
+    fresh('the short intro is a bar at the bottom that fits without scrolling, while the game loads and after (#606, decision 29)', async ({ page }) => {
+      // The enemies' sheets wait, so the loading strip stays up under the screen.
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(/\/static\/assets\/(klaed|nairan|nautolan)\//, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(touch ? '/?touch=1' : '/');
+      await page.getByLabel('Pick a name').fill('Newcomer');
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      const strip = page.locator('#loading-strip');
+      // The game's code boots behind the name screen and keeps the page busy (#471): slow on a busy machine, so only the test's time bounds it.
+      await expect(page.locator('#intro-basics')).toBeVisible({ timeout: 0 });
+      await expect(strip).toBeVisible();
+      await expect(page.locator('#intro-more')).toHaveText(touch ? 'Help, top left, explains more.' : 'F1 shows all the keys.');
+      expect(await scrolls(page), 'while the game loads').toBe(false);
+      const introBox = await page.locator('#intro-form').boundingBox();
+      const stripBox = await strip.boundingBox();
+      expect((introBox?.y ?? 0) + (introBox?.height ?? 0), 'above the strip').toBeLessThanOrEqual(stripBox?.y ?? 0);
+      release();
+      // The game's boot ends the strip, and waits for the GPU to build the shaders (#471): slow on a busy machine, so only the test's time bounds it.
+      await expect(strip).toBeHidden({ timeout: 0 });
+      await online(page);
+      await expect(page.locator('#intro-play')).toBeEnabled();
+      expect(await scrolls(page), 'once the game is up').toBe(false);
+      await expect(page.locator('#intro-play')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.intro-title'), 'no title: the name screen had it').toBeHidden();
+      await expect(page.locator('.intro-goal h2')).toHaveText('Goal');
+      const bar = await page.locator('#intro-form').boundingBox();
+      expect(bar?.y ?? 0, 'below the ship, which stays in sight').toBeGreaterThan(viewport.height / 2 + 40);
+      expect((bar?.y ?? 0) + (bar?.height ?? 0), 'at the bottom').toBeGreaterThan(viewport.height - 60);
+      expect(bar?.height ?? 0, 'a low bar').toBeLessThan(touch ? 110 : 100);
+      await expect.poll(async () => (await state(page)).missionArrowTip, { message: 'the gold arrow shows' }).toBeDefined();
+      const arrow = (await state(page)).missionArrowTip;
+      expect(arrow?.y ?? 0, 'above the bar').toBeLessThan(bar?.y ?? 0);
+    });
+  });
+}
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  // A 1366x768 laptop screen, less the browser's bars.
+  { name: 'a laptop', viewport: { width: 1366, height: 657 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+
+    test('the long screen has a picture for each fact, and Play where it is seen first (#606, decision 29)', async ({ page }) => {
+      await page.goto(touch ? '/?touch=1' : '/');
+      await online(page);
+      // F1 opens it on a touch page too; a tap on Help is the touch spec's.
+      await page.keyboard.press('F1');
+      const intro = page.locator('#intro-form');
+      await expect(intro).toBeVisible();
+      await expect(page.locator('#intro-play'), touch ? 'at the top' : 'bottom right').toBeInViewport({ ratio: 1 });
+      if (touch) {
+        expect(await scrolls(page), 'the rest scrolls below Play').toBe(true);
+        const title = await page.locator('.intro-title').boundingBox();
+        const play = await page.locator('#intro-play').boundingBox();
+        expect(Math.abs((play?.y ?? 0) - (title?.y ?? 0)), 'on the title row').toBeLessThan(20);
+      } else {
+        expect(await scrolls(page), 'all of it fits').toBe(false);
+        const keys = await page.locator('#intro-controls').boundingBox();
+        const facts = await page.locator('.intro-facts').boundingBox();
+        expect(facts?.x ?? 0, 'how it works beside the keys').toBeGreaterThan((keys?.x ?? 0) + (keys?.width ?? 0));
+        const f2 = page.locator('#intro-controls > span').filter({ hasText: /^Settings\./ });
+        const f1 = page.locator('#intro-controls > span').filter({ hasText: /^This screen$/ });
+        expect((await f2.boundingBox())?.height ?? 0, 'the F2 row on one line').toBeCloseTo((await f1.boundingBox())?.height ?? 0, 0);
+      }
+      const pictures = page.locator('#intro-how .intro-picture');
+      await expect(pictures).toHaveCount(8);
+      // Measured in the page, in one go: a check that waits for drawn frames takes 30 s under CI's software WebGL.
+      const unseen = await pictures.evaluateAll((els) =>
+        els.flatMap((el, i) => {
+          const form = el.closest('form');
+          if (form === null) {
+            return [i];
+          }
+          // The screen scrolls itself on a phone, and the page never does.
+          form.scrollTop += el.getBoundingClientRect().top - form.getBoundingClientRect().top - form.clientHeight / 2;
+          const r = el.getBoundingClientRect();
+          const f = form.getBoundingClientRect();
+          const inside = r.width > 0 && r.height > 0 && r.top >= f.top && r.bottom <= f.bottom && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
+
+          return inside ? [] : [i];
+        }),
+      );
+      expect(unseen, 'each picture shows, scrolled to on a phone').toEqual([]);
+      const sprites = await pictures.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundImage).filter((image) => image !== 'none'));
+      expect(sprites.length, 'parts, shield and two ships from the sprites').toBe(4);
+      for (const image of sprites) {
+        expect(image).toMatch(/\/static\/assets\/(pickups|mainship)\//);
+      }
+    });
+  });
+}
+
 test('on a first visit with a squadron to join, the join screen waits hidden behind the intro', async ({ page, ownBrowser, baseURL }) => {
-  test.setTimeout(60_000);
+  // Two boots, each waiting for the GPU to build the shaders (#471): up to 25 s each on a busy machine (#627).
+  test.setTimeout(90_000);
   await page.goto('/');
   await online(page);
   await expect.poll(async () => (await state(page)).squadron).not.toBe('');
@@ -164,8 +327,8 @@ test.describe('on touch', () => {
     await tap(page, help.x + help.width / 2, help.y + help.height / 2);
     const intro = page.locator('#intro-form');
     await expect(intro).toBeVisible();
-    await expect(page.locator('#intro-controls')).toContainText('Thumbs');
-    await expect(page.locator('#intro-controls')).not.toContainText('Keyboard');
+    await expect(page.locator('#intro-controls h2')).toHaveText(['Fly and fight', 'When your ship is down', 'Map and screens']);
+    await expect(page.locator('#intro-controls kbd'), 'no keycaps on touch').toHaveCount(0);
     expect((await state(page)).touchButtons, 'no buttons over it').toEqual([]);
 
     // Beside it: the margin below the screen.

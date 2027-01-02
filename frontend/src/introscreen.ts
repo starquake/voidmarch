@@ -1,14 +1,18 @@
-import { introContent, shareLink, type ControlColumn, type Line } from './sim/intro.ts';
+import { STATIC, versioned } from './net/static.ts';
+import { introContent, pictureAsset, shareLink, shortIntro, type ControlGroup, type ControlRow, type Fact, type Line } from './sim/intro.ts';
+
+/** The short screen of the first visit, or the long one of F1 and Help (#606). */
+export type IntroVersion = 'short' | 'long';
 
 /** How long Copy link says "Copied". */
 const COPIED_MS = 2000;
 
 /**
- * The intro screen (#193): the premise, the controls of the device, the
- * sectors and what else is good to know, and the game's link to share. It
- * shows on the first visit, while the game loads (#227), and again from F1 or
- * the Help button, over the running game. The screens behind it hide until it
- * closes.
+ * The intro screen (#193), in two versions (#606). The short one shows on
+ * the first visit, while the game loads (#227): the goal, how to move, aim
+ * and fire, and where the rest is. The long one comes from F1 or the Help
+ * button, over the running game: every control, how the game works, and the
+ * game's link to share. The screens behind it hide until it closes.
  */
 export class IntroScreen {
   private readonly doc: Document;
@@ -22,6 +26,7 @@ export class IntroScreen {
   private touch = false;
   /** While the game loads behind it, Play waits and the screen stays (#227, decision 5). */
   private loading = false;
+  private version: IntroVersion = 'long';
 
   constructor(doc: Document = document) {
     this.doc = doc;
@@ -47,22 +52,29 @@ export class IntroScreen {
     return this.form !== null && !this.form.hidden;
   }
 
+  /** The version showing, or undefined while closed. */
+  get shown(): IntroVersion | undefined {
+    return this.open ? this.version : undefined;
+  }
+
   /** listener runs each time the screen closes. */
   onClose(listener: () => void): void {
     this.closed.push(listener);
   }
 
   /**
-   * Opens the screen with the controls of the device, keeping the screens
-   * behind it hidden and from taking focus or clicks. While loading, Play
-   * waits until ready.
+   * Opens the screen in its version, with the controls of the device,
+   * keeping the screens behind it hidden and from taking focus or clicks.
+   * While loading, Play waits until ready.
    */
-  show(touch: boolean, loading = false): void {
+  show(touch: boolean, loading = false, version: IntroVersion = 'long'): void {
     if (this.form === null) {
       return;
     }
     this.touch = touch;
     this.loading = loading;
+    this.version = version;
+    this.form.dataset.version = version;
     this.fill();
     for (const other of this.doc.querySelectorAll<HTMLElement>('.name-screen')) {
       other.inert = other !== this.form;
@@ -70,6 +82,13 @@ export class IntroScreen {
     this.form.hidden = false;
     this.form.scrollTop = 0;
     this.focusPlay();
+  }
+
+  /** Turns the short screen into the long one, all the keys included, as its last line says F1 does. */
+  expand(): void {
+    if (this.shown === 'short') {
+      this.show(this.touch, this.loading, 'long');
+    }
   }
 
   /** The game is up behind the screen: Play is enabled, and the screen can close. */
@@ -109,7 +128,10 @@ export class IntroScreen {
     const content = introContent(touch, this.loading);
     const location = this.doc.defaultView?.location;
     this.fillLoading();
-    this.text('#intro-premise', content.premise);
+    const short = shortIntro(touch);
+    this.text('#intro-premise', this.version === 'short' ? short.premise : content.premise);
+    this.doc.querySelector('#intro-basics')?.replaceChildren(...short.basics.flatMap((row) => this.row(row)));
+    this.text('#intro-more', short.more);
     this.doc.querySelector('#intro-friends')?.replaceChildren(content.friends);
     if (this.link !== null && location !== undefined) {
       this.link.value = shareLink(location);
@@ -119,9 +141,8 @@ export class IntroScreen {
       // The share sheet is for phones and tablets, where the browser has one (decision 4).
       this.share.hidden = !touch || typeof this.doc.defaultView?.navigator.share !== 'function';
     }
-    this.doc.querySelector('#intro-controls')?.replaceChildren(...content.controls.map((column) => this.column(column)));
-    this.list('#intro-sectors', content.sectors);
-    this.list('#intro-extras', content.extras);
+    this.doc.querySelector('#intro-controls')?.replaceChildren(...content.controls.flatMap((group) => this.group(group)));
+    this.doc.querySelector('#intro-how')?.replaceChildren(...content.howItWorks.map((fact) => this.fact(fact)));
   }
 
   /** What changes once the game is up: the hint, and Play. */
@@ -182,64 +203,70 @@ export class IntroScreen {
     this.doc.querySelector(selector)?.replaceChildren(...this.spans(line));
   }
 
-  private list(selector: string, lines: readonly Line[]): void {
-    this.doc.querySelector(selector)?.replaceChildren(
-      ...lines.map((line) => {
-        const li = this.doc.createElement('li');
-        li.append(...this.spans(line));
-
-        return li;
-      }),
-    );
-  }
-
   private spans(line: Line): (Node | string)[] {
     return line.map(({ text, mark }) => {
       if (mark === undefined) {
         return text;
       }
-      const el = this.doc.createElement(mark === 'key' ? 'b' : 'span');
-      if (mark !== 'key') {
-        el.className = `mark-${mark}`;
-      }
+      const el = this.doc.createElement('b');
       el.textContent = text;
 
       return el;
     });
   }
 
-  private column(column: ControlColumn): HTMLElement {
-    const el = this.doc.createElement('div');
-    const title = this.doc.createElement('h3');
-    title.textContent = column.title;
-    const rows = this.doc.createElement('div');
-    rows.className = 'intro-rows';
-    for (const row of column.rows) {
-      const keys = this.doc.createElement('span');
-      keys.className = column.style === 'buttons' ? 'intro-keys buttons' : 'intro-keys';
-      keys.append(
-        ...row.keys.map((k) => {
-          if (column.style !== 'keys') {
-            return k;
-          }
-          const cap = this.doc.createElement('kbd');
-          cap.textContent = k;
+  /** A control: keycaps or gold words, and what it does. */
+  private row(row: ControlRow): HTMLElement[] {
+    const keys = this.doc.createElement('span');
+    keys.className = row.style === 'words' ? 'intro-keys words' : 'intro-keys';
+    keys.append(
+      ...row.keys.map((k) => {
+        if (row.style === 'words') {
+          return k;
+        }
+        const cap = this.doc.createElement('kbd');
+        cap.textContent = k;
 
-          return cap;
-        }),
-      );
-      const text = this.doc.createElement('span');
-      text.textContent = row.text;
-      rows.append(keys, text);
-    }
-    el.append(title, rows);
-    if (column.note !== undefined) {
-      const note = this.doc.createElement('p');
-      note.className = 'intro-note';
-      note.textContent = column.note;
-      el.append(note);
-    }
+        return cap;
+      }),
+    );
+    const text = this.doc.createElement('span');
+    text.textContent = row.text;
 
-    return el;
+    return [keys, text];
+  }
+
+  /** A group's header and rows, in the one grid of every group, so the keys and the words each start on one line. */
+  private group(group: ControlGroup): HTMLElement[] {
+    const title = this.doc.createElement('h2');
+    title.textContent = group.title;
+
+    return [title, ...group.rows.flatMap((row) => this.row(row))];
+  }
+
+  /** A fact of how it works: its picture, its title, and what it says. */
+  private fact(fact: Fact): HTMLElement {
+    const li = this.doc.createElement('li');
+    const picture = this.doc.createElement('i');
+    picture.className = 'intro-picture';
+    picture.dataset.kind = fact.picture.kind;
+    const asset = pictureAsset(fact.picture);
+    if (asset !== undefined) {
+      // Decoded at boot with the HUD's pictures (#465), so opening the screen loads nothing.
+      picture.style.backgroundImage = `url(${versioned(`${STATIC}assets/${asset}`)})`;
+    }
+    if (fact.picture.kind === 'arrow' || fact.picture.kind === 'field') {
+      picture.style.color = fact.picture.color;
+    }
+    if (fact.picture.kind === 'hull' && fact.picture.down) {
+      picture.dataset.down = '';
+    }
+    const title = this.doc.createElement('b');
+    title.textContent = fact.title;
+    const text = this.doc.createElement('span');
+    text.textContent = fact.text;
+    li.append(picture, title, text);
+
+    return li;
   }
 }

@@ -17,6 +17,12 @@ test('holding Tab shows the season so far, and letting go hides it (#167)', asyn
   await expect
     .poll(async () => (await state(page)).standings.down, { message: 'the season so far while Tab is held', timeout: 30_000 })
     .toBeGreaterThan(0);
+  const panel = page.locator('#standings-down');
+  await expect(panel.locator('h3')).toContainText('Season so far');
+  // The header in spaced capitals, its age as written (#606, decision 31).
+  await expect(panel.locator('h3')).toHaveCSS('text-transform', 'uppercase');
+  await expect(panel.locator('h3')).toHaveCSS('letter-spacing', '1.65px');
+  await expect(panel.locator('h3 span')).toHaveCSS('text-transform', 'none');
   expect((await state(page)).mapOpen, 'Tab no longer opens the map').toBe(false);
   await page.keyboard.up('Tab');
   await expect.poll(async () => (await state(page)).standings.down, { message: 'gone once Tab is let go' }).toBe(0);

@@ -71,12 +71,12 @@ import { WeaponAnimator } from '../weaponframes.ts';
 import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
-import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
+import { derelictLabel, guardsGone, heldLabel, holders, rescueNotice, savedBeside } from '../net/derelict.ts';
 import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
-import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
+import { ALL_OPEN, missionBanner, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
-import { AttackReminder, EventAnnouncer, eventEndBanner, eventLine } from '../net/events.ts';
+import { AttackReminder, EventAnnouncer, eventLine } from '../net/events.ts';
 import { bossFallShakes, type BossHealth, type DrawnBoss } from '../net/boss.ts';
 import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
@@ -250,12 +250,15 @@ export class NetPlay {
   /** Raiding Dreadnoughts that left (#223), teleporting out once gone from the snapshots, and those doing it. */
   private readonly raidersLeaving = new Set<number>();
   private readonly departingRaiders = new Set<EnemyView>();
-  /** Whether a snapshot came since connecting, so derelicts already there aren't announced. */
-  private derelictsSeen = false;
   /** Derelicts this player rescued (#52). */
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
+  /** The ships saved with this player's ship next to them, and the respawns beside a squadmate, for the hints (#606). */
+  shipsSaved = 0;
+  /** The respawn charges this page earned, each by saving a ship, for the hints (#606). */
+  chargesEarned = 0;
+  respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   private chargeEarned = false;
   /** Every notice said, for the E2E specs. */
@@ -464,6 +467,9 @@ export class NetPlay {
         respawnCharges: (charges) => {
           // Only a rescue adds one, and the server sends it just before the rescue.
           this.chargeEarned = charges > this.respawnCharges;
+          if (this.chargeEarned) {
+            this.chargesEarned++;
+          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -475,12 +481,18 @@ export class NetPlay {
           if (event.kind === WorldEventKind.ATTACK && !ended.won) {
             this.clearedSectors.delete(event.sector);
           }
-          this.banners.push(eventEndBanner(event, ended.won));
+          const banner = this.eventAnnouncer.ended(event, ended.won);
+          if (banner !== undefined) {
+            this.banners.push(banner);
+          }
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
           this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : undefined));
           this.chargeEarned = false;
+          if (savedBeside(this.options.sim.ship, this.options.sim.downed, this.derelicts.get(rescued.derelictId)?.state)) {
+            this.shipsSaved++;
+          }
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -587,6 +599,46 @@ export class NetPlay {
   /** The sector under attack (#102), undefined while none is. */
   get attackSector(): string | undefined {
     return this.worldEvent?.kind === WorldEventKind.ATTACK ? this.worldEvent.sector : undefined;
+  }
+
+  /** Whether the squadron's mission is to defend the sector under attack (#409). */
+  private get defending(): boolean {
+    return this.attackSector !== undefined && this.attackSector === this.mission;
+  }
+
+  /**
+   * The world event whose arrow shows: none while the wait after the join
+   * holds it back (#606, decision 8), unless this page told of it, as the
+   * news of a mission to defend it does; it stays if the mission changes.
+   */
+  get shownEvent(): WorldEvent | undefined {
+    return this.eventAnnouncer.shown(this.worldEvent);
+  }
+
+  /**
+   * Counts ms of play toward the end of the wait after the join, and then
+   * queues the news of the event running, unless the mission's own news
+   * says it already (#606, decision 13). Call it only while the game shows.
+   */
+  play(ms: number): void {
+    const banner = this.eventAnnouncer.step(ms, this.worldEvent, this.defending);
+    if (banner !== undefined) {
+      this.banners.push(banner);
+    }
+  }
+
+  /**
+   * The news of mission, the squadron's new one. A mission to defend the
+   * attack running tells of it, so its arrow shows, and its end and its last
+   * minute are news, even during the wait after the join (#606, decision 13).
+   */
+  missionNews(mission: string): string[] {
+    const defend = mission === this.attackSector;
+    if (defend && this.worldEvent !== undefined) {
+      this.eventAnnouncer.told(this.worldEvent);
+    }
+
+    return missionBanner(mission, defend);
   }
 
   /** The player's squadron's mission (#101), undefined without one. */
@@ -742,11 +794,12 @@ export class NetPlay {
 
   /** Tells the server our ship respawned beside a squadmate, using a respawn charge, counted here until it answers (#433). */
   respawnedBeside(): void {
+    this.respawnsBeside++;
     this.respawnCharges = Math.max(0, this.respawnCharges - 1);
     this.connection.sendRespawnBeside();
   }
 
-  /** The derelicts waiting to be rescued, for the E2E tests (#52). */
+  /** The derelicts waiting to be rescued, for the hints (#606) and the E2E tests (#52). */
   get derelictList(): DerelictDebug[] {
     return [...this.derelicts.entries()].map(([id, d]) => ({
       id,
@@ -763,8 +816,9 @@ export class NetPlay {
   }
 
   /**
-   * Draws the snapshot's derelicts and drops the ones no longer in it; a new
-   * one after the first snapshot is announced. One gone from a later
+   * Draws the snapshot's derelicts and drops the ones no longer in it; one
+   * whose guards just left is announced, unless the news of its call is held
+   * back (#606). One gone from a later
    * snapshot was rescued or ran out of time, and teleports away either way
    * (#190); a disconnect, at tick 0, drops them at once.
    */
@@ -780,9 +834,8 @@ export class NetPlay {
         const { scene, ships } = this.options;
         drawn = { view: new DerelictView(scene, ships, state.x, state.y, state.angle, label, this.options.labelResolution()), state };
         this.derelicts.set(state.derelictId, drawn);
-        if (this.derelictsSeen) {
-          this.say('Derelict released: hover beside it to rescue it');
-        }
+      } else if (guardsGone(drawn.state.held, state.held) && this.eventAnnouncer.mayTellFreed(this.worldEvent, state.goneTick)) {
+        this.say('The guards are gone');
       }
       drawn.state = state;
       drawn.view.place(state.x, state.y);
@@ -804,8 +857,6 @@ export class NetPlay {
         }
       }
     }
-    // A disconnect syncs to tick 0: the next connection's first derelicts aren't news.
-    this.derelictsSeen = tick > 0;
   }
 
   /** The bosses as drawn, with their health (#89). */
@@ -870,7 +921,8 @@ export class NetPlay {
     if (serverTick === undefined || renderTick === undefined) {
       return frame;
     }
-    const reminder = this.attackReminder.check(this.worldEvent, serverTick, this.tickRate);
+    // Its last minute is no news to a player who hasn't heard of it yet.
+    const reminder = this.eventAnnouncer.mayShow(this.worldEvent) ? this.attackReminder.check(this.worldEvent, serverTick, this.tickRate) : undefined;
     if (reminder !== undefined) {
       this.banners.push(reminder);
     }
@@ -1062,9 +1114,14 @@ export class NetPlay {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
 
-  /** Where the other ships that are down are, as drawn. */
-  get downedShips(): { x: number; y: number }[] {
-    return [...this.remotes.values()].flatMap((r) => (r.drawn !== undefined && r.drawn.damage >= MAX_DAMAGE ? [{ x: r.drawn.x, y: r.drawn.y }] : []));
+  /** Where the other ships are and the hits they took, as drawn, for the hints (#606). */
+  get friendShips(): { id: string; x: number; y: number; damage: number }[] {
+    return [...this.remotes.entries()].flatMap(([id, r]) => (r.drawn === undefined ? [] : [{ id, x: r.drawn.x, y: r.drawn.y, damage: r.drawn.damage }]));
+  }
+
+  /** Whether another player of this player's squadron is online, up or down. */
+  get squadmateOnline(): boolean {
+    return [...this.remotes.values()].some((r) => this.isSquadmate(r));
   }
 
   /** How far the nearest squadmate that is up is; Infinity for none. */

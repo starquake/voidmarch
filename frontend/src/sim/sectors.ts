@@ -1,5 +1,4 @@
 import { GRID_RINGS, RING_FACTIONS, SECTOR_RADIUS, type EnemyFaction } from './rules.gen.ts';
-import { FACTION_NAMES } from './enemies.ts';
 import { RING_TINTS } from './tuning.ts';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -230,9 +229,111 @@ export function missionArrow(
   return { x: width / 2 + cos * scale, y: height / 2 + sin * scale, angle };
 }
 
-/** The sector the gold mission arrow points at: none while the mission is the sector under attack, whose red arrow points there (#409). */
-export function goldArrowSector(mission: string | undefined, attack: string | undefined): string | undefined {
-  return mission === attack ? undefined : mission;
+/** A rectangle on the screen, in the same pixels as the screen. */
+export interface ScreenBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Whether two boxes come closer than gap: overlap, or touch with less than gap between them. */
+export function boxesMeet(a: ScreenBox, b: ScreenBox, gap = 0): boolean {
+  return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+}
+
+/** The line an edge arrow runs along on a width by height screen: margin in from the edge of its safe area, as missionArrow places it. */
+export function arrowEdge(width: number, height: number, margin: number, insets: Insets = NO_INSETS): ScreenBox {
+  const x = insets.left + margin;
+  const y = insets.top + margin;
+
+  return { x, y, width: width - insets.right - margin - x, height: height - insets.bottom - margin - y };
+}
+
+/**
+ * What an edge arrow draws at (x, y), as one box: the arrow, size from its
+ * middle each way, and its label, offset arrow lengths in from it, the way
+ * it points away from angle.
+ */
+export function arrowFootprint(angle: number, size: number, offset: number, label: { width: number; height: number }): (x: number, y: number) => ScreenBox {
+  const dx = -Math.cos(angle) * size * offset;
+  const dy = -Math.sin(angle) * size * offset;
+
+  return (x, y) => {
+    const left = Math.min(x - size, x + dx - label.width / 2);
+    const top = Math.min(y - size, y + dy - label.height / 2);
+    const right = Math.max(x + size, x + dx + label.width / 2);
+    const bottom = Math.max(y + size, y + dy + label.height / 2);
+
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  };
+}
+
+/**
+ * Where an edge arrow goes so that it and its label stay clear of the HUD
+ * (#606, after the test of #611): from at, along the line it runs on (edge),
+ * to the nearest spot, in steps, where its footprint keeps gap from every
+ * box in hud. It still points the same way. With no such spot, it stays at at.
+ */
+export function clearOfHud(
+  at: { x: number; y: number; angle: number },
+  edge: ScreenBox,
+  footprint: (x: number, y: number) => ScreenBox,
+  hud: readonly ScreenBox[],
+  step: number,
+  gap: number,
+): { x: number; y: number; angle: number } {
+  const boxes = hud.filter((b) => b.width > 0 && b.height > 0);
+  const { width: w, height: h } = edge;
+  if (boxes.length === 0 || w <= 0 || h <= 0 || step <= 0) {
+    return at;
+  }
+  const around = 2 * (w + h);
+  const point = (t: number): { x: number; y: number } => {
+    const d = ((t % around) + around) % around;
+    if (d < w) {
+      return { x: edge.x + d, y: edge.y };
+    }
+    if (d < w + h) {
+      return { x: edge.x + w, y: edge.y + d - w };
+    }
+    if (d < 2 * w + h) {
+      return { x: edge.x + w - (d - w - h), y: edge.y + h };
+    }
+
+    return { x: edge.x, y: edge.y + h - (d - 2 * w - h) };
+  };
+  const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max);
+  const sides = [
+    { gap: Math.abs(at.y - edge.y), t: clamp(at.x - edge.x, w) },
+    { gap: Math.abs(at.x - edge.x - w), t: w + clamp(at.y - edge.y, h) },
+    { gap: Math.abs(at.y - edge.y - h), t: w + h + clamp(edge.x + w - at.x, w) },
+    { gap: Math.abs(at.x - edge.x), t: 2 * w + h + clamp(edge.y + h - at.y, h) },
+  ];
+  const start = sides.reduce((best, side) => (side.gap < best.gap ? side : best)).t;
+  const clear = (t: number): { x: number; y: number } | undefined => {
+    const p = point(t);
+    const box = footprint(p.x, p.y);
+
+    return boxes.some((b) => boxesMeet(box, b, gap)) ? undefined : p;
+  };
+  for (let k = 0; k * step <= around / 2; k++) {
+    const p = clear(start + k * step) ?? clear(start - k * step);
+    if (p !== undefined) {
+      return { ...p, angle: at.angle };
+    }
+  }
+
+  return at;
+}
+
+/**
+ * The sector the gold mission arrow points at: none while the arrow of the
+ * event shown points there too, red for an attack to defend (#409) or blue
+ * for a ship that needs help (#606), so two labels never sit on one spot.
+ */
+export function goldArrowSector(mission: string | undefined, event: { sector: string } | undefined): string | undefined {
+  return mission === event?.sector ? undefined : mission;
 }
 
 /** The faction holding a sector, by its ring (#136); the Kla'ed off the grid. */
@@ -242,17 +343,26 @@ export function sectorFaction(name: string): EnemyFaction {
   return (ring === undefined ? undefined : RING_FACTIONS[ring]) ?? 'klaed';
 }
 
-/** The lines that announce a new mission in the middle of the screen (#101, decision 8), or one to defend a sector under attack (#409). */
-export function missionBanner(sector: string, defend = false): string[] {
-  if (defend) {
-    return [`New mission: defend sector ${sector}`, 'Destroy the attackers before the time runs out.', 'Follow the red arrow at the edge of the screen.'];
-  }
+/** The gold arrow's label: it points at the squadron's mission (#606, decision 10). */
+export function missionArrowLabel(sector: string): string {
+  return `Mission ${sector}`;
+}
 
-  return [
-    `New mission: sector ${sector}`,
-    `Destroy every ${FACTION_NAMES[sectorFaction(sector)]} ship in ${sector} to clear it.`,
-    'Follow the gold arrow at the edge of the screen.',
-  ];
+/**
+ * Whether the news of the mission waits: the first mission's news on a page
+ * waits while an intro screen is open, the first visit's or one F1 opened,
+ * so it is seen before the gold arrow's hint. Later news shows over every
+ * screen (#606, decisions 15 and 23).
+ */
+export function missionNewsWaits(firstTold: boolean, introOpen: boolean): boolean {
+  return !firstTold && introOpen;
+}
+
+/** The lines that announce a new mission (#101), or one to defend a sector under attack (#409): what it is, and why to go (#606). */
+export function missionBanner(sector: string, defend = false): string[] {
+  return defend
+    ? [`Your squadron's mission: defend sector ${sector}`, 'Stop the enemies, or we lose the sector.']
+    : [`Your squadron's mission: clear sector ${sector}`, 'Reward: a new part for everyone.'];
 }
 
 /** The lines that announce the squadron's mission is done, what its fighters did (#167), and the part it gave this player, if any. */
@@ -262,7 +372,7 @@ export function missionCompleteBanner(sector: string, part: string | undefined, 
     lines.push(stats);
   }
   if (part !== undefined) {
-    lines.push(`Your reward: ${part}`);
+    lines.push(`Reward: ${part}`);
   }
 
   return lines;
