@@ -1592,6 +1592,7 @@ body.touch .standings-float {
 
 .captain-line {
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .captain-rest {
