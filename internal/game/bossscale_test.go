@@ -2,6 +2,7 @@ package game_test
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"testing"
 
@@ -21,10 +22,16 @@ type scaledBoss struct {
 	shield int
 }
 
+// alone is m without its garrisons, which have Support Ships of their own
+// that would repair the boss.
+func alone(m *world.Map) *world.Map {
+	return &world.Map{Name: m.Name, Bosses: m.Bosses, Garrisons: noGarrisons(), NoEvents: true}
+}
+
 var scaledBosses = []scaledBoss{
-	{"Frigate", frigateMap, frigateIn, belowFrigate, sim.FrigateHP, sim.FrigateShield},
+	{"Frigate", alone(frigateMap), frigateIn, belowFrigate, sim.FrigateHP, sim.FrigateShield},
 	{
-		"Battlecruiser", cruiserMap, cruiserIn, nearCruiser,
+		"Battlecruiser", alone(cruiserMap), cruiserIn, nearCruiser,
 		sim.BattlecruiserHP, sim.BattlecruiserShield,
 	},
 }
@@ -36,19 +43,26 @@ type bossFight struct {
 	tick     func(int)
 	sessions []*Session
 	ships    []*pb.ShipState
-	// x and y are where a ship fights the boss from, id is the boss's, and
-	// shots how many shots hit it.
-	x, y  float32
-	id    uint32
-	shots uint32
+	// x and y are where the first ship fights the boss from, 300 px away,
+	// and farX and farY where the others do, 750 px away: near its edge.
+	// id is the boss's, and shots how many shots hit it.
+	x, y       float32
+	farX, farY float32
+	id         uint32
+	shots      uint32
 }
 
 // startBossFight has online players join with near of them beside boss.
-func startBossFight(t *testing.T, boss scaledBoss, online, near int) *bossFight {
+func startBossFight(
+	t *testing.T,
+	boss scaledBoss,
+	online, near int,
+	opts ...HubOption,
+) *bossFight {
 	t.Helper()
 
 	f := &bossFight{boss: boss}
-	f.hub, f.tick = testHub(t, NoEvents, WithMap(boss.m))
+	f.hub, f.tick = testHub(t, append([]HubOption{NoEvents, WithMap(boss.m)}, opts...)...)
 	for n := range online {
 		s, _ := join(t, f.hub, fmt.Sprint("p", n))
 		f.sessions = append(f.sessions, s)
@@ -56,7 +70,9 @@ func startBossFight(t *testing.T, boss scaledBoss, online, near int) *bossFight 
 	}
 	snap := f.step(t)
 	f.x, f.y = boss.beside(t, snap)
-	f.id = boss.in(snap).GetEnemyId()
+	e := boss.in(snap)
+	f.id = e.GetEnemyId()
+	f.farX, f.farY = e.GetX()+2.5*(f.x-e.GetX()), e.GetY()+2.5*(f.y-e.GetY())
 	for n := range near {
 		f.flyIn(n)
 	}
@@ -66,7 +82,10 @@ func startBossFight(t *testing.T, boss scaledBoss, online, near int) *bossFight 
 }
 
 func (f *bossFight) flyIn(player int) {
-	f.ships[player] = &pb.ShipState{X: f.x, Y: f.y}
+	f.ships[player] = &pb.ShipState{X: f.farX, Y: f.farY}
+	if player == 0 {
+		f.ships[player] = &pb.ShipState{X: f.x, Y: f.y}
+	}
 }
 
 func (f *bossFight) flyHome(player int) {
@@ -132,13 +151,14 @@ func TestBossScale_TakesTheDamageOfThePlayersNear(t *testing.T) {
 	t.Parallel()
 
 	for _, boss := range scaledBosses {
-		for _, tc := range []struct{ online, near int }{{1, 1}, {12, 1}, {12, 4}, {12, 12}} {
+		for _, tc := range []struct{ online, near int }{{1, 0}, {1, 1}, {12, 1}, {12, 4}, {12, 12}} {
 			t.Run(fmt.Sprintf("%s %d of %d", boss.name, tc.near, tc.online), func(t *testing.T) {
 				t.Parallel()
 
 				f := startBossFight(t, boss, tc.online, tc.near)
 				f.wantShown(t, f.find(t), float32(boss.health(1)), "when it is whole")
-				left := int(boss.health(float64(tc.near)))
+				// With nobody near it is as strong as for one.
+				left := int(boss.health(float64(max(1, tc.near))))
 				f.wantShown(t, f.hit(t, boss.shield+left-1), 1, "with its last point left")
 				if e := f.hit(t, 1); e != nil {
 					t.Errorf("%s shows %v after %d damage, want it destroyed",
@@ -239,28 +259,64 @@ func TestBossScale_SomeoneJoiningInTheFightSeesWhatTheOthersSee(t *testing.T) {
 	}
 }
 
-func TestBossScale_ASupportShipRepairsARealPoint(t *testing.T) {
-	t.Parallel()
+// supportFight is four players fighting the Frigate with a Support Ship
+// beside it, and the snapshot once they're there.
+func supportFight(t *testing.T) (*bossFight, *snapshot) {
+	t.Helper()
 
 	d3, _ := sim.ParseSector("D3")
 	c := d3.Center()
-	// No garrison, which has Support Ships of its own.
-	m := &world.Map{Name: "test", Bosses: frigateMap.Bosses, Garrisons: map[string]int{"D3": 0}}
-	hub, tick := testHub(t, NoEvents, WithMap(m),
+	f := startBossFight(t, scaledBosses[0], 4, 4,
 		WithEnemyOf(pb.EnemyKind_ENEMY_KIND_SUPPORT, sim.Klaed, c.X, c.Y-120))
-	f := &bossFight{boss: scaledBosses[0], hub: hub, tick: tick}
-	for n := range 4 {
-		s, _ := join(t, hub, fmt.Sprint("p", n))
-		f.sessions = append(f.sessions, s)
-		f.ships = append(f.ships, &pb.ShipState{})
+
+	return f, f.step(t)
+}
+
+func TestBossScale_ASupportShipPicksTheMostWornByRealHealth(t *testing.T) {
+	t.Parallel()
+
+	f, snap := supportFight(t)
+	// Both in reach of the Support Ship, with room to move a little.
+	const reach = 180
+	var fighter *enemy
+	for range 20 * TickRate {
+		support := heavyAt(snap, pb.EnemyKind_ENEMY_KIND_SUPPORT)
+		inReach := func(e *enemy) bool {
+			return math.Hypot(
+				float64(e.GetX()-support.GetX()),
+				float64(e.GetY()-support.GetY()),
+			) < reach
+		}
+		for _, e := range snap.GetEnemies() {
+			if e.GetKind() == pb.EnemyKind_ENEMY_KIND_FIGHTER && inReach(e) &&
+				inReach(frigateIn(snap)) {
+				fighter = e
+			}
+		}
+		if fighter != nil {
+			break
+		}
+		snap = f.step(t)
 	}
-	snap := f.step(t)
-	f.x, f.y = belowFrigate(t, snap)
-	f.id = frigateIn(snap).GetEnemyId()
-	for n := range f.sessions {
-		f.flyIn(n)
+	if fighter == nil {
+		t.Fatal("the Support Ship never had the Frigate and a Fighter in reach")
 	}
-	f.step(t)
+	// The Fighter loses 1 of its 6, more than the Frigate's shield is of its
+	// health for four, but less than it is of the health shown.
+	hitFor(f.sessions[0], fighter.GetEnemyId(), 1000, 1)
+	hitFor(f.sessions[0], f.id, 1001, MaxHitDamage)
+	hitFor(f.sessions[0], f.id, 1002, sim.FrigateShield-MaxHitDamage)
+	snap = f.step(t)
+	got := heavyAt(snap, pb.EnemyKind_ENEMY_KIND_SUPPORT).GetRepairing()
+	if want := fighter.GetEnemyId(); got != want {
+		t.Errorf("repairing %d, want the Fighter %d and not the Frigate %d", got, want, f.id)
+	}
+}
+
+func TestBossScale_ASupportShipRepairsARealPoint(t *testing.T) {
+	t.Parallel()
+
+	f, _ := supportFight(t)
 	f.hit(t, sim.FrigateShield+120)
 	for range FrigateShieldTicks {
 		f.step(t)
@@ -272,7 +328,7 @@ func TestBossScale_ASupportShipRepairsARealPoint(t *testing.T) {
 	// The Support Ship keeps behind its pack, so at times it's out of reach.
 	after, repaired := before, 0
 	for range 60 * TickRate {
-		snap = f.step(t)
+		snap := f.step(t)
 		after = enemyByID(snap, f.id)
 		if heavyAt(snap, pb.EnemyKind_ENEMY_KIND_SUPPORT).GetRepairing() == f.id {
 			repaired++

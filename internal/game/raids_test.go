@@ -258,11 +258,17 @@ func TestRaid_DrivenOffByATenthOfItsHealthGivesThoseNearAPart(t *testing.T) {
 	hub, tick := raidHub(t, WithDreadnought(sim.Klaed, 0.5), WithSaveDreadnought(saves.share))
 	a, _ := join(t, hub, "a")
 	far, _ := join(t, hub, "far")
-	_, d := raided(t, a, tick, enterX, enterY)
+	// far reports every tick, so the hub doesn't drop them for silence.
+	both := func(n int) {
+		for range n {
+			far.Send(state(0, sim.HomeSpawnY))
+			tick(1)
+			drain(far)
+		}
+	}
+	_, d := raided(t, a, both, enterX, enterY)
 	x, y := d.GetX(), d.GetY()+300
-	far.Send(state(0, sim.HomeSpawnY))
-	must(latest(t, a, tick, 1, x, y))
-	drain(far)
+	must(latest(t, a, both, 1, x, y))
 
 	full := float64(d.GetMaxHp())
 	if got := float64(d.GetLeavesAt()); full != sim.DreadnoughtMaxHP(1) ||
@@ -276,8 +282,12 @@ func TestRaid_DrivenOffByATenthOfItsHealthGivesThoseNearAPart(t *testing.T) {
 			(sim.DreadnoughtRaidShare*sim.DreadnoughtMaxHP(2) + sim.DreadnoughtShield) / MaxHitDamage,
 		),
 	)
-	hitRaider(a, d, n)
-	_, ended, snap := raidMessages(t, a, tick, 2, x, y)
+	hitRaider(a, d, n-1)
+	if _, ended, _ := raidMessages(t, a, both, 1, x, y); len(ended) != 0 {
+		t.Fatalf("raid ends %v a hit too early for two online", ended)
+	}
+	hitRaider(a, d, 1)
+	_, ended, snap := raidMessages(t, a, both, 2, x, y)
 	if len(ended) != 1 || !ended[0].GetDrivenOff() || ended[0].GetEnemyId() != d.GetEnemyId() {
 		t.Fatalf("raid ends %v, want it driven off", ended)
 	}
