@@ -5,6 +5,8 @@ import { pickOption } from './settings.ts';
 test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1.5 });
 
 test('at 150% scaling the canvas has one pixel per device pixel', async ({ page }) => {
+  // One boot: the whole test took up to 43 s on a busy machine (#647).
+  test.setTimeout(60_000);
   await page.goto('/');
   await page.waitForFunction(() => window.voidmarch?.scene === 'sandbox');
 

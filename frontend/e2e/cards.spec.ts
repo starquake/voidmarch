@@ -42,7 +42,8 @@ async function intoSquadron(page: Page, squadron: string | undefined): Promise<s
  * is trusted for its own ship, so this is what the others would get.
  */
 async function other(browser: Browser, baseURL: string, name: string, squadron: string | undefined): Promise<Other> {
-  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 180 } });
+  // A mouse player: an option left out here comes from the test's own `use`.
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 180 }, hasTouch: false });
   await signIn(context, await registerPlayer(context.request, name));
   const page = await context.newPage();
   const vitals: { current: Vitals | undefined } = { current: undefined };
@@ -194,15 +195,14 @@ test("a squadmate's card goes when they leave (#526)", async ({ page, ownBrowser
   await expect(cardOf(page, name)).toHaveCount(0);
 });
 
-test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ browser, ownBrowser, baseURL, browserName }) => {
-  test.setTimeout(150_000);
-  const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 667, height: 375 }, hasTouch: true });
-  await signIn(context, await registerPlayer(context.request, 'Phone'));
-  const page = await context.newPage();
-  // A home bar lifts the gauge (#549): only Chromium can set a safe area, through its DevTools protocol.
-  const homeBar = browserName === 'chromium';
-  const mates: Other[] = [];
-  try {
+test.describe(() => {
+  test.use({ viewport: { width: 667, height: 375 }, hasTouch: true });
+
+  test('on a phone-sized screen three squadmates fit, a downed one too, under a four-row panel and clear of the gauge (#526)', async ({ page, ownBrowser, baseURL, browserName }) => {
+    test.setTimeout(150_000);
+    // A home bar lifts the gauge (#549): only Chromium can set a safe area, through its DevTools protocol.
+    const homeBar = browserName === 'chromium';
+    const mates: Other[] = [];
     await page.goto('/?touch=1');
     await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
     const squadron = await intoSquadron(page, undefined);
@@ -235,7 +235,7 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
     // An iPhone SE, a common Android phone, and an iPhone 12 mini with its home bar, held sideways.
     for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, ...(homeBar ? [{ width: 812, height: 375 }] : [])]) {
       if (viewport.width === 812) {
-        const cdp = await context.newCDPSession(page);
+        const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 50, bottom: 21, left: 50 } });
         await expect(page.locator('#safe-area'), 'the page sees the home bar').toHaveCSS('padding-bottom', '21px');
       }
@@ -279,10 +279,6 @@ test('on a phone-sized screen three squadmates fit, a downed one too, under a fo
       );
       expect(spilled, `${size}: everything on a card is inside it`).toEqual([]);
     }
-  } finally {
-    for (const mate of mates) {
-      await mate.close();
-    }
-    await context.close();
-  }
+    // The fixtures close the pages: closing one in the test saves its trace as a zip file, up to 25 s on a busy machine (#647).
+  });
 });
