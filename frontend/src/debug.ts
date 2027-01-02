@@ -104,6 +104,9 @@ export interface DebugState {
   /** The id of the last enemy this player shot down. */
   lastEnemyDestroyed: number | undefined;
   hitsTaken: number;
+  /** The engine flames the trails show, and the red edge's alpha, 0 while it's hidden (#605). */
+  trailFlames: number;
+  redEdge: number;
   /** Rams the ship made or took. */
   rams: number;
   /** Whether the ship is down, its revive progress, and whether its player may respawn (#47). */

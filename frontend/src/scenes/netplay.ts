@@ -82,6 +82,7 @@ import { logNotice, type NoticeLog } from '../net/noticelog.ts';
 import { canSave, canTake, dropOwn, droppedBy, droppedNotice, forgetGoneSquadrons, gainOwn, lostNotice, reportAgain, savedNotice, type DroppedBy } from '../net/dropped.ts';
 import type { Pickup, PickupViewer, PickupsView } from './pickups.ts';
 import { ShipView, type ShipParent } from './shipview.ts';
+import type { Trails } from './trails.ts';
 
 /** Where the game is with the server; 'elsewhere' while another tab of the same player plays (#353). */
 export type NetStatus = 'connecting' | 'online' | 'offline' | 'full' | 'elsewhere';
@@ -132,6 +133,8 @@ export interface NetPlayOptions {
   pickups: PickupsView;
   /** Records late snapshots and the messages each frame (#481). */
   stutters: StutterRecorder;
+  /** Where the other players' ships leave their trails (#605). */
+  trails: Trails;
 }
 
 interface Enemy {
@@ -1665,7 +1668,7 @@ export class NetPlay {
   /** Another player's ship. */
   private add(id: string, name: string, color: number, squadron: string): Remote {
     const { scene, ships } = this.options;
-    const view = new ShipView(scene, ships, 0, 0);
+    const view = new ShipView(scene, ships, 0, 0, this.options.trails);
     view.setLabel(scene, ships, playerLabel(name, squadron), color, this.options.labelResolution());
     const remote: Remote = {
       view,

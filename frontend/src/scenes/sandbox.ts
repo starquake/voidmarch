@@ -137,6 +137,8 @@ import { PickupsView } from './pickups.ts';
 import { Resample, registerResample } from './resample.ts';
 import { vignetteImage } from '../vignette.ts';
 import { SPRITE_FACING, ShipView } from './shipview.ts';
+import { RedEdge } from './rededge.ts';
+import { Trails } from './trails.ts';
 import { TouchView } from './touchview.ts';
 import { registerSmallBlend } from './blend.ts';
 import { allBlack, blankSamples } from '../display.ts';
@@ -303,6 +305,10 @@ export class SandboxScene extends Phaser.Scene {
   private bloomBroken = false;
   /** The vignette as an overlay on the HUD camera, over the bloomed world (#143). */
   private vignette!: Phaser.GameObjects.Image;
+  /** The red edge while one more hit takes the ship down, over the vignette (#605). */
+  private redEdge!: RedEdge;
+  /** The players' engine trails, under the ships and the bullets (#605). */
+  private trails!: Trails;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private hud!: Phaser.GameObjects.Text;
   private readonly versionText: string | undefined;
@@ -432,9 +438,10 @@ export class SandboxScene extends Phaser.Scene {
     const pickupLayer = this.add.layer();
     this.world.add(pickupLayer);
     this.pickups = new PickupsView(this, pickupLayer);
+    this.trails = new Trails(this, this.world);
     this.ships = this.add.container(0, 0);
     this.world.add(this.ships);
-    this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y);
+    this.ship = new ShipView(this, this.ships, this.sim.ship.x, this.sim.ship.y, this.trails);
     this.createProjectiles();
     this.createParticles();
     this.createCameras();
@@ -553,6 +560,8 @@ export class SandboxScene extends Phaser.Scene {
       enemyFireGlow: false,
       field: { distance: null, zaps: 0, dots: 0 },
       hitsTaken: 0,
+      trailFlames: 0,
+      redEdge: 0,
       rams: 0,
       downed: false,
       revive: 0,
@@ -649,6 +658,7 @@ export class SandboxScene extends Phaser.Scene {
     this.drawTouch();
     this.diagnostics?.check();
     this.drawShip(events);
+    this.redEdge.update(this.sim.ship.damage, this.sim.downed, this.gameMs / 1000);
     this.countRevive();
     this.updateDownPanel();
     if (net !== undefined) {
@@ -969,6 +979,7 @@ export class SandboxScene extends Phaser.Scene {
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
       stutters: this.stutters,
+      trails: this.trails,
     });
     // Started once the game is ready (readyAfterFirstFrame): its hello puts the ship in the world (#560).
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.net?.stop());
@@ -1083,6 +1094,8 @@ export class SandboxScene extends Phaser.Scene {
     this.createBloom(main);
     this.vignette = this.createVignette();
     main.ignore(this.vignette);
+    this.redEdge = new RedEdge(this);
+    main.ignore(this.redEdge.image);
 
     // What's left of the text HUD (#91): the key hint (#193, #408, #675), frames per second, and ?diag=1.
     this.hud = this.add
@@ -1979,6 +1992,7 @@ export class SandboxScene extends Phaser.Scene {
       this.crosshair = moveCrosshair(this.crosshair, 0, 0, 1, width, height);
     }
     this.vignette.setDisplaySize(width, height);
+    this.redEdge.image.setDisplaySize(width, height);
     this.hintView.layout(zoom / this.cssRatio());
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
@@ -2451,13 +2465,14 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  /** Turns the bloom and the vignette on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
+  /** Turns the bloom, the vignette and the engine trails on or off: F, or `?effects=0` for a device without a keyboard. The bloom stays off where it draws the world black. */
   private setEffects(on: boolean): void {
     this.effects = on;
     if (this.bloom !== undefined) {
       this.bloom.active = on && !this.bloomBroken;
     }
     this.vignette.setVisible(on);
+    this.trails.setOn(on);
     this.updateHud();
   }
 
@@ -2757,6 +2772,8 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.enemiesDestroyed = this.net?.enemiesDestroyed ?? 0;
     this.debug.lastEnemyDestroyed = this.net?.lastEnemyDestroyed;
     this.debug.hitsTaken = this.net?.hitsTaken ?? 0;
+    this.debug.trailFlames = this.trails.shown;
+    this.debug.redEdge = this.redEdge.shown;
     this.debug.rams = this.net?.rams ?? 0;
     this.debug.downed = this.sim.downed;
     this.debug.revive = ship.revive;

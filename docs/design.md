@@ -158,6 +158,13 @@ and in the browser's WebAssembly:
 - The shield is drawn while it holds a charge and flashes when it takes one;
   the hull sprite shows the hits taken and flashes on each. Everyone draws
   everyone's, from `ShipState.shield` and `damage`.
+- **The red edge** (#605): while one more hit takes the ship down (the hull
+  at `MAX_DAMAGE - 1`, and not down), the edge of the screen pulses red about
+  once a second, and the middle stays clear. It counts only the hull: a
+  Torpedo or Nautolan Wave hit takes two steps, so it can take the ship down
+  with no red edge first, and a charged Round or Invincibility shield doesn't
+  hide it. It is a warning, so it shows whatever the Effects setting. It is
+  drawn like the vignette, on the HUD camera (`frontend/src/scenes/rededge.ts`).
 - Each browser counts the hits on its own ship. Bullets that touch another
   player's ship end there on every screen, for the picture only. Until #433
   the hub also fired every enemy volley, to count the hits on the companions
@@ -415,6 +422,7 @@ The game is played on laptops, so the effects are built to stay cheap at 120 Hz 
 - **Bloom** runs its threshold and blur at half the screen's size (`frontend/src/scenes/resample.ts`); only the halo layer is smaller. Since #234 the threshold runs in the halving pass and the blend adds the half-size halo back smoothly, without a full-size pass between; it rounds as the dropped passes stored, so the glow differs by at most 1/255 on under 1% of the pixels.
 - **The enemy-fire glow** is baked once at boot (`frontend/src/glow.ts`), not filtered every frame.
 - **The vignette** is a stretched overlay of black at the filter's darkness (`frontend/src/vignette.ts`), drawn on the HUD camera over the bloomed world.
+- **Engine trails** (#605): a thrusting player's ship leaves a copy of its own engine flame every 5 px it flies, which fades and shrinks over 0.32 s, drawn under the ships and the bullets. Enemies leave none, so their bullets stay easy to see. The trails follow Effects. There is one particle emitter per engine, made at boot (`frontend/src/scenes/trails.ts`). With 16 ships thrusting they cost about 0.15 ms of script time per frame, and no frames.
 - **The minimap** redraws its markers ten times a second while the full map is closed. Its hexagons are drawn into a texture, redrawn only when they look different (#265): Phaser re-tessellates every shape of a Graphics every frame.
 - **The sector edges and the closed sectors' shade** in the world are drawn only for the sectors near the view, and redrawn when those or the frontier change (#265).
 - **Settings** (#145): a screen on F2 (Esc until #408) holds the options that were single keys: sound, music, controls, rotation, effects, a 60 fps cap and rendering at CSS pixels instead of device pixels, and later the mouse lock (#408) and the one-time hints (#410). It opens only when no other screen, the map or the join screen is up, and the ship holds still under it, as under the victory screen. Sound and Music are volumes (#437), each with a slider (#438): a drag moves it in steps of 5%, and the change is heard while it moves. A click or tap beside the slider only picks the row. Enter or Space steps a volume down by 5%, from 100% to 5%, then off, then back to 100%, and right and left step it up and down by 5%, stopping at the ends. The browser's own slider works with a mouse, with touch and with a screen reader. Sound scales the sound effects and the engine, and Music the music, each on its own (@starquake: "Split them"); at off that part plays nothing. An old save's on and off load as 100% and off, and its sound off loads the music as off too, since the old switch silenced the music. Each change applies at once and is remembered in the browser. The keys M, N, C, R, F, V and P are free again (@starquake: "we are going to use them for other stuff"). Touch has a Settings button in the top left, beside the fullscreen switch.
