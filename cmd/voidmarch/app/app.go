@@ -16,6 +16,7 @@ import (
 
 	"github.com/starquake/voidmarch/internal/config"
 	"github.com/starquake/voidmarch/internal/game"
+	"github.com/starquake/voidmarch/internal/game/captains"
 	"github.com/starquake/voidmarch/internal/players"
 	"github.com/starquake/voidmarch/internal/server"
 	"github.com/starquake/voidmarch/internal/sim"
@@ -124,6 +125,10 @@ func newHub(
 
 		return nil, fmt.Errorf("error starting the hub: %w", err)
 	}
+	crew, err := captainOptions(ctx, logger, db)
+	if err != nil {
+		return nil, err
+	}
 	standings, err := playerStore.Standings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error starting the hub: %w", err)
@@ -140,6 +145,7 @@ func newHub(
 		game.WithForgetSector(sectorForgetter(ctx, logger, db)),
 	}
 	hubOptions = append(hubOptions, frontier...)
+	hubOptions = append(hubOptions, crew...)
 	if !cfg.IsProduction() {
 		hubOptions = append(hubOptions, game.WithDevelopment())
 	}
@@ -272,6 +278,30 @@ func frontierOptions(
 	}
 
 	return opts, nil
+}
+
+// captainOptions are the season's captains as saved, and their saver (#417).
+func captainOptions(
+	ctx context.Context,
+	logger *slog.Logger,
+	db *sql.DB,
+) ([]game.HubOption, error) {
+	saved, err := store.Captains(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("error reading the captains: %w", err)
+	}
+	ctx = context.WithoutCancel(ctx)
+
+	return []game.HubOption{
+		game.WithCaptains(saved),
+		game.WithSaveCaptains(func(records []captains.Record) {
+			saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
+			defer cancel()
+			if err := store.SaveCaptains(saveCtx, db, records); err != nil {
+				logger.ErrorContext(saveCtx, "error saving the captains", slog.Any("err", err))
+			}
+		}),
+	}, nil
 }
 
 // sectorForgetter saves a sector the enemy took back, like sectorSaver.

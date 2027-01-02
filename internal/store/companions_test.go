@@ -29,6 +29,7 @@ func TestOpen_TheHangarAndCompanionKillsGo(t *testing.T) {
 		INSERT INTO hangar (id, ships) VALUES (1, 5);
 		ALTER TABLE season_stats ADD COLUMN companion_kills INTEGER NOT NULL DEFAULT 0;
 		INSERT INTO season_stats (player_id, kills, companion_kills, rescues) VALUES (?, 4, 7, 2);
+		DROP TABLE captains;
 		PRAGMA user_version = 10`,
 		player.ID,
 	)

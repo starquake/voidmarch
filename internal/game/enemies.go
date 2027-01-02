@@ -598,7 +598,11 @@ func (h *Hub) enemyViews() []*enemyView {
 			Vx:      wire.Pixels(e.vx),
 			Vy:      wire.Pixels(e.vy),
 		}
-		info := enemyInfo{kind: e.kind, faction: pbEnemyFaction(e.faction)}
+		info := enemyInfo{
+			kind:    e.kind,
+			faction: pbEnemyFaction(e.faction),
+			captain: h.captainOf(e),
+		}
 		// The ship it repairs may be gone since it was picked.
 		if _, ok := h.enemies[e.repairing]; ok {
 			status.Repairing = e.repairing

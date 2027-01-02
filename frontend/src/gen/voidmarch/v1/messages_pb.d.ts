@@ -1113,6 +1113,14 @@ export declare type EnemyInfo = Message<"voidmarch.v1.EnemyInfo"> & {
    * @generated from field: float max_hp = 3;
    */
   maxHp: number;
+
+  /**
+   * A boss's captain this season (#417), by their number in
+   * internal/game/captains; 0 for a ship without a name.
+   *
+   * @generated from field: uint32 captain = 4;
+   */
+  captain: number;
 };
 
 /**

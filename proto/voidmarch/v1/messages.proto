@@ -412,6 +412,9 @@ message EnemyInfo {
   // A boss's full health (#89), which can change with the players online;
   // left at zero for the rest.
   float max_hp = 3;
+  // A boss's captain this season (#417), by their number in
+  // internal/game/captains; 0 for a ship without a name.
+  uint32 captain = 4;
 }
 
 // EnemyStatus is one enemy at a tick (#240), in SeatState's units.

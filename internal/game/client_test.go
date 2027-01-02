@@ -205,6 +205,7 @@ func (e *enemy) GetEnemyId() uint32          { return e.get().status.GetEnemyId(
 func (e *enemy) GetKind() pb.EnemyKind       { return e.get().info.GetKind() }
 func (e *enemy) GetFaction() pb.EnemyFaction { return e.get().info.GetFaction() }
 func (e *enemy) GetMaxHp() float32           { return e.get().info.GetMaxHp() }
+func (e *enemy) GetCaptain() uint32          { return e.get().info.GetCaptain() }
 func (e *enemy) GetHp() float32              { return e.get().status.GetHp() }
 func (e *enemy) GetShield() float32          { return e.get().status.GetShield() }
 func (e *enemy) GetRepairing() uint32        { return e.get().status.GetRepairing() }

@@ -27,7 +27,7 @@ func TestOpen_MigratesAFreshFile(t *testing.T) {
 	if err = db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatalf("reading user_version: %v", err)
 	}
-	if got, want := version, 11; got != want {
+	if got, want := version, 12; got != want {
 		t.Errorf("user_version = %d, want %d", got, want)
 	}
 	var mode string
@@ -37,7 +37,7 @@ func TestOpen_MigratesAFreshFile(t *testing.T) {
 	if got, want := mode, "wal"; got != want {
 		t.Errorf("journal_mode = %q, want %q", got, want)
 	}
-	for _, table := range []string{"players", "unlocks", "cleared_sectors", "frontier", "dreadnoughts", "season", "season_stats"} {
+	for _, table := range []string{"players", "unlocks", "cleared_sectors", "frontier", "dreadnoughts", "season", "season_stats", "captains"} {
 		var n int
 		row := db.QueryRowContext(t.Context(), "SELECT count(*) FROM "+table)
 		if err = row.Scan(&n); err != nil {
@@ -87,7 +87,7 @@ func TestOpen_TheHexGridForgetsTheSquaresClears(t *testing.T) {
 	// A version-2 file: without the tables migrations 004 onward add.
 	_, err = db.ExecContext(
 		t.Context(),
-		"DROP TABLE frontier; DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats; "+
+		"DROP TABLE frontier; DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats; DROP TABLE captains; "+
 			"ALTER TABLE players DROP COLUMN respawn_charges; PRAGMA user_version = 2",
 	)
 	if err != nil {
@@ -117,7 +117,7 @@ func TestOpen_TheDreadnoughtsHealthBecomesAShare(t *testing.T) {
 	// A version-5 file, with 150,000 of the old fixed 200,000 saved.
 	_, err = db.ExecContext(
 		t.Context(),
-		`DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats;
+		`DROP TABLE dreadnoughts; DROP TABLE season; DROP TABLE season_stats; DROP TABLE captains;
 		CREATE TABLE dreadnought (
 			id INTEGER PRIMARY KEY CHECK (id = 1), hp INTEGER NOT NULL, updated_at INTEGER NOT NULL
 		) STRICT;

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/starquake/voidmarch/internal/game/captains"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/wire"
 )
@@ -183,6 +184,7 @@ type enemyInfo struct {
 	kind    pb.EnemyKind
 	faction pb.EnemyFaction
 	maxHP   float32
+	captain captains.ID
 }
 
 // enemyView is one enemy in this tick's snapshots, its messages built once
@@ -196,5 +198,10 @@ type enemyView struct {
 
 // message is the info as it goes out.
 func (i enemyInfo) message() *pb.EnemyInfo {
-	return &pb.EnemyInfo{Kind: i.kind, Faction: i.faction, MaxHp: i.maxHP}
+	return &pb.EnemyInfo{
+		Kind:    i.kind,
+		Faction: i.faction,
+		MaxHp:   i.maxHP,
+		Captain: uint32(i.captain), //nolint:gosec // 15 captains.
+	}
 }

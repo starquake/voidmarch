@@ -13,6 +13,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/starquake/voidmarch/internal/game/captains"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/players"
 	"github.com/starquake/voidmarch/internal/sim"
@@ -230,6 +231,9 @@ type Hub struct {
 	// hub started (#433).
 	charges     map[string]int
 	saveCharges func(player string, charges int)
+
+	// captains are the season's captains and what they said (#417).
+	captains *captaincy
 }
 
 // HubOption configures a [Hub].
@@ -261,6 +265,8 @@ type hubOptions struct {
 	forgetSector      func(name string)
 	eventTimes        *eventTimes
 	raidEvery         [2]uint32
+	captains          []captains.Record
+	saveCaptains      func([]captains.Record)
 	// setup runs on the new hub, for tests that start from a given world.
 	setup []func(*Hub)
 }
@@ -340,6 +346,7 @@ func NewHub(logger *slog.Logger, opts ...HubOption) *Hub {
 	h.nextOffline = h.eventTimes.offlineEvery
 	h.garrisonField = garrisonField(o.worldMap)
 	h.raidEvery = raidEveryOf(o)
+	h.captains = newCaptaincy(o)
 	for _, setup := range o.setup {
 		setup(h)
 	}
@@ -380,6 +387,7 @@ func (h *Hub) Join(ctx context.Context, player players.Player) (*Session, *pb.We
 // Run steps the hub on every tick until ctx is done, then closes every session.
 func (h *Hub) Run(ctx context.Context, ticks <-chan time.Time) {
 	savesDone := h.startSaver()
+	h.saveNewCaptains()
 	defer func() {
 		h.saveChangedStats()
 		h.saveAwakeDreadnoughts()

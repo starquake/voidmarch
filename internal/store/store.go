@@ -228,8 +228,9 @@ func SaveSeasonWon(ctx context.Context, conn *sql.DB, at time.Time) error {
 // NewSeason resets the world for a new season starting at, in one
 // transaction (#10 decisions 5-7, #155): the frontier, the cleared sectors,
 // the Dreadnoughts' health, and every player's unlocks, loadout, stats and
-// respawn charges (#433). Players stay registered. What it deletes, the
-// server reads as a fresh file's: ring 1 open, the Dreadnoughts whole.
+// respawn charges (#433). Players stay registered, and the captains keep
+// their turns (#417). What it deletes, the server reads as a fresh file's:
+// ring 1 open, the Dreadnoughts whole, the captains not picked yet.
 func NewSeason(ctx context.Context, conn *sql.DB, at time.Time) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
@@ -246,6 +247,7 @@ func NewSeason(ctx context.Context, conn *sql.DB, at time.Time) error {
 		q.ForgetLoadouts,
 		q.ForgetRespawnCharges,
 		q.ForgetStats,
+		q.ReleaseCaptains,
 		func(c context.Context) error { return q.StartSeason(c, at.Unix()) },
 	} {
 		if err = reset(ctx); err != nil {

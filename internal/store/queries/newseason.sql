@@ -21,3 +21,6 @@ DELETE FROM season_stats;
 
 -- name: StartSeason :exec
 UPDATE season SET started_at = ?, won_at = NULL WHERE id = 1;
+
+-- name: ReleaseCaptains :exec
+UPDATE captains SET post = '', downs = 0;

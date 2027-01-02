@@ -2545,7 +2545,10 @@ type EnemyInfo struct {
 	Faction EnemyFaction           `protobuf:"varint,2,opt,name=faction,proto3,enum=voidmarch.v1.EnemyFaction" json:"faction,omitempty"`
 	// A boss's full health (#89), which can change with the players online;
 	// left at zero for the rest.
-	MaxHp         float32 `protobuf:"fixed32,3,opt,name=max_hp,json=maxHp,proto3" json:"max_hp,omitempty"`
+	MaxHp float32 `protobuf:"fixed32,3,opt,name=max_hp,json=maxHp,proto3" json:"max_hp,omitempty"`
+	// A boss's captain this season (#417), by their number in
+	// internal/game/captains; 0 for a ship without a name.
+	Captain       uint32 `protobuf:"varint,4,opt,name=captain,proto3" json:"captain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2597,6 +2600,13 @@ func (x *EnemyInfo) GetFaction() EnemyFaction {
 func (x *EnemyInfo) GetMaxHp() float32 {
 	if x != nil {
 		return x.MaxHp
+	}
+	return 0
+}
+
+func (x *EnemyInfo) GetCaptain() uint32 {
+	if x != nil {
+		return x.Captain
 	}
 	return 0
 }
@@ -4774,11 +4784,12 @@ const file_voidmarch_v1_messages_proto_rawDesc = "" +
 	"\x06damage\x18\t \x01(\rR\x06damage\x12\x16\n" +
 	"\x06shield\x18\n" +
 	" \x01(\x02R\x06shield\x12\x16\n" +
-	"\x06revive\x18\v \x01(\x02R\x06revive\"\x85\x01\n" +
+	"\x06revive\x18\v \x01(\x02R\x06revive\"\x9f\x01\n" +
 	"\tEnemyInfo\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.voidmarch.v1.EnemyKindR\x04kind\x124\n" +
 	"\afaction\x18\x02 \x01(\x0e2\x1a.voidmarch.v1.EnemyFactionR\afaction\x12\x15\n" +
-	"\x06max_hp\x18\x03 \x01(\x02R\x05maxHp\"\x8a\x02\n" +
+	"\x06max_hp\x18\x03 \x01(\x02R\x05maxHp\x12\x18\n" +
+	"\acaptain\x18\x04 \x01(\rR\acaptain\"\x8a\x02\n" +
 	"\vEnemyStatus\x12\x19\n" +
 	"\benemy_id\x18\x01 \x01(\rR\aenemyId\x12+\n" +
 	"\x04info\x18\x02 \x01(\v2\x17.voidmarch.v1.EnemyInfoR\x04info\x12\f\n" +
