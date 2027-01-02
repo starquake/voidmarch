@@ -18,11 +18,15 @@ type captaincy struct {
 	save  func([]captains.Record)
 	// fights are the big bosses' fights under way, by enemy id; saidAt is
 	// when each captain last said something, and heardAt when each player
-	// last heard any of them; said are the lines they used.
+	// last heard any of them; said are the lines they used, last the last of
+	// each captain's at each moment; and downAt is when each captain last
+	// shot each player down.
 	fights  map[uint32]*captainFight
 	saidAt  map[captains.ID]uint32
 	heardAt map[string]uint32
 	said    map[spoken]bool
+	last    map[topic]int
+	downAt  map[victim]uint32
 }
 
 // WithCaptains starts the hub with what is saved about the captains. With
@@ -52,6 +56,8 @@ func newCaptaincy(o hubOptions) *captaincy {
 		saidAt:  make(map[captains.ID]uint32),
 		heardAt: make(map[string]uint32),
 		said:    make(map[spoken]bool),
+		last:    make(map[topic]int),
+		downAt:  make(map[victim]uint32),
 	}
 	if !captains.Assigned(c.records) {
 		var frigates []sim.Sector
@@ -120,11 +126,33 @@ func (h *Hub) captainOf(e *enemy) captains.ID {
 	return h.captains.at(h.postOf(e))
 }
 
-// spoken is a line a captain has said.
-type spoken struct {
+// topic is a captain talking about a moment.
+type topic struct {
 	by     captains.ID
 	moment captains.Moment
-	line   int
+}
+
+// spoken is a line a captain has said.
+type spoken struct {
+	topic
+
+	line int
+}
+
+// victim is a player who went down in a captain's fight.
+type victim struct {
+	by     captains.ID
+	player string
+}
+
+// again notes that player went down in captain id's fight at tick, and
+// reports whether they did not long ago as well, in this fight or another.
+func (c *captaincy) again(id captains.ID, player string, tick uint32) bool {
+	who := victim{id, player}
+	at, ok := c.downAt[who]
+	c.downAt[who] = tick
+
+	return ok && tick-at < captainRemembers
 }
 
 // mayTalk reports whether captain id may say something to near at tick: not
@@ -150,19 +178,20 @@ func (c *captaincy) talked(id captains.ID, near []string, tick uint32) {
 }
 
 // pick draws a line that fits facts, and false when none does. A captain
-// says each once before one comes again.
+// says each once before one comes again, and never one twice in a row.
 func (c *captaincy) pick(
 	who captains.Captain,
 	moment captains.Moment,
 	facts captains.Facts,
 ) (int, bool) {
+	about := topic{who.ID, moment}
 	var fit, fresh []int
 	for i, l := range captains.Lines(who.Fleet, moment) {
 		if !l.Fits(facts) {
 			continue
 		}
 		fit = append(fit, i)
-		if !c.said[spoken{who.ID, moment, i}] {
+		if !c.said[spoken{about, i}] {
 			fresh = append(fresh, i)
 		}
 	}
@@ -170,13 +199,17 @@ func (c *captaincy) pick(
 		return 0, false
 	}
 	if len(fresh) == 0 {
+		last, spokeBefore := c.last[about]
 		for _, i := range fit {
-			delete(c.said, spoken{who.ID, moment, i})
+			delete(c.said, spoken{about, i})
+			if !spokeBefore || i != last || len(fit) == 1 {
+				fresh = append(fresh, i)
+			}
 		}
-		fresh = fit
 	}
 	line := fresh[c.rng.IntN(len(fresh))]
-	c.said[spoken{who.ID, moment, line}] = true
+	c.said[spoken{about, line}] = true
+	c.last[about] = line
 
 	return line, true
 }

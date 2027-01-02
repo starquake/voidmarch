@@ -21,11 +21,9 @@ const (
 	captainSettle = 3 * TickRate
 	// captainLow is the share of health at which a boss is low.
 	captainLow = 0.25
-	// captainQuiet is the share at which a captain saves his breath, so the
-	// pause isn't running when he falls. A Battlecruiser's last quarter
-	// takes less than a pause, so its captain is quiet from there.
-	captainQuiet        = 0.12
-	captainQuietCruiser = captainLow
+	// captainRemembers is how long a captain remembers who went down in a
+	// fight of theirs: long enough to fly back from home.
+	captainRemembers = 10 * 60 * TickRate
 )
 
 // foe is a player a captain has met in the fight under way.
@@ -33,8 +31,6 @@ type foe struct {
 	// seen is the last tick they were near, and up whether their ship was.
 	seen uint32
 	up   bool
-	// downs is how often they went down in this fight.
-	downs int
 }
 
 // captainFight is a big boss's fight as its captain sees it.
@@ -132,8 +128,7 @@ func (h *Hub) stepCaptainFight(e *enemy, near []string) {
 		if anyUp {
 			h.captainSays(e, captains.Enter, near, "")
 		}
-	case !f.saidLow && e.dread != nil && healthShare(e) < captainLow &&
-		healthShare(e) >= captainQuiet:
+	case !f.saidLow && healthShare(e) < captainLow:
 		f.saidLow = h.captainSays(e, captains.Low, near, "")
 	default:
 	}
@@ -178,17 +173,19 @@ func (h *Hub) captainSeesDown(player string, m *member) {
 			e, nearest = b, d
 		}
 	}
-	if e == nil || h.captainOf(e) == 0 {
+	if e == nil {
 		return
 	}
-	h.captains.countDown(h.captainOf(e))
+	captain := h.captainOf(e)
+	if captain == 0 {
+		return
+	}
+	h.captains.countDown(captain)
 	h.saveCaptains()
-	who := h.fightWith(e).foe(player)
-	who.downs++
+	again := h.captains.again(captain, player, h.tick)
 
 	near := h.nearBoss(e)
 	anyUp := slices.ContainsFunc(near, func(id string) bool { return !downed(h.members[id].state) })
-	again := who.downs > 1
 	switch {
 	case !anyUp && (len(near) > 1 || !again):
 		h.captainSays(e, captains.AllDown, near, player)
@@ -207,21 +204,11 @@ func (h *Hub) captainFalls(e *enemy) {
 	}
 }
 
-// savesBreath reports whether e is so low that its captain says nothing at
-// moment, to have their last words ready.
-func savesBreath(e *enemy, moment captains.Moment) bool {
-	quiet := captainQuiet
-	if e.cruiser != nil {
-		quiet = captainQuietCruiser
-	}
-
-	return (moment == captains.Down || moment == captains.Again) && healthShare(e) < quiet
-}
-
 // captainSays sends near a line of e's captain that is true at moment, the
 // same one to each, about player if it isn't "". It reports whether there
 // was one: not within captainPause of this captain's last line, or of the
-// last line from any captain to any of them (#417 decisions 7 and 8).
+// last line from any captain to any of them (#417 decisions 7 and 8). Last
+// words always come: nothing can follow them in that fight.
 func (h *Hub) captainSays(
 	e *enemy,
 	moment captains.Moment,
@@ -230,7 +217,8 @@ func (h *Hub) captainSays(
 ) bool {
 	id := h.captainOf(e)
 	c, ok := captains.Of(id)
-	if !ok || len(near) == 0 || savesBreath(e, moment) || !h.captains.mayTalk(id, near, h.tick) {
+	if !ok || len(near) == 0 ||
+		moment != captains.Fall && !h.captains.mayTalk(id, near, h.tick) {
 		return false
 	}
 	facts := captains.Facts{Number: len(near), Downs: h.captains.downsOf(id)}

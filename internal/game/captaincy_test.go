@@ -7,6 +7,7 @@ import (
 
 	. "github.com/starquake/voidmarch/internal/game"
 	"github.com/starquake/voidmarch/internal/game/captains"
+	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
 	"github.com/starquake/voidmarch/internal/world"
 )
@@ -174,5 +175,42 @@ func TestCaptains_AnAttacksFrigateHasNoName(t *testing.T) {
 	}
 	if got := f.GetCaptain(); got != 0 {
 		t.Errorf("the attack's Frigate has captain %d, want nobody", got)
+	}
+}
+
+func TestCaptains_TheTraitorsNumberIsOnTheNairanFrigate(t *testing.T) {
+	t.Parallel()
+
+	records := captains.Assign(seededRand(7), nil, nil)
+	const traitor = captains.ID(2)
+	sector, _ := sim.ParseSector("E2")
+	for i := range records {
+		if records[i].ID == traitor {
+			records[i].Post = captains.FrigatePost(sector)
+		} else if records[i].Post == captains.FrigatePost(sector) {
+			records[i].Post = ""
+		}
+	}
+	hub, tick := testHub(
+		t,
+		WithMap(&world.Map{
+			Name:      "traitor",
+			NoEvents:  true,
+			Garrisons: noGarrisons(),
+			Bosses:    []world.Boss{{Kind: "frigate", Sector: "E2"}},
+		}),
+		WithOpenRings(2),
+		WithCaptains(records),
+	)
+	a, _ := join(t, hub, "a")
+	f := frigateIn(must(latest(t, a, tick, 2, 0, 0)))
+	if got := captains.ID(f.GetCaptain()); got != traitor ||
+		f.GetFaction() != pb.EnemyFaction_ENEMY_FACTION_NAIRAN {
+		t.Errorf(
+			"the %v Frigate's captain = %d, want the traitor, %d",
+			f.GetFaction(),
+			got,
+			traitor,
+		)
 	}
 }

@@ -2,8 +2,10 @@ package game_test
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -276,28 +278,6 @@ func TestCaptain_TalksAboutWhoGoesDown(t *testing.T) {
 	c.silent(far)
 }
 
-func TestCaptain_ALonePlayerWhoGoesDownTwiceHearsAboutBoth(t *testing.T) {
-	t.Parallel()
-
-	c := newCrew(t, 1, siege()...)
-	a := c.pilots[0]
-	fly(dreadnoughtIn(c.snap), inFightAt, a)
-	c.step(CaptainSettle + CaptainPause + 1)
-	a.heard = nil
-	for _, want := range []pb.CaptainMoment{
-		pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN,
-		pb.CaptainMoment_CAPTAIN_MOMENT_AGAIN,
-	} {
-		a.down = true
-		c.step(1)
-		if got := c.one(a); got.GetMoment() != want || got.GetNumber() != 1 {
-			t.Errorf("heard %v, want %v, for one ship", got, want)
-		}
-		a.down = false
-		c.step(CaptainPause)
-	}
-}
-
 func TestCaptain_WavesGoodbyeToWhoFliesAwayButNotToWhoWokeUpElsewhere(t *testing.T) {
 	t.Parallel()
 
@@ -340,32 +320,11 @@ func TestCaptain_SaysItWhenTheBossIsLowAndWhenItFalls(t *testing.T) {
 	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_LOW {
 		t.Errorf("heard %v, want the captain complain that the boss is low", got)
 	}
-	c.step(CaptainPause + 1)
-	c.silent(a)
 	damageOf(a, d, sim.DreadnoughtShield+int(d.GetMaxHp()))
 	c.step(1)
 	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_FALL ||
 		got.GetEnemyId() != d.GetEnemyId() {
 		t.Errorf("heard %v, want the captain's last words", got)
-	}
-}
-
-func TestCaptain_KeepsQuietNearTheEndSoTheLastWordsCome(t *testing.T) {
-	t.Parallel()
-
-	c := newCrew(t, 2, siege(WithDreadnought(sim.Klaed, 0.1))...)
-	a, b := c.pilots[0], c.pilots[1]
-	fly(dreadnoughtIn(c.snap), inFightAt, a, b)
-	c.step(CaptainSettle + CaptainPause + 1)
-	c.one(a)
-	b.down = true
-	c.step(1)
-	c.silent(a)
-	// Everyone down is no end of the boss: it says so.
-	a.down = true
-	c.step(1)
-	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN {
-		t.Errorf("heard %v, want the captain over everyone down", got)
 	}
 }
 
@@ -400,8 +359,6 @@ func TestCaptain_TheBattlecruisersTalksAndAFrigatesDoesNot(t *testing.T) {
 		got.GetCaptain() != b.GetCaptain() {
 		t.Errorf("heard %v, want the Battlecruiser's captain", got)
 	}
-	c.step(CaptainPause + 1)
-	c.silent(a)
 	damageOf(a, b, sim.BattlecruiserShield+int(b.GetMaxHp()))
 	c.step(1)
 	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_FALL {
@@ -455,7 +412,13 @@ func TestCaptain_CountsTheShipsDownThisSeasonAcrossARestart(t *testing.T) {
 	if got.GetDowns() != 5 {
 		t.Errorf("heard %v, want the fifth ship down this season", got)
 	}
-	for _, r := range <-saves {
+	var saved []captains.Record
+	select {
+	case saved = <-saves:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the ship down wasn't saved")
+	}
+	for _, r := range saved {
 		want := 4
 		if r.ID == captains.ID(got.GetCaptain()) {
 			want = 5
@@ -532,5 +495,282 @@ func TestCaptain_SaysAtMostOneTrueLineEveryHalfMinuteInAnyFight(t *testing.T) {
 	}
 	if said < 12*10 {
 		t.Errorf("%d lines heard in all, want the captains to talk", said)
+	}
+}
+
+// twoBosses is a hub with the Battlecruiser and, 500 px above it, the Kla'ed
+// Dreadnought with share of its health.
+func twoBosses(share float64) []HubOption {
+	cleared := slices.DeleteFunc(ringOne(6), func(name string) bool { return name == "E3" })
+
+	return []HubOption{
+		WithClearedSectors(cleared),
+		WithMap(&world.Map{
+			Name:      "two",
+			NoEvents:  true,
+			Garrisons: noGarrisons(),
+			Bosses:    []world.Boss{{Kind: world.Battlecruiser, Sector: "E3"}},
+		}),
+		WithDreadnought(sim.Klaed, share),
+		WithDreadnoughtByCruiser(500),
+	}
+}
+
+func TestCaptain_RemembersALonePlayerWhoCameBackFromHome(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		away int
+		want pb.CaptainMoment
+	}{
+		{"soon", CaptainPause, pb.CaptainMoment_CAPTAIN_MOMENT_AGAIN},
+		{"much later", CaptainRemembers, pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN},
+	} {
+		c := newCrew(t, 1, siege()...)
+		a := c.pilots[0]
+		d := dreadnoughtIn(c.snap)
+		fly(d, inFightAt, a)
+		a.down = true
+		c.step(1)
+		if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_ALL_DOWN {
+			t.Errorf("%s: heard %v the first time, want everyone down", tc.name, got)
+		}
+		a.down = false
+		fly(d, awayAt, a)
+		c.step(tc.away)
+		c.silent(a)
+		fly(d, inFightAt, a)
+		c.step(1)
+		a.down = true
+		c.step(1)
+		if got := c.one(a); got.GetMoment() != tc.want || got.GetPlayerName() != "name-a" {
+			t.Errorf("%s: heard %v the second time, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestCaptain_RemembersWhoWentDownAfterAllWere(t *testing.T) {
+	t.Parallel()
+
+	c := newCrew(t, 2, siege()...)
+	a, b := c.pilots[0], c.pilots[1]
+	d := dreadnoughtIn(c.snap)
+	fly(d, inFightAt, a, b)
+	a.down, b.down = true, true
+	c.step(1)
+	a.down, b.down = false, false
+	fly(d, awayAt, a, b)
+	c.step(CaptainPause)
+	a.heard, b.heard = nil, nil
+	fly(d, inFightAt, a, b)
+	c.step(1)
+	b.down = true
+	c.step(1)
+	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_AGAIN ||
+		got.GetPlayerName() != "name-b" {
+		t.Errorf("heard %v, want b down again", got)
+	}
+}
+
+func TestCaptain_LastWordsComeRightAfterAnotherLine(t *testing.T) {
+	t.Parallel()
+
+	c := newCrew(t, 1, twoBosses(0.01)...)
+	a := c.pilots[0]
+	d, b := dreadnoughtIn(c.snap), cruiserIn(c.snap)
+	fly(b, 100, a)
+	c.step(CaptainSettle + 1)
+	// One captain talks; the other waits for the player's pause.
+	c.one(a)
+	for _, e := range []*enemy{b, d} {
+		damageOf(a, e, sim.DreadnoughtShield+sim.BattlecruiserShield+int(b.GetMaxHp()))
+		c.step(1)
+		if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_FALL ||
+			got.GetEnemyId() != e.GetEnemyId() {
+			t.Errorf("heard %v, want the last words on %v", got, e.GetKind())
+		}
+	}
+}
+
+func TestCaptain_OfTwoBossesTheNearestTalksAboutWhoGoesDown(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []pb.EnemyKind{
+		pb.EnemyKind_ENEMY_KIND_DREADNOUGHT,
+		pb.EnemyKind_ENEMY_KIND_BATTLECRUISER,
+	} {
+		c := newCrew(t, 1, twoBosses(1)...)
+		e := cruiserIn(c.snap)
+		if kind == pb.EnemyKind_ENEMY_KIND_DREADNOUGHT {
+			e = dreadnoughtIn(c.snap)
+		}
+		a := c.pilots[0]
+		fly(e, 100, a)
+		a.down = true
+		c.step(1)
+		if got := c.one(a); got.GetKind() != kind {
+			t.Errorf("heard %v beside %v, want the nearest one's captain", got, kind)
+		}
+	}
+}
+
+func TestCaptain_TheBattlecruisersComplainsWhenItIsLow(t *testing.T) {
+	t.Parallel()
+
+	c := newCrew(t, 1, twoBosses(1)...)
+	a := c.pilots[0]
+	b := cruiserIn(c.snap)
+	// Out of the Dreadnought's reach.
+	fly(b, inFightAt, a)
+	damageOf(a, b, sim.BattlecruiserShield+int(b.GetMaxHp())*4/5)
+	c.step(CaptainSettle + 1)
+	c.one(a)
+	c.step(CaptainPause)
+	if got := c.one(a); got.GetMoment() != pb.CaptainMoment_CAPTAIN_MOMENT_LOW ||
+		got.GetKind() != pb.EnemyKind_ENEMY_KIND_BATTLECRUISER || !got.GetLow() {
+		t.Errorf("heard %v, want the Battlecruiser's captain complain", got)
+	}
+}
+
+func TestCaptain_ABossWithMoreThanAQuarterLeftIsNotLow(t *testing.T) {
+	t.Parallel()
+
+	c := newCrew(t, 1, siege(WithDreadnought(sim.Klaed, 0.3))...)
+	a := c.pilots[0]
+	fly(dreadnoughtIn(c.snap), inFightAt, a)
+	c.step(CaptainSettle + 1)
+	if got := c.one(a); got.GetLow() {
+		t.Errorf("greeting %v, want a boss that isn't low", got)
+	}
+	c.step(CaptainPause + 1)
+	c.silent(a)
+}
+
+func TestCaptain_WhoCannotBeGreetedHearsNothing(t *testing.T) {
+	t.Parallel()
+
+	t.Run("no goodbye without a greeting", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 1, siege()...)
+		a := c.pilots[0]
+		d := dreadnoughtIn(c.snap)
+		fly(d, inFightAt, a)
+		c.step(CaptainSettle - 1)
+		fly(d, awayAt, a)
+		c.step(2 * CaptainSettle)
+		c.silent(a)
+	})
+	t.Run("no greeting for a ship that is down", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 1, siege()...)
+		a := c.pilots[0]
+		d := dreadnoughtIn(c.snap)
+		fly(d, awayAt, a)
+		a.down = true
+		c.step(1)
+		fly(d, inFightAt, a)
+		c.step(2 * CaptainSettle)
+		c.silent(a)
+	})
+}
+
+func TestCaptain_SaysGoodbyeOnlyToWhoJustFlewOff(t *testing.T) {
+	t.Parallel()
+
+	t.Run("not to who went down", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 2, siege()...)
+		a, b := c.pilots[0], c.pilots[1]
+		d := dreadnoughtIn(c.snap)
+		fly(d, inFightAt, a, b)
+		c.step(CaptainSettle + CaptainPause + 1)
+		b.down = true
+		c.step(CaptainPause - CaptainSettle)
+		a.heard, b.heard = nil, nil
+		fly(d, awayAt, a, b)
+		b.down = false
+		c.step(CaptainSettle + 1)
+		c.silent(b)
+		if got := c.one(a); got.GetNumber() != 1 {
+			t.Errorf("heard %v, want goodbye to one ship", got)
+		}
+	})
+	t.Run("not to who left long ago", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 2, siege()...)
+		a, b := c.pilots[0], c.pilots[1]
+		d := dreadnoughtIn(c.snap)
+		fly(d, inFightAt, a, b)
+		c.step(CaptainSettle + 1)
+		a.heard, b.heard = nil, nil
+		fly(d, awayAt, b)
+		c.step(CaptainPause)
+		fly(d, awayAt, a)
+		c.step(CaptainSettle + 1)
+		c.silent(b)
+		if got := c.one(a); got.GetNumber() != 1 {
+			t.Errorf("heard %v, want goodbye to one ship", got)
+		}
+	})
+}
+
+func TestCaptain_PausesEachAlone(t *testing.T) {
+	t.Parallel()
+
+	t.Run("one captain, for another player", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 2, siege()...)
+		a, b := c.pilots[0], c.pilots[1]
+		d := dreadnoughtIn(c.snap)
+		fly(d, inFightAt, a)
+		fly(d, awayAt, b)
+		c.step(CaptainSettle + 1)
+		c.one(a)
+		fly(d, awayAt, a)
+		fly(d, inFightAt, b)
+		b.down = true
+		c.step(1)
+		c.silent(b)
+	})
+	t.Run("one player, for another captain", func(t *testing.T) {
+		t.Parallel()
+		c := newCrew(t, 1, twoBosses(1)...)
+		a := c.pilots[0]
+		b, d := cruiserIn(c.snap), dreadnoughtIn(c.snap)
+		fly(b, 100, a)
+		c.step(CaptainSettle + 1)
+		first := c.one(a)
+		other := b
+		if first.GetEnemyId() == b.GetEnemyId() {
+			other = d
+		}
+		fly(other, 100, a)
+		a.down = true
+		c.step(1)
+		c.silent(a)
+	})
+}
+
+func TestCaptain_SaysEveryLineOnceBeforeOneComesAgainAndNoneTwiceInARow(t *testing.T) {
+	t.Parallel()
+
+	const lines, rounds = 5, 4
+	for seed := range uint64(20) {
+		said := CaptainLines(seed, captains.Fall, lines*rounds)
+		for round := range rounds {
+			seen := map[int]bool{}
+			for _, line := range said[round*lines : (round+1)*lines] {
+				seen[line] = true
+			}
+			if len(seen) != lines {
+				t.Errorf("seed %d: lines %v, want each of %d once a round", seed, said, lines)
+			}
+		}
+		for i := range said[1:] {
+			if said[i] == said[i+1] {
+				t.Errorf("seed %d: lines %v, want none twice in a row", seed, said)
+			}
+		}
 	}
 }
