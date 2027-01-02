@@ -34,9 +34,9 @@ again on them, or `latest` can move back. In the same way, a re-run of an
 old tag's Deploy run uses that tag's own `deploy.sh`, so starting the game
 again after a deploy that ends early, and keeping a copy for each version,
 cover only tags made after #583. Keeping the oldest copy of each version too
-covers only tags made after #668: a run of an older tag, `v1.2.0` included,
-keeps only the newest copy of each and deletes the others. A PR builds its own
-image for its preview, unsigned. The previews' user runs code nobody
+covers only tags made after #668: `v1.2.0` keeps only the newest copy of each
+version, `v1.1.0` the 5 newest copies of all, and `v1.0.0` makes no copy. A PR
+builds its own image for its preview, unsigned. The previews' user runs code nobody
 reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
 all previews together. Development's and test's have the same caps.
 
@@ -352,19 +352,21 @@ version needs its old database: deploy it only after the copy is back.
    ```
 
    If the bad version was deployed more than once, or someone already went back
-   without putting a copy back, take the newest copy with the old version's
-   digest that is not newer than the bad version's first deploy. A later one
-   with that digest can hold the bad version's database. The times in the names
-   are UTC and `ls` lists them oldest first. So find the first copy with the
-   bad version's digest, which was made after its first deploy, and take the
-   last copy with the old digest above it. If no copy has the bad version's
-   digest, take the newest one with the old digest.
+   without putting a copy back, the newest copy can hold the bad version's
+   database. Then take the copy from right before the trouble began:
 
-   That copy can be gone: a deploy keeps only the newest and the oldest copy of
-   each digest. If the old version was deployed at two different times before
-   the bad one, and deploys followed after going back, only an older copy is
-   left, and the play since then is lost with it. Look in zoot's restic backup
-   of `/home` for the right one first (*Backup*, above).
+   - In Actions, Deploy, find the bad version's first run since a copy was last
+     put back: `production: vX.Y.Z`, or `staging: vX.Y.Z-rc.N`. Runs from
+     before #668 have no such name; *Redeploy*, above, says how to find them.
+   - Take the copy with the old version's digest that this run made: its time
+     is within minutes after the run's start. The time in a copy's name is UTC;
+     GitHub shows your local time. Any later copy with that digest can hold the
+     bad version's database.
+
+   No copy from that time? Then it is gone: a deploy keeps only the newest and
+   the oldest copy of each digest, and deletes those in the middle. Look in
+   zoot's restic backup of `/home` first (*Backup*, above). An older copy works
+   too, but the play since then is lost with it.
 
 2. Stop the game, move the broken database aside and put the copy in its
    place. Copy the whole folder: the old database file needs its own `-wal`
