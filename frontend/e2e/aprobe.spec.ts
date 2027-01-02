@@ -7,14 +7,13 @@ fresh.use({ viewport: { width: 1280, height: 720 } });
 fresh.skip(({ browserName }) => browserName !== 'firefox', 'the press was lost in Firefox');
 
 /**
- * What each group of rounds changes, and how many rounds it has. The first run lost 27 presses in 1360.
- * - nothing held: no request waits.
- * - no focus call: Phaser's window.focus() at its start does nothing.
- * - no game: the game's code never arrives, so only the entry module runs.
- * - late: the press comes 2 s after the page loaded.
- * - blank: a page with only a name field and a button, and no script of ours.
+ * What each group of rounds changes, and how many rounds it has. The second
+ * run lost none of 260 presses without Phaser's window.focus() at its start.
+ * - game: the intro spec's own steps, with the enemies' sheets held.
+ * - no focus call: the same, but window.focus() does nothing.
+ * - blank with focus: a page with only a name field and a button, which calls window.focus() up to 120 ms before the press.
  */
-const GROUPS = { 'nothing held': 220, 'no focus call': 260, 'no game': 300, late: 260, blank: 300 };
+const GROUPS = { game: 520, 'no focus call': 520, 'blank with focus': 260 };
 
 type Group = keyof typeof GROUPS;
 
@@ -45,6 +44,11 @@ async function record(page: Page): Promise<void> {
         true,
       );
     }
+    const focus = window.focus.bind(window);
+    window.focus = () => {
+      note('CALL window.focus()');
+      focus();
+    };
     let last = performance.now();
     setInterval(() => {
       const t = performance.now();
@@ -66,26 +70,27 @@ async function round(page: Page, group: Group, name: string): Promise<void> {
   });
   if (group === 'no focus call') {
     await page.addInitScript(() => {
-      window.focus = () => undefined;
+      window.focus = () => {
+        (window as Probe).probe.note('CALL skipped');
+      };
     });
   }
-  if (group === 'blank') {
+  if (group === 'blank with focus') {
     await page.route(/^http:\/\/[^/]+\/$/, (route) => route.fulfill({ contentType: 'text/html', body: BLANK }));
-  } else if (group === 'no game') {
-    await page.route(/\/static\/js\/vendor\/phaser\.js/, () => {
-      held++;
-    });
-  } else if (group !== 'nothing held') {
+  } else {
     await page.route(/\/static\/assets\/(klaed|nairan|nautolan)\//, () => {
       held++;
     });
   }
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Newcomer');
-  // The game's boot brings the other groups' press to 450 to 850 ms after the start.
-  const wait = { 'nothing held': 0, 'no focus call': 0, 'no game': 500 * Math.random(), late: 2000, blank: 700 * Math.random() }[group];
-  if (wait > 0) {
-    await page.waitForTimeout(wait);
+  if (group === 'blank with focus') {
+    await page.waitForTimeout(300 * Math.random());
+    await page.evaluate((ms) => {
+      setTimeout(() => {
+        window.focus();
+      }, ms);
+    }, 120 * Math.random());
   }
   const play = page.getByRole('button', { name: 'Play', exact: true });
   await play.click();
@@ -95,6 +100,9 @@ async function round(page: Page, group: Group, name: string): Promise<void> {
     () => true,
     () => false,
   );
+  // When window.focus() was called and the input came, in each round, lost or not.
+  const times = await page.evaluate(() => (window as Probe).probe.log.filter((l) => /CALL|mousemove|mousedown|mouseup/.test(l)).map((l) => l.split(' ').slice(0, 2).join(' ')));
+  console.log(`TIMES ${name} ${shown ? 'ok' : 'lost'}: ${times.join(', ')}`);
   if (shown) {
     return;
   }
