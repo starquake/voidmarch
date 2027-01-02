@@ -44,8 +44,8 @@ export const KNOWN_TOKEN_TIMEOUT_MS = 5000;
 export const ASK_AGAIN_MS = [1000, 2000, 4000, 8000] as const;
 export const MAX_ASK_AGAIN_MS = 15_000;
 
-/** The refusals that can pass by themselves: a slow request, and the limit per address. */
-const PASSING_REFUSALS: readonly number[] = [408, 429];
+/** The server's refusals of the question itself, which asking again can't help; a 401, 403 or 404 comes from something in front of it. */
+const FINAL_REFUSALS: readonly number[] = [400, 413, 415];
 
 /**
  * Asks the server which of tokens it knows (#581), and returns the first it
@@ -68,7 +68,7 @@ export async function knownToken(
     body: JSON.stringify({ tokens }),
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (response.status >= 400 && response.status < 500 && !PASSING_REFUSALS.includes(response.status)) {
+  if (FINAL_REFUSALS.includes(response.status)) {
     return undefined;
   }
   if (!response.ok) {

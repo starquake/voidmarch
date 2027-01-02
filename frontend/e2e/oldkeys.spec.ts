@@ -51,10 +51,22 @@ async function setAside(page: Page, tokens: string[]): Promise<void> {
 }
 
 test('a server that does not answer about an old key is asked again, and the old account comes back (#667)', async ({ page, request }) => {
+  // The pauses between the questions, then a boot, which waits for the GPU to build the shaders (#471).
+  test.setTimeout(60_000);
   const response = await request.post('/api/players', { data: { name: 'Patient' } });
   const old = (await response.json()) as { id: string; token: string };
   await setAside(page, [UNKNOWN, old.token]);
-  await page.route(KNOWN, (route) => route.abort());
+  let server: 'unreachable' | 'over its limit' | 'up' = 'unreachable';
+  await page.route(KNOWN, (route) => {
+    switch (server) {
+      case 'unreachable':
+        return route.abort();
+      case 'over its limit':
+        return route.fulfill({ status: 429, json: { error: 'too many questions' } });
+      case 'up':
+        return route.continue();
+    }
+  });
 
   await page.goto('/');
   const message = page.locator('#unanswered');
@@ -64,13 +76,13 @@ test('a server that does not answer about an old key is asked again, and the old
   expect(await coveredOnScreen(page)).toEqual([]);
 
   // A refusal over the limit is no answer either.
-  await page.unroute(KNOWN);
-  await page.route(KNOWN, (route) => route.fulfill({ status: 429, json: { error: 'too many questions' } }));
-  await page.waitForResponse(KNOWN);
+  const refused = page.waitForResponse(KNOWN);
+  server = 'over its limit';
+  expect((await refused).status()).toBe(429);
   await expect(message).toBeVisible();
   await expect(page.locator('#name-form')).toBeHidden();
 
-  await page.unroute(KNOWN);
+  server = 'up';
   await expect(message).toBeHidden({ timeout: 30_000 });
   // The game's boot keeps the page busy (#471), so only the test's time bounds it.
   await page.waitForFunction((id) => window.voidmarch?.net.status === 'online' && window.voidmarch.net.playerId === id, old.id);

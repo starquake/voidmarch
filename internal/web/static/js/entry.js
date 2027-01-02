@@ -822,7 +822,7 @@ async function register(name, fetcher = fetch) {
 var KNOWN_TOKEN_TIMEOUT_MS = 5e3;
 var ASK_AGAIN_MS = [1e3, 2e3, 4e3, 8e3];
 var MAX_ASK_AGAIN_MS = 15e3;
-var PASSING_REFUSALS = [408, 429];
+var FINAL_REFUSALS = [400, 413, 415];
 async function knownToken(tokens, fetcher = fetch, timeoutMs = KNOWN_TOKEN_TIMEOUT_MS) {
   if (tokens.length === 0) {
     return void 0;
@@ -833,7 +833,7 @@ async function knownToken(tokens, fetcher = fetch, timeoutMs = KNOWN_TOKEN_TIMEO
     body: JSON.stringify({ tokens }),
     signal: AbortSignal.timeout(timeoutMs)
   });
-  if (response.status >= 400 && response.status < 500 && !PASSING_REFUSALS.includes(response.status)) {
+  if (FINAL_REFUSALS.includes(response.status)) {
     return void 0;
   }
   if (!response.ok) {

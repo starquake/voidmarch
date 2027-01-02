@@ -89,6 +89,9 @@ test('knownToken rejects when the server gives no answer, which is not "not know
     'no connection': noFetch,
     'the limit': reply(429, { error: 'too many questions' }),
     'a request timeout': reply(408, {}),
+    'a sign-in in front of the game': reply(401, {}),
+    'a block in front of the game': reply(403, {}),
+    'a proxy that does not know the page': reply(404, {}),
     'a server error': reply(500, { known: ['a'] }),
     'a proxy without its server': reply(502, {}),
     'another page': notJSON,
@@ -101,7 +104,7 @@ test('knownToken rejects when the server gives no answer, which is not "not know
 });
 
 test('knownToken is undefined when the server refuses the question itself: asking again never helps (#667)', async () => {
-  for (const status of [400, 404, 405, 413, 415]) {
+  for (const status of [400, 413, 415]) {
     assert.equal(await knownToken(['a'], reply(status, { error: 'no' })), undefined, String(status));
   }
 });
