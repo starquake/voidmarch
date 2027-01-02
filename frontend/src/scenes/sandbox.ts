@@ -1023,7 +1023,7 @@ export class SandboxScene extends Phaser.Scene {
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
-    this.maps = new MapView(this, (objects) => main.ignore(objects));
+    this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
   }

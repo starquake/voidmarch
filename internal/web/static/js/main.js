@@ -3417,22 +3417,22 @@ function sectorAtScreen(layout, x, y) {
 function canPick(name, cleared, frontier, attack) {
   return name !== void 0 && name !== HOME_SECTOR && (!cleared.has(name) || name === attack) && sectorOpen(name, frontier);
 }
-function mapTitle(mapName, cleared) {
+function mapTitle(mapName, cleared, touch) {
   const ringOne = SECTOR_NAMES.filter((name) => sectorRing(name) === 1);
   const done = ringOne.filter((name) => cleared.has(name)).length;
   const title = mapName === "" ? "SECTORS" : mapName.toUpperCase();
-  return `${title}  \xB7  ${String(done)} of ${String(ringOne.length)} ring-1 sectors cleared  \xB7  Tab closes`;
+  return `${title}  \xB7  ${String(done)} of ${String(ringOne.length)} ring-1 sectors cleared  \xB7  ${touch ? "Tap beside it to close" : "M or Esc closes"}`;
 }
 function missionsLine(missions) {
   return missions.map((m) => `${m.squadron} \u2192 ${m.sector}`).join(" \xB7 ");
 }
-function mapLegend(missions, dreadnought = false, battlecruiser = false, dropped = false) {
+function mapLegend(missions, dreadnought = false, battlecruiser = false, dropped = false, touch = false) {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `\u25A0 ${m.squadron}${m.own ? " (you)" : ""}: ${m.sector}`);
   const bosses = ["\u25B2 Frigate", ...battlecruiser ? ["\u25B2 Battlecruiser"] : [], ...dreadnought ? ["\u25B2 Dreadnought"] : []];
   return [
     [...sent, ...bosses, "\u25CF you", "\u25CF squadmate", ...dropped ? ["\u25C6 dropped part"] : []].join("     "),
-    own === void 0 ? "" : `Click an uncleared sector to send ${own.squadron} there.`
+    own === void 0 ? "" : `${touch ? "Tap" : "Click"} an uncleared sector to send ${own.squadron} there.`
   ];
 }
 
@@ -3480,7 +3480,10 @@ var MapView = class {
   miniLayout = layoutForWidth(0, 0, MINIMAP_WIDTH_PX);
   fullLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   dpr = 1;
-  constructor(scene, hideFromWorld) {
+  /** Whether the player uses touch, for how the full map says to close it and pick a sector. */
+  touch;
+  constructor(scene, touch, hideFromWorld) {
+    this.touch = touch;
     const text2 = (size) => scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: "#d8f8ff", align: "center" }).setShadow(1, 1, "#000000", 0);
     const grid = scene.textures.addDynamicTexture(MINIMAP_GRID_TEXTURE, this.miniBox.width, this.miniBox.height);
     if (grid === null) {
@@ -3560,9 +3563,9 @@ var MapView = class {
     this.drawSectors(this.full, drawn, FULL_EDGE_PX, FULL_OUTLINE_PX, MAP_FILL_ALPHA);
     this.drawMarkers(this.full, drawn, this.fullLayout);
     this.drawNames(drawn);
-    this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
+    this.title.setText(mapTitle(mapName, state.cleared, this.touch)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0).join("\n")).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0, this.touch).join("\n")).setPosition(this.fullLayout.x, legendY);
   }
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
   onMinimap(x, y) {
@@ -9790,7 +9793,7 @@ var SandboxScene = class extends Phaser17.Scene {
     main.ignore([this.missionArrow, this.missionLabel, this.eventLabel]);
     this.crosshairView = this.add.graphics().setDepth(CROSSHAIR_DEPTH);
     main.ignore(this.crosshairView);
-    this.maps = new MapView(this, (objects) => main.ignore(objects));
+    this.maps = new MapView(this, this.touchOn, (objects) => main.ignore(objects));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCamera.ignore(this.world);
   }
