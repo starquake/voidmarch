@@ -126,6 +126,25 @@ func TestDroppedParts_ATierGainedMeanwhileIsSavedWithTheOneThatLiesThere(t *test
 	}
 }
 
+func TestDroppedParts_AnotherPartGainedMeanwhileIsSavedAtItsOwnTier(t *testing.T) {
+	t.Parallel()
+
+	saves := make(unlockSaves, 8)
+	hub, tick := testHub(t, WithDevelopment(), WithSaveUnlock(saves.save))
+	a, _ := joinWith(t, hub, "a", megaZapper())
+	goDown(a, 0, 400)
+	if got := droppedSince(t, a, tick); len(got) != 1 {
+		t.Fatalf("a was told of %d dropped parts, want 1", len(got))
+	}
+
+	// With the auto cannon fitted, that is the part raised.
+	a.Send(state(0, 400))
+	a.Send(&pb.ClientMessage{
+		Kind: &pb.ClientMessage_DevRaiseWeapon{DevRaiseWeapon: &pb.DevRaiseWeapon{}},
+	})
+	saves.want(t, "a autoCannon Super", "only the zapper lies there")
+}
+
 func TestDroppedParts_AClearedSectorsRewardIsSavedWithTheOneThatLiesThere(t *testing.T) {
 	t.Parallel()
 

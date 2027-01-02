@@ -34,8 +34,9 @@ func WithDropChance(chance float64) HubOption {
 	}
 }
 
-// WithSaveUnlock has the hub call save with every part it grants, or
-// whose tier is lost, at its new tier. save runs off the tick goroutine.
+// WithSaveUnlock has the hub call save with every part it grants, or whose
+// tier is lost, at its new tier, or one higher while the player's own dropped
+// one lies there (#666). save runs off the tick goroutine.
 func WithSaveUnlock(save func(player string, part sim.Part, tier sim.Tier)) HubOption {
 	return func(o *hubOptions) {
 		o.saveUnlock = save
