@@ -4,6 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { aimAt, state, ticksPass } from './hunt.ts';
 import { HINT_IDS, hintPlain, hintText, type HintId } from '../src/sim/hints.ts';
 import { MAX_DAMAGE, TICK_RATE, WIRE_UNITS_PER_PIXEL } from '../src/sim/rules.gen.ts';
+import { HINT_GAP_MS } from '../src/sim/tuning.ts';
 
 /**
  * Hints during things the e2e map has none of, or only after a long fight:
@@ -195,6 +196,57 @@ test('a ship saved and a friend brought back next to the player use up their hin
   await expect.poll(seen).toEqual(['rescue']);
   seat.damage = MAX_DAMAGE - 1;
   await expect.poll(seen).toEqual(['rescue', 'revive']);
+});
+
+/** A squadmate who is up, put in every snapshot; they join the player's squadron once that is known. */
+function squadmate(): { seat: object; join: (page: Page) => Promise<void> } {
+  const info = { playerId: 'mate', name: 'Mira', color: 0xffffff, squadron: '', loadout: {} };
+
+  return {
+    seat: { seat: 16, info, x: 0, y: 0, damage: 0 },
+    join: async (page) => {
+      await expect.poll(async () => (await state(page)).squadron).not.toBe('');
+      info.squadron = (await state(page)).squadron;
+    },
+  };
+}
+
+test('the respawn hint comes right after the save that earned it, without the 20 s between two hints (#606, decision 35)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const ship = { derelictId: 4_000_000_000, x: 0, y: 0, angle: 0, rescue: 0, goneTick: 4_000_000_000, held: false };
+  const mate = squadmate();
+  let there = false;
+  const send = await play(page, ['rescue', 'respawn'], (message) => {
+    if (message.snapshot !== undefined) {
+      message.snapshot.seats = [...(message.snapshot.seats ?? []), mate.seat];
+      message.snapshot.derelicts = there ? [ship] : [];
+    }
+  });
+  await mate.join(page);
+  const s = await state(page);
+  Object.assign(ship, { x: s.ship.x + 60, y: s.ship.y });
+  there = true;
+  await showsHint(page, words('rescue', true), 'what saving it gives');
+  send({ respawnCharges: { charges: 1 } });
+  send({ derelictRescued: { derelictId: ship.derelictId, playerId: s.net.playerId, tick: 1 } });
+  there = false;
+  await expect.poll(async () => (await state(page)).hint, { message: 'sooner than the 20 s between two hints', timeout: HINT_GAP_MS - 5_000 }).toBe(words('respawn'));
+});
+
+test('a respawn from an earlier visit lets the gold arrow hint go first (#606, decision 35)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const mate = squadmate();
+  await play(page, ['arrow', 'respawn'], (message) => {
+    if (message.welcome !== undefined) {
+      Object.assign(message.welcome, { respawnCharges: 1 });
+    }
+    if (message.snapshot !== undefined) {
+      message.snapshot.seats = [...(message.snapshot.seats ?? []), mate.seat];
+    }
+  });
+  await mate.join(page);
+  await showsHint(page, words('arrow'), 'where to fly comes first');
+  expect((await state(page)).hintsShown).toEqual(['arrow']);
 });
 
 test('the force field hint names the 4 sectors while the Dreadnought sleeps, and the map once it is awake (#606, decisions 33 and 34)', async ({ page }) => {

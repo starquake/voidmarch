@@ -256,6 +256,8 @@ export class NetPlay {
   respawnCharges = 0;
   /** The ships saved with this player's ship next to them, and the respawns beside a squadmate, for the hints (#606). */
   shipsSaved = 0;
+  /** The respawn charges this page earned, each by saving a ship, for the hints (#606). */
+  chargesEarned = 0;
   respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   private chargeEarned = false;
@@ -465,6 +467,9 @@ export class NetPlay {
         respawnCharges: (charges) => {
           // Only a rescue adds one, and the server sends it just before the rescue.
           this.chargeEarned = charges > this.respawnCharges;
+          if (this.chargeEarned) {
+            this.chargesEarned++;
+          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {

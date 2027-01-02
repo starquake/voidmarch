@@ -41,6 +41,8 @@ export interface HintFrame {
   shipsSaved: number;
   /** The respawns beside a squadmate the player has left, whether a squadmate is online, and the ones used so far. */
   respawnCharges: number;
+  /** The respawn charges earned so far, by saving a ship. */
+  chargesEarned: number;
   squadmateOnline: boolean;
   respawnsBeside: number;
   /** Whether the red force field zaps the ship, and whether the Dreadnought that opens it is awake. */
@@ -66,6 +68,7 @@ export interface HintMemo {
   downed: readonly string[];
   ships: readonly number[];
   saved: number;
+  earned: number;
   /** The mission's sector, once the player destroyed enemies in it, until they leave. */
   shotIn: string | undefined;
   /** The sector the come-back hint is about, until it is cleared. */
@@ -81,11 +84,13 @@ export interface HintMoments {
   over: HintId[];
   /** The hints whose first step is done, which then have other words (#606, decision 34). */
   secondStep: HintId[];
+  /** The hints due that skip the pause and the queue now (#606, decision 35). */
+  atOnce: HintId[];
   memo: HintMemo;
 }
 
 /** A memo for a page that has not played yet. */
-export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: undefined, restIn: undefined, kills: 0 };
+export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, earned: 0, shotIn: undefined, restIn: undefined, kills: 0 };
 
 /** The moments of a frame of online play (#606, decision 12). */
 export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
@@ -93,6 +98,7 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   const done: HintId[] = [];
   const over: HintId[] = [];
   const secondStep: HintId[] = [];
+  const atOnce: HintId[] = [];
   const mission = missionMoments(frame, memo, due, done, over);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push('map');
@@ -115,6 +121,9 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   const ships = rescueMoments(frame, memo, due, done, over, secondStep);
   if (frame.respawnCharges > 0 && frame.squadmateOnline) {
     due.push('respawn');
+    if (frame.chargesEarned !== memo.earned) {
+      atOnce.push('respawn');
+    }
   } else {
     over.push('respawn');
   }
@@ -133,7 +142,8 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
     done,
     over,
     secondStep,
-    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved },
+    atOnce,
+    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved, earned: frame.chargesEarned },
   };
 }
 

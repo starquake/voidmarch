@@ -79,7 +79,7 @@ type BelowShip = Exclude<HintId, 'newWeapon' | 'newEngine' | 'newShield'>;
 /** A line that is the same with keys and on touch. */
 const both = (line: readonly HintPiece[]): { keys: readonly HintPiece[]; touch: readonly HintPiece[] } => ({ keys: line, touch: line });
 
-// The words are #606's decisions 12 and 30 to 34, in simple English (decision 7).
+// The words are #606's decisions 12 and 30 to 35, in simple English (decision 7).
 const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
   arrow: both(['Follow the gold arrow to your mission.']),
   clear: both(['Destroy all enemies here to clear the sector.']),
@@ -92,7 +92,8 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
   // A press starts a charge that always ends in a shot, and holding fires again (internal/sim/weapons.go).
   gun: both(['The Big Space Gun charges for a moment before each shot. Hold to keep firing.']),
   revive: both(['Stay next to your friend to bring them back.']),
-  rescue: both(['Destroy the guards. Then stay next to the ship to save it.']),
+  // Every ship that is up next to it gets the respawn (internal/game/charges.go).
+  rescue: both(['Save this ship to get a respawn next to a friend. Destroy the guards, then stay next to it.']),
   respawn: {
     keys: ['You can now respawn next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.'],
     touch: ['You can now respawn next to a friend in your squadron. Tap Respawn beside when your ship is down.'],
@@ -105,7 +106,7 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
 
 /** What a hint with two steps says once the first is done: the guards are gone, or the Dreadnought is awake (#606, decision 34). */
 const SECOND_STEPS: Partial<Readonly<Record<HintId, readonly HintPiece[]>>> = {
-  rescue: ['Stay next to the ship to save it.'],
+  rescue: ['Stay next to this ship to save it. You get a respawn next to a friend.'],
   forceField: ['The Dreadnought is awake. Find it on the map and destroy it to open the force field.'],
 };
 
@@ -204,12 +205,14 @@ export interface ShownHint {
  * while it shows, as when the downed friend left: then it goes. After a
  * hint, the next one waits HINT_GAP_MS, so they don't become a stream,
  * unless it helps only right then: a callout, the gun's, the force field's
- * and clearing the sector's (#606, decision 16).
+ * and clearing the sector's (#606, decision 16), or one its moment asks for
+ * at once, as the respawn's right after a save (decision 35). Of the rest,
+ * the gold arrow's goes first: it says where to fly.
  */
 export class Hints {
   private enabled: boolean;
   private readonly seenIds: Set<HintId>;
-  private readonly waiting: ShownHint[] = [];
+  private readonly waiting: (ShownHint & { atOnce: boolean })[] = [];
   /** The moments due since the last step. */
   private readonly lasting = new Set<HintId>();
   /** The hint showing, its time toward its limit, its time on screen, whether a block hid it since, and whether it goes once read. */
@@ -251,13 +254,17 @@ export class Hints {
     this.persist();
   }
 
-  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen. */
-  due(id: HintId, part = ''): void {
+  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen; atOnce, it skips the pause and the queue. */
+  due(id: HintId, part = '', atOnce = false): void {
     if (!this.enabled) {
       return;
     }
     if (this.pending(id)) {
       this.lasting.add(id);
+      const waits = this.waiting.find((h) => h.id === id);
+      if (waits !== undefined && atOnce) {
+        waits.atOnce = true;
+      }
 
       return;
     }
@@ -265,7 +272,7 @@ export class Hints {
       return;
     }
     this.lasting.add(id);
-    this.waiting.push({ id, part });
+    this.waiting.push({ id, part, atOnce: atOnce || AT_ONCE.has(id) });
   }
 
   /** The player did what hint id says: it goes, and never shows. */
@@ -366,12 +373,15 @@ export class Hints {
     this.showing = undefined;
   }
 
-  /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */
+  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over, the gold arrow's before the rest. */
   private next(): ShownHint | undefined {
-    const atOnce = this.waiting.findIndex((h) => AT_ONCE.has(h.id));
-    const at = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? 0 : -1;
+    const atOnce = this.waiting.findIndex((h) => h.atOnce);
+    const first = Math.max(0, this.waiting.findIndex((h) => h.id === 'arrow'));
+    const at = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? first : -1;
 
-    return at < 0 ? undefined : this.waiting.splice(at, 1)[0];
+    const next = at < 0 ? undefined : this.waiting.splice(at, 1)[0];
+
+    return next === undefined ? undefined : { id: next.id, part: next.part };
   }
 
   private pending(id: HintId): boolean {

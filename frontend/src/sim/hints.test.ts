@@ -46,7 +46,11 @@ test("each hint has #606's words, and the touch words where a key would be wrong
     ],
     ['gun', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.'],
     ['revive', 'Stay next to your friend to bring them back.', 'Stay next to your friend to bring them back.'],
-    ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
+    [
+      'rescue',
+      'Save this ship to get a respawn next to a friend. Destroy the guards, then stay next to it.',
+      'Save this ship to get a respawn next to a friend. Destroy the guards, then stay next to it.',
+    ],
     [
       'respawn',
       'You can now respawn next to a friend in your squadron. Press J when your ship is down.',
@@ -76,7 +80,7 @@ test("each hint has #606's words, and the touch words where a key would be wrong
 
 test('two hints have other words once their first step is done: no guards left, and the Dreadnought awake (#606, decision 34)', () => {
   const expected: Partial<Record<HintId, string>> = {
-    rescue: 'Stay next to the ship to save it.',
+    rescue: 'Stay next to this ship to save it. You get a respawn next to a friend.',
     forceField: 'The Dreadnought is awake. Find it on the map and destroy it to open the force field.',
   };
   for (const id of HINT_IDS) {
@@ -481,4 +485,41 @@ test('a callout, the gun\'s, the force field\'s and clearing the sector\'s hints
     h.due(id, 'Rockets');
     assert.equal(h.step(FRAME_MS, false)?.id, KINDS[id].atOnce ? id : undefined, id);
   }
+});
+
+test('a hint due at once skips the pause and the queue, also when it waited already; over, it forgets that (#606, decision 35)', () => {
+  const afterMap = (): Hints => {
+    const { hints: h } = hints();
+    h.due('map');
+    h.step(FRAME_MS, false);
+    h.step(HINT_MS, false);
+    h.due('comeBack');
+    h.due('respawn');
+    assert.equal(h.step(FRAME_MS, false), undefined, 'a respawn from before waits for the pause');
+
+    return h;
+  };
+  const h = afterMap();
+  h.due('respawn', '', true);
+  assert.equal(h.step(FRAME_MS, true), undefined, 'the news shows first');
+  h.due('respawn');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'respawn', 'then the hint, though it is due as usual by now');
+
+  const left = afterMap();
+  left.due('respawn', '', true);
+  left.over('respawn');
+  left.due('respawn');
+  assert.equal(left.step(FRAME_MS, false), undefined, 'the squadmate left and another came: no longer right after the save');
+});
+
+test('the gold arrow hint goes before the others that waited longer, but not before one due at once (#606, decision 35)', () => {
+  const { hints: h } = hints();
+  h.due('respawn');
+  h.due('arrow');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'arrow');
+
+  const { hints: other } = hints();
+  other.due('arrow');
+  other.due('clear');
+  assert.equal(other.step(FRAME_MS, false)?.id, 'clear');
 });

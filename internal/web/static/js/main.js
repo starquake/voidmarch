@@ -2662,7 +2662,8 @@ var LINES = {
   // A press starts a charge that always ends in a shot, and holding fires again (internal/sim/weapons.go).
   gun: both2(["The Big Space Gun charges for a moment before each shot. Hold to keep firing."]),
   revive: both2(["Stay next to your friend to bring them back."]),
-  rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
+  // Every ship that is up next to it gets the respawn (internal/game/charges.go).
+  rescue: both2(["Save this ship to get a respawn next to a friend. Destroy the guards, then stay next to it."]),
   respawn: {
     keys: ["You can now respawn next to a friend in your squadron. Press ", { key: "J" }, " when your ship is down."],
     touch: ["You can now respawn next to a friend in your squadron. Tap Respawn beside when your ship is down."]
@@ -2673,7 +2674,7 @@ var LINES = {
   comeBack: both2(["Most enemies you destroyed stay gone. Come back later for the rest."])
 };
 var SECOND_STEPS = {
-  rescue: ["Stay next to the ship to save it."],
+  rescue: ["Stay next to this ship to save it. You get a respawn next to a friend."],
   forceField: ["The Dreadnought is awake. Find it on the map and destroy it to open the force field."]
 };
 function hasSecondStep(id) {
@@ -2761,20 +2762,24 @@ var Hints = class {
     }
     this.persist();
   }
-  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen. */
-  due(id, part = "") {
+  /** Hint id's moment came, or lasts: it waits for its turn, unless it was seen; atOnce, it skips the pause and the queue. */
+  due(id, part = "", atOnce = false) {
     if (!this.enabled) {
       return;
     }
     if (this.pending(id)) {
       this.lasting.add(id);
+      const waits = this.waiting.find((h) => h.id === id);
+      if (waits !== void 0 && atOnce) {
+        waits.atOnce = true;
+      }
       return;
     }
     if (this.seenIds.has(id)) {
       return;
     }
     this.lasting.add(id);
-    this.waiting.push({ id, part });
+    this.waiting.push({ id, part, atOnce: atOnce || AT_ONCE.has(id) });
   }
   /** The player did what hint id says: it goes, and never shows. */
   done(id) {
@@ -2866,11 +2871,13 @@ var Hints = class {
     }
     this.showing = void 0;
   }
-  /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */
+  /** Takes the next hint to show: one due at once first, and any other once the pause after the last one is over, the gold arrow's before the rest. */
   next() {
-    const atOnce = this.waiting.findIndex((h) => AT_ONCE.has(h.id));
-    const at2 = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? 0 : -1;
-    return at2 < 0 ? void 0 : this.waiting.splice(at2, 1)[0];
+    const atOnce = this.waiting.findIndex((h) => h.atOnce);
+    const first = Math.max(0, this.waiting.findIndex((h) => h.id === "arrow"));
+    const at2 = atOnce >= 0 ? atOnce : this.sinceLastMs >= HINT_GAP_MS ? first : -1;
+    const next = at2 < 0 ? void 0 : this.waiting.splice(at2, 1)[0];
+    return next === void 0 ? void 0 : { id: next.id, part: next.part };
   }
   pending(id) {
     return this.showing?.hint.id === id || this.waiting.some((h) => h.id === id);
@@ -3016,12 +3023,13 @@ var HintView = class _HintView {
 };
 
 // src/sim/hintmoments.ts
-var NO_HINT_MEMO = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: void 0, restIn: void 0, kills: 0 };
+var NO_HINT_MEMO = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, earned: 0, shotIn: void 0, restIn: void 0, kills: 0 };
 function hintMoments(frame, memo) {
   const due = [];
   const done = [];
   const over = [];
   const secondStep = [];
+  const atOnce = [];
   const mission = missionMoments(frame, memo, due, done, over);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push("map");
@@ -3044,6 +3052,9 @@ function hintMoments(frame, memo) {
   const ships = rescueMoments(frame, memo, due, done, over, secondStep);
   if (frame.respawnCharges > 0 && frame.squadmateOnline) {
     due.push("respawn");
+    if (frame.chargesEarned !== memo.earned) {
+      atOnce.push("respawn");
+    }
   } else {
     over.push("respawn");
   }
@@ -3061,7 +3072,8 @@ function hintMoments(frame, memo) {
     done,
     over,
     secondStep,
-    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved }
+    atOnce,
+    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved, earned: frame.chargesEarned }
   };
 }
 function reviveMoments(frame, memo, due, done, over) {
@@ -7315,6 +7327,8 @@ var NetPlay = class {
   respawnCharges = 0;
   /** The ships saved with this player's ship next to them, and the respawns beside a squadmate, for the hints (#606). */
   shipsSaved = 0;
+  /** The respawn charges this page earned, each by saving a ship, for the hints (#606). */
+  chargesEarned = 0;
   respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   chargeEarned = false;
@@ -7520,6 +7534,9 @@ var NetPlay = class {
         },
         respawnCharges: (charges) => {
           this.chargeEarned = charges > this.respawnCharges;
+          if (this.chargeEarned) {
+            this.chargesEarned++;
+          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -10040,6 +10057,7 @@ var SandboxScene = class extends Phaser17.Scene {
         ships: net.derelictList.map((d) => ({ id: d.id, held: d.held, onScreen: anyOnScreen([d], view), distance: distance(d) })),
         shipsSaved: net.shipsSaved,
         respawnCharges: net.respawnCharges,
+        chargesEarned: net.chargesEarned,
         squadmateOnline: net.squadmateOnline,
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
@@ -10056,7 +10074,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.hintMemo = moments.memo;
     this.hintSecondSteps = moments.secondStep;
     for (const id of moments.due) {
-      this.hints.due(id);
+      this.hints.due(id, "", moments.atOnce.includes(id));
     }
     for (const id of moments.done) {
       this.hints.done(id);

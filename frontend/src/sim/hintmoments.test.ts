@@ -17,6 +17,7 @@ const QUIET: HintFrame = {
   ships: [],
   shipsSaved: 0,
   respawnCharges: 0,
+  chargesEarned: 0,
   squadmateOnline: false,
   respawnsBeside: 0,
   zapping: false,
@@ -35,7 +36,7 @@ const moments = (frame: Partial<HintFrame>, memo: HintMemo = NO_HINT_MEMO) => hi
 const overIn = (m: HintMoments): string[] => m.over.filter((id) => id !== 'respawn');
 
 test('a quiet frame has no moment', () => {
-  assert.deepEqual(moments({}), { due: [], done: [], over: ['respawn'], secondStep: [], memo: NO_HINT_MEMO });
+  assert.deepEqual(moments({}), { due: [], done: [], over: ['respawn'], secondStep: [], atOnce: [], memo: NO_HINT_MEMO });
 });
 
 test('the gold arrow hint is due while the arrow shows, and done in the mission\'s sector, where clearing it is due', () => {
@@ -191,6 +192,17 @@ test('the respawn hint waits for a charge and a squadmate online, and a respawn 
   assert.deepEqual([both.due, both.over], [['respawn'], []]);
   assert.deepEqual(moments({ respawnCharges: 1 }).over, ['respawn'], 'the squadmate left');
   assert.deepEqual(moments({ respawnsBeside: 1 }).done, ['respawn']);
+});
+
+test('a respawn just earned by saving a ship brings its hint at once; one from before does not (#606, decision 35)', () => {
+  const before = moments({ respawnCharges: 1, squadmateOnline: true });
+  assert.deepEqual([before.due, before.atOnce], [['respawn'], []]);
+  const earned = moments({ respawnCharges: 2, chargesEarned: 1, squadmateOnline: true }, before.memo);
+  assert.deepEqual([earned.due, earned.atOnce], [['respawn'], ['respawn']]);
+  assert.deepEqual(moments({ respawnCharges: 2, chargesEarned: 1, squadmateOnline: true }, earned.memo).atOnce, [], 'once per save');
+  const alone = moments({ respawnCharges: 1, chargesEarned: 1 });
+  assert.deepEqual([alone.due, alone.atOnce], [[], []], 'nobody to respawn next to');
+  assert.deepEqual(moments({ respawnCharges: 1, chargesEarned: 1, squadmateOnline: true }, alone.memo).atOnce, [], 'a squadmate who comes later brings it in the normal order');
 });
 
 test('the force field brings its hint while it zaps the ship, with the second step once the Dreadnought is awake (#606, decision 34)', () => {

@@ -785,6 +785,7 @@ export class SandboxScene extends Phaser.Scene {
         ships: net.derelictList.map((d) => ({ id: d.id, held: d.held, onScreen: anyOnScreen([d], view), distance: distance(d) })),
         shipsSaved: net.shipsSaved,
         respawnCharges: net.respawnCharges,
+        chargesEarned: net.chargesEarned,
         squadmateOnline: net.squadmateOnline,
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
@@ -801,7 +802,7 @@ export class SandboxScene extends Phaser.Scene {
     this.hintMemo = moments.memo;
     this.hintSecondSteps = moments.secondStep;
     for (const id of moments.due) {
-      this.hints.due(id);
+      this.hints.due(id, '', moments.atOnce.includes(id));
     }
     for (const id of moments.done) {
       this.hints.done(id);
