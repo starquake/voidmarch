@@ -28,30 +28,31 @@ env:
 # Job names are the ruleset's required checks (.github/rulesets/main.json):
 # renaming one means updating the ruleset in the same PR.
 #
-# A docs-only change (.github/scripts/docs-only.sh) skips the steps of these
-# jobs, not the jobs: a skipped job would never report its required check
-# (#619). The step "Docs-only change" sits in every job rather than in one job
-# the others need, because a failed needed job skips its dependents and GitHub
-# counts a skipped check as passed. HEAD^1 is main's side of a pull request's
-# merge commit, so the whole pull request counts, and the commit before a
-# squash merge on main.
+# A docs-only change skips the steps of these jobs, not the jobs: a skipped
+# job would never report its required check (#619). On main it does so only
+# when the newest earlier commit with code passed its own run (#668);
+# .github/scripts/ci-scope.sh decides, with actions: read to see that run and,
+# on a push, enough history to find that commit. The step "Docs-only change"
+# sits in every job rather than in one job the others need, because a failed
+# needed job skips its dependents and GitHub counts a skipped check as passed.
 jobs:
   lint:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # ci-scope.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 50 || 2 }}
       - name: Docs-only change
         id: scope
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" ||
-            { echo "::warning::git diff failed, so this job runs everything"; files=""; }
-          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.scope.outputs.docs_only != 'true'
         with:
@@ -82,19 +83,18 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write # coverage badge on the badges branch
+      actions: read # ci-scope.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 50 || 2 }}
       - name: Docs-only change
         id: scope
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" ||
-            { echo "::warning::git diff failed, so this job runs everything"; files=""; }
-          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh "$EVENT" >> "$GITHUB_OUTPUT"
       # Always, as make runs go list whenever it starts, make test-scripts too.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -133,6 +133,9 @@ jobs:
   e2e:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # ci-scope.sh
     # Microsoft's image has the browsers and their system packages, so nothing
     # is installed per run (#115). The tag is the @playwright/test version in
     # frontend/package.json. Chromium runs as uid 1001, the runner's, which
@@ -147,16 +150,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 50 || 2 }}
       - name: Docs-only change
         id: scope
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" ||
-            { echo "::warning::git diff failed, so this job runs everything"; files=""; }
-          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.scope.outputs.docs_only != 'true'
         with:
@@ -223,19 +224,18 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read # ci-scope.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && 50 || 2 }}
       - name: Docs-only change
         id: scope
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          files="$(git -c safe.directory="$GITHUB_WORKSPACE" diff --name-only --no-renames HEAD^1 HEAD)" ||
-            { echo "::warning::git diff failed, so this job runs everything"; files=""; }
-          printf '%s\n' "$files" | bash .github/scripts/docs-only.sh "$EVENT" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-scope.sh "$EVENT" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.scope.outputs.docs_only != 'true'
       - name: Docker metadata
@@ -331,8 +331,8 @@ jobs:
         run: echo "${TAGS}" | xargs -I {} cosign sign --yes "{}@${DIGEST}"
 
   # Retags the image main built and signed for this commit with the release's
-  # version (.github/scripts/promote.sh says which tags). The signature binds
-  # to the digest, so the new tags carry it.
+  # version (.github/scripts/promote.sh says which tags), once it has checked
+  # the signature. That binds to the digest, so the new tags carry it.
   promote:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
@@ -347,6 +347,7 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Promote the main image to the release tags
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}

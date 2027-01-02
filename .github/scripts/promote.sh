@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # promote.sh TAG: from ci.yml's promote job, in a checkout of the tag, gives
 # the image main built and signed for the tag's commit the release's tags.
-# The signature binds to the digest, so the new tags carry it.
+# The signature binds to the digest, so the new tags carry it. It checks that
+# signature first (verify-image.sh, as a deploy does) and tags that digest: a
+# CI run that stopped between the push and the signature leaves an unsigned
+# image, and then no tag moves, latest included (#668).
 #
 # It reads from its environment:
 #   IMAGE   the image's name without a tag: ghcr.io/starquake/voidmarch
@@ -57,6 +60,10 @@ src="$IMAGE:sha-$SHA"
 if ! docker buildx imagetools inspect "$src" > /dev/null 2>&1; then
   die "$src not found; tag a commit that main built"
 fi
+if ! verified="$("$(dirname "$0")/verify-image.sh" "$src")"; then
+  die "$src is not signed by main's CI, or its signature could not be checked; no tag was moved"
+fi
+signed="$IMAGE@${verified#digest=}"
 
 if [[ -n "$rc" ]]; then
   tags=("$IMAGE:$version-rc.$rc")
@@ -91,4 +98,4 @@ for t in "${tags[@]}"; do
   echo "Tagging $src as $t."
   args+=(--tag "$t")
 done
-docker buildx imagetools create "${args[@]}" "$src"
+docker buildx imagetools create "${args[@]}" "$signed"

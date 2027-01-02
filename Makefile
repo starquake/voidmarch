@@ -127,7 +127,9 @@ test-scripts: ## Test the workflows' and the skills' shell scripts, with GIT_DIR
 		.github/scripts/deploy-ssh_test.sh \
 		.github/scripts/preview-wanted_test.sh \
 		.github/scripts/docs-only_test.sh \
+		.github/scripts/ci-scope_test.sh \
 		.github/scripts/promote_test.sh \
+		.github/scripts/deploy-run-name_test.sh \
 		deployments/podman/deploy_test.sh \
 		.claude/scripts/merge-gate_test.sh \
 		.claude/scripts/board_test.sh \

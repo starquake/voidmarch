@@ -13,9 +13,9 @@
 #
 # It checks the unit with the server's own Quadlet, pulls the image, stops the
 # game and copies ~/data/voidmarch to ~/data/backups/<UTC time>-<old digest>
-# (not for a preview), keeps the newest copy of each of the 5 newest digests,
-# installs the unit as ~/.config/containers/systemd/voidmarch.container,
-# restarts voidmarch.service and waits until the server answers on its port.
+# (not for a preview), keeps the newest and the oldest copy of each of the 5
+# newest digests, installs the unit as
+# ~/.config/containers/systemd/voidmarch.container, restarts voidmarch.service and waits until the server answers on its port.
 # If the deploy ends before that restart (a failure, a cancel or a lost
 # connection), it puts the old unit back if the new one was already in place,
 # and starts the game again if it stopped it. If putting the old unit back
@@ -61,24 +61,33 @@ old_digest() {
   echo "${d:-unknown}"
 }
 
-# prune_copies COPY keeps the newest copy of each digest, for the KEEP_VERSIONS
-# digests with the newest copies, so failed deploys of one version never push
-# out the copy from before it. It never removes COPY, and removes nothing in
-# ~/data/backups that is not named like a copy.
+# prune_copies COPY keeps the newest and the oldest copy of each digest, for the
+# KEEP_VERSIONS digests with the newest copies: at most two each, so failed
+# deploys of one version never push out the copy from before it. The oldest is
+# the good one when someone went back to a version without putting its copy
+# back: the next deploy's copy has the same digest (#668). It never removes
+# COPY, and removes nothing in ~/data/backups that is not named like a copy.
 prune_copies() {
   find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name "$COPY_GLOB" > "$tmp/copies" || return 1
-  # Newest first: the first copy of a digest is its newest. The digest (or
+  # Newest first: the first copy of a digest is its newest. A later one is held
+  # as its oldest so far, and dropped when an older one comes. The digest (or
   # unknown) follows the 16 characters of the time and a dash.
   LC_ALL=C sort -r "$tmp/copies" | awk -v keep="$KEEP_VERSIONS" '{
     name = $0
     sub(/.*\//, "", name)
     version = substr(name, 18)
-    if (version in seen) { print; next }
-    seen[version] = 1
-    if (++versions > keep) print
+    if (!(version in rank)) {
+      rank[version] = ++versions
+      if (rank[version] > keep) print
+    } else if (rank[version] > keep) {
+      print
+    } else {
+      if (version in oldest) print oldest[version]
+      oldest[version] = $0
+    }
   }' > "$tmp/drop" || return 1
   while IFS= read -r copy; do
-    # Never the copy just made: with the server's clock behind, it sorts oldest.
+    # Never the copy just made: with the server's clock behind, it isn't the newest.
     [ "$copy" != "$1" ] || continue
     rm -rf "$copy" || return 1
   done < "$tmp/drop"
