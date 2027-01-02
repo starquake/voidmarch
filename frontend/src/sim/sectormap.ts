@@ -161,13 +161,13 @@ export function canPick(name: string | undefined, cleared: ReadonlySet<string>, 
   return name !== undefined && name !== HOME_SECTOR && (!cleared.has(name) || name === attack) && sectorOpen(name, frontier);
 }
 
-/** The full map's title: the map's name and ring 1's progress. */
-export function mapTitle(mapName: string, cleared: ReadonlySet<string>): string {
+/** The full map's title: the map's name, ring 1's progress, and how to close the map with keys or on touch. */
+export function mapTitle(mapName: string, cleared: ReadonlySet<string>, touch: boolean): string {
   const ringOne = SECTOR_NAMES.filter((name) => sectorRing(name) === 1);
   const done = ringOne.filter((name) => cleared.has(name)).length;
   const title = mapName === '' ? 'SECTORS' : mapName.toUpperCase();
 
-  return `${title}  ·  ${String(done)} of ${String(ringOne.length)} ring-1 sectors cleared  ·  Tab closes`;
+  return `${title}  ·  ${String(done)} of ${String(ringOne.length)} ring-1 sectors cleared  ·  ${touch ? 'Tap beside it to close' : 'M or Esc closes'}`;
 }
 
 /** The line under the minimap: each squadron's mission. */
@@ -176,13 +176,13 @@ export function missionsLine(missions: readonly MapMission[]): string {
 }
 
 /** The full map's legend, then how to pick a mission. */
-export function mapLegend(missions: readonly MapMission[], dreadnought = false, battlecruiser = false, dropped = false): string[] {
+export function mapLegend(missions: readonly MapMission[], dreadnought = false, battlecruiser = false, dropped = false, touch = false): string[] {
   const own = missions.find((m) => m.own);
   const sent = missions.map((m) => `■ ${m.squadron}${m.own ? ' (you)' : ''}: ${m.sector}`);
   const bosses = ['▲ Frigate', ...(battlecruiser ? ['▲ Battlecruiser'] : []), ...(dreadnought ? ['▲ Dreadnought'] : [])];
 
   return [
     [...sent, ...bosses, '● you', '● squadmate', ...(dropped ? ['◆ dropped part'] : [])].join('     '),
-    own === undefined ? '' : `Click an uncleared sector to send ${own.squadron} there.`,
+    own === undefined ? '' : `${touch ? 'Tap' : 'Click'} an uncleared sector to send ${own.squadron} there.`,
   ];
 }

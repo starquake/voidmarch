@@ -188,14 +188,23 @@ test('a cleared sector can be picked while it is under attack, to defend it (#40
 });
 
 test('the title counts ring 1, and the lines name every squadron\'s mission', () => {
-  assert.equal(mapTitle('frontier', new Set(['D3', 'E3', 'B2'])), 'FRONTIER  ·  2 of 6 ring-1 sectors cleared  ·  Tab closes');
-  assert.match(mapTitle('', new Set()), /^SECTORS {2}· {2}0 of 6/);
+  assert.equal(mapTitle('frontier', new Set(['D3', 'E3', 'B2']), false), 'FRONTIER  ·  2 of 6 ring-1 sectors cleared  ·  M or Esc closes');
+  assert.match(mapTitle('', new Set(), false), /^SECTORS {2}· {2}0 of 6/);
   const missions = state().missions;
   assert.equal(missionsLine(missions), 'Alpha → C3 · Beta → C4');
   const [legend, hint] = mapLegend(missions);
   assert.match(legend ?? '', /^■ Alpha \(you\): C3 {5}■ Beta: C4 {5}▲ Frigate/);
   assert.equal(hint, 'Click an uncleared sector to send Alpha there.');
   assert.equal(mapLegend([])[1], '');
+});
+
+test('on touch, the title and the line say to tap', () => {
+  assert.equal(mapTitle('frontier', new Set(['D3', 'E3', 'B2']), true), 'FRONTIER  ·  2 of 6 ring-1 sectors cleared  ·  Tap beside it to close');
+  const missions = state().missions;
+  const [legend, hint] = mapLegend(missions, false, false, false, true);
+  assert.equal(legend, mapLegend(missions)[0], 'the legend is the same');
+  assert.equal(hint, 'Tap an uncleared sector to send Alpha there.');
+  assert.equal(mapLegend([], false, false, false, true)[1], '');
 });
 
 test('the grid\'s key changes with what the hexagons show, not with the markers (#265)', () => {

@@ -87,8 +87,11 @@ export class MapView {
   private miniLayout: MapLayout = layoutForWidth(0, 0, MINIMAP_WIDTH_PX);
   private fullLayout: MapLayout = layoutForHeight(0, 0, FULL_MAP_HEIGHT_PX);
   private dpr = 1;
+  /** Whether the player uses touch, for how the full map says to close it and pick a sector. */
+  private readonly touch: boolean;
 
-  constructor(scene: Phaser.Scene, hideFromWorld: (objects: Phaser.GameObjects.GameObject[]) => void) {
+  constructor(scene: Phaser.Scene, touch: boolean, hideFromWorld: (objects: Phaser.GameObjects.GameObject[]) => void) {
+    this.touch = touch;
     const text = (size: number): Phaser.GameObjects.Text =>
       scene.add
         .text(0, 0, '', { fontFamily: UI_FONT, fontSize: `${String(size)}px`, color: '#d8f8ff', align: 'center' })
@@ -184,9 +187,9 @@ export class MapView {
     this.drawSectors(this.full, drawn, FULL_EDGE_PX, FULL_OUTLINE_PX, MAP_FILL_ALPHA);
     this.drawMarkers(this.full, drawn, this.fullLayout);
     this.drawNames(drawn);
-    this.title.setText(mapTitle(mapName, state.cleared)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
+    this.title.setText(mapTitle(mapName, state.cleared, this.touch)).setPosition(this.fullLayout.x, top + TEXT_GAP_PX * this.dpr);
     const legendY = this.fullLayout.y + size.height / 2 + TEXT_GAP_PX * this.dpr;
-    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0).join('\n')).setPosition(this.fullLayout.x, legendY);
+    this.legend.setText(mapLegend(state.missions, state.dreadnoughts.length > 0, state.battlecruisers.length > 0, state.dropped.length > 0, this.touch).join('\n')).setPosition(this.fullLayout.x, legendY);
   }
 
   /** Whether (x, y) is on the minimap, which a tap opens the full map from (#180). */
