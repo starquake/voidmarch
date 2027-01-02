@@ -50,7 +50,7 @@ import { ENEMY_RADIUS, type EnemyFaction, type EnemyKind } from '../sim/enemies.
 import type { WeaponId } from '../sim/loadout.ts';
 import { defaultUnlocks, partLabel, tierColor, tierCss, withTiers, type PartId } from '../sim/parts.ts';
 import type { PlayerVitals } from '../sim/cards.ts';
-import { PICKUP_REACH, SHIELD_STATS } from '../sim/rules.gen.ts';
+import { PICKUP_REACH, REVIVE_RADIUS, SHIELD_STATS } from '../sim/rules.gen.ts';
 import { isWeapon, type BumpBody, type FrameEvents, type Sandbox, type ShipTarget, type ShotSpawn, type Target } from '../simwasm.ts';
 import {
   ENEMY_SOUND_RANGE,
@@ -254,8 +254,8 @@ export class NetPlay {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
-  /** The respawn charges a rescue earned on this page, and the respawns beside a squadmate, for the hints (#606). */
-  chargesEarned = 0;
+  /** The ships saved with this player's ship next to them, and the respawns beside a squadmate, for the hints (#606). */
+  shipsSaved = 0;
   respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   private chargeEarned = false;
@@ -465,9 +465,6 @@ export class NetPlay {
         respawnCharges: (charges) => {
           // Only a rescue adds one, and the server sends it just before the rescue.
           this.chargeEarned = charges > this.respawnCharges;
-          if (this.chargeEarned) {
-            this.chargesEarned++;
-          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -488,6 +485,11 @@ export class NetPlay {
           const name = rescued.playerId === this.playerId ? this.name : (this.remotes.get(rescued.playerId)?.name ?? 'a squadmate');
           this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : undefined));
           this.chargeEarned = false;
+          const saved = this.derelicts.get(rescued.derelictId)?.state;
+          const { ship } = this.options.sim;
+          if (saved !== undefined && !this.options.sim.downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS) {
+            this.shipsSaved++;
+          }
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -1109,9 +1111,14 @@ export class NetPlay {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
 
-  /** Where the other ships that are down are, as drawn. */
-  get downedShips(): { x: number; y: number }[] {
-    return [...this.remotes.values()].flatMap((r) => (r.drawn !== undefined && r.drawn.damage >= MAX_DAMAGE ? [{ x: r.drawn.x, y: r.drawn.y }] : []));
+  /** Where the other ships are and the hits they took, as drawn, for the hints (#606). */
+  get friendShips(): { id: string; x: number; y: number; damage: number }[] {
+    return [...this.remotes.entries()].flatMap(([id, r]) => (r.drawn === undefined ? [] : [{ id, x: r.drawn.x, y: r.drawn.y, damage: r.drawn.damage }]));
+  }
+
+  /** Whether another player of this player's squadron is online, up or down. */
+  get squadmateOnline(): boolean {
+    return [...this.remotes.values()].some((r) => this.isSquadmate(r));
   }
 
   /** How far the nearest squadmate that is up is; Infinity for none. */

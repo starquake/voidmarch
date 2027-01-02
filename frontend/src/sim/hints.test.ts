@@ -8,6 +8,7 @@ import {
   anyOnScreen,
   calloutFor,
   calloutKind,
+  hasSecondStep,
   hintPlain,
   hintText,
   hullHitPastShield,
@@ -46,13 +47,17 @@ test("each hint has #606's words, and the touch words where a key would be wrong
     ['gun', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.', 'The Big Space Gun charges for a moment before each shot. Hold to keep firing.'],
     ['revive', 'Stay next to your friend to bring them back.', 'Stay next to your friend to bring them back.'],
     ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
-    ['respawn', 'You can now respawn next to a friend. Press J when your ship is down.', 'You can now respawn next to a friend. Tap Respawn beside when your ship is down.'],
+    [
+      'respawn',
+      'You can now respawn once next to a friend in your squadron. Press J when your ship is down.',
+      'You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down.',
+    ],
     [
       'forceField',
       'Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.',
       'Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.',
     ],
-    ['comeBack', 'The enemies you destroyed stay gone. Come back later for the rest.', 'The enemies you destroyed stay gone. Come back later for the rest.'],
+    ['comeBack', 'Most enemies you destroyed stay gone. Come back later for the rest.', 'Most enemies you destroyed stay gone. Come back later for the rest.'],
   ];
   for (const [id, keys, touch] of expected) {
     assert.equal(words(id, 'mouseKept'), keys, id);
@@ -61,12 +66,51 @@ test("each hint has #606's words, and the touch words where a key would be wrong
   }
   assert.equal(words('newShield', 'touch', 'Round Shield'), 'New shield: Round Shield\nTap here to switch.');
   assert.deepEqual(hintText('map', 'mouseKept').line, ['Press ', { key: 'M' }, ' to open the map. You can choose another mission there.']);
-  assert.deepEqual(hintText('respawn', 'mouseFree').line, ['You can now respawn next to a friend. Press ', { key: 'J' }, ' when your ship is down.']);
+  assert.deepEqual(hintText('respawn', 'mouseFree').line, ['You can now respawn once next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.']);
   for (const id of HINT_IDS) {
     for (const input of HINT_INPUTS) {
       assert.match(words(id, input, 'Rockets'), /^[\x20-\x7e\n]+$/, `${id} stays ASCII, so the fonts have every glyph`);
     }
   }
+});
+
+test('two hints have other words once their first step is done: no guards left, and the Dreadnought awake (#606, decision 34)', () => {
+  const expected: Partial<Record<HintId, string>> = {
+    rescue: 'Stay next to the ship to save it.',
+    forceField: 'The Dreadnought is awake. Find it on the map and destroy it to open the force field.',
+  };
+  for (const id of HINT_IDS) {
+    for (const input of HINT_INPUTS) {
+      const first = hintPlain(hintText(id, input, 'Rockets'));
+      assert.equal(hintPlain(hintText(id, input, 'Rockets', true)), expected[id] ?? first, `${id} on ${input}`);
+      assert.equal(hasSecondStep(id), expected[id] !== undefined, id);
+    }
+  }
+});
+
+test('a hint that is over goes if it shows, and uses nothing up while it waits or when barely seen (#606, decision 34)', () => {
+  const waits = hints();
+  waits.hints.due('revive');
+  waits.hints.over('revive');
+  assert.equal(waits.hints.step(FRAME_MS, false), undefined, 'it waits no more');
+  assert.deepEqual(waits.hints.seen, []);
+  waits.hints.due('revive');
+  assert.equal(waits.hints.step(FRAME_MS, false)?.id, 'revive', 'the next friend down brings it');
+  waits.hints.over('revive');
+  assert.equal(waits.hints.shown, undefined, 'gone at once');
+  assert.deepEqual(waits.saved()?.seen, [], 'barely seen, so not used up');
+
+  const shown = hints();
+  shown.hints.due('revive');
+  shown.hints.step(FRAME_MS, false);
+  shown.hints.step(HINT_RETURN_MS, false);
+  shown.hints.over('map');
+  assert.equal(shown.hints.shown?.id, 'revive', 'another hint stays');
+  shown.hints.over('revive');
+  assert.equal(shown.hints.step(FRAME_MS, false), undefined);
+  assert.deepEqual(shown.saved()?.seen, ['revive'], 'seen long enough');
+  shown.hints.due('map');
+  assert.equal(shown.hints.step(FRAME_MS, false), undefined, 'and the pause starts');
 });
 
 test('a callout offers a click on it only while the mouse is free: kept in the window, a click fires', () => {
@@ -367,7 +411,7 @@ const KINDS: Readonly<Record<HintId, { moment: boolean; atOnce: boolean }>> = {
   gun: { moment: true, atOnce: true },
   revive: { moment: true, atOnce: false },
   rescue: { moment: true, atOnce: false },
-  respawn: { moment: false, atOnce: false },
+  respawn: { moment: true, atOnce: false },
   forceField: { moment: true, atOnce: true },
   comeBack: { moment: false, atOnce: false },
 };
@@ -385,13 +429,13 @@ test('at least HINT_GAP_MS between two hints, so they never become a stream (#60
   const { hints: h } = hints();
   h.due('map');
   assert.equal(h.step(FRAME_MS, false)?.id, 'map');
-  h.due('respawn');
+  h.due('comeBack');
   h.step(HINT_MS, false);
   assert.equal(h.shown, undefined, 'the map hint went');
   for (let ms = FRAME_MS; ms < HINT_GAP_MS; ms += FRAME_MS) {
     assert.equal(h.step(FRAME_MS, false), undefined, `still waiting ${String(ms)} ms after it`);
   }
-  assert.equal(h.step(FRAME_MS, false)?.id, 'respawn');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'comeBack');
 });
 
 test('the pause starts again when a hint is done, but not after one barely seen', () => {
@@ -399,9 +443,9 @@ test('the pause starts again when a hint is done, but not after one barely seen'
   h.due('map');
   h.step(FRAME_MS, false);
   h.done('map');
-  h.due('respawn');
+  h.due('comeBack');
   assert.equal(h.step(HINT_GAP_MS - FRAME_MS, false), undefined);
-  assert.equal(h.step(FRAME_MS, false)?.id, 'respawn');
+  assert.equal(h.step(FRAME_MS, false)?.id, 'comeBack');
 });
 
 test('a moment\'s hint that a block cut short starts the pause only if it was seen long enough to be used up', () => {

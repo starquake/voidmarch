@@ -37,7 +37,7 @@ import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
 import { HintView } from '../hints.ts';
-import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout } from '../sim/hints.ts';
+import { Hints, anyOnScreen, calloutFor, calloutKind, newPartCallout, type HintId } from '../sim/hints.ts';
 import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
 import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
@@ -395,6 +395,8 @@ export class SandboxScene extends Phaser.Scene {
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   private playMs = 0;
   private hintMemo: HintMemo = NO_HINT_MEMO;
+  /** The hints whose first step is done, which then have other words (#606, decision 34). */
+  private hintSecondSteps: readonly HintId[] = [];
   /** The shots fired as the hints last looked, for the gun's hint. */
   private hintShots = 0;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
@@ -735,7 +737,7 @@ export class SandboxScene extends Phaser.Scene {
     if (net?.status === 'online') {
       this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== undefined) {
-      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
+      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield };
     }
     // Playing alone, only the gun's hint has its moment: there are no enemies to hit the hull (#606, decision 20).
     const gun = gunMoment({ fireHeld: this.fireHeld, downed: this.sim.downed, weapon: this.sim.ship.loadout.weapon, shots: this.shotsFired }, this.hintShots);
@@ -747,7 +749,7 @@ export class SandboxScene extends Phaser.Scene {
       this.hints.doneOnceRead('gun');
     }
     const shown = this.hints.step(deltaMs, blocked);
-    this.hintView.show(shown);
+    this.hintView.show(shown, shown !== undefined && this.hintSecondSteps.includes(shown.id));
     const slot = shown === undefined ? undefined : calloutKind(shown.id);
     if (slot !== this.calloutSlot) {
       this.calloutSlot = slot;
@@ -762,9 +764,7 @@ export class SandboxScene extends Phaser.Scene {
     if (!blocked) {
       this.playMs += deltaMs;
     }
-    const near = (p: { x: number; y: number }): boolean => !this.sim.downed && Math.hypot(p.x - ship.x, p.y - ship.y) <= REVIVE_RADIUS;
-    const downed = net.downedShips;
-    const ships = net.derelictList;
+    const distance = (p: { x: number; y: number }): number => Math.hypot(p.x - ship.x, p.y - ship.y);
     const moments = hintMoments(
       {
         playMs: this.playMs,
@@ -775,13 +775,20 @@ export class SandboxScene extends Phaser.Scene {
         ),
         partsCollected: net.partsCollected,
         hullHitsPastShield: net.hullHitsPastShield,
-        downedOnScreen: anyOnScreen(downed, view),
-        nearDowned: downed.some(near),
-        helpOnScreen: anyOnScreen(ships, view),
-        nearFreeShip: ships.some((d) => !d.held && near(d)),
-        chargesEarned: net.chargesEarned,
+        frontShield: ship.loadout.shield === 'front',
+        friends: net.friendShips.map((f) => ({
+          id: f.id,
+          damage: f.damage,
+          onScreen: anyOnScreen([f], view),
+          near: !this.sim.downed && distance(f) <= REVIVE_RADIUS,
+        })),
+        ships: net.derelictList.map((d) => ({ id: d.id, held: d.held, onScreen: anyOnScreen([d], view), distance: distance(d) })),
+        shipsSaved: net.shipsSaved,
+        respawnCharges: net.respawnCharges,
+        squadmateOnline: net.squadmateOnline,
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
+        dreadnoughtAwake: net.frontier.opened.size > 0,
         missionArrow: this.missionArrowTip !== undefined,
         attackShown: net.shownEvent?.kind === WorldEventKind.ATTACK,
         here: sectorName(ship.x, ship.y),
@@ -792,11 +799,15 @@ export class SandboxScene extends Phaser.Scene {
       this.hintMemo,
     );
     this.hintMemo = moments.memo;
+    this.hintSecondSteps = moments.secondStep;
     for (const id of moments.due) {
       this.hints.due(id);
     }
     for (const id of moments.done) {
       this.hints.done(id);
+    }
+    for (const id of moments.over) {
+      this.hints.over(id);
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);

@@ -79,7 +79,7 @@ type BelowShip = Exclude<HintId, 'newWeapon' | 'newEngine' | 'newShield'>;
 /** A line that is the same with keys and on touch. */
 const both = (line: readonly HintPiece[]): { keys: readonly HintPiece[]; touch: readonly HintPiece[] } => ({ keys: line, touch: line });
 
-// The words are #606's decision 12, in simple English (decision 7).
+// The words are #606's decisions 12 and 30 to 34, in simple English (decision 7).
 const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: readonly HintPiece[] }>> = {
   arrow: both(['Follow the gold arrow to your mission.']),
   clear: both(['Destroy all enemies here to clear the sector.']),
@@ -94,18 +94,34 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
   revive: both(['Stay next to your friend to bring them back.']),
   rescue: both(['Destroy the guards. Then stay next to the ship to save it.']),
   respawn: {
-    keys: ['You can now respawn next to a friend. Press ', { key: 'J' }, ' when your ship is down.'],
-    touch: ['You can now respawn next to a friend. Tap Respawn beside when your ship is down.'],
+    keys: ['You can now respawn once next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.'],
+    touch: ['You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down.'],
   },
   // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
   forceField: both(['Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.']),
-  comeBack: both(['The enemies you destroyed stay gone. Come back later for the rest.']),
+  // A Frigate with its escorts and a Battlecruiser come back (internal/game/frigate.go, battlecruiser.go).
+  comeBack: both(['Most enemies you destroyed stay gone. Come back later for the rest.']),
 };
 
-/** What hint id says to a player with input; part names a callout's new part. */
-export function hintText(id: HintId, input: HintInput, part = ''): HintText {
+/** What a hint with two steps says once the first is done: the guards are gone, or the Dreadnought is awake (#606, decision 34). */
+const SECOND_STEPS: Partial<Readonly<Record<HintId, readonly HintPiece[]>>> = {
+  rescue: ['Stay next to the ship to save it.'],
+  forceField: ['The Dreadnought is awake. Find it on the map and destroy it to open the force field.'],
+};
+
+/** Whether hint id has other words once its first step is done. */
+export function hasSecondStep(id: HintId): boolean {
+  return SECOND_STEPS[id] !== undefined;
+}
+
+/** What hint id says to a player with input, or once its first step is done; part names a callout's new part. */
+export function hintText(id: HintId, input: HintInput, part = '', secondStep = false): HintText {
   const kind = calloutKind(id);
   if (kind === undefined) {
+    const second = secondStep ? SECOND_STEPS[id] : undefined;
+    if (second !== undefined) {
+      return { title: undefined, line: second };
+    }
     const lines = LINES[id as BelowShip];
 
     return { title: undefined, line: input === 'touch' ? lines.touch : lines.keys };
@@ -159,7 +175,7 @@ export function anyOnScreen(points: readonly { x: number; y: number }[], view: {
 }
 
 /** The hints for a moment: they wait for their turn only while the moment lasts. */
-const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'forceField']);
+const MOMENTS: ReadonlySet<HintId> = new Set(['arrow', 'clear', 'pickup', 'frontShield', 'gun', 'revive', 'rescue', 'respawn', 'forceField']);
 
 /** The hints that help only right then, so they skip the pause between hints and the queue (#606, decision 16; the clear's after the test of #611). */
 const AT_ONCE: ReadonlySet<HintId> = new Set(['clear', 'newWeapon', 'newEngine', 'newShield', 'gun', 'forceField']);
@@ -184,7 +200,8 @@ export interface ShownHint {
  * seen too, but a callout only once it is due: before the second part, its
  * slot has nothing to switch to. A hint for a moment (a part on screen, a
  * hit, a downed ship) waits only while it is due every step: once the part
- * is gone, it has nothing left to say. After a hint, the next one waits
+ * is gone, it has nothing left to say. What a hint says can also be over
+ * while it shows, as when the downed friend left: then it goes. After a hint, the next one waits
  * HINT_GAP_MS, so they don't become a stream, unless it helps only right
  * then: a callout, the gun's, the force field's and clearing the sector's
  * (#606, decision 16).
@@ -290,6 +307,18 @@ export class Hints {
     this.done(id);
   }
 
+  /** What hint id says is over, with nothing the player did: it goes, and is not used up if it was barely seen. */
+  over(id: HintId): void {
+    const at = this.waiting.findIndex((h) => h.id === id);
+    if (at >= 0) {
+      this.waiting.splice(at, 1);
+    }
+    if (this.showing?.hint.id === id) {
+      this.drop(this.showing);
+      this.visible = undefined;
+    }
+  }
+
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms: number, blocked: boolean): ShownHint | undefined {
     for (let i = this.waiting.length - 1; i >= 0; i--) {
@@ -298,20 +327,12 @@ export class Hints {
         this.waiting.splice(i, 1);
       }
     }
-    const shownId = this.showing?.hint.id;
+    const { showing } = this;
     // A moment's hint that a block hid comes back only if its moment still lasts.
-    const over = shownId !== undefined && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
-    this.lasting.clear();
-    if (over) {
-      if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
-        // Barely seen: a later moment may bring it again.
-        this.seenIds.delete(shownId);
-        this.persist();
-      } else {
-        this.sinceLastMs = 0;
-      }
-      this.showing = undefined;
+    if (showing?.hidden === true && !blocked && MOMENTS.has(showing.hint.id) && !this.lasting.has(showing.hint.id)) {
+      this.drop(showing);
     }
+    this.lasting.clear();
     if (this.showing === undefined) {
       this.sinceLastMs += ms;
     } else {
@@ -332,6 +353,17 @@ export class Hints {
     this.visible = blocked ? undefined : this.showing?.hint;
 
     return this.visible;
+  }
+
+  /** Ends the hint showing early: a later moment may bring it again if it was barely seen. */
+  private drop(showing: { hint: ShownHint; shownMs: number }): void {
+    if (showing.shownMs < HINT_RETURN_MS) {
+      this.seenIds.delete(showing.hint.id);
+      this.persist();
+    } else {
+      this.sinceLastMs = 0;
+    }
+    this.showing = undefined;
   }
 
   /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */

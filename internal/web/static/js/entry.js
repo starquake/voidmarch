@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 431601,
+  "/static/js/main.js": 435824,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -437,7 +437,7 @@ var hex = (color) => `#${color.toString(16).padStart(6, "0")}`;
 var HOW_IT_WORKS = [
   {
     title: "Mission",
-    text: "Destroy all enemies in the sector. Reward: a new part for everyone. Destroyed enemies stay gone, so you can come back later.",
+    text: "Destroy all enemies in the sector. Reward: a new part for everyone. Most destroyed enemies stay gone, so you can come back later.",
     picture: { kind: "arrow", color: hex(MISSION_COLOR) }
   },
   { title: "Red arrow", text: "Enemies attack a sector. Stop them, or we lose it.", picture: { kind: "arrow", color: hex(EVENT_COLOR) } },
@@ -452,7 +452,7 @@ var HOW_IT_WORKS = [
     picture: { kind: "field", color: hex(FIELD_COLOR) }
   },
   { title: "Parts", text: "Fly over a part to take it. Your whole squadron gets it.", picture: { kind: "pickup", file: "weapon-rockets" } },
-  { title: "Shield", text: "It only protects the front of your ship. Aim at the enemy.", picture: { kind: "pickup", file: "shield-front" } },
+  { title: "Shield", text: "Your first shield only protects the front of your ship. Aim at the enemy.", picture: { kind: "pickup", file: "shield-front" } },
   { title: "Friend down", text: "Stay next to your friend to bring them back.", picture: { kind: "hull", file: "hull-very-damaged", down: true } },
   { title: "Squadron", text: "A team of up to 4 players with the same mission.", picture: { kind: "hull", file: "hull-full-health", down: false } }
 ];

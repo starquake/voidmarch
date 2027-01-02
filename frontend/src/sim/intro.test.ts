@@ -136,6 +136,12 @@ test('the force field fact names both steps, as the hint does (#606, decision 33
   assert.equal(hintPlain(hintText('forceField', 'mouseFree')).replace('the force field', 'it'), fact.text);
 });
 
+test('the mission and shield facts hold in every case: most enemies stay gone, and the first shield covers the front (#606, decision 34)', () => {
+  const fact = (title: string) => introContent(false).howItWorks.find((f) => f.title === title)?.text;
+  assert.equal(fact('Mission'), 'Destroy all enemies in the sector. Reward: a new part for everyone. Most destroyed enemies stay gone, so you can come back later.');
+  assert.equal(fact('Shield'), 'Your first shield only protects the front of your ship. Aim at the enemy.');
+});
+
 test('the fire rows say what the gun hint says, on keys and touch (#606, decision 30)', () => {
   for (const [touch, input, label] of [
     [false, 'mouseFree', 'Hold left button'],

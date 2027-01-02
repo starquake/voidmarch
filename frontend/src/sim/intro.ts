@@ -132,7 +132,7 @@ const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`
 const HOW_IT_WORKS: readonly Fact[] = [
   {
     title: 'Mission',
-    text: 'Destroy all enemies in the sector. Reward: a new part for everyone. Destroyed enemies stay gone, so you can come back later.',
+    text: 'Destroy all enemies in the sector. Reward: a new part for everyone. Most destroyed enemies stay gone, so you can come back later.',
     picture: { kind: 'arrow', color: hex(MISSION_COLOR) },
   },
   { title: 'Red arrow', text: 'Enemies attack a sector. Stop them, or we lose it.', picture: { kind: 'arrow', color: hex(EVENT_COLOR) } },
@@ -147,7 +147,7 @@ const HOW_IT_WORKS: readonly Fact[] = [
     picture: { kind: 'field', color: hex(FIELD_COLOR) },
   },
   { title: 'Parts', text: 'Fly over a part to take it. Your whole squadron gets it.', picture: { kind: 'pickup', file: 'weapon-rockets' } },
-  { title: 'Shield', text: 'It only protects the front of your ship. Aim at the enemy.', picture: { kind: 'pickup', file: 'shield-front' } },
+  { title: 'Shield', text: 'Your first shield only protects the front of your ship. Aim at the enemy.', picture: { kind: 'pickup', file: 'shield-front' } },
   { title: 'Friend down', text: 'Stay next to your friend to bring them back.', picture: { kind: 'hull', file: 'hull-very-damaged', down: true } },
   { title: 'Squadron', text: 'A team of up to 4 players with the same mission.', picture: { kind: 'hull', file: 'hull-full-health', down: false } },
 ];

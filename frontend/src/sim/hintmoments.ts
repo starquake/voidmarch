@@ -1,5 +1,26 @@
 import type { HintId } from './hints.ts';
+import { MAX_DAMAGE } from './rules.gen.ts';
 import { MAP_HINT_AFTER_MS } from './tuning.ts';
+
+/** Another player's ship, as the hints look at it. */
+export interface FriendShip {
+  id: string;
+  /** The hits it took: MAX_DAMAGE is down. */
+  damage: number;
+  onScreen: boolean;
+  /** Whether the player's ship, up, is near enough to bring it back. */
+  near: boolean;
+}
+
+/** A ship that needs help, as the hints look at it. */
+export interface LostShip {
+  id: number;
+  /** Whether guards still hold it. */
+  held: boolean;
+  onScreen: boolean;
+  /** How far it is from the player's ship. */
+  distance: number;
+}
 
 /** What one frame of play shows and what the player did, as the hints' moments need it (#410, #606). */
 export interface HintFrame {
@@ -12,18 +33,19 @@ export interface HintFrame {
   partsCollected: number;
   /** The hits on the hull from a side the shield leaves open, so far. */
   hullHitsPastShield: number;
-  downedOnScreen: boolean;
-  /** Whether the ship, up, is near enough a downed one to bring it back. */
-  nearDowned: boolean;
-  /** Whether a ship that needs help is on screen, guarded or not. */
-  helpOnScreen: boolean;
-  /** Whether the ship, up, is near enough a ship whose guards are gone to save it. */
-  nearFreeShip: boolean;
-  /** The respawn charges earned so far, and the respawns beside a friend. */
-  chargesEarned: number;
+  /** Whether the Front Shield is fitted: the others cover more than the front. */
+  frontShield: boolean;
+  friends: readonly FriendShip[];
+  ships: readonly LostShip[];
+  /** The ships saved so far with the player's ship next to them. */
+  shipsSaved: number;
+  /** The respawns beside a squadmate the player has left, whether a squadmate is online, and the ones used so far. */
+  respawnCharges: number;
+  squadmateOnline: boolean;
   respawnsBeside: number;
-  /** Whether the red force field zaps the ship. */
+  /** Whether the red force field zaps the ship, and whether the Dreadnought that opens it is awake. */
   zapping: boolean;
+  dreadnoughtAwake: boolean;
   /** Whether the gold arrow shows. */
   missionArrow: boolean;
   /** Whether an attack runs that the player was told of, its arrow on screen or not. */
@@ -40,7 +62,10 @@ export interface HintFrame {
 export interface HintMemo {
   collected: number;
   hullHits: number;
-  charges: number;
+  /** The friends seen down on screen, until they are back, and the ships seen there that need help, until they are gone. */
+  downed: readonly string[];
+  ships: readonly number[];
+  saved: number;
   /** The mission's sector, once the player destroyed enemies in it, until they leave. */
   shotIn: string | undefined;
   kills: number;
@@ -50,16 +75,22 @@ export interface HintMemo {
 export interface HintMoments {
   due: HintId[];
   done: HintId[];
+  /** The hints with nothing left to say, though the player did nothing. */
+  over: HintId[];
+  /** The hints whose first step is done, which then have other words (#606, decision 34). */
+  secondStep: HintId[];
   memo: HintMemo;
 }
 
 /** A memo for a page that has not played yet. */
-export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, charges: 0, shotIn: undefined, kills: 0 };
+export const NO_HINT_MEMO: HintMemo = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: undefined, kills: 0 };
 
 /** The moments of a frame of online play (#606, decision 12). */
 export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   const due: HintId[] = [];
   const done: HintId[] = [];
+  const over: HintId[] = [];
+  const secondStep: HintId[] = [];
   const mission = missionMoments(frame, memo, due, done);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push('map');
@@ -73,23 +104,17 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   if (frame.partsCollected !== memo.collected) {
     done.push('pickup');
   }
-  if (frame.hullHitsPastShield !== memo.hullHits) {
+  if (!frame.frontShield) {
+    over.push('frontShield');
+  } else if (frame.hullHitsPastShield !== memo.hullHits) {
     due.push('frontShield');
   }
-  if (frame.downedOnScreen) {
-    due.push('revive');
-  }
-  if (frame.nearDowned) {
-    done.push('revive');
-  }
-  if (frame.helpOnScreen) {
-    due.push('rescue');
-  }
-  if (frame.nearFreeShip) {
-    done.push('rescue');
-  }
-  if (frame.chargesEarned !== memo.charges) {
+  const downed = reviveMoments(frame, memo, due, done, over);
+  const ships = rescueMoments(frame, memo, due, done, over, secondStep);
+  if (frame.respawnCharges > 0 && frame.squadmateOnline) {
     due.push('respawn');
+  } else {
+    over.push('respawn');
   }
   if (frame.respawnsBeside > 0) {
     done.push('respawn');
@@ -97,19 +122,74 @@ export function hintMoments(frame: HintFrame, memo: HintMemo): HintMoments {
   if (frame.zapping) {
     due.push('forceField');
   }
+  if (frame.dreadnoughtAwake) {
+    secondStep.push('forceField');
+  }
 
   return {
     due,
     done,
-    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, charges: frame.chargesEarned },
+    over,
+    secondStep,
+    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved },
   };
+}
+
+/**
+ * The hint about a downed friend (#606, decision 34): due while one is on
+ * screen, next to them too, and done as they come back next to the player.
+ * A respawn gives a whole hull, so it is not the player's doing; then, or if
+ * they came back elsewhere or left, the hint is over. Gives the friends down
+ * that were on screen.
+ */
+function reviveMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[], over: HintId[]): string[] {
+  const down = frame.friends.filter((f) => f.damage >= MAX_DAMAGE);
+  const onScreen = down.some((f) => f.onScreen);
+  if (onScreen) {
+    due.push('revive');
+  }
+  const back = memo.downed.filter((id) => !down.some((f) => f.id === id));
+  if (back.some((id) => frame.friends.some((f) => f.id === id && f.near && f.damage > 0))) {
+    done.push('revive');
+  } else if (back.length > 0 && !onScreen) {
+    over.push('revive');
+  }
+
+  return down.filter((f) => f.onScreen || memo.downed.includes(f.id)).map((f) => f.id);
+}
+
+/**
+ * The hint about a ship that needs help (#606, decision 34): due while one is
+ * on screen, guarded or not, done as one is saved next to the player, and
+ * over as it is gone otherwise. Its second step is the nearest one's on
+ * screen, once no guards hold it. Gives the ships that were on screen.
+ */
+function rescueMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[], over: HintId[], secondStep: HintId[]): number[] {
+  const { ships } = frame;
+  const onScreen = ships.filter((s) => s.onScreen);
+  if (onScreen.length > 0) {
+    due.push('rescue');
+  }
+  if (frame.shipsSaved !== memo.saved) {
+    done.push('rescue');
+  } else if (onScreen.length === 0 && memo.ships.some((id) => !ships.some((s) => s.id === id))) {
+    over.push('rescue');
+  }
+  const nearest = (onScreen.length > 0 ? onScreen : ships).reduce<LostShip | undefined>((best, s) => (best === undefined || s.distance < best.distance ? s : best), undefined);
+  if (nearest?.held === false) {
+    secondStep.push('rescue');
+  }
+
+  return ships.filter((s) => s.onScreen || memo.ships.includes(s.id)).map((s) => s.id);
 }
 
 /**
  * The hints about the mission (#606): the gold arrow while it shows, which
  * the news of the mission comes before, but not during an attack the player
  * knows of, since a sector can be lost then (decision 32); clearing the sector, once in it;
- * and coming back for the rest, on leaving it after destroying enemies there.
+ * and coming back for the rest, on leaving it after destroying enemies
+ * there. Enemies destroyed while it is cleared are an attack's, and a sector
+ * an attack takes gets all new ones, so those don't count (decision 34).
  */
 function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: HintId[]): Pick<HintMemo, 'shotIn' | 'kills'> {
   const { here, mission } = frame;
@@ -125,9 +205,10 @@ function missionMoments(frame: HintFrame, memo: HintMemo, due: HintId[], done: H
     return { shotIn: undefined, kills: frame.enemiesDestroyed };
   }
   done.push('arrow');
-  if (!frame.cleared.has(mission)) {
-    due.push('clear');
+  if (frame.cleared.has(mission)) {
+    return { shotIn: undefined, kills: frame.enemiesDestroyed };
   }
+  due.push('clear');
 
   return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
 }

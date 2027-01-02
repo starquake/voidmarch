@@ -1434,6 +1434,13 @@ body.touch .standings-float {
   padding: 10px 20px;
   font-size: 22px;
   line-height: 1.45;
+  /* On one line where it fits; a long hint takes two on a phone. */
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .hud-hint i {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { NO_HINT_MEMO, gunMoment, hintMoments, type HintFrame, type HintMemo } from './hintmoments.ts';
+import { NO_HINT_MEMO, gunMoment, hintMoments, type FriendShip, type HintFrame, type HintMemo, type HintMoments, type LostShip } from './hintmoments.ts';
+import { MAX_DAMAGE } from './rules.gen.ts';
 import { MAP_HINT_AFTER_MS } from './tuning.ts';
 
 /** A frame at home with nothing going on. */
@@ -11,13 +12,15 @@ const QUIET: HintFrame = {
   pickupOnScreen: false,
   partsCollected: 0,
   hullHitsPastShield: 0,
-  downedOnScreen: false,
-  nearDowned: false,
-  helpOnScreen: false,
-  nearFreeShip: false,
-  chargesEarned: 0,
+  frontShield: true,
+  friends: [],
+  ships: [],
+  shipsSaved: 0,
+  respawnCharges: 0,
+  squadmateOnline: false,
   respawnsBeside: 0,
   zapping: false,
+  dreadnoughtAwake: false,
   missionArrow: false,
   attackShown: false,
   here: 'D4',
@@ -28,8 +31,11 @@ const QUIET: HintFrame = {
 
 const moments = (frame: Partial<HintFrame>, memo: HintMemo = NO_HINT_MEMO) => hintMoments({ ...QUIET, ...frame }, memo);
 
+/** The hints over in m, less the respawn's, which is over in every frame with no charge. */
+const overIn = (m: HintMoments): string[] => m.over.filter((id) => id !== 'respawn');
+
 test('a quiet frame has no moment', () => {
-  assert.deepEqual(moments({}), { due: [], done: [], memo: NO_HINT_MEMO });
+  assert.deepEqual(moments({}), { due: [], done: [], over: ['respawn'], secondStep: [], memo: NO_HINT_MEMO });
 });
 
 test('the gold arrow hint is due while the arrow shows, and done in the mission\'s sector, where clearing it is due', () => {
@@ -63,6 +69,21 @@ test('leaving the mission\'s sector after destroying enemies there brings the co
   assert.ok(!moments({ here: 'D4' }, { ...NO_HINT_MEMO, kills: 0 }).due.includes('comeBack'), 'no kills there, no hint');
 });
 
+test('no come-back hint after an attack took the sector: all its enemies are new (#606, decision 34)', () => {
+  const taken = new Set(['C3']);
+  const defends = moments({ here: 'C3', cleared: taken, attackShown: true, enemiesDestroyed: 2 });
+  assert.equal(defends.memo.shotIn, undefined, 'the attack\'s enemies do not stay gone');
+  const fallen = moments({ here: 'C3', enemiesDestroyed: 2 }, defends.memo);
+  assert.ok(!moments({ here: 'D4', enemiesDestroyed: 2 }, fallen.memo).due.includes('comeBack'), 'lost: nothing stayed gone');
+  const again = moments({ here: 'C3', enemiesDestroyed: 3 }, fallen.memo);
+  assert.ok(moments({ here: 'D4', enemiesDestroyed: 3 }, again.memo).due.includes('comeBack'), 'one of the new garrison does');
+
+  const before = moments({ here: 'C3', enemiesDestroyed: 1 });
+  const cleared = moments({ here: 'C3', enemiesDestroyed: 1, cleared: taken }, before.memo);
+  const lostAgain = moments({ here: 'C3', enemiesDestroyed: 1 }, cleared.memo);
+  assert.ok(!moments({ here: 'D4', enemiesDestroyed: 1 }, lostAgain.memo).due.includes('comeBack'), 'cleared and lost while the ship stayed');
+});
+
 test('the map hint is due after MAP_HINT_AFTER_MS of play, and done with the map open', () => {
   assert.deepEqual(moments({ playMs: MAP_HINT_AFTER_MS - 1 }).due, []);
   assert.deepEqual(moments({ playMs: MAP_HINT_AFTER_MS }).due, ['map']);
@@ -79,32 +100,94 @@ test('a part on screen brings its hint, and taking one does it', () => {
 
 test('a hit past the shield brings the front shield hint, once per hit', () => {
   const hit = moments({ hullHitsPastShield: 1 });
+  assert.deepEqual(overIn(hit), []);
   assert.deepEqual(hit.due, ['frontShield']);
   assert.deepEqual(moments({ hullHitsPastShield: 1 }, hit.memo).due, []);
 });
 
-test('a downed friend on screen brings the revive hint, and coming near does it', () => {
-  const seen = moments({ downedOnScreen: true });
-  assert.deepEqual([seen.due, seen.done], [['revive'], []], 'on screen only: not done yet');
-  assert.deepEqual(moments({ downedOnScreen: true, nearDowned: true }).done, ['revive']);
+test('with another shield than the Front Shield, a hit brings no hint about the front, and ends one that shows (#606, decision 34)', () => {
+  const hit = moments({ hullHitsPastShield: 1, frontShield: false });
+  assert.deepEqual([hit.due, overIn(hit)], [[], ['frontShield']]);
+  assert.deepEqual(moments({ hullHitsPastShield: 1 }, hit.memo).due, [], 'the old hit brings nothing once the Front Shield is fitted');
 });
 
-test('a ship that needs help on screen brings the rescue hint, guarded or not, and coming near a free one does it (#606, decision 12)', () => {
-  const seen = moments({ helpOnScreen: true });
-  assert.deepEqual([seen.due, seen.done], [['rescue'], []], 'on screen only: not done yet');
-  assert.deepEqual(moments({ helpOnScreen: true, nearFreeShip: true }).done, ['rescue']);
+const friend = (over: Partial<FriendShip>): FriendShip => ({ id: 'mira', damage: MAX_DAMAGE, onScreen: true, near: false, ...over });
+
+test('a downed friend on screen brings the revive hint, which stays due while the ship is next to them (#606, decision 34)', () => {
+  const seen = moments({ friends: [friend({})] });
+  assert.deepEqual([seen.due, seen.done], [['revive'], []]);
+  const beside = moments({ friends: [friend({ near: true })] }, seen.memo);
+  assert.deepEqual([beside.due, beside.done, overIn(beside)], [['revive'], [], []], 'going down next to the player uses nothing up');
+  assert.deepEqual(moments({ friends: [friend({ onScreen: false })] }).due, [], 'not on screen');
+  assert.deepEqual(moments({ friends: [friend({ damage: 0 })] }).due, [], 'not down');
 });
 
-test('a respawn charge earned brings the respawn hint, and a respawn beside a friend does it', () => {
-  const earned = moments({ chargesEarned: 1 });
-  assert.deepEqual(earned.due, ['respawn']);
-  assert.equal(earned.memo.charges, 1);
-  assert.deepEqual(moments({ chargesEarned: 1 }, earned.memo).due, []);
+test('a friend brought back next to the player does the revive hint; one who respawned, came back elsewhere or left ends it', () => {
+  const { memo } = moments({ friends: [friend({ near: true })] });
+  const back = moments({ friends: [friend({ near: true, damage: MAX_DAMAGE - 1 })] }, memo);
+  assert.deepEqual([back.due, back.done, overIn(back)], [[], ['revive'], []]);
+  assert.deepEqual(moments({ friends: [friend({ near: true, damage: 0 })] }, back.memo).done, [], 'only as they come back');
+  for (const [what, friends] of [
+    ['a whole hull is a respawn', [friend({ near: true, damage: 0 })]],
+    ['brought back by another friend', [friend({ damage: MAX_DAMAGE - 1 })]],
+    ['left the game', []],
+  ] as const) {
+    const gone = moments({ friends }, memo);
+    assert.deepEqual([gone.due, gone.done, overIn(gone)], [[], [], ['revive']], what);
+    assert.deepEqual(gone.memo, NO_HINT_MEMO, what);
+  }
+  const another = moments({ friends: [friend({ damage: 0 }), friend({ id: 'kai' })] }, memo);
+  assert.deepEqual([another.due, overIn(another)], [['revive'], []], 'another friend is still down on screen');
+  const offScreen = moments({ friends: [friend({ onScreen: false })] }, memo);
+  assert.deepEqual([offScreen.due, overIn(offScreen)], [[], []], 'still down, only off the screen');
+  assert.deepEqual(overIn(moments({ friends: [] }, offScreen.memo)), ['revive'], 'and still followed there');
+});
+
+const lost = (over: Partial<LostShip>): LostShip => ({ id: 1, held: true, onScreen: true, distance: 200, ...over });
+
+test('a ship that needs help on screen brings the rescue hint, guarded or not, which stays due while the ship is next to it (#606, decisions 12 and 34)', () => {
+  const guarded = moments({ ships: [lost({})] });
+  assert.deepEqual([guarded.due, guarded.done, guarded.secondStep], [['rescue'], [], []]);
+  const free = moments({ ships: [lost({ held: false, distance: 20 })] }, guarded.memo);
+  assert.deepEqual([free.due, free.done, overIn(free), free.secondStep], [['rescue'], [], [], ['rescue']], 'the guards are gone');
+  assert.deepEqual(moments({ ships: [lost({ onScreen: false })] }).due, []);
+});
+
+test('the rescue hint speaks of the nearest ship on screen', () => {
+  const near = lost({ id: 1, distance: 100 });
+  const far = lost({ id: 2, distance: 300 });
+  const steps = (ships: LostShip[]) => moments({ ships }).secondStep;
+  assert.deepEqual(steps([far, { ...near, held: false }]), ['rescue']);
+  assert.deepEqual(steps([{ ...far, held: false }, near]), []);
+  assert.deepEqual(steps([{ ...near, held: false, onScreen: false }, far]), [], 'one off the screen is not meant');
+  assert.deepEqual(steps([{ ...near, held: false, onScreen: false }, { ...far, onScreen: false }]), ['rescue'], 'with none on screen, the nearest');
+});
+
+test('a ship saved next to the player does the rescue hint; one that is gone otherwise ends it', () => {
+  const { memo } = moments({ ships: [lost({ held: false })] });
+  const saved = moments({ ships: [], shipsSaved: 1 }, memo);
+  assert.deepEqual([saved.done, overIn(saved)], [['rescue'], []]);
+  assert.deepEqual(moments({ ships: [], shipsSaved: 1 }, saved.memo).done, [], 'once per ship');
+  const gone = moments({ ships: [] }, memo);
+  assert.deepEqual([gone.done, overIn(gone)], [[], ['rescue']]);
+  const another = moments({ ships: [lost({ id: 2 })] }, memo);
+  assert.deepEqual([another.due, overIn(another)], [['rescue'], []], 'another ship on screen still needs help');
+});
+
+test('the respawn hint waits for a charge and a squadmate online, and a respawn beside a friend does it (#606, decision 34)', () => {
+  assert.deepEqual(moments({ respawnCharges: 1 }).due, [], 'alone, J does nothing');
+  assert.deepEqual(moments({ squadmateOnline: true }).due, [], 'no charge yet');
+  const both = moments({ respawnCharges: 1, squadmateOnline: true });
+  assert.deepEqual([both.due, both.over], [['respawn'], []]);
+  assert.deepEqual(moments({ respawnCharges: 1 }).over, ['respawn'], 'the squadmate left');
   assert.deepEqual(moments({ respawnsBeside: 1 }).done, ['respawn']);
 });
 
-test('the force field brings its hint while it zaps the ship', () => {
-  assert.deepEqual(moments({ zapping: true }).due, ['forceField']);
+test('the force field brings its hint while it zaps the ship, with the second step once the Dreadnought is awake (#606, decision 34)', () => {
+  const asleep = moments({ zapping: true });
+  assert.deepEqual([asleep.due, asleep.secondStep], [['forceField'], []]);
+  const awake = moments({ zapping: true, dreadnoughtAwake: true });
+  assert.deepEqual([awake.due, awake.secondStep], [['forceField'], ['forceField']]);
 });
 
 test('the gun hint\'s moment is the fire button held with the Big Space Gun, the ship up (#606, decision 20)', () => {

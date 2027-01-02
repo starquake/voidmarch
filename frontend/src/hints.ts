@@ -1,24 +1,32 @@
-import { HINT_IDS, calloutKind, hintPlain, hintText, type HintId, type HintInput, type HintPiece, type PartKind, type ShownHint } from './sim/hints.ts';
+import { HINT_IDS, calloutKind, hasSecondStep, hintPlain, hintText, type HintId, type HintInput, type HintPiece, type PartKind, type ShownHint } from './sim/hints.ts';
 import { HINT_BELOW_SHIP } from './sim/tuning.ts';
 
-/** A hint's box on the page, where its callout's part name goes, and its line for each input. */
+/** A line in a hint's box: for one input, or for any (undefined), and for the hint's first or second step. */
+interface HintLine {
+  el: HTMLElement;
+  input: HintInput | undefined;
+  secondStep: boolean;
+}
+
+/** A hint's box on the page, where its callout's part name goes, and its lines. */
 interface HintBox {
   el: HTMLElement;
   part: HTMLElement | undefined;
-  lines: ReadonlyMap<HintInput, HTMLElement>;
+  lines: readonly HintLine[];
 }
 
 /**
  * The one-time hints on the page (#410): a hint below the ship, and a new
  * part's callout above its slot. Every box is made here, at boot, with a
- * callout's line for either mouse setting, so play only shows one, hides
- * it, names the part and picks the line.
+ * callout's line for either mouse setting and a hint's for each of its
+ * steps, so play only shows one, hides it, names the part and picks the line.
  */
 export class HintView {
   private readonly root: HTMLElement | null;
   private readonly boxes = new Map<HintId, HintBox>();
   private input: HintInput;
   private shown: ShownHint | undefined;
+  private secondStep = false;
   /** The ids of the hints shown on this page, in order, for the E2E tests. */
   readonly history: HintId[] = [];
 
@@ -57,17 +65,16 @@ export class HintView {
     }
     this.input = kept ? 'mouseKept' : 'mouseFree';
     for (const box of this.boxes.values()) {
-      for (const [input, line] of box.lines) {
-        line.hidden = box.lines.size > 1 && input !== this.input;
-      }
+      this.pickLine(box);
     }
   }
 
-  /** Shows hint, or none. */
-  show(hint: ShownHint | undefined): void {
-    if (hint?.id === this.shown?.id && hint?.part === this.shown?.part) {
+  /** Shows hint, or none, with its words for secondStep: whether its first step is done (#606, decision 34). */
+  show(hint: ShownHint | undefined, secondStep = false): void {
+    if (hint?.id === this.shown?.id && hint?.part === this.shown?.part && secondStep === this.secondStep) {
       return;
     }
+    this.secondStep = secondStep;
     if (this.shown !== undefined) {
       const old = this.boxes.get(this.shown.id);
       if (old !== undefined) {
@@ -85,6 +92,7 @@ export class HintView {
     if (box.part !== undefined) {
       box.part.textContent = hint.part;
     }
+    this.pickLine(box);
     box.el.hidden = false;
     if (this.history.at(-1) !== hint.id) {
       this.history.push(hint.id);
@@ -93,32 +101,48 @@ export class HintView {
 
   /** The words of the hint showing, for the E2E tests. */
   get text(): string | undefined {
-    return this.shown === undefined ? undefined : hintPlain(hintText(this.shown.id, this.input, this.shown.part));
+    return this.shown === undefined ? undefined : hintPlain(hintText(this.shown.id, this.input, this.shown.part, this.secondStep));
+  }
+
+  /** Shows the one of box's lines that fits the input and the step. */
+  private pickLine(box: HintBox): void {
+    const second = this.secondStep && box.lines.some((line) => line.secondStep);
+    for (const line of box.lines) {
+      line.el.hidden = (line.input !== undefined && line.input !== this.input) || line.secondStep !== second;
+    }
   }
 
   /**
    * A hint's box: "HINT" and its line below the ship, or a callout's title
    * and line above its slot. A hint says the same with either mouse
-   * setting, so it gets one line; a callout gets one for each of inputs.
+   * setting, so it gets one line, and one more for a second step; a callout
+   * gets one for each of inputs.
    */
   private static box(doc: Document, id: HintId, inputs: readonly HintInput[]): HintBox {
     const kind = calloutKind(id);
     const el = doc.createElement('div');
     el.hidden = true;
     el.dataset.hint = id;
-    const lines = new Map<HintInput, HTMLElement>();
-    for (const input of kind === undefined ? inputs.slice(0, 1) : inputs) {
+    const lines: HintLine[] = [];
+    const addLine = (input: HintInput, secondStep: boolean): void => {
       const line = doc.createElement('span');
       line.className = 'line';
       line.dataset.input = input;
-      line.append(...hintText(id, input).line.map((piece) => HintView.piece(doc, piece)));
-      lines.set(input, line);
+      line.hidden = secondStep;
+      line.append(...hintText(id, input, '', secondStep).line.map((piece) => HintView.piece(doc, piece)));
+      lines.push({ el: line, input: kind === undefined ? undefined : input, secondStep });
+    };
+    for (const input of kind === undefined ? inputs.slice(0, 1) : inputs) {
+      addLine(input, false);
+      if (hasSecondStep(id)) {
+        addLine(input, true);
+      }
     }
     if (kind === undefined) {
       el.className = 'hud-hint';
       const label = doc.createElement('i');
       label.textContent = 'HINT';
-      el.append(label, ...lines.values());
+      el.append(label, ...lines.map((line) => line.el));
 
       return { el, part: undefined, lines };
     }
@@ -127,7 +151,7 @@ export class HintView {
     const title = doc.createElement('b');
     const part = doc.createElement('span');
     title.append(hintText(id, inputs[0] ?? 'mouseFree').title ?? '', part);
-    el.append(title, ...lines.values());
+    el.append(title, ...lines.map((line) => line.el));
 
     return { el, part, lines };
   }

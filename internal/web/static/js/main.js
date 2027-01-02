@@ -2664,16 +2664,28 @@ var LINES = {
   revive: both2(["Stay next to your friend to bring them back."]),
   rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
   respawn: {
-    keys: ["You can now respawn next to a friend. Press ", { key: "J" }, " when your ship is down."],
-    touch: ["You can now respawn next to a friend. Tap Respawn beside when your ship is down."]
+    keys: ["You can now respawn once next to a friend in your squadron. Press ", { key: "J" }, " when your ship is down."],
+    touch: ["You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down."]
   },
   // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
   forceField: both2(["Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field."]),
-  comeBack: both2(["The enemies you destroyed stay gone. Come back later for the rest."])
+  // A Frigate with its escorts and a Battlecruiser come back (internal/game/frigate.go, battlecruiser.go).
+  comeBack: both2(["Most enemies you destroyed stay gone. Come back later for the rest."])
 };
-function hintText(id, input, part = "") {
+var SECOND_STEPS = {
+  rescue: ["Stay next to the ship to save it."],
+  forceField: ["The Dreadnought is awake. Find it on the map and destroy it to open the force field."]
+};
+function hasSecondStep(id) {
+  return SECOND_STEPS[id] !== void 0;
+}
+function hintText(id, input, part = "", secondStep = false) {
   const kind = calloutKind(id);
   if (kind === void 0) {
+    const second = secondStep ? SECOND_STEPS[id] : void 0;
+    if (second !== void 0) {
+      return { title: void 0, line: second };
+    }
     const lines = LINES[id];
     return { title: void 0, line: input === "touch" ? lines.touch : lines.keys };
   }
@@ -2708,7 +2720,7 @@ function hullHitPastShield(absorbed, chargesBefore) {
 function anyOnScreen(points, view) {
   return points.some((p) => p.x >= view.x && p.x <= view.x + view.width && p.y >= view.y && p.y <= view.y + view.height);
 }
-var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "forceField"]);
+var MOMENTS = /* @__PURE__ */ new Set(["arrow", "clear", "pickup", "frontShield", "gun", "revive", "rescue", "respawn", "forceField"]);
 var AT_ONCE = /* @__PURE__ */ new Set(["clear", "newWeapon", "newEngine", "newShield", "gun", "forceField"]);
 var Hints = class {
   enabled;
@@ -2800,6 +2812,17 @@ var Hints = class {
     }
     this.done(id);
   }
+  /** What hint id says is over, with nothing the player did: it goes, and is not used up if it was barely seen. */
+  over(id) {
+    const at2 = this.waiting.findIndex((h) => h.id === id);
+    if (at2 >= 0) {
+      this.waiting.splice(at2, 1);
+    }
+    if (this.showing?.hint.id === id) {
+      this.drop(this.showing);
+      this.visible = void 0;
+    }
+  }
   /** Advances the hint showing by ms, unless blocked, and returns the hint to show now: none while blocked. */
   step(ms, blocked) {
     for (let i = this.waiting.length - 1; i >= 0; i--) {
@@ -2808,18 +2831,11 @@ var Hints = class {
         this.waiting.splice(i, 1);
       }
     }
-    const shownId = this.showing?.hint.id;
-    const over = shownId !== void 0 && this.showing?.hidden === true && !blocked && MOMENTS.has(shownId) && !this.lasting.has(shownId);
-    this.lasting.clear();
-    if (over) {
-      if ((this.showing?.shownMs ?? 0) < HINT_RETURN_MS) {
-        this.seenIds.delete(shownId);
-        this.persist();
-      } else {
-        this.sinceLastMs = 0;
-      }
-      this.showing = void 0;
+    const { showing } = this;
+    if (showing?.hidden === true && !blocked && MOMENTS.has(showing.hint.id) && !this.lasting.has(showing.hint.id)) {
+      this.drop(showing);
     }
+    this.lasting.clear();
     if (this.showing === void 0) {
       this.sinceLastMs += ms;
     } else {
@@ -2839,6 +2855,16 @@ var Hints = class {
     }
     this.visible = blocked ? void 0 : this.showing?.hint;
     return this.visible;
+  }
+  /** Ends the hint showing early: a later moment may bring it again if it was barely seen. */
+  drop(showing) {
+    if (showing.shownMs < HINT_RETURN_MS) {
+      this.seenIds.delete(showing.hint.id);
+      this.persist();
+    } else {
+      this.sinceLastMs = 0;
+    }
+    this.showing = void 0;
   }
   /** Takes the next hint to show: one that helps only right then first, and any other once the pause after the last one is over. */
   next() {
@@ -2860,6 +2886,7 @@ var HintView = class _HintView {
   boxes = /* @__PURE__ */ new Map();
   input;
   shown;
+  secondStep = false;
   /** The ids of the hints shown on this page, in order, for the E2E tests. */
   history = [];
   /** pick opens the slot a callout points at, as a click or tap on the callout does; mouseKept is the Mouse setting (#408). */
@@ -2894,16 +2921,15 @@ var HintView = class _HintView {
     }
     this.input = kept ? "mouseKept" : "mouseFree";
     for (const box of this.boxes.values()) {
-      for (const [input, line] of box.lines) {
-        line.hidden = box.lines.size > 1 && input !== this.input;
-      }
+      this.pickLine(box);
     }
   }
-  /** Shows hint, or none. */
-  show(hint) {
-    if (hint?.id === this.shown?.id && hint?.part === this.shown?.part) {
+  /** Shows hint, or none, with its words for secondStep: whether its first step is done (#606, decision 34). */
+  show(hint, secondStep = false) {
+    if (hint?.id === this.shown?.id && hint?.part === this.shown?.part && secondStep === this.secondStep) {
       return;
     }
+    this.secondStep = secondStep;
     if (this.shown !== void 0) {
       const old = this.boxes.get(this.shown.id);
       if (old !== void 0) {
@@ -2921,6 +2947,7 @@ var HintView = class _HintView {
     if (box.part !== void 0) {
       box.part.textContent = hint.part;
     }
+    this.pickLine(box);
     box.el.hidden = false;
     if (this.history.at(-1) !== hint.id) {
       this.history.push(hint.id);
@@ -2928,31 +2955,46 @@ var HintView = class _HintView {
   }
   /** The words of the hint showing, for the E2E tests. */
   get text() {
-    return this.shown === void 0 ? void 0 : hintPlain(hintText(this.shown.id, this.input, this.shown.part));
+    return this.shown === void 0 ? void 0 : hintPlain(hintText(this.shown.id, this.input, this.shown.part, this.secondStep));
+  }
+  /** Shows the one of box's lines that fits the input and the step. */
+  pickLine(box) {
+    const second = this.secondStep && box.lines.some((line) => line.secondStep);
+    for (const line of box.lines) {
+      line.el.hidden = line.input !== void 0 && line.input !== this.input || line.secondStep !== second;
+    }
   }
   /**
    * A hint's box: "HINT" and its line below the ship, or a callout's title
    * and line above its slot. A hint says the same with either mouse
-   * setting, so it gets one line; a callout gets one for each of inputs.
+   * setting, so it gets one line, and one more for a second step; a callout
+   * gets one for each of inputs.
    */
   static box(doc, id, inputs) {
     const kind = calloutKind(id);
     const el = doc.createElement("div");
     el.hidden = true;
     el.dataset.hint = id;
-    const lines = /* @__PURE__ */ new Map();
-    for (const input of kind === void 0 ? inputs.slice(0, 1) : inputs) {
+    const lines = [];
+    const addLine = (input, secondStep) => {
       const line = doc.createElement("span");
       line.className = "line";
       line.dataset.input = input;
-      line.append(...hintText(id, input).line.map((piece) => _HintView.piece(doc, piece)));
-      lines.set(input, line);
+      line.hidden = secondStep;
+      line.append(...hintText(id, input, "", secondStep).line.map((piece) => _HintView.piece(doc, piece)));
+      lines.push({ el: line, input: kind === void 0 ? void 0 : input, secondStep });
+    };
+    for (const input of kind === void 0 ? inputs.slice(0, 1) : inputs) {
+      addLine(input, false);
+      if (hasSecondStep(id)) {
+        addLine(input, true);
+      }
     }
     if (kind === void 0) {
       el.className = "hud-hint";
       const label = doc.createElement("i");
       label.textContent = "HINT";
-      el.append(label, ...lines.values());
+      el.append(label, ...lines.map((line) => line.el));
       return { el, part: void 0, lines };
     }
     el.className = "hud-callout";
@@ -2960,7 +3002,7 @@ var HintView = class _HintView {
     const title = doc.createElement("b");
     const part = doc.createElement("span");
     title.append(hintText(id, inputs[0] ?? "mouseFree").title ?? "", part);
-    el.append(title, ...lines.values());
+    el.append(title, ...lines.map((line) => line.el));
     return { el, part, lines };
   }
   static piece(doc, piece) {
@@ -2974,10 +3016,12 @@ var HintView = class _HintView {
 };
 
 // src/sim/hintmoments.ts
-var NO_HINT_MEMO = { collected: 0, hullHits: 0, charges: 0, shotIn: void 0, kills: 0 };
+var NO_HINT_MEMO = { collected: 0, hullHits: 0, downed: [], ships: [], saved: 0, shotIn: void 0, kills: 0 };
 function hintMoments(frame, memo) {
   const due = [];
   const done = [];
+  const over = [];
+  const secondStep = [];
   const mission = missionMoments(frame, memo, due, done);
   if (frame.playMs >= MAP_HINT_AFTER_MS) {
     due.push("map");
@@ -2991,23 +3035,17 @@ function hintMoments(frame, memo) {
   if (frame.partsCollected !== memo.collected) {
     done.push("pickup");
   }
-  if (frame.hullHitsPastShield !== memo.hullHits) {
+  if (!frame.frontShield) {
+    over.push("frontShield");
+  } else if (frame.hullHitsPastShield !== memo.hullHits) {
     due.push("frontShield");
   }
-  if (frame.downedOnScreen) {
-    due.push("revive");
-  }
-  if (frame.nearDowned) {
-    done.push("revive");
-  }
-  if (frame.helpOnScreen) {
-    due.push("rescue");
-  }
-  if (frame.nearFreeShip) {
-    done.push("rescue");
-  }
-  if (frame.chargesEarned !== memo.charges) {
+  const downed = reviveMoments(frame, memo, due, done, over);
+  const ships = rescueMoments(frame, memo, due, done, over, secondStep);
+  if (frame.respawnCharges > 0 && frame.squadmateOnline) {
     due.push("respawn");
+  } else {
+    over.push("respawn");
   }
   if (frame.respawnsBeside > 0) {
     done.push("respawn");
@@ -3015,11 +3053,47 @@ function hintMoments(frame, memo) {
   if (frame.zapping) {
     due.push("forceField");
   }
+  if (frame.dreadnoughtAwake) {
+    secondStep.push("forceField");
+  }
   return {
     due,
     done,
-    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, charges: frame.chargesEarned }
+    over,
+    secondStep,
+    memo: { ...mission, collected: frame.partsCollected, hullHits: frame.hullHitsPastShield, downed, ships, saved: frame.shipsSaved }
   };
+}
+function reviveMoments(frame, memo, due, done, over) {
+  const down = frame.friends.filter((f) => f.damage >= MAX_DAMAGE);
+  const onScreen = down.some((f) => f.onScreen);
+  if (onScreen) {
+    due.push("revive");
+  }
+  const back = memo.downed.filter((id) => !down.some((f) => f.id === id));
+  if (back.some((id) => frame.friends.some((f) => f.id === id && f.near && f.damage > 0))) {
+    done.push("revive");
+  } else if (back.length > 0 && !onScreen) {
+    over.push("revive");
+  }
+  return down.filter((f) => f.onScreen || memo.downed.includes(f.id)).map((f) => f.id);
+}
+function rescueMoments(frame, memo, due, done, over, secondStep) {
+  const { ships } = frame;
+  const onScreen = ships.filter((s) => s.onScreen);
+  if (onScreen.length > 0) {
+    due.push("rescue");
+  }
+  if (frame.shipsSaved !== memo.saved) {
+    done.push("rescue");
+  } else if (onScreen.length === 0 && memo.ships.some((id) => !ships.some((s) => s.id === id))) {
+    over.push("rescue");
+  }
+  const nearest = (onScreen.length > 0 ? onScreen : ships).reduce((best, s) => best === void 0 || s.distance < best.distance ? s : best, void 0);
+  if (nearest?.held === false) {
+    secondStep.push("rescue");
+  }
+  return ships.filter((s) => s.onScreen || memo.ships.includes(s.id)).map((s) => s.id);
 }
 function missionMoments(frame, memo, due, done) {
   const { here, mission } = frame;
@@ -3034,9 +3108,10 @@ function missionMoments(frame, memo, due, done) {
     return { shotIn: void 0, kills: frame.enemiesDestroyed };
   }
   done.push("arrow");
-  if (!frame.cleared.has(mission)) {
-    due.push("clear");
+  if (frame.cleared.has(mission)) {
+    return { shotIn: void 0, kills: frame.enemiesDestroyed };
   }
+  due.push("clear");
   return { shotIn: frame.enemiesDestroyed > memo.kills ? mission : memo.shotIn, kills: memo.kills };
 }
 function gunMoment(frame, shotsBefore) {
@@ -7229,8 +7304,8 @@ var NetPlay = class {
   rescues = 0;
   /** The respawns beside a squadmate this player has left, as the server last said (#433). */
   respawnCharges = 0;
-  /** The respawn charges a rescue earned on this page, and the respawns beside a squadmate, for the hints (#606). */
-  chargesEarned = 0;
+  /** The ships saved with this player's ship next to them, and the respawns beside a squadmate, for the hints (#606). */
+  shipsSaved = 0;
   respawnsBeside = 0;
   /** Whether the last count the server sent was a charge earned, which the rescue's notice names. */
   chargeEarned = false;
@@ -7436,9 +7511,6 @@ var NetPlay = class {
         },
         respawnCharges: (charges) => {
           this.chargeEarned = charges > this.respawnCharges;
-          if (this.chargeEarned) {
-            this.chargesEarned++;
-          }
           this.respawnCharges = charges;
         },
         eventEnded: (ended) => {
@@ -7459,6 +7531,11 @@ var NetPlay = class {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
           this.say(rescueNotice(name, this.chargeEarned ? this.respawnCharges : void 0));
           this.chargeEarned = false;
+          const saved = this.derelicts.get(rescued.derelictId)?.state;
+          const { ship } = this.options.sim;
+          if (saved !== void 0 && !this.options.sim.downed && Math.hypot(saved.x - ship.x, saved.y - ship.y) <= REVIVE_RADIUS) {
+            this.shipsSaved++;
+          }
           if (rescued.playerId === this.playerId) {
             this.rescues++;
           }
@@ -8003,9 +8080,13 @@ var NetPlay = class {
   enemyTargets() {
     return [...this.enemies.entries()].map(([id, e]) => ({ id, x: e.view.x, y: e.view.y, radius: ENEMY_RADIUS[e.view.faction][e.view.kind] }));
   }
-  /** Where the other ships that are down are, as drawn. */
-  get downedShips() {
-    return [...this.remotes.values()].flatMap((r) => r.drawn !== void 0 && r.drawn.damage >= MAX_DAMAGE ? [{ x: r.drawn.x, y: r.drawn.y }] : []);
+  /** Where the other ships are and the hits they took, as drawn, for the hints (#606). */
+  get friendShips() {
+    return [...this.remotes.entries()].flatMap(([id, r]) => r.drawn === void 0 ? [] : [{ id, x: r.drawn.x, y: r.drawn.y, damage: r.drawn.damage }]);
+  }
+  /** Whether another player of this player's squadron is online, up or down. */
+  get squadmateOnline() {
+    return [...this.remotes.values()].some((r) => this.isSquadmate(r));
   }
   /** How far the nearest squadmate that is up is; Infinity for none. */
   get squadmateDistance() {
@@ -9585,6 +9666,8 @@ var SandboxScene = class extends Phaser17.Scene {
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
   playMs = 0;
   hintMemo = NO_HINT_MEMO;
+  /** The hints whose first step is done, which then have other words (#606, decision 34). */
+  hintSecondSteps = [];
   /** The shots fired as the hints last looked, for the gun's hint. */
   hintShots = 0;
   /** Whether the fire button is held, and the force field zaps the ship, this frame. */
@@ -9904,7 +9987,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (net?.status === "online") {
       this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== void 0) {
-      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield, charges: net.chargesEarned };
+      this.hintMemo = { ...this.hintMemo, hullHits: net.hullHitsPastShield };
     }
     const gun = gunMoment({ fireHeld: this.fireHeld, downed: this.sim.downed, weapon: this.sim.ship.loadout.weapon, shots: this.shotsFired }, this.hintShots);
     this.hintShots = this.shotsFired;
@@ -9915,7 +9998,7 @@ var SandboxScene = class extends Phaser17.Scene {
       this.hints.doneOnceRead("gun");
     }
     const shown = this.hints.step(deltaMs, blocked);
-    this.hintView.show(shown);
+    this.hintView.show(shown, shown !== void 0 && this.hintSecondSteps.includes(shown.id));
     const slot = shown === void 0 ? void 0 : calloutKind(shown.id);
     if (slot !== this.calloutSlot) {
       this.calloutSlot = slot;
@@ -9929,9 +10012,7 @@ var SandboxScene = class extends Phaser17.Scene {
     if (!blocked) {
       this.playMs += deltaMs;
     }
-    const near = (p) => !this.sim.downed && Math.hypot(p.x - ship.x, p.y - ship.y) <= REVIVE_RADIUS;
-    const downed = net.downedShips;
-    const ships = net.derelictList;
+    const distance = (p) => Math.hypot(p.x - ship.x, p.y - ship.y);
     const moments = hintMoments(
       {
         playMs: this.playMs,
@@ -9942,13 +10023,20 @@ var SandboxScene = class extends Phaser17.Scene {
         ),
         partsCollected: net.partsCollected,
         hullHitsPastShield: net.hullHitsPastShield,
-        downedOnScreen: anyOnScreen(downed, view),
-        nearDowned: downed.some(near),
-        helpOnScreen: anyOnScreen(ships, view),
-        nearFreeShip: ships.some((d) => !d.held && near(d)),
-        chargesEarned: net.chargesEarned,
+        frontShield: ship.loadout.shield === "front",
+        friends: net.friendShips.map((f) => ({
+          id: f.id,
+          damage: f.damage,
+          onScreen: anyOnScreen([f], view),
+          near: !this.sim.downed && distance(f) <= REVIVE_RADIUS
+        })),
+        ships: net.derelictList.map((d) => ({ id: d.id, held: d.held, onScreen: anyOnScreen([d], view), distance: distance(d) })),
+        shipsSaved: net.shipsSaved,
+        respawnCharges: net.respawnCharges,
+        squadmateOnline: net.squadmateOnline,
         respawnsBeside: net.respawnsBeside,
         zapping: this.zapping,
+        dreadnoughtAwake: net.frontier.opened.size > 0,
         missionArrow: this.missionArrowTip !== void 0,
         attackShown: net.shownEvent?.kind === WorldEventKind.ATTACK,
         here: sectorName(ship.x, ship.y),
@@ -9959,11 +10047,15 @@ var SandboxScene = class extends Phaser17.Scene {
       this.hintMemo
     );
     this.hintMemo = moments.memo;
+    this.hintSecondSteps = moments.secondStep;
     for (const id of moments.due) {
       this.hints.due(id);
     }
     for (const id of moments.done) {
       this.hints.done(id);
+    }
+    for (const id of moments.over) {
+      this.hints.over(id);
     }
     for (const part of net.newParts.splice(0)) {
       const callout = newPartCallout(part, net.unlocks);
