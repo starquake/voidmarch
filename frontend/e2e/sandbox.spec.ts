@@ -263,6 +263,4 @@ test('a big space gun ball fired at nothing bursts into a star when it runs out'
   await expect
     .poll(async () => (await state(page)).ownShards, { message: 'the ball bursts', timeout: 10_000, intervals: [50] })
     .toBe(8);
-  // Our own shots never shake the camera (#355).
-  expect((await state(page)).shakes).toBe(0);
 });

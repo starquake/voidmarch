@@ -55,6 +55,16 @@ export class EnemyView {
     return this.root.y;
   }
 
+  /** The rotation it's drawn at, in radians. */
+  get rotation(): number {
+    return this.root.rotation;
+  }
+
+  /** Moves it, keeping its rotation. */
+  moveTo(x: number, y: number): void {
+    this.root.setPosition(x, y);
+  }
+
   place(x: number, y: number, angle: number): void {
     this.root.setPosition(x, y).setRotation(angle + SPRITE_FACING);
   }

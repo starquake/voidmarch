@@ -5,7 +5,9 @@ import { pieceFrames, type LayerLayout } from '../layers.ts';
 import { versioned } from '../net/static.ts';
 import { decodePageImages } from '../pageimages.ts';
 import { bootFiles, bootKeys } from '../preload.ts';
-import { animationFrames, glowSheets, keys, layerSheets, sheets, type GlowSheet } from '../sprites.ts';
+import { PIECE_FRAME_PREFIX, animationFrames, glowSheets, keys, layerSheets, sheets, type GlowSheet } from '../sprites.ts';
+import { ENEMY_FACTIONS, ENEMY_KINDS } from '../sim/enemies.ts';
+import { hullCells } from '../sim/explosions.ts';
 import { addDynamicTexture } from './dynamictexture.ts';
 import { drawLayer } from './starlayer.ts';
 import {
@@ -13,6 +15,7 @@ import {
   ENEMY_FIRE_GLOW_DISTANCE,
   ENEMY_FIRE_GLOW_QUALITY,
   ENEMY_FIRE_GLOW_STRENGTH,
+  PIECE_GRID,
 } from '../sim/tuning.ts';
 
 /** The glow enemy fire wears (#36), baked at twice the art's size so it steps half an art pixel (#143). */
@@ -151,6 +154,33 @@ export class BootScene extends Phaser.Scene {
     this.registry.set('layerTextures', glTextures);
   }
 
+  /** Cuts each enemy hull's picture into the pieces it breaks into (#604), as frames of its texture. */
+  private cutHullPieces(): void {
+    const reader = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (reader === null) {
+      return;
+    }
+    for (const faction of ENEMY_FACTIONS) {
+      for (const kind of ENEMY_KINDS) {
+        const key = keys.enemyBase(faction, kind);
+        if (!this.textures.exists(key)) {
+          continue;
+        }
+        const texture = this.textures.get(key);
+        const base = texture.get(0);
+        reader.canvas.width = base.width;
+        reader.canvas.height = base.height;
+        reader.clearRect(0, 0, base.width, base.height);
+        reader.drawImage(texture.getSourceImage() as CanvasImageSource, base.cutX, base.cutY, base.width, base.height, 0, 0, base.width, base.height);
+        const rgba = reader.getImageData(0, 0, base.width, base.height).data;
+        const alpha = rgba.filter((_, i) => i % 4 === 3);
+        hullCells(alpha, base.width, base.height, PIECE_GRID, PIECE_GRID).forEach((cell, i) => {
+          texture.add(`${PIECE_FRAME_PREFIX}${String(i)}`, 0, base.cutX + cell.x, base.cutY + cell.y, cell.width, cell.height);
+        });
+      }
+    }
+  }
+
   create(): void {
     for (const sheet of sheets()) {
       if (sheet.fps > 0) {
@@ -164,6 +194,7 @@ export class BootScene extends Phaser.Scene {
     }
     this.bakeEnemyFireGlow();
     this.cutLayers();
+    this.cutHullPieces();
     // After the loader, so the page images come from the browser's cache.
     const images = decodePageImages();
     void Promise.all([this.options.go, images]).then(([token]) => {

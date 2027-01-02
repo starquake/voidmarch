@@ -321,6 +321,9 @@ export const keys = {
   pickup: (part: PartId): string => `pickup-${part}`,
 };
 
+/** The start of the names of the frames the boot scene cuts from an enemy hull's picture, to fly off as pieces (#604). */
+export const PIECE_FRAME_PREFIX = 'piece-';
+
 /** The background layers' frame size, and their animation's frame count and speed. */
 const LAYER_WIDTH = 640;
 const LAYER_HEIGHT = 360;
