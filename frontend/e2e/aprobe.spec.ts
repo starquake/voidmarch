@@ -1,14 +1,26 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { expect, fresh, keepMouseFree, quietHints } from './fixtures.ts';
+import { expect, fresh } from './fixtures.ts';
 
 // A probe for #674, never to merge: does Firefox lose the press on the name screen's Play, and what reaches the page when it does?
 fresh.use({ viewport: { width: 1280, height: 720 } });
 fresh.skip(({ browserName }) => browserName !== 'firefox', 'the press was lost in Firefox');
 
-/** Rounds on the worker's page, and rounds right after a page that played and closed. */
-const PLAIN = 1100;
-const AFTER_PLAY = 260;
+/**
+ * What each group of rounds changes, and how many rounds it has. The first run lost 27 presses in 1360.
+ * - nothing held: no request waits.
+ * - no focus call: Phaser's window.focus() at its start does nothing.
+ * - no game: the game's code never arrives, so only the entry module runs.
+ * - late: the press comes 2 s after the page loaded.
+ * - blank: a page with only a name field and a button, and no script of ours.
+ */
+const GROUPS = { 'nothing held': 220, 'no focus call': 260, 'no game': 300, late: 260, blank: 300 };
+
+type Group = keyof typeof GROUPS;
+
+const BLANK = `<!doctype html><title>blank</title><form id="name-form"><label>Pick a name <input id="name" /></label><button>Play</button></form>
+<div id="intro-basics" hidden>pressed</div>
+<script>document.querySelector('form').onsubmit = (e) => { e.preventDefault(); document.querySelector('#intro-basics').hidden = false; };</script>`;
 
 type Probe = typeof window & { probe: { log: string[]; gaps: string[]; note: (what: string) => void } };
 
@@ -23,7 +35,7 @@ async function record(page: Page): Promise<void> {
       log.push(`${String(now())} ${what} hasFocus=${String(document.hasFocus())} ${document.visibilityState} active=${active?.id ?? ''}/${active?.tagName ?? ''}`);
     };
     Object.assign(window, { probe: { log, gaps, note } });
-    for (const type of ['mousemove', 'mouseover', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'pointercancel', 'click', 'submit', 'focus', 'blur', 'visibilitychange']) {
+    for (const type of ['mousemove', 'mouseover', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'pointercancel', 'mouseout', 'pointerout', 'resize', 'contextmenu', 'dragstart', 'click', 'submit', 'focus', 'blur', 'visibilitychange']) {
       window.addEventListener(
         type,
         (event) => {
@@ -45,18 +57,36 @@ async function record(page: Page): Promise<void> {
 }
 
 /** One name and Play with the enemies' sheets held, as the intro spec does it. */
-async function round(page: Page, name: string): Promise<void> {
+async function round(page: Page, group: Group, name: string): Promise<void> {
   await record(page);
   let held = 0;
   let registered = 0;
   page.on('request', (request) => {
     registered += request.url().endsWith('/api/players') ? 1 : 0;
   });
-  await page.route(/\/static\/assets\/(klaed|nairan|nautolan)\//, () => {
-    held++;
-  });
+  if (group === 'no focus call') {
+    await page.addInitScript(() => {
+      window.focus = () => undefined;
+    });
+  }
+  if (group === 'blank') {
+    await page.route(/^http:\/\/[^/]+\/$/, (route) => route.fulfill({ contentType: 'text/html', body: BLANK }));
+  } else if (group === 'no game') {
+    await page.route(/\/static\/js\/vendor\/phaser\.js/, () => {
+      held++;
+    });
+  } else if (group !== 'nothing held') {
+    await page.route(/\/static\/assets\/(klaed|nairan|nautolan)\//, () => {
+      held++;
+    });
+  }
   await page.goto('/');
   await page.getByLabel('Pick a name').fill('Newcomer');
+  // The game's boot brings the other groups' press to 450 to 850 ms after the start.
+  const wait = { 'nothing held': 0, 'no focus call': 0, 'no game': 500 * Math.random(), late: 2000, blank: 700 * Math.random() }[group];
+  if (wait > 0) {
+    await page.waitForTimeout(wait);
+  }
   const play = page.getByRole('button', { name: 'Play', exact: true });
   await play.click();
   const heldAtClick = held;
@@ -90,35 +120,14 @@ async function round(page: Page, name: string): Promise<void> {
   expect(shown, 'Play on the name screen').toBe(true);
 }
 
-/** Plays a game to the moment it is online, and closes it. */
-async function playAndClose(browser: Browser, baseURL: string): Promise<void> {
-  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
-  await keepMouseFree(context);
-  await quietHints(context);
-  const page = await context.newPage();
-  await page.goto('/');
-  await page.getByLabel('Pick a name').fill('Newcomer');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
-  await context.close();
-}
-
-for (let i = 0; i < Math.max(PLAIN, AFTER_PLAY); i++) {
-  if (i < AFTER_PLAY) {
-    fresh(`after a played page ${String(i)}`, async ({ browser, baseURL }) => {
-      fresh.setTimeout(90_000);
-      await playAndClose(browser, baseURL ?? '');
-      const context = await browser.newContext({ baseURL: baseURL ?? '', viewport: { width: 1280, height: 720 } });
-      await keepMouseFree(context);
-      await quietHints(context);
-      await round(await context.newPage(), `after play ${String(i)}`);
-      await context.close();
-    });
-  }
-  if (i < PLAIN) {
-    fresh(`plain ${String(i)}`, async ({ page }) => {
-      fresh.setTimeout(60_000);
-      await round(page, `plain ${String(i)}`);
-    });
+const most = Math.max(...Object.values(GROUPS));
+for (let i = 0; i < most; i++) {
+  for (const group of Object.keys(GROUPS) as Group[]) {
+    if (i < GROUPS[group]) {
+      fresh(`${group} ${String(i)}`, async ({ page }) => {
+        fresh.setTimeout(60_000);
+        await round(page, group, `${group} ${String(i)}`);
+      });
+    }
   }
 }
