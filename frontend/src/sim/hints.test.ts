@@ -47,7 +47,11 @@ test("each hint has #606's words, and the touch words where a key would be wrong
     ['revive', 'Stay next to your friend to bring them back.', 'Stay next to your friend to bring them back.'],
     ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
     ['respawn', 'You can now respawn next to a friend. Press J when your ship is down.', 'You can now respawn next to a friend. Tap Respawn beside when your ship is down.'],
-    ['forceField', 'Destroy the Dreadnought of this ring to open the force field.', 'Destroy the Dreadnought of this ring to open the force field.'],
+    [
+      'forceField',
+      'Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.',
+      'Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.',
+    ],
     ['comeBack', 'The enemies you destroyed stay gone. Come back later for the rest.', 'The enemies you destroyed stay gone. Come back later for the rest.'],
   ];
   for (const [id, keys, touch] of expected) {

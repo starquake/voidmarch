@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 431465,
+  "/static/js/main.js": 431601,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -446,7 +446,11 @@ var HOW_IT_WORKS = [
     text: "A ship needs help. Destroy the guards and stay next to the ship. Reward: a new part, and 1 respawn next to a friend.",
     picture: { kind: "arrow", color: hex(HELP_COLOR) }
   },
-  { title: "Force field", text: "Destroy the Dreadnought of this ring to open it.", picture: { kind: "field", color: hex(FIELD_COLOR) } },
+  {
+    title: "Force field",
+    text: "Clear 4 sectors of this ring. Then destroy the Dreadnought to open it.",
+    picture: { kind: "field", color: hex(FIELD_COLOR) }
+  },
   { title: "Parts", text: "Fly over a part to take it. Your whole squadron gets it.", picture: { kind: "pickup", file: "weapon-rockets" } },
   { title: "Shield", text: "It only protects the front of your ship. Aim at the enemy.", picture: { kind: "pickup", file: "shield-front" } },
   { title: "Friend down", text: "Stay next to your friend to bring them back.", picture: { kind: "hull", file: "hull-very-damaged", down: true } },

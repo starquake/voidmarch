@@ -2667,7 +2667,8 @@ var LINES = {
     keys: ["You can now respawn next to a friend. Press ", { key: "J" }, " when your ship is down."],
     touch: ["You can now respawn next to a friend. Tap Respawn beside when your ship is down."]
   },
-  forceField: both2(["Destroy the Dreadnought of this ring to open the force field."]),
+  // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
+  forceField: both2(["Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field."]),
   comeBack: both2(["The enemies you destroyed stay gone. Come back later for the rest."])
 };
 function hintText(id, input, part = "") {

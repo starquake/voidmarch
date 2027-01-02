@@ -182,3 +182,43 @@ test('a game that starts with the mouse kept in the window, the players\' defaul
     await expect(callout.locator('.line[data-input="mouseFree"]')).toHaveAttribute('hidden', '');
   }
 });
+
+for (const { name, viewport, touch } of [
+  { name: 'a computer', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'a laptop', viewport: { width: 1366, height: 657 }, touch: false },
+  { name: 'a phone held sideways', viewport: { width: 667, height: 375 }, touch: true },
+]) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+
+    test('every hint below the ship fits on the screen with each of its lines (#606, decision 33)', async ({ page }) => {
+      await page.goto(touch ? '/?touch=1' : '/');
+      await page.waitForFunction(() => window.voidmarch?.net.status === 'online');
+      // The boxes as the game made them at boot, each shown for a moment.
+      const off = await page.locator('#hud-hints .hud-hint').evaluateAll((boxes) =>
+        boxes.flatMap((el) => {
+          const box = el as HTMLElement;
+          const lines = [...box.querySelectorAll<HTMLElement>('.line')];
+          const were = lines.map((line) => line.hidden);
+          box.hidden = false;
+          const out = lines.flatMap((line) => {
+            for (const l of lines) {
+              l.hidden = l !== line;
+            }
+            const r = box.getBoundingClientRect();
+            const fits = r.width > 0 && r.left >= 8 && r.right <= window.innerWidth - 8 && r.bottom <= window.innerHeight - 8;
+
+            return fits ? [] : [`${line.textContent}: ${String(Math.round(r.left))} to ${String(Math.round(r.right))}, down to ${String(Math.round(r.bottom))}`];
+          });
+          box.hidden = true;
+          lines.forEach((line, i) => {
+            line.hidden = were[i] ?? false;
+          });
+
+          return out;
+        }),
+      );
+      expect(off).toEqual([]);
+    });
+  });
+}

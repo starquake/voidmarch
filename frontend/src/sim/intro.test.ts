@@ -130,6 +130,12 @@ test('how it works says what the hints say, in eight facts (#606, decision 17)',
   }
 });
 
+test('the force field fact names both steps, as the hint does (#606, decision 33)', () => {
+  const fact = introContent(false).howItWorks.find((f) => f.title === 'Force field');
+  assert.equal(fact?.text, 'Clear 4 sectors of this ring. Then destroy the Dreadnought to open it.');
+  assert.equal(hintPlain(hintText('forceField', 'mouseFree')).replace('the force field', 'it'), fact.text);
+});
+
 test('the fire rows say what the gun hint says, on keys and touch (#606, decision 30)', () => {
   for (const [touch, input, label] of [
     [false, 'mouseFree', 'Hold left button'],
