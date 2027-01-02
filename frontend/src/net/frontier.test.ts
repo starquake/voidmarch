@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bossFellBanner, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedBanner } from './frontier.ts';
+import { bossFellBanner, RaidAnnouncer, raidBanner, raidEndedBanner, ringOpenedBy, ringsClosedBanner } from './frontier.ts';
 
 test('the fall is announced with what it opened and the part won', () => {
   assert.deepEqual(bossFellBanner('dreadnought', 'klaed', 'Mega Zapper'), [
@@ -38,6 +38,16 @@ test('only rings closing again gets a banner', () => {
 test('a raid is announced with where it raids, but not how to end it', () => {
   assert.deepEqual(raidBanner('klaed', 'E4'), ["The Kla'ed Dreadnought is coming", 'It raids E4.']);
   assert.deepEqual(raidBanner('nairan', 'B3'), ['The Nairan Dreadnought is coming', 'It raids B3.']);
+});
+
+test("a raid's warning is announced once, though a reconnect during it sends it again", () => {
+  const announcer = new RaidAnnouncer();
+
+  assert.deepEqual(announcer.warned('klaed', 'E4', 101), raidBanner('klaed', 'E4'));
+  assert.equal(announcer.warned('klaed', 'E4', 101), undefined);
+  assert.deepEqual(announcer.warned('klaed', 'E4', 900), raidBanner('klaed', 'E4'), 'a later raid on the same sector');
+  assert.deepEqual(announcer.warned('klaed', 'D5', 900), raidBanner('klaed', 'D5'), 'another sector');
+  assert.deepEqual(announcer.warned('nairan', 'D5', 900), raidBanner('nairan', 'D5'), 'another faction');
 });
 
 test("a raid's end says whether it was driven off, and the part won", () => {

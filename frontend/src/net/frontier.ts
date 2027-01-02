@@ -53,6 +53,27 @@ export function raidBanner(faction: EnemyFaction, sector: string): string[] {
 }
 
 /**
+ * Which raid this page warned about, so a reconnect during the warning, which
+ * the server sends it again, doesn't show its banner and play its sound twice,
+ * as EventAnnouncer does for world events (#411).
+ */
+export class RaidAnnouncer {
+  /** The raid last warned about, by faction, sector and arrival tick. */
+  private warnedOf: string | undefined;
+
+  /** A raid's warning; returns its banner unless this page showed it already. */
+  warned(faction: EnemyFaction, sector: string, tick: number): string[] | undefined {
+    const raid = `${faction}:${sector}@${String(tick)}`;
+    if (raid === this.warnedOf) {
+      return undefined;
+    }
+    this.warnedOf = raid;
+
+    return raidBanner(faction, sector);
+  }
+}
+
+/**
  * The banner when a raiding Dreadnought teleports out (#223): driven off,
  * with the part this player won, if any, or gone on its own.
  */

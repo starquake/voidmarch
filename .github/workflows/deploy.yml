@@ -58,6 +58,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+      # As deploy-production's: a CI run on a branch named like a tag must not
+      # deploy that branch's scripts.
+      - name: Check the release tag
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          got="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" |
+            awk -v r="refs/tags/$TAG" '$2 == r { sha = $1 } $2 == r "^{}" { peeled = $1 }
+              END { print (peeled != "" ? peeled : sha) }')"
+          if [ "$got" != "$SHA" ]; then
+            echo "error: no tag $TAG at $SHA" >&2
+            exit 1
+          fi
       - name: Image tag
         id: tag
         env:

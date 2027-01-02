@@ -40,6 +40,7 @@ import { hullHitPastShield } from '../sim/hints.ts';
 import { noticeAt, startNotice, type Notice } from '../sim/hud.ts';
 import { missionStatsLine, type PlayerStatsRow } from '../sim/standings.ts';
 import { SeasonKills } from '../net/kills.ts';
+import { relabel } from '../net/label.ts';
 import { moveNotice, squadronChoices, type Move, type SquadronScreen } from '../squadrons.ts';
 import { TimedQueue } from '../net/remoteshots.ts';
 import type { ReadSnapshot } from '../net/snapshots.ts';
@@ -71,7 +72,7 @@ import type { ShipAudio } from './audio.ts';
 import { EnemyView } from './enemyview.ts';
 import { DerelictView } from './derelictview.ts';
 import { derelictLabel, heldLabel, holders, rescueNotice } from '../net/derelict.ts';
-import { bossFellBanner, raidBanner, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
+import { bossFellBanner, RaidAnnouncer, raidEndedBanner, ringsClosedBanner } from '../net/frontier.ts';
 import { repairLines } from '../net/repair.ts';
 import { ALL_OPEN, missionCompleteBanner, sectorName, type Frontier } from '../sim/sectors.ts';
 import type { MapState } from '../sim/sectormap.ts';
@@ -263,6 +264,7 @@ export class NetPlay {
   worldEvent: WorldEvent | undefined;
   private readonly attackReminder = new AttackReminder();
   private readonly eventAnnouncer = new EventAnnouncer();
+  private readonly raidAnnouncer = new RaidAnnouncer();
   /** The last sector cleared and the part it gave this player, for the E2E tests (#101). */
   lastClear: { sector: string; reward: string | undefined } | undefined;
   /** Announcements waiting for the middle of the screen, oldest first (#101). */
@@ -450,8 +452,11 @@ export class NetPlay {
           this.setStandings(standings);
         },
         raidWarned: (warned) => {
-          this.banners.push(raidBanner(fromEnemyFaction(warned.faction), warned.sector));
-          this.options.audio.raidWarned();
+          const banner = this.raidAnnouncer.warned(fromEnemyFaction(warned.faction), warned.sector, warned.tick);
+          if (banner !== undefined) {
+            this.banners.push(banner);
+            this.options.audio.raidWarned();
+          }
         },
         raidEnded: (ended) => {
           this.raidEnded(ended);
@@ -1555,14 +1560,16 @@ export class NetPlay {
         remote = this.add(player.playerId, player.name, player.color, player.squadron);
         added = true;
       }
-      if (remote.squadron !== player.squadron) {
-        remote.squadron = player.squadron;
-        this.regradePickups();
+      const moved = remote.squadron !== player.squadron;
+      if (relabel(remote, player)) {
+        if (moved) {
+          this.regradePickups();
+        }
         remote.view.setLabel(
           this.options.scene,
           this.options.ships,
-          playerLabel(player.name, player.squadron),
-          player.color,
+          playerLabel(remote.name, remote.squadron),
+          remote.color,
           this.options.labelResolution(),
         );
       }

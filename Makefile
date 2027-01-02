@@ -122,6 +122,7 @@ test-coverage: ## All Go tests with a coverage profile in build/coverage
 test-scripts: ## Test the workflows' and the skills' shell scripts, with GIT_DIR pointing at a decoy (#631)
 	bash .claude/scripts/script-tests.sh \
 		.github/scripts/image-tag_test.sh \
+		.github/scripts/health-check_test.sh \
 		.github/scripts/dispatch-after-merge_test.sh \
 		.github/scripts/deploy-ssh_test.sh \
 		.github/scripts/preview-wanted_test.sh \

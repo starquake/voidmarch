@@ -32,6 +32,8 @@ const (
 	writeTimeout = 5 * time.Second
 	// maxMessageSize caps a client frame; the largest real one is a ShipState.
 	maxMessageSize = 4096
+	// redacted stands in the wire log for a Hello's token.
+	redacted = "redacted"
 )
 
 // WithBuild tells each joining client build, the id of the client the server
@@ -378,6 +380,19 @@ func (c *connection) log(
 		slog.String("dir", direction),
 		slog.String("playerId", c.player),
 		slog.String("format", format.String()),
-		slog.String("msg", protojson.Format(msg)),
+		slog.String("msg", protojson.Format(withoutToken(msg))),
 	)
+}
+
+// withoutToken is msg with a Hello's token blanked out, for the log: the
+// token is the player's key. msg itself stays as it is.
+func withoutToken(msg proto.Message) proto.Message {
+	cm, ok := msg.(*pb.ClientMessage)
+	if !ok || cm.GetHello().GetToken() == "" {
+		return msg
+	}
+	logged := proto.CloneOf(cm)
+	logged.GetHello().Token = redacted
+
+	return logged
 }

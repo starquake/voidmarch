@@ -49,6 +49,7 @@ In each user's home (0700):
 | `~/data/pr-<n>/`                                   | preview only: PR `<n>`'s database                                                        |
 | `~/.deploy.lock`                                   | taken by each deploy, so two never change the server at once                             |
 | `~/voidmarch-deploy/<id>/`                         | a deploy's upload, removed when it ends                                                  |
+| `~/.deploy.<random>/`, `~/data/backups/.copy.<random>/` | a deploy's work folder and its copy while it is made; the next deploy removes those a killed one left |
 
 The unit (`deployments/podman/production.container` explains each line) runs
 the container `voidmarch` as systemd's `voidmarch.service`:
@@ -419,3 +420,17 @@ mkdir -p /tmp/upload && cp deployments/podman/deploy.sh /tmp/upload/
 SSH_HOST=zoot.linuxeverywhere.link SSH_USER=voidmarch-preview SSH_KEY="$(cat voidmarch-preview)" \
   DEPLOY_ENV=preview DEPLOY_ACTION=remove PR_NUMBER=<n> .github/scripts/deploy-ssh.sh /tmp/upload
 ```
+
+### A preview that doesn't start after a renamed migration
+
+A preview keeps its database through new pushes. The server runs each
+migration (a change to the database layout, in `internal/store/migrations`)
+once, by its number. So when a push renames or renumbers a migration that the
+preview already ran, often after a rebase onto `main`, the database no longer
+fits. The server then refuses it (`the database is from a newer version`, or
+`error applying` in the journal), or starts without a change it needs.
+
+Give the preview a new database: close the PR and reopen it. The close
+removes the preview with its database, and the reopen deploys it again. Or
+remove it by hand (above), then make the PR a draft and ready again:
+`gh pr ready <n> --undo && gh pr ready <n>`.
