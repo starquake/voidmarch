@@ -1,7 +1,8 @@
 name: Deploy
 
-# What the run deploys, so a tag's run can be found in the list (#668). Its
-# conditions follow the jobs' below. Of a pull request it shows only the number.
+# What the run is for, so a tag's run can be found in the list (#668). Its
+# conditions follow the jobs' below, but not all of them: a run with a name can
+# still deploy nothing, like a draft's. Of a pull request it shows only the number.
 run-name: >-
   ${{
     github.event_name == 'pull_request_target' &&

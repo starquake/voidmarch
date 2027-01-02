@@ -87,7 +87,7 @@ prune_copies() {
     }
   }' > "$tmp/drop" || return 1
   while IFS= read -r copy; do
-    # Never the copy just made: with the server's clock behind, it sorts oldest.
+    # Never the copy just made: with the server's clock behind, it isn't the newest.
     [ "$copy" != "$1" ] || continue
     rm -rf "$copy" || return 1
   done < "$tmp/drop"

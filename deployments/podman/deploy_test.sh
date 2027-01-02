@@ -901,12 +901,12 @@ grep -qx 'Volume=%h/data/voidmarch:/data:Z,U' "$(unit)" || fail "main's deploy d
 rm -rf "$home"
 
 # With the server's clock behind the copies' times, the copy just made sorts
-# oldest: the prune still keeps it.
+# between the others of its digest: the prune still keeps it.
 setup
 upload production run1
 deploy production run1 IMAGE="$old_image" || fail "production old: $(cat "$home/out")"
 database
-for t in 20270101T000000Z 20270201T000000Z 20270301T000000Z 20270401T000000Z 20270501T000000Z; do
+for t in 20250101T000000Z 20270101T000000Z 20270201T000000Z 20270301T000000Z 20270401T000000Z 20270501T000000Z; do
   mkdir -p "$home/data/backups/$t-$old_hex"
 done
 upload production run2

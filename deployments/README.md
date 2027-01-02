@@ -33,8 +33,10 @@ commit, so `v1.0.0` and `v1.1.0` still have the old `promote`. Never run CI
 again on them, or `latest` can move back. In the same way, a re-run of an
 old tag's Deploy run uses that tag's own `deploy.sh`, so starting the game
 again after a deploy that ends early, and keeping a copy for each version,
-cover only tags made after #583. A PR builds its
-own image for its preview, unsigned. The previews' user runs code nobody
+cover only tags made after #583. Keeping the oldest copy of each version too
+covers only tags made after #668: a run of an older tag, `v1.2.0` included,
+keeps only the newest copy of each and deletes the others. A PR builds its own
+image for its preview, unsigned. The previews' user runs code nobody
 reviewed yet, so the server caps its slice (1.5 GB, one CPU, 512 tasks) for
 all previews together. Development's and test's have the same caps.
 
@@ -110,8 +112,9 @@ The server gives them in `/version`, beside `version` and `commit`.
    copies stay. So a few failed deploys of one version never push out the copy
    from the version before it. The good copy also stays when someone goes back
    to a version without putting its copy back (*Rollback*, below), and the next
-   deploy makes a newer one with the same digest. It doesn't copy a preview's database, or an empty or missing folder.
-   If the copy fails, the deploy stops there. If
+   deploy makes a newer one with the same digest. It doesn't copy a preview's
+   database, or an empty or missing folder. If the copy fails, the deploy stops
+   there. If
    `systemctl --user is-active` gives no clear answer, the deploy stops
    before it stops the game: the database may be in use.
 5. It makes the data folder, installs the unit, runs
@@ -252,13 +255,15 @@ the newest release, `:latest`; development and test deploy `main`'s `:edge`
 allows only `main`, which has no release candidate to deploy. To
 deploy a release candidate again, re-run its tag's Deploy run (Actions,
 Deploy, the run named `staging: vX.Y.Z-rc.N`, Re-run all jobs). GitHub re-runs
-a run only within 30 days of it. Each Deploy run is named after what it
-deploys: `production: vX.Y.Z`, `production: latest` (by hand),
-`development and test: main`, `preview: PR <n>`, or `nothing to deploy`. Runs
-from before #668 are named only `Deploy`, or after their PR: find a tag's by
-its time, right after the tag's CI run. A preview has no manual run: a
-push to its PR deploys it again, and so does making it a draft and ready
-again (Previews, above). A Dependabot merge deploys both this way:
+a run only within 30 days of it. Each Deploy run is named after what it is
+for: `production: vX.Y.Z`, `production: latest` (by hand),
+`development and test: main`, `preview: PR <n>`, or `nothing to deploy`. A run
+with such a name can still deploy nothing: a preview for a draft, a fork,
+Dependabot or a PR that changes nothing in the image, or production started by
+anyone but the repository owner. Runs from before #668 are named only `Deploy`,
+or after their PR: find a tag's by its time, right after the tag's CI run. A
+preview has no manual run: a push to its PR deploys it again, and so does
+making it a draft and ready again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
 which dispatches CI on `main` and, once it passes, Deploy for development and
 for test.
@@ -337,17 +342,29 @@ version needs its old database: deploy it only after the copy is back.
 
 1. Find the copy. The newest one in `~/data/backups` is from right before the
    last deploy. Its name is `<UTC time>-<digest>`: when the deploy ran, and
-   the image that ran on the database before it. If the bad version was
-   deployed more than once, take the newest copy with the old version's
-   digest. If someone already went back to the old version without putting a
-   copy back, the newest copy with its digest can hold the bad version's
-   database: take the oldest one with that digest. A re-run deploy runs the `deploy.sh` of the old release's commit,
-   so it makes a copy of its own only if that release has this step. That
-   copy is named after the bad version, since its unit is still installed.
+   the image that ran on the database before it. A re-run deploy runs the
+   `deploy.sh` of the old release's commit, so it makes a copy of its own only
+   if that release has this step. That copy is named after the bad version,
+   since its unit is still installed.
 
    ```bash
    ls ~/data/backups
    ```
+
+   If the bad version was deployed more than once, or someone already went back
+   without putting a copy back, take the newest copy with the old version's
+   digest that is not newer than the bad version's first deploy. A later one
+   with that digest can hold the bad version's database. The times in the names
+   are UTC and `ls` lists them oldest first. So find the first copy with the
+   bad version's digest, which was made after its first deploy, and take the
+   last copy with the old digest above it. If no copy has the bad version's
+   digest, take the newest one with the old digest.
+
+   That copy can be gone: a deploy keeps only the newest and the oldest copy of
+   each digest. If the old version was deployed at two different times before
+   the bad one, and deploys followed after going back, only an older copy is
+   left, and the play since then is lost with it. Look in zoot's restic backup
+   of `/home` for the right one first (*Backup*, above).
 
 2. Stop the game, move the broken database aside and put the copy in its
    place. Copy the whole folder: the old database file needs its own `-wal`
