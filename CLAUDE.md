@@ -506,7 +506,7 @@ gh api -X PUT repos/starquake/voidmarch/rulesets/$RID --input .github/rulesets/m
 ```
 
 A required context that no job produces blocks every PR. So a docs-only
-change (`.github/scripts/docs-only.sh`, #619) skips the steps of these jobs,
+change (`.github/scripts/ci-scope.sh`, #619) may skip the steps of these jobs,
 never the jobs; `publish` still runs.
 
 ## Deployment
