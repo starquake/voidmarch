@@ -178,6 +178,8 @@ test('the revive hint stays next to a downed friend until they are back, and the
 });
 
 test('a ship saved and a friend brought back next to the player use up their hints, even behind the map (#606, decision 34)', async ({ page }) => {
+  // A boot, waiting for the GPU to build the shaders (#471): up to 25 s on a busy machine (#627).
+  test.setTimeout(90_000);
   const ship = { derelictId: 4_000_000_000, x: 0, y: 0, angle: 0, rescue: 0, goneTick: 4_000_000_000, held: false };
   const seat = { seat: 16, info: { playerId: 'mate', name: 'Mira', color: 0xffffff, squadron: '', loadout: {} }, x: 0, y: 0, damage: MAX_DAMAGE };
   let there = false;
