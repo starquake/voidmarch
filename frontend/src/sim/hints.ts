@@ -94,8 +94,8 @@ const LINES: Readonly<Record<BelowShip, { keys: readonly HintPiece[]; touch: rea
   revive: both(['Stay next to your friend to bring them back.']),
   rescue: both(['Destroy the guards. Then stay next to the ship to save it.']),
   respawn: {
-    keys: ['You can now respawn once next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.'],
-    touch: ['You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down.'],
+    keys: ['You can now respawn next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.'],
+    touch: ['You can now respawn next to a friend in your squadron. Tap Respawn beside when your ship is down.'],
   },
   // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
   forceField: both(['Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field.']),
@@ -201,10 +201,10 @@ export interface ShownHint {
  * slot has nothing to switch to. A hint for a moment (a part on screen, a
  * hit, a downed ship) waits only while it is due every step: once the part
  * is gone, it has nothing left to say. What a hint says can also be over
- * while it shows, as when the downed friend left: then it goes. After a hint, the next one waits
- * HINT_GAP_MS, so they don't become a stream, unless it helps only right
- * then: a callout, the gun's, the force field's and clearing the sector's
- * (#606, decision 16).
+ * while it shows, as when the downed friend left: then it goes. After a
+ * hint, the next one waits HINT_GAP_MS, so they don't become a stream,
+ * unless it helps only right then: a callout, the gun's, the force field's
+ * and clearing the sector's (#606, decision 16).
  */
 export class Hints {
   private enabled: boolean;

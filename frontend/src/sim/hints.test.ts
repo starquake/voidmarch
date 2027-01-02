@@ -49,8 +49,8 @@ test("each hint has #606's words, and the touch words where a key would be wrong
     ['rescue', 'Destroy the guards. Then stay next to the ship to save it.', 'Destroy the guards. Then stay next to the ship to save it.'],
     [
       'respawn',
-      'You can now respawn once next to a friend in your squadron. Press J when your ship is down.',
-      'You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down.',
+      'You can now respawn next to a friend in your squadron. Press J when your ship is down.',
+      'You can now respawn next to a friend in your squadron. Tap Respawn beside when your ship is down.',
     ],
     [
       'forceField',
@@ -66,7 +66,7 @@ test("each hint has #606's words, and the touch words where a key would be wrong
   }
   assert.equal(words('newShield', 'touch', 'Round Shield'), 'New shield: Round Shield\nTap here to switch.');
   assert.deepEqual(hintText('map', 'mouseKept').line, ['Press ', { key: 'M' }, ' to open the map. You can choose another mission there.']);
-  assert.deepEqual(hintText('respawn', 'mouseFree').line, ['You can now respawn once next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.']);
+  assert.deepEqual(hintText('respawn', 'mouseFree').line, ['You can now respawn next to a friend in your squadron. Press ', { key: 'J' }, ' when your ship is down.']);
   for (const id of HINT_IDS) {
     for (const input of HINT_INPUTS) {
       assert.match(words(id, input, 'Rockets'), /^[\x20-\x7e\n]+$/, `${id} stays ASCII, so the fonts have every glyph`);

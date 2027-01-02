@@ -2664,8 +2664,8 @@ var LINES = {
   revive: both2(["Stay next to your friend to bring them back."]),
   rescue: both2(["Destroy the guards. Then stay next to the ship to save it."]),
   respawn: {
-    keys: ["You can now respawn once next to a friend in your squadron. Press ", { key: "J" }, " when your ship is down."],
-    touch: ["You can now respawn once next to a friend in your squadron. Tap Respawn beside when your ship is down."]
+    keys: ["You can now respawn next to a friend in your squadron. Press ", { key: "J" }, " when your ship is down."],
+    touch: ["You can now respawn next to a friend in your squadron. Tap Respawn beside when your ship is down."]
   },
   // The Dreadnought wakes only once DreadnoughtWakesAt sectors of the ring are cleared (internal/sim/tuning.go).
   forceField: both2(["Clear 4 sectors of this ring. Then destroy the Dreadnought to open the force field."]),
