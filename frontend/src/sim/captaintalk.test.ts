@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import type { Babble } from './babble.ts';
 import type { CaptainLine } from './captains.ts';
 import { CaptainTalk, type Busy, type Talking } from './captaintalk.ts';
-import { CAPTAIN_LAST_WAIT_MS, CAPTAIN_READ_MS, CAPTAIN_WAIT_MS } from './tuning.ts';
+import * as tuning from './tuning.ts';
+import { CAPTAIN_LAST_WAIT_MS, CAPTAIN_READ_MS, CAPTAIN_WAIT_MS, MISSION_BANNER_MS } from './tuning.ts';
 
 const line = (over: Partial<CaptainLine> = {}): CaptainLine => ({ who: 'Somebody', text: 'Ha ha ha', fleet: 'klaed', row: 0, mood: 'normal', pitch: 1, last: false, ...over });
 const said: Babble = {
@@ -53,6 +54,17 @@ test('a line that waited too long is dropped, the last words later than the othe
   talk.clear();
   talk.say(line({ last: true }), said, 0, 0);
   assert.equal(step(talk, CAPTAIN_LAST_WAIT_MS + 1), undefined);
+});
+
+test('last words outlast the news of a fall: three texts in a row, the first as long as any', () => {
+  const longest = Math.max(...Object.entries(tuning).map(([name, value]) => (name.endsWith('_BANNER_MS') ? Number(value) : 0)));
+  assert.ok(longest >= MISSION_BANNER_MS);
+  // The frames between two texts take a little time too.
+  const news = longest + 2 * MISSION_BANNER_MS + 1000;
+  const talk = new CaptainTalk();
+  talk.say(line({ last: true }), said, 0, 0);
+  assert.equal(step(talk, news, NEWS), undefined);
+  assert.notEqual(step(talk, news + 16), undefined);
 });
 
 test('the next line takes the place of a waiting one and of the one showing', () => {
