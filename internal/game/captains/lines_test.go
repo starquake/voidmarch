@@ -26,7 +26,7 @@ func TestLines_EveryFleetHasFourOrMoreForEveryMomentAndCrowd(t *testing.T) {
 	const enough = 4
 	for _, fleet := range sim.EnemyFactions() {
 		for _, m := range Moments() {
-			for _, number := range []int{1, 2, 16} {
+			for _, number := range []int{1, 2, 3, 16} {
 				f := Facts{Number: number}
 				if m == Down || m == Again {
 					f.Name = "Mo"
@@ -59,6 +59,7 @@ func TestLines_ReadAsPlainTextWithKnownPlaces(t *testing.T) {
 	const longest = 70
 	place := regexp.MustCompile(`\{[^}]*\}`)
 	digits := regexp.MustCompile(`[0-9<>&]`)
+	all := regexp.MustCompile(`(?i)\ball \{number\}`)
 	known := map[string]bool{
 		NumberPlace:  true,
 		NamePlace:    true,
@@ -73,6 +74,9 @@ func TestLines_ReadAsPlainTextWithKnownPlaces(t *testing.T) {
 					if !known[p] {
 						t.Errorf("%q has the unknown place %s", l.Text, p)
 					}
+				}
+				if all.MatchString(l.Text) {
+					t.Errorf("%q says all of a number, which two are not", l.Text)
 				}
 				if digits.MatchString(l.Text) || len(l.Text) > longest || seen[l.Text] {
 					t.Errorf(

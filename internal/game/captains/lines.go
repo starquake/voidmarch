@@ -116,7 +116,7 @@ func klaedLines() map[Moment][]Line {
 			{"{number} of you? I expected a challenge.", Group},
 			{"Only {number}? My gunners will fight over you!", Group},
 			{"{number} little ships! Line up! I HATE aiming!", Group},
-			{"All {number} of you, out of my space! NOW!", Group},
+			{"{number} of you? Out of my space! NOW!", Group},
 			{"Look! {number} ships and not one plan!", Group},
 			{"Just you? Did nobody else dare?", Alone},
 			{"One ship? I had a bigger breakfast!", Alone},
@@ -146,7 +146,7 @@ func klaedLines() map[Moment][]Line {
 			{"I didn't even use the big gun.", Anyone},
 			{"Who wants to fight me? Nobody? HA!", Anyone},
 			{"That was it? I did not even stand up!", Anyone},
-			{"All {number} down! Somebody sweep this up!", Group},
+			{"{number} down! Somebody sweep this up!", Group},
 			{"Quiet at last! I can hear my own engine!", Anyone},
 		},
 		Leave: {
@@ -180,9 +180,9 @@ func nairanLines() map[Moment][]Line {
 	return map[Moment][]Line{
 		Enter: {
 			{"Ah, {number} guests. Please form a line to lose.", Group},
-			{"Welcome, all {number} of you. This will not take long.", Group},
+			{"Welcome. {number} guests, and no manners.", Group},
 			{"{number} ships, and not one good pilot. How brave.", Group},
-			{"How kind of you to come. I will miss all {number} of you.", Group},
+			{"How kind of you to come. I will miss the {number} of you.", Group},
 			{"Do come in. I cooked defeat for {number}.", Group},
 			{"Only you? I set the table for more.", Alone},
 			{"You came alone? How sweet. And how short.", Alone},
@@ -213,7 +213,7 @@ func nairanLines() map[Moment][]Line {
 			{"Please, do not get up for me.", Anyone},
 			{"So quiet. So tidy. So lovely.", Anyone},
 			{"I hope you enjoyed that. I did.", Anyone},
-			{"Thank you all for coming. Mind the wrecks.", Group},
+			{"Thank you for coming. Do mind the wrecks.", Group},
 		},
 		Leave: {
 			{"Leaving so soon? You forgot to win.", Anyone},
@@ -278,7 +278,7 @@ func nautolanLines() map[Moment][]Line {
 			{"Is that all? Good. Back to my nap.", Anyone},
 			{"It always ends like this.", Anyone},
 			{"Done already? My tea is still hot.", Anyone},
-			{"All {number}. Well. Turn off the lights.", Group},
+			{"All gone, the {number} of you. Turn off the lights.", Group},
 		},
 		Leave: {
 			{"Leaving? Good. Close the door.", Anyone},
