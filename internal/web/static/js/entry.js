@@ -1,6 +1,6 @@
 // src/bootsizes.gen.ts
 var CODE_BYTES = {
-  "/static/js/main.js": 438334,
+  "/static/js/main.js": 466948,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -50,6 +50,7 @@ var FILE_BYTES = {
   "pickup-frontAndSide": 1431,
   "pickup-round": 1483,
   "pickup-invincibility": 1587,
+  "captain-faces": 5525,
   "klaed-scout-base": 674,
   "klaed-scout-engine": 655,
   "klaed-scout-weapons": 1163,
@@ -179,6 +180,9 @@ var FILE_BYTES = {
   "sfx-field-zap-0": { ogg: 10976, mp3: 5116 },
   "sfx-field-zap-1": { ogg: 9586, mp3: 5168 },
   "sfx-field-zap-2": { ogg: 11340, mp3: 5246 },
+  "sfx-captain-klaed": { ogg: 35367, mp3: 60500 },
+  "sfx-captain-nairan": { ogg: 34996, mp3: 60500 },
+  "sfx-captain-nautolan": { ogg: 74955, mp3: 120548 },
   "sfx-engine-base": { ogg: 38613, mp3: 35981 },
   "sfx-engine-big-pulse": { ogg: 57259, mp3: 82884 },
   "sfx-engine-burst": { ogg: 41375, mp3: 54779 },
@@ -956,9 +960,10 @@ var LOAD_CATEGORY_NAMES = {
   music: "Music"
 };
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
+var CAPTAIN_FACES_KEY = "captain-faces";
 var SPACE_KEYS = ["planet", "asteroid"];
 function loadCategory(key2) {
-  if (ENEMY_FACTIONS.some((faction) => key2.startsWith(`${faction}-`))) {
+  if (ENEMY_FACTIONS.some((faction) => key2.startsWith(`${faction}-`)) || key2 === CAPTAIN_FACES_KEY) {
     return "enemies";
   }
   if (SHIP_PREFIXES.some((prefix) => key2.startsWith(prefix))) {

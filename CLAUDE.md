@@ -39,9 +39,9 @@ board.
 ## Hard rules
 
 - **Art: only what exists in Foozle's Void packs** (CC0,
-  https://foozlecc.itch.io/). Mechanics and items need a sprite in those packs;
-  recoloring and tinting are allowed. The PNGs live in
-  `internal/web/static/assets/`, with their license in `LICENSE.md` there.
+  https://foozlecc.itch.io/), except the bosses' faces (#417). Mechanics and
+  items need a sprite there; recoloring and tinting are fine.
+  The PNGs and their `LICENSE.md` are in `internal/web/static/assets/`.
   Things intentionally absent: currency, stations, outposts, base building, a
   player ship explosion. A font isn't a sprite: the game's text, announcements
   included (#254), is Exo 2 and its titles Orbitron (both SIL OFL), self-hosted in

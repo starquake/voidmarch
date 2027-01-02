@@ -14,6 +14,7 @@ const frigate = (over: Partial<DrawnBoss> = {}): DrawnBoss => ({
   maxHp: 130,
   shield: FRIGATE_SHIELD / 2,
   raiding: false,
+  captain: 0,
   ...over,
 });
 
@@ -25,6 +26,7 @@ test("the bar names a boss by its faction", () => {
 test('the bar names the Frigate and shows its health and shield, not what it was scaled for', () => {
   assert.deepEqual(bossBar([frigate()], 100, 0), {
     name: "KLA'ED FRIGATE",
+    note: '',
     health: 96 / 130,
     shield: 0.5,
     text: '96 / 130',
@@ -36,6 +38,7 @@ test('the bar names the Dreadnought and fills its shield against its own size', 
   const dreadnought = frigate({ kind: 'dreadnought', hp: max / 2, maxHp: max, shield: DREADNOUGHT_SHIELD / 4 });
   assert.deepEqual(bossBar([dreadnought], 0, 0), {
     name: "KLA'ED DREADNOUGHT",
+    note: '',
     health: 0.5,
     shield: 0.25,
     text: `${String(max / 2)} / ${String(max)}`,
@@ -46,6 +49,7 @@ test('the bar names the Battlecruiser and fills its shield against its own size 
   const cruiser = frigate({ kind: 'battlecruiser', hp: 150, maxHp: 300, shield: BATTLECRUISER_SHIELD / 2 });
   assert.deepEqual(bossBar([cruiser], 0, 0), {
     name: "KLA'ED BATTLECRUISER",
+    note: '',
     health: 0.5,
     shield: 0.5,
     text: '150 / 300',
@@ -57,6 +61,7 @@ test("a raiding Dreadnought's bar reads RAID, and keeps where it's driven off a 
   const raider = frigate({ kind: 'dreadnought', hp: max / 2, maxHp: max, shield: 0, raiding: true });
   assert.deepEqual(bossBar([raider], 0, 0), {
     name: "KLA'ED DREADNOUGHT · RAID",
+    note: '',
     health: 0.5,
     shield: 0,
     text: `${String(max / 2)} / ${String(max)}`,
@@ -96,4 +101,14 @@ test('a smaller enemy falling shakes nothing, however close', () => {
   for (const kind of ['scout', 'fighter', 'bomber', 'torpedo', 'support'] as const) {
     assert.equal(bossFallShakes(kind, 0, 0, 0, 0), false, kind);
   }
+});
+
+test("the bar has the captain's name before the boss's, and says where a captain who switched sides is from (#417)", () => {
+  const own = bossBar([frigate({ captain: 6 })], 0, 0);
+  assert.equal(own?.name, "BO'BBOKH GRA'VVAK · KLA'ED FRIGATE");
+  assert.equal(own.note, '');
+  const traitor = bossBar([frigate({ captain: 6, faction: 'nairan' })], 0, 0);
+  assert.equal(traitor?.name, "BO'BBOKH GRA'VVAK · NAIRAN FRIGATE");
+  assert.equal(traitor.note, "On loan from the Kla'ed");
+  assert.equal(bossBar([frigate({ captain: 99 })], 0, 0)?.name, "KLA'ED FRIGATE", 'one this client does not know');
 });

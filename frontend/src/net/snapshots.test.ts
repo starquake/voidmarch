@@ -67,7 +67,7 @@ test('a changed or reused seat reads as its new ship', () => {
 
 test('an enemy keeps its info while it is in the snapshots, and needs it again once it was out', () => {
   const reader = new SnapshotReader();
-  const info = { kind: EnemyKind.FRIGATE, faction: EnemyFaction.NAIRAN, maxHp: 900 };
+  const info = { kind: EnemyKind.FRIGATE, faction: EnemyFaction.NAIRAN, maxHp: 900, captain: 6 };
   const first = reader.read(snapshot({ tick: 1, enemyStatuses: [{ enemyId: 7, info, x: -16, angle: -2048, vy: 8, hp: 800, shield: 50, repairing: 2, leavesAt: 300 }] }));
   assert.deepEqual(first.enemies, [
     {
@@ -84,12 +84,13 @@ test('an enemy keeps its info while it is in the snapshots, and needs it again o
       shield: 50,
       repairing: 2,
       leavesAt: 300,
+      captain: 6,
     },
   ]);
   const kept = reader.read(snapshot({ tick: 2, enemyStatuses: [{ enemyId: 7, hp: 700 }] }));
   assert.deepEqual(
-    kept.enemies.map((e) => [e.kind, e.maxHp, e.hp]),
-    [[EnemyKind.FRIGATE, 900, 700]],
+    kept.enemies.map((e) => [e.kind, e.maxHp, e.hp, e.captain]),
+    [[EnemyKind.FRIGATE, 900, 700, 6]],
   );
   const rescaled = reader.read(snapshot({ tick: 3, enemyStatuses: [{ enemyId: 7, info: { ...info, maxHp: 450 }, hp: 350 }] }));
   assert.equal(rescaled.enemies[0]?.maxHp, 450);

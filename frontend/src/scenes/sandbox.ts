@@ -21,7 +21,9 @@ import {
   saveAudioSettings,
   saveControlMode,
   saveDisplaySettings,
+  loadTaunts,
   saveHints,
+  saveTaunts,
   saveViewSettings,
   setTokenAside,
   type AudioSettings,
@@ -36,9 +38,14 @@ import { SettingsScreen, type RowChange } from '../settingsscreen.ts';
 import { ElsewhereScreen } from '../elsewherescreen.ts';
 import type { IntroScreen } from '../introscreen.ts';
 import { HudView, type GaugeSlot, type PartView, type SlotKind } from '../hud.ts';
+import { CaptainBox } from '../captainbox.ts';
+import type { CaptainSpoke } from '../gen/voidmarch/v1/messages_pb.js';
 import { HintView } from '../hints.ts';
 import { Hints, anyOnScreen, calloutFor, calloutKind, choosesParts, newPartCallout, type HintId } from '../sim/hints.ts';
 import { WorldEventKind } from '../gen/voidmarch/v1/messages_pb.js';
+import { babble } from '../sim/babble.ts';
+import { captainLine } from '../sim/captains.ts';
+import { CaptainTalk, type Talking } from '../sim/captaintalk.ts';
 import { NO_HINT_MEMO, gunMoment, hintMoments, type HintMemo } from '../sim/hintmoments.ts';
 import { REVIVE_RADIUS } from '../sim/rules.gen.ts';
 import { AnnouncementView } from '../announcement.ts';
@@ -142,6 +149,7 @@ import { registerSmallBlend } from './blend.ts';
 import { allBlack, blankSamples } from '../display.ts';
 import { loadBloomBroken, saveBloomBroken } from '../settings.ts';
 import { fullscreenState, switchFullscreen } from '../fullscreen.ts';
+import { fromEnemyKind } from '../net/mapping.ts';
 import { Diagnostics } from '../diag.ts';
 import { isSoftwareRenderer, rendererName } from '../renderer.ts';
 import { finishDrawing, warmUp } from './warmup.ts';
@@ -158,7 +166,7 @@ const CANVAS_RENDERER = 'canvas';
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 const CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
 /** The page's HUD that the edge arrows keep clear of: the panel, the squadmates' cards, and the part slots with the bars (#606, after the test of #611). */
-const PAGE_HUD = ['#hud-panel', '#hud-cards', '#hud-gauge'] as const;
+const PAGE_HUD = ['#hud-panel', '#hud-cards', '#hud-gauge', '#captain'] as const;
 /** Bloom's blur reach, in screen pixels at EFFECT_ZOOM. */
 const BLOOM_BLUR = 3;
 /** What counts as bright enough to bloom, how many blur rounds, and how much of the bloom adds to the scene. */
@@ -390,6 +398,12 @@ export class SandboxScene extends Phaser.Scene {
     saveHints(saved);
   });
   private hintView!: HintView;
+  /** The boss captains' lines (#417): which one shows, its box on the page, and whether the player wants them. */
+  private readonly captainTalk = new CaptainTalk();
+  private captainBox!: CaptainBox;
+  private captainShown: Talking | undefined;
+  private captainSyllables = 0;
+  private taunts = loadTaunts();
   /** The slot the callout showing points at. */
   private calloutSlot: SlotKind | undefined;
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
@@ -485,6 +499,7 @@ export class SandboxScene extends Phaser.Scene {
     this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
+    this.captainBox = new CaptainBox();
     this.resize();
     this.scale.on(Phaser.Scale.Events.RESIZE, (_game: unknown, _base: unknown, _display: unknown, previousWidth: number, previousHeight: number) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -576,6 +591,9 @@ export class SandboxScene extends Phaser.Scene {
       introScreen: false,
       hint: undefined,
       hintsShown: [],
+      captain: undefined,
+      captainLines: [],
+      captainSyllables: 0,
       bannersShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
@@ -670,14 +688,17 @@ export class SandboxScene extends Phaser.Scene {
       this.net.play(deltaMs);
     }
     this.announceMission(time);
+    this.updateCaptain();
     this.updateHints(deltaMs);
     // Every frame, so a screen opening never has the HUD over it.
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
+    this.drawCaptain();
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
     }
-    if (this.hudView.takeShown()) {
+    const captainMoved = this.captainBox.takeShown();
+    if (this.hudView.takeShown() || captainMoved) {
       // Read now, one layout on this frame only: the ResizeObserver's read comes after this frame is drawn.
       this.readPageHud();
       this.drawMissionArrow();
@@ -716,6 +737,47 @@ export class SandboxScene extends Phaser.Scene {
     }
   }
 
+  /** A captain talked (#417): the line waits for its turn, unless the player turned them off or this client doesn't know it. */
+  private captainSpoke(spoke: CaptainSpoke): void {
+    const line = this.taunts ? captainLine(spoke, fromEnemyKind(spoke.kind)) : undefined;
+    if (line !== undefined) {
+      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now(), this.captainDistance(spoke.captain));
+    }
+  }
+
+  /** How far the boss of captain is from the ship. */
+  private captainDistance(captain: number): number {
+    const boss = this.net?.bosses.find((b) => b.captain === captain);
+
+    return boss === undefined ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
+  }
+
+  /** Steps the captain's line and plays its babble (#417): it starts after the news and the hints, and never under a screen or a part list. */
+  private updateCaptain(): void {
+    const news = this.announcementUntil !== undefined || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== undefined;
+    const { shown, stopped, sounds } = this.captainTalk.step(performance.now(), { covered: this.captainCovered, news });
+    this.captainShown = shown;
+    if (stopped !== undefined) {
+      this.audio.stopCaptain(stopped);
+    }
+    for (const sound of sounds) {
+      if (shown !== undefined && this.audio.captainSyllable(shown.line.fleet, sound)) {
+        this.captainSyllables++;
+      }
+    }
+  }
+
+  private get captainCovered(): boolean {
+    return this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== undefined || (this.touchOn && this.portrait.matches);
+  }
+
+  /** Draws the captain's box (#417), after the gauge beside it showed or hid. */
+  private drawCaptain(): void {
+    // The down panel is drawn on the canvas, in its pixels.
+    const downPanel = this.sim.downed ? canvasBox(this.downPanel).x / this.cssRatio() : undefined;
+    this.captainBox.show(this.captainShown, this.captainCovered, downPanel);
+  }
+
   /**
    * The one-time hints (#410): their moments, what the player did, and the
    * hint to show, never before the squadron and so its mission's news is
@@ -734,6 +796,7 @@ export class SandboxScene extends Phaser.Scene {
       this.newVersion ||
       this.hudView.dropOpen !== undefined ||
       this.standingsHeld ||
+      this.captainShown !== undefined ||
       (this.touchOn && this.portrait.matches);
     if (net?.status === 'online') {
       this.reportHintMoments(net, blocked, deltaMs);
@@ -969,6 +1032,9 @@ export class SandboxScene extends Phaser.Scene {
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
+      onCaptain: (spoke) => {
+        this.captainSpoke(spoke);
+      },
       stutters: this.stutters,
     });
     // Started once the game is ready (readyAfterFirstFrame): its hello puts the ship in the world (#560).
@@ -1421,9 +1487,9 @@ export class SandboxScene extends Phaser.Scene {
     this.victoryScreen.show(result, this.net?.playerId);
   }
 
-  /** Opens the victory screen when the season is won, or for a joiner seeing a won season the first time (#156). */
+  /** Opens the victory screen when the season is won, after the last boss's last words (#417), or for a joiner seeing a won season the first time (#156). */
   private openVictoryIfDue(): void {
-    if (this.net?.takeVictory() === true) {
+    if (!this.captainTalk.lastWords && this.net?.takeVictory() === true) {
       this.openVictory();
     }
   }
@@ -1636,6 +1702,7 @@ export class SandboxScene extends Phaser.Scene {
       pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
       hints: this.hints.on,
+      taunts: this.taunts,
     };
   }
 
@@ -1697,6 +1764,13 @@ export class SandboxScene extends Phaser.Scene {
         break;
       case 'hints':
         this.hints.setOn(next.hints);
+        break;
+      case 'taunts':
+        this.taunts = next.taunts;
+        saveTaunts(next.taunts);
+        if (!next.taunts) {
+          this.captainTalk.clear();
+        }
         break;
     }
     if (id === 'snapRotation' || id === 'effects') {
@@ -1973,6 +2047,7 @@ export class SandboxScene extends Phaser.Scene {
     }
     this.vignette.setDisplaySize(width, height);
     this.hintView.layout(zoom / this.cssRatio());
+    this.captainBox.layout();
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
     this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
@@ -2746,6 +2821,9 @@ export class SandboxScene extends Phaser.Scene {
     this.debug.introScreen = this.introScreen.open;
     this.debug.hint = this.hintView.text;
     this.debug.hintsShown = [...this.hintView.history];
+    this.debug.captain = this.captainBox.current;
+    this.debug.captainLines = [...this.captainBox.history];
+    this.debug.captainSyllables = this.captainSyllables;
     this.debug.bannersShown = [...this.bannersShown];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);

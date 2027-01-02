@@ -8,12 +8,49 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/starquake/voidmarch/internal/game/captains"
 	pb "github.com/starquake/voidmarch/internal/gen/voidmarch/v1"
 	"github.com/starquake/voidmarch/internal/sim"
 )
 
 // Damaged exposes damaged for tests.
 var Damaged = damaged
+
+// The captains' times in hub ticks, exposed for tests.
+const (
+	CaptainPause     = captainPause
+	CaptainSettle    = captainSettle
+	CaptainRemembers = captainRemembers
+)
+
+// CaptainLines are the next n lines a Kla'ed captain says at moment.
+func CaptainLines(seed uint64, moment captains.Moment, n int) []int {
+	c := newCaptaincy(hubOptions{seed: seed})
+	who, _ := captains.Of(1)
+	out := make([]int, n)
+	for i := range out {
+		out[i], _ = c.pick(who, moment, captains.Facts{Number: 1})
+	}
+
+	return out
+}
+
+// WithDreadnoughtByCruiser wakes the Dreadnought at the start, above px
+// above the Battlecruiser.
+func WithDreadnoughtByCruiser(above float64) HubOption {
+	return func(o *hubOptions) {
+		o.setup = append(o.setup, func(h *Hub) {
+			h.spawnBattlecruisers()
+			h.wakeDreadnought()
+			d := h.enemies[h.dreadnoughtID]
+			for _, e := range h.enemies {
+				if e.cruiser != nil && d != nil {
+					d.x, d.y = e.x, e.y-above
+				}
+			}
+		})
+	}
+}
 
 // FireWarning exposes fireWarning for tests.
 const FireWarning = fireWarning

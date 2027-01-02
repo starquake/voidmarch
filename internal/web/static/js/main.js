@@ -183,6 +183,202 @@ var LAYOUT = {
   bumpSize: 8,
   scratchSize: 1024
 };
+var CAPTAINS = [
+  { fleet: "klaed", name: "Ja'nokh Vi'zzar", title: "Warlord of the First Ring" },
+  { fleet: "klaed", name: "Ba'rrak Wa'rmokh", title: "Breaker of Shields" },
+  { fleet: "klaed", name: "E'rrok Gi'zrakh", title: "Eater of Hulls" },
+  { fleet: "klaed", name: "Pi'thakh Kra'akh", title: "Picker of Wrecks" },
+  { fleet: "klaed", name: "Sv'enn Ver'dinkh", title: "Burner of a Hundred Ships" },
+  { fleet: "klaed", name: "Bo'bbokh Gra'vvak", title: "Loudest Gun in the Fleet" },
+  { fleet: "nairan", name: "Yostan Naktiri", title: "Ambassador of Bad News" },
+  { fleet: "nairan", name: "Thysian Damaran", title: "Keeper of the Force Field" },
+  { fleet: "nairan", name: "Rhienar Sybaran", title: "Your Host for This Defeat" },
+  { fleet: "nairan", name: "Abramar Balkiri", title: "Collector of Derelicts" },
+  { fleet: "nautolan", name: "Ernosto Solun", title: "Older Than the Void" },
+  { fleet: "nautolan", name: "Olvero Wermulon", title: "Survivor of Nine Wars, Bored by All" },
+  { fleet: "nautolan", name: "Tomolotan Schoonolan", title: "Counter of Lost Pilots" },
+  { fleet: "nautolan", name: "Iddolan Havingul", title: "Guard of the Last Ring, Again" },
+  { fleet: "nautolan", name: "Kaimo Tellun", title: "Woken Up for This" }
+];
+var CAPTAIN_LINES = {
+  klaed: [
+    [
+      "{number} of you? I expected a challenge.",
+      "Only {number}? My gunners will fight over you!",
+      "{number} little ships! Line up! I HATE aiming!",
+      "{number} of you? Out of my space! NOW!",
+      "Look! {number} ships and not one plan!",
+      "Just you? Did nobody else dare?",
+      "One ship? I had a bigger breakfast!",
+      "Alone? HA! Are you brave, or lost?",
+      "You came alone? Great! No witnesses!",
+      "One of you, and ALL my guns! I love math!",
+      "Seen {traitor}? That traitor flies for the Nairan now!",
+      "If you meet {traitor}, shoot twice! From me!",
+      "{traitor} left us for the Nairan! They have better snacks!"
+    ],
+    [
+      "{name} has left the chat.",
+      "HA! Bye, {name}! Mind your head!",
+      "{name} flew right into that one!",
+      "Hey! Who parked {name} there?",
+      "Did you see that, {name}? No? I did!",
+      "{downs} ships down this season! I LOVE my job!"
+    ],
+    [
+      "{name} again? HA! I drew a target there for you!",
+      "{name}! Back so soon? BOOM! Again!",
+      "{name}! Dodge LEFT! No, the OTHER left!",
+      "Stop it, {name}! My belly hurts from laughing!",
+      "I should name a gun after {name}!"
+    ],
+    [
+      "I didn't even use the big gun.",
+      "Who wants to fight me? Nobody? HA!",
+      "That was it? I did not even stand up!",
+      "{number} down! Somebody sweep this up!",
+      "Quiet at last! I can hear my own engine!"
+    ],
+    [
+      "Bye! I'll just heal a little.",
+      "HA! Run! Best move you made all day!",
+      "Come back! I was not done shouting!",
+      "Your engines work better than your guns!",
+      "Go! Tell your friends who won!"
+    ],
+    [
+      "That was my good side!",
+      "HEY! I just had that painted!",
+      "Stop shooting! I said STOP!",
+      "That smoke is normal! It is ALWAYS there!",
+      "I am not losing! I am resting my shield!"
+    ],
+    [
+      "Tell nobody about this.",
+      "You win! But I was LOUDER!",
+      "My ship! My big, loud, beautiful ship!",
+      "Who put all those holes in my ship?",
+      "This is not over! Oh. Yes, it is."
+    ]
+  ],
+  nairan: [
+    [
+      "Ah, {number} guests. Please form a line to lose.",
+      "Welcome. {number} guests, and no manners.",
+      "{number} ships, and not one good pilot. How brave.",
+      "How kind of you to come. I will miss the {number} of you.",
+      "Do come in. I cooked defeat for {number}.",
+      "Only you? I set the table for more.",
+      "You came alone? How sweet. And how short.",
+      "One guest. I shall try not to yawn.",
+      "Were your friends busy? I do understand.",
+      "Just you. Then I need only one napkin.",
+      "{traitor} came to us from the Kla'ed. So very loud.",
+      "Do forgive the noise. {traitor} is new with us.",
+      "We have {traitor} on loan. We kept the receipt."
+    ],
+    [
+      "{name} is leaving us early. Such a shame.",
+      "Thank you for your visit, {name}.",
+      "Oh dear, {name}. Was that the plan?",
+      "Hold still, {name}. Ah. You already do.",
+      "{name}, I did say mind the bullets.",
+      "{downs} ships down this season. You are all so generous."
+    ],
+    [
+      "{name} again? I kept your parking spot warm.",
+      "{name} again. You must like it down there.",
+      "Practice makes perfect, {name}. Do keep practicing.",
+      "Once more, {name}? You are too kind.",
+      "{name}, you really do not have to do this for me."
+    ],
+    [
+      "All finished? I had only just started.",
+      "Please, do not get up for me.",
+      "So quiet. So tidy. So lovely.",
+      "I hope you enjoyed that. I did.",
+      "Thank you for coming. Do mind the wrecks."
+    ],
+    [
+      "Leaving so soon? You forgot to win.",
+      "Thank you for flying so slowly.",
+      "Do come again. Bring better luck.",
+      "Goodbye. I shall polish this tiny scratch.",
+      "A wise choice. Your first one today."
+    ],
+    [
+      "How rude. I was still talking.",
+      "Please stop. Think of my carpet.",
+      "Ah. So you do know which button shoots.",
+      "May I suggest a short break?",
+      "That was quite unnecessary."
+    ],
+    [
+      "Well played. I hated every moment.",
+      "How embarrassing. Please look away.",
+      "I would like to make a complaint.",
+      "You win. Do not be smug about it.",
+      "Do save the good plates. Goodbye."
+    ]
+  ],
+  nautolan: [
+    [
+      "{number} ships. Fine. Let us get this over with.",
+      "{number} of you. I was having a nap.",
+      "Yes, yes. {number} heroes. It is always heroes.",
+      "{number} this time. It will not help.",
+      "Oh good. {number} more to forget.",
+      "One ship. I will not even sit up.",
+      "Just you? I will use half an eye.",
+      "You came alone. That never ends well.",
+      "Oh. A visitor. Do not touch anything.",
+      "One ship. They do not even try now."
+    ],
+    [
+      "There goes {name}. What a surprise.",
+      "Good night, {name}.",
+      "{name} found a bullet. It happens.",
+      "{name} is down. Somebody write it in the book.",
+      "{name} gets to lie down. I have to work.",
+      "{downs} ships down this season. I still feel nothing."
+    ],
+    [
+      "{name} again. Did we not just do this?",
+      "Again, {name}? I am too old for this.",
+      "Down again, {name}. You sleep more than I do.",
+      "{name} again. Wake me when it is somebody new.",
+      "I saw that coming, {name}. You did not. Again."
+    ],
+    [
+      "Silence. Finally.",
+      "Is that all? Good. Back to my nap.",
+      "It always ends like this.",
+      "Done already? My tea is still hot.",
+      "All gone, the {number} of you. Turn off the lights."
+    ],
+    [
+      "Leaving? Good. Close the door.",
+      "Go. I will be here. I am always here.",
+      "You run. I rest. A good day.",
+      "Come back in a hundred years.",
+      "Oh, is it over? I was not looking."
+    ],
+    [
+      "Hm. I felt that one.",
+      "Now I have to wake up. I hate that.",
+      "That part was old anyway.",
+      "Shooting at an old ship. Shame on you.",
+      "Interesting. That is a new hole."
+    ],
+    [
+      "Finally. I can sleep.",
+      "Well. That is new.",
+      "I wanted to retire anyway.",
+      "So that is how it ends. I was close.",
+      "Do not wake me up again."
+    ]
+  ]
+};
 
 // src/sim/tuning.ts
 var VIEW_WIDTH = 640;
@@ -342,6 +538,11 @@ var CROSSHAIR_COLOR = SECTOR_LINE_COLOR;
 var CROSSHAIR_EDGE_ALPHA = 0.55;
 var VERSION_LABEL_CSS = "#8f84ad";
 var VERSION_LABEL_GAP_PX = 12;
+var CAPTAIN_READ_MS = 4e3;
+var CAPTAIN_WAIT_MS = 12e3;
+var CAPTAIN_LAST_WAIT_MS = 24e3;
+var CAPTAIN_SOUND_AHEAD_MS = 150;
+var CAPTAIN_PITCH_SPREAD = 0.1;
 
 // src/sim/zoom.ts
 function viewZoom(width, height, pixelPerfect) {
@@ -532,9 +733,10 @@ var FACTION_NAMES = { klaed: "Kla'ed", nairan: "Nairan", nautolan: "Nautolan" };
 var RULES = { key: "rules", url: `${STATIC}wasm/sim.wasm` };
 var LOAD_CATEGORIES = ["ships", "enemies", "space", "sounds", "music"];
 var SHIP_PREFIXES = ["hull-", "engine-", "flame-", "shield-", "weapon-", "projectile-", "pickup-"];
+var CAPTAIN_FACES_KEY = "captain-faces";
 var SPACE_KEYS = ["planet", "asteroid"];
 function loadCategory(key) {
-  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`))) {
+  if (ENEMY_FACTIONS.some((faction) => key.startsWith(`${faction}-`)) || key === CAPTAIN_FACES_KEY) {
     return "enemies";
   }
   if (SHIP_PREFIXES.some((prefix) => key.startsWith(prefix))) {
@@ -584,6 +786,11 @@ var ENEMY_SHOT_SOUND = "sfx-enemy-shot";
 var PART_SWITCH_SOUND = "sfx-part-switch";
 var TELEPORT_SOUND = "sfx-teleport";
 var FIELD_ZAP_SOUNDS = ["sfx-field-zap-0", "sfx-field-zap-1", "sfx-field-zap-2"];
+var CAPTAIN_VOICES = {
+  klaed: "sfx-captain-klaed",
+  nairan: "sfx-captain-nairan",
+  nautolan: "sfx-captain-nautolan"
+};
 var MUSIC = {
   home: "music-title-screen",
   ring1: "music-level-1",
@@ -606,6 +813,7 @@ function effectFiles() {
     both(PART_SWITCH_SOUND, "sfx/part-switch"),
     both(TELEPORT_SOUND, "sfx/teleport"),
     ...[0, 1, 2].map((i) => both(`sfx-field-zap-${i}`, `sfx/field-zap-${i}`)),
+    ...ENEMY_FACTIONS.map((fleet) => both(CAPTAIN_VOICES[fleet], `captains/${fleet}`)),
     both("sfx-engine-base", "sfx/engine-base"),
     both("sfx-engine-big-pulse", "sfx/engine-big-pulse"),
     both("sfx-engine-burst", "sfx/engine-burst"),
@@ -970,6 +1178,7 @@ function layerSheets() {
 }
 var pickupFile = (part) => `${WEAPONS.includes(part) ? "weapon" : ENGINES.includes(part) ? "engine" : "shield"}-${part.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 var PICKUP_FRAMES = 15;
+var CAPTAIN_FACES_URL = `${ASSETS}/captains/faces.png`;
 function sheets() {
   const ship = `${ASSETS}/mainship`;
   const env = `${ASSETS}/environment`;
@@ -1006,6 +1215,8 @@ function sheets() {
     strip(keys.planet, `${env}/planet-earth-like.png`, 76, 77, 8, true, 9),
     ...PARTS.map((part) => strip(keys.pickup(part), `${ASSETS}/pickups/${pickupFile(part)}.png`, 32, PICKUP_FRAMES, 12)),
     still(keys.asteroid, `${env}/asteroid.png`, 96),
+    // Only the page shows it; here, the loading bar counts it with the rest.
+    strip(CAPTAIN_FACES_KEY, CAPTAIN_FACES_URL, 50, 12, 0, false, 3),
     ...ENEMY_FACTIONS.flatMap(
       (faction) => ENEMY_KINDS.flatMap((kind) => {
         const f = ENEMY_FILES[faction][kind];
@@ -1153,7 +1364,8 @@ function stamps(layout, frame) {
 var held = [];
 var portraitUrl = (state) => versioned(hullUrl(state));
 var partIconUrl = (file) => versioned(`${STATIC}assets/pickups/${file}.png`);
-var pageImageUrls = () => [...DAMAGE_STATES.map(portraitUrl), ...PARTS.map((part) => partIconUrl(pickupFile(part)))];
+var captainFacesUrl = () => versioned(CAPTAIN_FACES_URL);
+var pageImageUrls = () => [...DAMAGE_STATES.map(portraitUrl), ...PARTS.map((part) => partIconUrl(pickupFile(part))), captainFacesUrl()];
 async function decodePageImages(urls = pageImageUrls(), doc = document) {
   await Promise.all(
     urls.map(async (url) => {
@@ -1495,7 +1707,7 @@ import { fromBinary, fromJsonString, toBinary, toJsonString } from "./vendor/pro
 
 // src/gen/voidmarch/v1/messages_pb.js
 import { enumDesc, fileDesc, messageDesc, tsEnum } from "./vendor/protobuf-codegenv2.js";
-var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoMBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCSgQIBxAIUgljb21wYW5pb24iaQoDSGl0EhAKCGVuZW15X2lkGAEgASgNEg8KB3Nob3RfaWQYAiABKA0SDgoGZGFtYWdlGAMgASgNEg0KBXNoYXJkGAUgASgNEg8KB2dvZXNfb24YBiABKAhKBAgEEAVSCWNvbXBhbmlvbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIrcFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASNwoPY2hvb3NlX3NxdWFkcm9uGAggASgLMhwudm9pZG1hcmNoLnYxLkNob29zZVNxdWFkcm9uSAASKAoHY29sbGVjdBgKIAEoCzIVLnZvaWRtYXJjaC52MS5Db2xsZWN0SAASMQoMcGlja19taXNzaW9uGAsgASgLMhkudm9pZG1hcmNoLnYxLlBpY2tNaXNzaW9uSAASOAoQZGV2X3N0YXJ0X2F0dGFjaxgMIAEoCzIcLnZvaWRtYXJjaC52MS5EZXZTdGFydEF0dGFja0gAEjQKDmRldl9zZWFzb25fd29uGA0gASgLMhoudm9pZG1hcmNoLnYxLkRldlNlYXNvbldvbkgAEjQKDmRldl9zdGFydF9yYWlkGA4gASgLMhoudm9pZG1hcmNoLnYxLkRldlN0YXJ0UmFpZEgAEjUKDnJlc3Bhd25fYmVzaWRlGBAgASgLMhsudm9pZG1hcmNoLnYxLlJlc3Bhd25CZXNpZGVIABI4ChBkZXZfcmFpc2Vfd2VhcG9uGBEgASgLMhwudm9pZG1hcmNoLnYxLkRldlJhaXNlV2VhcG9uSABCBgoEa2luZEoECAYQB0oECAkQCkoECAUQBkoECAcQCEoECA8QEFIJY29tcGFuaW9uUg5zcXVhZHJvbl9vcmRlclIGc3VtbW9uUgdkaXNtaXNzUgxyZXNwYXduX2hvbWUiDwoNUmVzcGF3bkJlc2lkZSIQCg5EZXZSYWlzZVdlYXBvbiIOCgxEZXZTdGFydFJhaWQiMQoORGV2U3RhcnRBdHRhY2sSDgoGc2VjdG9yGAEgASgJEg8KB3NlY29uZHMYAiABKA0iDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIpEFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SDAoEbmFtZRgJIAEoCRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA0SDQoFYnVpbGQYGCABKAlKBAgIEAlKBAgHEAhKBAgKEAtSD3N1bW1vbl9hbnl3aGVyZVIPY29tcGFuaW9uX2xpbWl0Ugpjb21wYW5pb25zIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqMBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRINCgVzaG90cxgFIAEoDRIMCgRoaXRzGAYgASgNEg4KBmRlYXRocxgHIAEoDRIPCgdyZXNjdWVzGAggASgNEg8KB3NlY3RvcnMYCSABKA1KBAgEEAVSD2NvbXBhbmlvbl9raWxscyJDCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCUoECAMQBFIKY29tcGFuaW9ucyJoCgxTcXVhZHJvbkluZm8SDAoEbmFtZRgBIAEoCRItCgdtZW1iZXJzGAIgAygLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uTWVtYmVyEg8KB21pc3Npb24YBCABKAlKBAgDEARSBG1vZGUiWwoJU3F1YWRyb25zEi0KCXNxdWFkcm9ucxgBIAMoCzIaLnZvaWRtYXJjaC52MS5TcXVhZHJvbkluZm8SEQoJbmV4dF9uYW1lGAIgASgJSgQIAxAEUgZoYW5nYXIiTQoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBlIEbW9kZVIJdG9va19vdmVyUgF4UgF5IiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIoYBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dEoECAQQBVIIb3duZXJfaWQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIm8KCUVuZW15SW5mbxIlCgRraW5kGAEgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZtYXhfaHAYAyABKAIixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSIGCgRGdWxsIjYKBUJhdGNoEi0KCG1lc3NhZ2VzGAEgAygLMhsudm9pZG1hcmNoLnYxLlNlcnZlck1lc3NhZ2UivAoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABIsCglzcXVhZHJvbnMYDCABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zSAASNwoPc3F1YWRyb25fam9pbmVkGA0gASgLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uSm9pbmVkSAASOQoQc3F1YWRyb25fcmVmdXNlZBgOIAEoCzIdLnZvaWRtYXJjaC52MS5TcXVhZHJvblJlZnVzZWRIABI1Cg5waWNrdXBfZHJvcHBlZBgQIAEoCzIbLnZvaWRtYXJjaC52MS5QaWNrdXBEcm9wcGVkSAASMQoMcGlja3VwX3Rha2VuGBEgASgLMhkudm9pZG1hcmNoLnYxLlBpY2t1cFRha2VuSAASOQoQZGVyZWxpY3RfcmVzY3VlZBgSIAEoCzIdLnZvaWRtYXJjaC52MS5EZXJlbGljdFJlc2N1ZWRIABI1Cg5zZWN0b3JfY2xlYXJlZBgTIAEoCzIbLnZvaWRtYXJjaC52MS5TZWN0b3JDbGVhcmVkSAASMwoNZXZlbnRfc3RhcnRlZBgUIAEoCzIaLnZvaWRtYXJjaC52MS5FdmVudFN0YXJ0ZWRIABIvCgtldmVudF9lbmRlZBgVIAEoCzIYLnZvaWRtYXJjaC52MS5FdmVudEVuZGVkSAASKgoIZnJvbnRpZXIYFiABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXJIABIrCglib3NzX2ZlbGwYFyABKAsyFi52b2lkbWFyY2gudjEuQm9zc0ZlbGxIABItCgpzZWFzb25fd29uGBggASgLMhcudm9pZG1hcmNoLnYxLlNlYXNvbldvbkgAEiwKCXN0YW5kaW5ncxgZIAEoCzIXLnZvaWRtYXJjaC52MS5TdGFuZGluZ3NIABIvCgtyYWlkX3dhcm5lZBgaIAEoCzIYLnZvaWRtYXJjaC52MS5SYWlkV2FybmVkSAASLQoKcmFpZF9lbmRlZBgbIAEoCzIXLnZvaWRtYXJjaC52MS5SYWlkRW5kZWRIABIkCgViYXRjaBgcIAEoCzITLnZvaWRtYXJjaC52MS5CYXRjaEgAEjcKD3Jlc3Bhd25fY2hhcmdlcxgdIAEoCzIcLnZvaWRtYXJjaC52MS5SZXNwYXduQ2hhcmdlc0gAQgYKBGtpbmRKBAgPEBBKBAgJEApKBAgKEAtKBAgLEAxSEHNxdWFkcm9uX29yZGVyZWRSEWNvbXBhbmlvbl9ncmFudGVkUhFjb21wYW5pb25fcmVmdXNlZFITY29tcGFuaW9uX2Rpc21pc3NlZCIhCg5SZXNwYXduQ2hhcmdlcxIPCgdjaGFyZ2VzGAEgASgNIlcKClJhaWRXYXJuZWQSKwoHZmFjdGlvbhgBIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SDgoGc2VjdG9yGAIgASgJEgwKBHRpY2sYAyABKA0ilQEKCVJhaWRFbmRlZBIQCghlbmVteV9pZBgBIAEoDRIrCgdmYWN0aW9uGAIgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhISCgpkcml2ZW5fb2ZmGAMgASgIEicKBWdhaW5zGAQgAygLMhgudm9pZG1hcmNoLnYxLlBpY2t1cEdhaW4SDAoEdGljaxgFIAEoDSKVAQoIQm9zc0ZlbGwSJQoEa2luZBgBIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSJwoFZ2FpbnMYAiADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAMgASgNEisKB2ZhY3Rpb24YBCABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIi4KCEZyb250aWVyEhIKCm9wZW5fcmluZ3MYASABKA0SDgoGb3BlbmVkGAIgAygJItUBCg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0SEAoIb3duZXJfaWQYByABKAkSEgoKb3duZXJfbmFtZRgIIAEoCRITCgtvd25lcl9jb2xvchgJIAEoDRIWCg5vd25lcl9zcXVhZHJvbhgKIAEoCRIMCgR0aWVyGAsgASgNIlUKC1BpY2t1cFRha2VuEgoKAmlkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluIlsKCldvcmxkRXZlbnQSKgoEa2luZBgBIAEoDjIcLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50S2luZBIOCgZzZWN0b3IYAiABKAkSEQoJZW5kc190aWNrGAMgASgNIkgKDEV2ZW50U3RhcnRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50Eg8KB29uZ29pbmcYAiABKAgiQgoKRXZlbnRFbmRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50EgsKA3dvbhgCIAEoCCKCAQoNU2VjdG9yQ2xlYXJlZBIOCgZzZWN0b3IYASABKAkSDAoEdGljaxgCIAEoDRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEioKB21pc3Npb24YBCADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMiYwoPRGVyZWxpY3RSZXNjdWVkEhMKC2RlcmVsaWN0X2lkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRIMCgR0aWNrGAMgASgNSgQIBBAFSgQIBRAGUgZoYW5nYXJSBmRvY2tlZCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq7gEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHEhwKGEVORU1ZX0tJTkRfQkFUVExFQ1JVSVNFUhAIKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
+var file_voidmarch_v1_messages = /* @__PURE__ */ fileDesc("Cht2b2lkbWFyY2gvdjEvbWVzc2FnZXMucHJvdG8SDHZvaWRtYXJjaC52MSK6AQoHTG9hZG91dBIkCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uEiQKBmVuZ2luZRgCIAEoDjIULnZvaWRtYXJjaC52MS5FbmdpbmUSJAoGc2hpZWxkGAMgASgOMhQudm9pZG1hcmNoLnYxLlNoaWVsZBITCgt3ZWFwb25fdGllchgEIAEoDRITCgtlbmdpbmVfdGllchgFIAEoDRITCgtzaGllbGRfdGllchgGIAEoDSKGAQoEUGFydBImCgZ3ZWFwb24YASABKA4yFC52b2lkbWFyY2gudjEuV2VhcG9uSAASJgoGZW5naW5lGAIgASgOMhQudm9pZG1hcmNoLnYxLkVuZ2luZUgAEiYKBnNoaWVsZBgDIAEoDjIULnZvaWRtYXJjaC52MS5TaGllbGRIAEIGCgRraW5kIjgKBlVubG9jaxIgCgRwYXJ0GAEgASgLMhIudm9pZG1hcmNoLnYxLlBhcnQSDAoEdGllchgCIAEoDSKzAQoJU2hpcFN0YXRlEgkKAXgYASABKAISCQoBeRgCIAEoAhIKCgJ2eBgDIAEoAhIKCgJ2eRgEIAEoAhINCgVhbmdsZRgFIAEoAhIRCgl0aHJ1c3RpbmcYBiABKAgSJgoHbG9hZG91dBgHIAEoCzIVLnZvaWRtYXJjaC52MS5Mb2Fkb3V0Eg4KBmRhbWFnZRgIIAEoDRIOCgZzaGllbGQYCSABKAISDgoGcmV2aXZlGAogASgCIhYKBUhlbGxvEg0KBXRva2VuGAEgASgJIoMBCglTaG90RmlyZWQSCgoCaWQYASABKA0SJAoGd2VhcG9uGAIgASgOMhQudm9pZG1hcmNoLnYxLldlYXBvbhIOCgZtdXp6bGUYAyABKA0SCQoBeBgEIAEoAhIJCgF5GAUgASgCEg0KBWFuZ2xlGAYgASgCSgQIBxAIUgljb21wYW5pb24iaQoDSGl0EhAKCGVuZW15X2lkGAEgASgNEg8KB3Nob3RfaWQYAiABKA0SDgoGZGFtYWdlGAMgASgNEg0KBXNoYXJkGAUgASgNEg8KB2dvZXNfb24YBiABKAhKBAgEEAVSCWNvbXBhbmlvbiIeCg5DaG9vc2VTcXVhZHJvbhIMCgRuYW1lGAEgASgJIrcFCg1DbGllbnRNZXNzYWdlEiQKBWhlbGxvGAEgASgLMhMudm9pZG1hcmNoLnYxLkhlbGxvSAASKAoFc3RhdGUYAiABKAsyFy52b2lkbWFyY2gudjEuU2hpcFN0YXRlSAASJwoEc2hvdBgDIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RmlyZWRIABIgCgNoaXQYBCABKAsyES52b2lkbWFyY2gudjEuSGl0SAASNwoPY2hvb3NlX3NxdWFkcm9uGAggASgLMhwudm9pZG1hcmNoLnYxLkNob29zZVNxdWFkcm9uSAASKAoHY29sbGVjdBgKIAEoCzIVLnZvaWRtYXJjaC52MS5Db2xsZWN0SAASMQoMcGlja19taXNzaW9uGAsgASgLMhkudm9pZG1hcmNoLnYxLlBpY2tNaXNzaW9uSAASOAoQZGV2X3N0YXJ0X2F0dGFjaxgMIAEoCzIcLnZvaWRtYXJjaC52MS5EZXZTdGFydEF0dGFja0gAEjQKDmRldl9zZWFzb25fd29uGA0gASgLMhoudm9pZG1hcmNoLnYxLkRldlNlYXNvbldvbkgAEjQKDmRldl9zdGFydF9yYWlkGA4gASgLMhoudm9pZG1hcmNoLnYxLkRldlN0YXJ0UmFpZEgAEjUKDnJlc3Bhd25fYmVzaWRlGBAgASgLMhsudm9pZG1hcmNoLnYxLlJlc3Bhd25CZXNpZGVIABI4ChBkZXZfcmFpc2Vfd2VhcG9uGBEgASgLMhwudm9pZG1hcmNoLnYxLkRldlJhaXNlV2VhcG9uSABCBgoEa2luZEoECAYQB0oECAkQCkoECAUQBkoECAcQCEoECA8QEFIJY29tcGFuaW9uUg5zcXVhZHJvbl9vcmRlclIGc3VtbW9uUgdkaXNtaXNzUgxyZXNwYXduX2hvbWUiDwoNUmVzcGF3bkJlc2lkZSIQCg5EZXZSYWlzZVdlYXBvbiIOCgxEZXZTdGFydFJhaWQiMQoORGV2U3RhcnRBdHRhY2sSDgoGc2VjdG9yGAEgASgJEg8KB3NlY29uZHMYAiABKA0iDgoMRGV2U2Vhc29uV29uIh0KC1BpY2tNaXNzaW9uEg4KBnNlY3RvchgBIAEoCSIVCgdDb2xsZWN0EgoKAmlkGAEgASgNIpEFCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRINCgVjb2xvchgCIAEoDRIPCgdzcGF3bl94GAMgASgCEg8KB3NwYXduX3kYBCABKAISDAoEdGljaxgFIAEoDRIRCgl0aWNrX3JhdGUYBiABKA0SDAoEbmFtZRgJIAEoCRIqCglzcXVhZHJvbnMYCyABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zEhAKCHNxdWFkcm9uGAwgASgJEiUKB3VubG9ja3MYDSADKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrEiwKB3BpY2t1cHMYDiADKAsyGy52b2lkbWFyY2gudjEuUGlja3VwRHJvcHBlZBImCgdsb2Fkb3V0GA8gASgLMhUudm9pZG1hcmNoLnYxLkxvYWRvdXQSEwoLZGV2ZWxvcG1lbnQYECABKAgSFwoPY2xlYXJlZF9zZWN0b3JzGBEgAygJEi0KC3dvcmxkX2V2ZW50GBIgASgLMhgudm9pZG1hcmNoLnYxLldvcmxkRXZlbnQSEAoIbWFwX25hbWUYEyABKAkSKAoIZnJvbnRpZXIYFCABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXISKwoKc2Vhc29uX3dvbhgVIAEoCzIXLnZvaWRtYXJjaC52MS5TZWFzb25Xb24SKgoJc3RhbmRpbmdzGBYgASgLMhcudm9pZG1hcmNoLnYxLlN0YW5kaW5ncxIXCg9yZXNwYXduX2NoYXJnZXMYFyABKA0SDQoFYnVpbGQYGCABKAlKBAgIEAlKBAgHEAhKBAgKEAtSD3N1bW1vbl9hbnl3aGVyZVIPY29tcGFuaW9uX2xpbWl0Ugpjb21wYW5pb25zIkcKCVN0YW5kaW5ncxIqCgdwbGF5ZXJzGAEgAygLMhkudm9pZG1hcmNoLnYxLlBsYXllclN0YXRzEg4KBnNlYXNvbhgCIAEoAyJpCglTZWFzb25Xb24SDgoGc2Vhc29uGAEgASgDEg8KB3NlY29uZHMYAiABKAQSKgoHcGxheWVycxgDIAMoCzIZLnZvaWRtYXJjaC52MS5QbGF5ZXJTdGF0cxIPCgdzZWN0b3JzGAQgASgNIqMBCgtQbGF5ZXJTdGF0cxIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVraWxscxgDIAEoDRINCgVzaG90cxgFIAEoDRIMCgRoaXRzGAYgASgNEg4KBmRlYXRocxgHIAEoDRIPCgdyZXNjdWVzGAggASgNEg8KB3NlY3RvcnMYCSABKA1KBAgEEAVSD2NvbXBhbmlvbl9raWxscyJDCg5TcXVhZHJvbk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCUoECAMQBFIKY29tcGFuaW9ucyJoCgxTcXVhZHJvbkluZm8SDAoEbmFtZRgBIAEoCRItCgdtZW1iZXJzGAIgAygLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uTWVtYmVyEg8KB21pc3Npb24YBCABKAlKBAgDEARSBG1vZGUiWwoJU3F1YWRyb25zEi0KCXNxdWFkcm9ucxgBIAMoCzIaLnZvaWRtYXJjaC52MS5TcXVhZHJvbkluZm8SEQoJbmV4dF9uYW1lGAIgASgJSgQIAxAEUgZoYW5nYXIiTQoOU3F1YWRyb25Kb2luZWQSDAoEbmFtZRgBIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBlIEbW9kZVIJdG9va19vdmVyUgF4UgF5IiEKD1NxdWFkcm9uUmVmdXNlZBIOCgZyZWFzb24YASABKAkiwQEKCFNuYXBzaG90EgwKBHRpY2sYASABKA0SLgoJZGVyZWxpY3RzGAQgAygLMhsudm9pZG1hcmNoLnYxLkRlcmVsaWN0U3RhdGUSJgoFc2VhdHMYBSADKAsyFy52b2lkbWFyY2gudjEuU2VhdFN0YXRlEjEKDmVuZW15X3N0YXR1c2VzGAYgAygLMhkudm9pZG1hcmNoLnYxLkVuZW15U3RhdHVzSgQIAhADSgQIAxAEUgdwbGF5ZXJzUgdlbmVtaWVzIoYBCgpQbGF5ZXJJbmZvEhEKCXBsYXllcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWNvbG9yGAMgASgNEhAKCHNxdWFkcm9uGAUgASgJEiYKB2xvYWRvdXQYBiABKAsyFS52b2lkbWFyY2gudjEuTG9hZG91dEoECAQQBVIIb3duZXJfaWQiwQEKCVNlYXRTdGF0ZRIMCgRzZWF0GAEgASgNEiYKBGluZm8YAiABKAsyGC52b2lkbWFyY2gudjEuUGxheWVySW5mbxIJCgF4GAMgASgREgkKAXkYBCABKBESCgoCdngYBSABKBESCgoCdnkYBiABKBESDQoFYW5nbGUYByABKBESEQoJdGhydXN0aW5nGAggASgIEg4KBmRhbWFnZRgJIAEoDRIOCgZzaGllbGQYCiABKAISDgoGcmV2aXZlGAsgASgCIoABCglFbmVteUluZm8SJQoEa2luZBgBIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSKwoHZmFjdGlvbhgCIAEoDjIaLnZvaWRtYXJjaC52MS5FbmVteUZhY3Rpb24SDgoGbWF4X2hwGAMgASgCEg8KB2NhcHRhaW4YBCABKA0ixQEKC0VuZW15U3RhdHVzEhAKCGVuZW15X2lkGAEgASgNEiUKBGluZm8YAiABKAsyFy52b2lkbWFyY2gudjEuRW5lbXlJbmZvEgkKAXgYAyABKBESCQoBeRgEIAEoERINCgVhbmdsZRgFIAEoERIKCgJ2eBgGIAEoERIKCgJ2eRgHIAEoERIKCgJocBgIIAEoAhIOCgZzaGllbGQYCSABKAISEQoJcmVwYWlyaW5nGAogASgNEhEKCWxlYXZlc19hdBgLIAEoAiJ6Cg1EZXJlbGljdFN0YXRlEhMKC2RlcmVsaWN0X2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhINCgVhbmdsZRgEIAEoAhIOCgZyZXNjdWUYBSABKAISEQoJZ29uZV90aWNrGAYgASgNEgwKBGhlbGQYByABKAgixwEKCkVuZW15RmlyZWQSEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDAoEdGljaxgDIAEoDRIMCgRzZWVkGAQgASgNEgkKAXgYBSABKAISCQoBeRgGIAEoAhINCgVhbmdsZRgHIAEoAhISCgp3YXJuX3RpY2tzGAggASgNEisKB2ZhY3Rpb24YCSABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIoMBCg5FbmVteURlc3Ryb3llZBIQCghlbmVteV9pZBgBIAEoDRIlCgRraW5kGAIgASgOMhcudm9pZG1hcmNoLnYxLkVuZW15S2luZBIUCgxieV9wbGF5ZXJfaWQYAyABKAkSDAoEdGljaxgEIAEoDRIJCgF4GAUgASgCEgkKAXkYBiABKAIiTAoJU2hvdEVuZGVkEhEKCXBsYXllcl9pZBgBIAEoCRIPCgdzaG90X2lkGAIgASgNEgwKBHRpY2sYAyABKA0SDQoFc2hhcmQYBCABKA0iVAoKUmVtb3RlU2hvdBIRCglwbGF5ZXJfaWQYASABKAkSDAoEdGljaxgCIAEoDRIlCgRzaG90GAMgASgLMhcudm9pZG1hcmNoLnYxLlNob3RGaXJlZCIfCgpQbGF5ZXJMZWZ0EhEKCXBsYXllcl9pZBgBIAEoCSIGCgRGdWxsIjYKBUJhdGNoEi0KCG1lc3NhZ2VzGAEgAygLMhsudm9pZG1hcmNoLnYxLlNlcnZlck1lc3NhZ2Ui8QoKDVNlcnZlck1lc3NhZ2USKAoHd2VsY29tZRgBIAEoCzIVLnZvaWRtYXJjaC52MS5XZWxjb21lSAASKgoIc25hcHNob3QYAiABKAsyFi52b2lkbWFyY2gudjEuU25hcHNob3RIABIoCgRzaG90GAMgASgLMhgudm9pZG1hcmNoLnYxLlJlbW90ZVNob3RIABIoCgRsZWZ0GAQgASgLMhgudm9pZG1hcmNoLnYxLlBsYXllckxlZnRIABIiCgRmdWxsGAUgASgLMhIudm9pZG1hcmNoLnYxLkZ1bGxIABIvCgtlbmVteV9maXJlZBgGIAEoCzIYLnZvaWRtYXJjaC52MS5FbmVteUZpcmVkSAASNwoPZW5lbXlfZGVzdHJveWVkGAcgASgLMhwudm9pZG1hcmNoLnYxLkVuZW15RGVzdHJveWVkSAASLQoKc2hvdF9lbmRlZBgIIAEoCzIXLnZvaWRtYXJjaC52MS5TaG90RW5kZWRIABIsCglzcXVhZHJvbnMYDCABKAsyFy52b2lkbWFyY2gudjEuU3F1YWRyb25zSAASNwoPc3F1YWRyb25fam9pbmVkGA0gASgLMhwudm9pZG1hcmNoLnYxLlNxdWFkcm9uSm9pbmVkSAASOQoQc3F1YWRyb25fcmVmdXNlZBgOIAEoCzIdLnZvaWRtYXJjaC52MS5TcXVhZHJvblJlZnVzZWRIABI1Cg5waWNrdXBfZHJvcHBlZBgQIAEoCzIbLnZvaWRtYXJjaC52MS5QaWNrdXBEcm9wcGVkSAASMQoMcGlja3VwX3Rha2VuGBEgASgLMhkudm9pZG1hcmNoLnYxLlBpY2t1cFRha2VuSAASOQoQZGVyZWxpY3RfcmVzY3VlZBgSIAEoCzIdLnZvaWRtYXJjaC52MS5EZXJlbGljdFJlc2N1ZWRIABI1Cg5zZWN0b3JfY2xlYXJlZBgTIAEoCzIbLnZvaWRtYXJjaC52MS5TZWN0b3JDbGVhcmVkSAASMwoNZXZlbnRfc3RhcnRlZBgUIAEoCzIaLnZvaWRtYXJjaC52MS5FdmVudFN0YXJ0ZWRIABIvCgtldmVudF9lbmRlZBgVIAEoCzIYLnZvaWRtYXJjaC52MS5FdmVudEVuZGVkSAASKgoIZnJvbnRpZXIYFiABKAsyFi52b2lkbWFyY2gudjEuRnJvbnRpZXJIABIrCglib3NzX2ZlbGwYFyABKAsyFi52b2lkbWFyY2gudjEuQm9zc0ZlbGxIABItCgpzZWFzb25fd29uGBggASgLMhcudm9pZG1hcmNoLnYxLlNlYXNvbldvbkgAEiwKCXN0YW5kaW5ncxgZIAEoCzIXLnZvaWRtYXJjaC52MS5TdGFuZGluZ3NIABIvCgtyYWlkX3dhcm5lZBgaIAEoCzIYLnZvaWRtYXJjaC52MS5SYWlkV2FybmVkSAASLQoKcmFpZF9lbmRlZBgbIAEoCzIXLnZvaWRtYXJjaC52MS5SYWlkRW5kZWRIABIkCgViYXRjaBgcIAEoCzITLnZvaWRtYXJjaC52MS5CYXRjaEgAEjcKD3Jlc3Bhd25fY2hhcmdlcxgdIAEoCzIcLnZvaWRtYXJjaC52MS5SZXNwYXduQ2hhcmdlc0gAEjMKDWNhcHRhaW5fc3Bva2UYHiABKAsyGi52b2lkbWFyY2gudjEuQ2FwdGFpblNwb2tlSABCBgoEa2luZEoECA8QEEoECAkQCkoECAoQC0oECAsQDFIQc3F1YWRyb25fb3JkZXJlZFIRY29tcGFuaW9uX2dyYW50ZWRSEWNvbXBhbmlvbl9yZWZ1c2VkUhNjb21wYW5pb25fZGlzbWlzc2VkIiEKDlJlc3Bhd25DaGFyZ2VzEg8KB2NoYXJnZXMYASABKA0iVwoKUmFpZFdhcm5lZBIrCgdmYWN0aW9uGAEgASgOMhoudm9pZG1hcmNoLnYxLkVuZW15RmFjdGlvbhIOCgZzZWN0b3IYAiABKAkSDAoEdGljaxgDIAEoDSKVAQoJUmFpZEVuZGVkEhAKCGVuZW15X2lkGAEgASgNEisKB2ZhY3Rpb24YAiABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uEhIKCmRyaXZlbl9vZmYYAyABKAgSJwoFZ2FpbnMYBCADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAUgASgNIuUBCgxDYXB0YWluU3Bva2USEAoIZW5lbXlfaWQYASABKA0SJQoEa2luZBgCIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSDwoHY2FwdGFpbhgDIAEoDRIrCgZtb21lbnQYBCABKA4yGy52b2lkbWFyY2gudjEuQ2FwdGFpbk1vbWVudBIMCgRsaW5lGAUgASgNEg4KBm51bWJlchgGIAEoDRITCgtwbGF5ZXJfbmFtZRgHIAEoCRINCgVkb3ducxgIIAEoDRIPCgd0cmFpdG9yGAkgASgNEgsKA2xvdxgKIAEoCCKVAQoIQm9zc0ZlbGwSJQoEa2luZBgBIAEoDjIXLnZvaWRtYXJjaC52MS5FbmVteUtpbmQSJwoFZ2FpbnMYAiADKAsyGC52b2lkbWFyY2gudjEuUGlja3VwR2FpbhIMCgR0aWNrGAMgASgNEisKB2ZhY3Rpb24YBCABKA4yGi52b2lkbWFyY2gudjEuRW5lbXlGYWN0aW9uIi4KCEZyb250aWVyEhIKCm9wZW5fcmluZ3MYASABKA0SDgoGb3BlbmVkGAIgAygJItUBCg1QaWNrdXBEcm9wcGVkEgoKAmlkGAEgASgNEiAKBHBhcnQYAiABKAsyEi52b2lkbWFyY2gudjEuUGFydBIJCgF4GAMgASgCEgkKAXkYBCABKAISDAoEdGljaxgFIAEoDRIRCglnb25lX3RpY2sYBiABKA0SEAoIb3duZXJfaWQYByABKAkSEgoKb3duZXJfbmFtZRgIIAEoCRITCgtvd25lcl9jb2xvchgJIAEoDRIWCg5vd25lcl9zcXVhZHJvbhgKIAEoCRIMCgR0aWVyGAsgASgNIlUKC1BpY2t1cFRha2VuEgoKAmlkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluIlsKCldvcmxkRXZlbnQSKgoEa2luZBgBIAEoDjIcLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50S2luZBIOCgZzZWN0b3IYAiABKAkSEQoJZW5kc190aWNrGAMgASgNIkgKDEV2ZW50U3RhcnRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50Eg8KB29uZ29pbmcYAiABKAgiQgoKRXZlbnRFbmRlZBInCgVldmVudBgBIAEoCzIYLnZvaWRtYXJjaC52MS5Xb3JsZEV2ZW50EgsKA3dvbhgCIAEoCCKCAQoNU2VjdG9yQ2xlYXJlZBIOCgZzZWN0b3IYASABKAkSDAoEdGljaxgCIAEoDRInCgVnYWlucxgDIAMoCzIYLnZvaWRtYXJjaC52MS5QaWNrdXBHYWluEioKB21pc3Npb24YBCADKAsyGS52b2lkbWFyY2gudjEuUGxheWVyU3RhdHMiYwoPRGVyZWxpY3RSZXNjdWVkEhMKC2RlcmVsaWN0X2lkGAEgASgNEhEKCXBsYXllcl9pZBgCIAEoCRIMCgR0aWNrGAMgASgNSgQIBBAFSgQIBRAGUgZoYW5nYXJSBmRvY2tlZCJFCgpQaWNrdXBHYWluEhEKCXBsYXllcl9pZBgBIAEoCRIkCgZ1bmxvY2sYAiABKAsyFC52b2lkbWFyY2gudjEuVW5sb2NrKnkKBldlYXBvbhIWChJXRUFQT05fVU5TUEVDSUZJRUQQABIWChJXRUFQT05fQVVUT19DQU5OT04QARISCg5XRUFQT05fUk9DS0VUUxACEhgKFFdFQVBPTl9CSUdfU1BBQ0VfR1VOEAMSEQoNV0VBUE9OX1pBUFBFUhAEKnIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIPCgtFTkdJTkVfQkFTRRABEhQKEEVOR0lORV9CSUdfUFVMU0UQAhIQCgxFTkdJTkVfQlVSU1QQAxIXChNFTkdJTkVfU1VQRVJDSEFSR0VEEAQqeQoGU2hpZWxkEhYKElNISUVMRF9VTlNQRUNJRklFRBAAEhAKDFNISUVMRF9GUk9OVBABEhkKFVNISUVMRF9GUk9OVF9BTkRfU0lERRACEhAKDFNISUVMRF9ST1VORBADEhgKFFNISUVMRF9JTlZJTkNJQklMSVRZEAQq7gEKCUVuZW15S2luZBIaChZFTkVNWV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQRU5FTVlfS0lORF9TQ09VVBABEhYKEkVORU1ZX0tJTkRfRklHSFRFUhACEhYKEkVORU1ZX0tJTkRfRlJJR0FURRADEhoKFkVORU1ZX0tJTkRfRFJFQUROT1VHSFQQBBIVChFFTkVNWV9LSU5EX0JPTUJFUhAFEhYKEkVORU1ZX0tJTkRfVE9SUEVETxAGEhYKEkVORU1ZX0tJTkRfU1VQUE9SVBAHEhwKGEVORU1ZX0tJTkRfQkFUVExFQ1JVSVNFUhAIKnwKDEVuZW15RmFjdGlvbhIdChlFTkVNWV9GQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRU5FTVlfRkFDVElPTl9LTEFFRBABEhgKFEVORU1ZX0ZBQ1RJT05fTkFJUkFOEAISGgoWRU5FTVlfRkFDVElPTl9OQVVUT0xBThADKuQBCg1DYXB0YWluTW9tZW50Eh4KGkNBUFRBSU5fTU9NRU5UX1VOU1BFQ0lGSUVEEAASGAoUQ0FQVEFJTl9NT01FTlRfRU5URVIQARIXChNDQVBUQUlOX01PTUVOVF9ET1dOEAISGAoUQ0FQVEFJTl9NT01FTlRfQUdBSU4QAxIbChdDQVBUQUlOX01PTUVOVF9BTExfRE9XThAEEhgKFENBUFRBSU5fTU9NRU5UX0xFQVZFEAUSFgoSQ0FQVEFJTl9NT01FTlRfTE9XEAYSFwoTQ0FQVEFJTl9NT01FTlRfRkFMTBAHKm4KDldvcmxkRXZlbnRLaW5kEiAKHFdPUkxEX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JMRF9FVkVOVF9LSU5EX0FUVEFDSxABEh0KGVdPUkxEX0VWRU5UX0tJTkRfRElTVFJFU1MQAkJGWkRnaXRodWIuY29tL3N0YXJxdWFrZS92b2lkbWFyY2gvaW50ZXJuYWwvZ2VuL3ZvaWRtYXJjaC92MTt2b2lkbWFyY2h2MWIGcHJvdG8z");
 var ShipStateSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 3);
 var ClientMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 8);
 var ServerMessageSchema = /* @__PURE__ */ messageDesc(file_voidmarch_v1_messages, 38);
@@ -1509,7 +1721,7 @@ var EnemyKindSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 3);
 var EnemyKind = /* @__PURE__ */ tsEnum(EnemyKindSchema);
 var EnemyFactionSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 4);
 var EnemyFaction = /* @__PURE__ */ tsEnum(EnemyFactionSchema);
-var WorldEventKindSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 5);
+var WorldEventKindSchema = /* @__PURE__ */ enumDesc(file_voidmarch_v1_messages, 6);
 var WorldEventKind = /* @__PURE__ */ tsEnum(WorldEventKindSchema);
 
 // src/net/codec.ts
@@ -1607,7 +1819,7 @@ function clamp(value, low, high) {
 }
 
 // src/sim/options.ts
-var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "resolution", "pixelPerfect", "mouseLock", "hints"];
+var OPTION_IDS = ["sound", "music", "controls", "snapRotation", "effects", "fpsCap", "resolution", "pixelPerfect", "mouseLock", "hints", "taunts"];
 var onOff = (on) => on ? "on" : "off";
 var autoText = (option, text2) => option.picked === void 0 ? `auto (${text2(option.auto)})` : text2(option.picked);
 function nextPick(option, values, direction = 1) {
@@ -1637,7 +1849,8 @@ function optionRows(options) {
     resolution: ["Resolution", autoText(options.resolution, (r) => r)],
     pixelPerfect: ["Pixel-perfect", onOff(options.pixelPerfect)],
     mouseLock: ["Mouse", options.mouseLock ? "kept in the window" : "free"],
-    hints: ["Hints", onOff(options.hints)]
+    hints: ["Hints", onOff(options.hints)],
+    taunts: ["Boss taunts", onOff(options.taunts)]
   };
   return OPTION_IDS.map((id) => {
     const row = { id, label: values[id][0], value: values[id][1] };
@@ -1936,6 +2149,20 @@ function loadHints(store = browserStorage()) {
 function saveHints(hints, store = browserStorage()) {
   try {
     store?.setItem(HINTS_KEY, JSON.stringify(hints));
+  } catch {
+  }
+}
+var TAUNTS_KEY = "voidmarch.taunts";
+function loadTaunts(store = browserStorage()) {
+  try {
+    return store?.getItem(TAUNTS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+function saveTaunts(on, store = browserStorage()) {
+  try {
+    store?.setItem(TAUNTS_KEY, on ? "on" : "off");
   } catch {
   }
 }
@@ -2447,9 +2674,9 @@ var HudView = class _HudView {
       down.textContent = "DOWN";
       const bar = doc.createElement("span");
       bar.className = "revive";
-      const fill = doc.createElement("i");
-      fill.style.width = `${String(card.revive)}%`;
-      bar.append(fill);
+      const fill2 = doc.createElement("i");
+      fill2.style.width = `${String(card.revive)}%`;
+      bar.append(fill2);
       blocks.append(down, bar);
     } else {
       for (const [kind, pips] of [
@@ -2617,6 +2844,211 @@ var HudView = class _HudView {
       el.textContent = text2;
       this.toastBox.append(el);
       this.toasts.set(text2, el);
+    }
+  }
+};
+
+// src/sim/captains.ts
+function captainOf(id) {
+  return CAPTAINS[id - 1];
+}
+var FACE_ROWS = { klaed: 0, nairan: 1, nautolan: 2, battlecruiser: 3 };
+var MOODS = ["normal", "scared", "fallen"];
+var MOMENT_LOW = 6;
+var MOMENT_FALL = 7;
+var NUMBER_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen"
+];
+var numberWord = (n) => NUMBER_WORDS[n] ?? String(n);
+var capitalized = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+function fill(text2, spoke) {
+  return text2.replace(/\{(\w+)\}/g, (_match, place, at2) => {
+    switch (place) {
+      case "number":
+        return /(^|[.!?] )$/.test(text2.slice(0, at2)) ? capitalized(numberWord(spoke.number)) : numberWord(spoke.number);
+      case "name":
+        return spoke.playerName;
+      case "downs":
+        return String(spoke.downs);
+      default:
+        return captainOf(spoke.traitor)?.name ?? "";
+    }
+  });
+}
+function captainPitch(id) {
+  const captain = captainOf(id);
+  const fleet = CAPTAINS.filter((c) => c.fleet === captain?.fleet);
+  const at2 = fleet.findIndex((c) => c.name === captain?.name);
+  return at2 < 0 ? 1 : 1 + CAPTAIN_PITCH_SPREAD * (2 * at2 / (fleet.length - 1) - 1);
+}
+function captainLine(spoke, kind) {
+  const captain = captainOf(spoke.captain);
+  const text2 = captain === void 0 ? void 0 : CAPTAIN_LINES[captain.fleet][spoke.moment - 1]?.[spoke.line];
+  if (captain === void 0 || text2 === void 0) {
+    return void 0;
+  }
+  return {
+    who: `${captain.name}, ${captain.title}`,
+    text: fill(text2, spoke),
+    fleet: captain.fleet,
+    row: FACE_ROWS[kind === "battlecruiser" ? kind : captain.fleet],
+    mood: spoke.moment === MOMENT_FALL ? "fallen" : spoke.low || spoke.moment === MOMENT_LOW ? "scared" : "normal",
+    pitch: captainPitch(spoke.captain),
+    last: spoke.moment === MOMENT_FALL
+  };
+}
+
+// src/captainbox.ts
+var BESIDE_PX = 28;
+var GAP_PX = 8;
+var EDGE_PX = 12;
+var RIGHT_THUMB = 0.25;
+function boxPlace({ gauge, cards, downPanel }, { width, height }, screenWidth) {
+  if (downPanel !== void 0) {
+    return { left: EDGE_PX, bottom: gauge.below, width: Math.min(width, downPanel - GAP_PX - EDGE_PX) };
+  }
+  const beside = gauge.right + BESIDE_PX;
+  if (beside + width + EDGE_PX <= screenWidth) {
+    return { left: beside, bottom: gauge.below, width };
+  }
+  const bottom = gauge.below + gauge.height + GAP_PX;
+  const right = screenWidth * (1 - RIGHT_THUMB);
+  const left = Math.max(EDGE_PX, right - width);
+  if (cards.above >= bottom + height + GAP_PX || cards.right <= left) {
+    return { left, bottom, width };
+  }
+  const pushed = cards.right + GAP_PX;
+  return { left: pushed, bottom, width: Math.min(width, right - pushed) };
+}
+var CaptainBox = class {
+  root;
+  gauge;
+  cards;
+  face;
+  who;
+  title;
+  said;
+  rest;
+  line;
+  letters = 0;
+  visible = false;
+  changed = false;
+  downPanel;
+  /** Where the gauge was when it last showed: it hides while the ship is down. */
+  gaugePlace = { right: 0, height: 0, below: EDGE_PX };
+  /** The lines shown on this page, in order, for the E2E tests. */
+  history = [];
+  constructor(doc = document) {
+    this.root = doc.querySelector("#captain");
+    this.gauge = doc.querySelector("#hud-gauge");
+    this.cards = doc.querySelector("#hud-cards");
+    this.face = doc.querySelector("#captain-face");
+    this.who = doc.querySelector("#captain-who");
+    this.title = doc.querySelector("#captain-title");
+    this.said = doc.querySelector("#captain-said");
+    this.rest = doc.querySelector("#captain-rest");
+    this.face?.style.setProperty("--faces", `url(${captainFacesUrl()})`);
+  }
+  /**
+   * Shows talking, or hides the box when undefined, and while covered by a
+   * screen; downPanel is the left edge of the panel a downed ship has. Call it
+   * once the gauge shows or hides, which the box's place follows.
+   */
+  show(talking, covered, downPanel) {
+    if (this.root === null) {
+      return;
+    }
+    const started = talking !== void 0 && (talking.line !== this.line || !this.visible);
+    if (talking !== void 0 && talking.line !== this.line) {
+      this.history.push(`${talking.line.who}: ${talking.line.text}`);
+      this.setLine(this.root, talking);
+    }
+    this.line = talking?.line;
+    if (talking !== void 0 && talking.letters !== this.letters) {
+      this.setLetters(talking);
+    }
+    const visible = talking !== void 0 && !covered;
+    if (visible !== this.visible) {
+      this.visible = visible;
+      this.root.hidden = !visible;
+      this.changed = true;
+    }
+    const moves = started || downPanel !== this.downPanel;
+    this.downPanel = downPanel;
+    if (moves) {
+      this.changed ||= visible;
+      this.layout();
+    }
+  }
+  /** Puts the box where the gauge leaves room for it. */
+  layout() {
+    const gauge = this.gauge?.getBoundingClientRect();
+    if (gauge !== void 0 && gauge.width > 0) {
+      this.gaugePlace = { right: gauge.right, height: gauge.height, below: window.innerHeight - gauge.bottom };
+    }
+    if (this.root === null || !this.visible) {
+      return;
+    }
+    const cards = this.cards?.getBoundingClientRect();
+    const around = {
+      gauge: this.gaugePlace,
+      cards: cards === void 0 || cards.width === 0 ? { right: 0, above: Infinity } : { right: cards.right, above: window.innerHeight - cards.bottom },
+      downPanel: this.downPanel
+    };
+    this.root.style.width = "";
+    const { left, bottom, width } = boxPlace(around, { width: this.root.offsetWidth, height: this.root.offsetHeight }, window.innerWidth);
+    this.root.classList.toggle("down", this.downPanel !== void 0);
+    this.root.style.left = `${String(left)}px`;
+    this.root.style.bottom = `${String(bottom)}px`;
+    this.root.style.width = `${String(width)}px`;
+  }
+  /** Whether the box showed or hid since the last call, for the edge arrows that keep clear of it. */
+  takeShown() {
+    const { changed } = this;
+    this.changed = false;
+    return changed;
+  }
+  /** The box as shown, for the E2E tests. */
+  get current() {
+    const { line } = this;
+    return line === void 0 || !this.visible ? void 0 : { who: line.who, text: line.text, letters: this.letters, mood: line.mood };
+  }
+  setLine(root, talking) {
+    const { line } = talking;
+    root.dataset.fleet = line.fleet;
+    if (this.face !== null) {
+      this.face.style.setProperty("--column", String(MOODS.indexOf(line.mood)));
+      this.face.style.setProperty("--row", String(line.row));
+    }
+    if (this.who !== null && this.title !== null) {
+      const comma = line.who.indexOf(",");
+      this.who.textContent = line.who.slice(0, comma);
+      this.title.textContent = line.who.slice(comma);
+    }
+    this.setLetters(talking);
+  }
+  /** The letters still to come keep their place, so the line doesn't move as it grows. */
+  setLetters({ line, letters }) {
+    this.letters = letters;
+    if (this.said !== null && this.rest !== null) {
+      this.said.textContent = line.text.slice(0, letters);
+      this.rest.textContent = line.text.slice(letters);
     }
   }
 };
@@ -3039,6 +3471,196 @@ var HintView = class _HintView {
     const key = doc.createElement("kbd");
     key.textContent = piece.key;
     return key;
+  }
+};
+
+// src/sim/babble.ts
+var VOWELS = ["a", "e", "i", "o", "u"];
+var ONSETS = [
+  { letters: "", noise: 0 },
+  { letters: "pb", noise: 0.01 },
+  { letters: "td", noise: 0.012 },
+  { letters: "kgq", noise: 0.016 },
+  { letters: "szcx", noise: 0.045 },
+  { letters: "fv", noise: 0.035 },
+  { letters: "mn", noise: 0 },
+  { letters: "lr", noise: 0 },
+  { letters: "wh", noise: 0 },
+  { letters: "jy", noise: 0 }
+];
+var NO_ONSET = 0;
+var HUM = 6;
+var HARD = [1, 2, 3, 4];
+var SYLLABLES = ONSETS.length * VOWELS.length;
+var VOICES = {
+  klaed: { step: 0.088, spread: 0.16, drop: -0.12, slot: 0.2 },
+  nairan: { step: 0.092, spread: 0.24, drop: 0.1, slot: 0.2 },
+  nautolan: { step: 0.16, spread: 0.07, drop: -0.18, slot: 0.4 }
+};
+var WORD_GAP = 0.018;
+var COMMA_GAP = 0.15;
+var SENTENCE_GAP = 0.28;
+var NUMBER_GAP = 0.02;
+var NUMBER_SYLLABLES = 3;
+var QUESTION_RISE = 0.28;
+var QUESTION_PART = 0.3;
+var plainLetters = (word) => word.split("").map((c) => c.normalize("NFD").charAt(0).toLowerCase()).join("");
+var PAIRS = { y: "i", ee: "i", ea: "i", oo: "u", ou: "u", ai: "e", ei: "e" };
+var vowelOf = (letters) => PAIRS[letters] ?? VOWELS.find((v) => v === letters.charAt(0)) ?? "e";
+var onsetOf = (letter) => letter === "" ? NO_ONSET : Math.max(NO_ONSET, ONSETS.findIndex((o) => o.letters.includes(letter)));
+function wordUnits(word, at2) {
+  const letters = plainLetters(word);
+  let vowels = [...letters.matchAll(/[aeiou]+|(?<=[a-z])y/g)];
+  const silent = vowels.at(-1);
+  if (vowels.length > 1 && silent?.[0] === "e" && silent.index === letters.length - 1) {
+    vowels = vowels.slice(0, -1);
+  }
+  if (vowels.length === 0) {
+    return [{ kind: "syllable", onset: HUM, vowel: "e", end: at2 + word.length }];
+  }
+  let from = 0;
+  return vowels.map((vowel, i) => {
+    const consonants = letters.slice(from, vowel.index).replace(/[^a-z]/g, "");
+    from = vowel.index + vowel[0].length;
+    return {
+      kind: "syllable",
+      onset: onsetOf(i === 0 ? consonants.charAt(0) : consonants.slice(-1)),
+      vowel: vowelOf(vowel[0]),
+      end: at2 + (i === vowels.length - 1 ? word.length : from)
+    };
+  });
+}
+function units(text2) {
+  return [...text2.matchAll(/[\p{L}\p{M}']+|[^\p{L}\p{M}'\s]+/gu)].flatMap((m) => {
+    const end = m.index + m[0].length;
+    const first = m[0].charAt(0);
+    if (/^[\p{L}\p{M}']/u.test(m[0])) {
+      return [...wordUnits(m[0], m.index), { kind: "gap", seconds: WORD_GAP, end }];
+    }
+    if (/\d/.test(first)) {
+      return [{ kind: "number", end }, { kind: "gap", seconds: NUMBER_GAP, end }];
+    }
+    return [{ kind: "gap", seconds: first === "," || first === "-" ? COMMA_GAP : SENTENCE_GAP, end }];
+  });
+}
+function babble(text2, fleet, pitch, random) {
+  const voice = VOICES[fleet];
+  const parts = units(text2);
+  const count = Math.max(1, parts.filter((u) => u.kind === "syllable").length);
+  const asks = text2.trimEnd().endsWith("?");
+  const sounds = [];
+  const letters = [];
+  let at2 = 0;
+  let said = 0;
+  const pick = (n) => Math.min(n - 1, Math.floor(random() * n));
+  const sound = (onset, vowel, melody) => {
+    const rate = pitch * melody * (1 + voice.spread * (random() * 2 - 1) / 2);
+    sounds.push({ at: at2, clip: onset * VOWELS.length + vowel, rate });
+    at2 += (voice.step + (ONSETS[onset]?.noise ?? 0)) / rate;
+  };
+  for (const unit of parts) {
+    letters.push({ at: at2, end: unit.end });
+    if (unit.kind === "gap") {
+      at2 += unit.seconds;
+    } else if (unit.kind === "number") {
+      for (let i = 0; i < NUMBER_SYLLABLES; i++) {
+        sound(HARD[pick(HARD.length)] ?? NO_ONSET, pick(VOWELS.length), 1);
+      }
+    } else {
+      const through = said / count;
+      said++;
+      const rise = asks ? QUESTION_RISE * Math.max(0, through - (1 - QUESTION_PART)) / QUESTION_PART : 0;
+      sound(unit.onset, VOWELS.indexOf(unit.vowel), 1 + voice.drop * through + rise);
+    }
+  }
+  return { sounds, letters, seconds: at2 };
+}
+
+// src/sim/captaintalk.ts
+var SECOND_MS = 1e3;
+var TOGETHER_MS = 25;
+var CaptainTalk = class {
+  waiting;
+  talking;
+  /** The line that came last. */
+  arrived;
+  /** The line whose babble may still sound. */
+  heard;
+  /**
+   * A captain, distance away, said line: it shows once it may, in place of
+   * any line before it. Of two that come together, last words win, and else
+   * the nearest captain's.
+   */
+  say(line, babble2, now2, distance) {
+    const { arrived } = this;
+    if (arrived !== void 0 && now2 - arrived.at < TOGETHER_MS && (arrived.last === line.last ? arrived.distance <= distance : arrived.last)) {
+      return;
+    }
+    this.arrived = { last: line.last, distance, at: now2 };
+    this.talking = void 0;
+    this.waiting = { line, babble: babble2, since: now2 };
+  }
+  /** Whether last words are showing or waiting to: the victory screen lets them finish. */
+  get lastWords() {
+    return this.waiting?.line.last === true || this.talking?.line.last === true;
+  }
+  /** Forgets the lines, when the player turns the captains off. */
+  clear() {
+    this.waiting = void 0;
+    this.talking = void 0;
+  }
+  /**
+   * What to show and play now. A line that waits starts once nothing keeps
+   * it, and is dropped once it waited too long to fit the fight. One that
+   * shows goes on under a screen, without its babble.
+   */
+  step(now2, { covered, news }) {
+    const shown = this.show(now2, covered || news);
+    const { heard } = this;
+    this.heard = covered ? void 0 : shown?.line;
+    return { shown, stopped: heard === this.heard ? void 0 : heard?.fleet, sounds: covered ? [] : this.sounds(now2) };
+  }
+  show(now2, blocked) {
+    if (this.talking !== void 0 && now2 - this.talking.since >= this.talking.babble.seconds * SECOND_MS + CAPTAIN_READ_MS) {
+      this.talking = void 0;
+    }
+    const { waiting } = this;
+    if (waiting !== void 0) {
+      if (now2 - waiting.since > (waiting.line.last ? CAPTAIN_LAST_WAIT_MS : CAPTAIN_WAIT_MS)) {
+        this.waiting = void 0;
+      } else if (!blocked && this.talking === void 0) {
+        this.waiting = void 0;
+        this.talking = { line: waiting.line, babble: waiting.babble, since: now2, sounded: 0 };
+      }
+    }
+    const { talking } = this;
+    if (talking === void 0) {
+      return void 0;
+    }
+    const seconds = (now2 - talking.since) / SECOND_MS;
+    const letters = seconds >= talking.babble.seconds ? talking.line.text.length : talking.babble.letters.findLast((l) => l.at <= seconds)?.end ?? 0;
+    return { line: talking.line, letters };
+  }
+  /**
+   * The sounds that start soon, each once, so the browser's audio clock
+   * times them and not the frames. One missed by more, as in a hidden tab or
+   * under a screen, is left out.
+   */
+  sounds(now2) {
+    const { talking } = this;
+    if (talking === void 0) {
+      return [];
+    }
+    const seconds = (now2 - talking.since) / SECOND_MS;
+    const ahead = CAPTAIN_SOUND_AHEAD_MS / SECOND_MS;
+    const due = [];
+    for (let next = talking.babble.sounds[talking.sounded]; next !== void 0 && next.at <= seconds + ahead; next = talking.babble.sounds[talking.sounded]) {
+      talking.sounded++;
+      if (next.at >= seconds - ahead) {
+        due.push({ ...next, delay: Math.max(0, next.at - seconds) });
+      }
+    }
+    return due;
   }
 };
 
@@ -3939,10 +4561,10 @@ var MapView = class {
     this.drawSectors(this.gridStamp.clear(), drawn, MINI_EDGE_PX, MINI_OUTLINE_PX, MINIMAP_FILL_ALPHA);
     this.miniGrid.clear().draw(this.gridStamp).render();
   }
-  drawSectors(g, drawn, edge, outline, fill) {
+  drawSectors(g, drawn, edge, outline, fill2) {
     const scale = this.dpr;
     for (const s of drawn.sectors) {
-      g.fillStyle(s.fill, fill);
+      g.fillStyle(s.fill, fill2);
       polygon(g, s.corners);
       g.fillPath();
       g.lineStyle(edge * scale, MAP_EDGE_COLOR, 1);
@@ -4183,9 +4805,9 @@ var Sandbox = class {
    */
   burst(weapon, faction, x, y, shotId, owner, from = -1) {
     const scratch = this.scratch();
-    const units = Array.from(owner.slice(0, SCRATCH_SIZE), (_, i) => owner.charCodeAt(i));
-    scratch.set(units);
-    const seed = this.exports.burstSeed(units.length, shotId);
+    const units2 = Array.from(owner.slice(0, SCRATCH_SIZE), (_, i) => owner.charCodeAt(i));
+    scratch.set(units2);
+    const seed = this.exports.burstSeed(units2.length, shotId);
     const count = this.exports.burst(WEAPONS.indexOf(weapon), FACTIONS.indexOf(faction), x, y, shotId, seed >>> 0, from);
     const slots = Array.from(this.scratch().subarray(0, count));
     return this.projectiles.adopt(slots, faction === "own" ? "" : owner);
@@ -5179,8 +5801,10 @@ function bossBar(bosses, x, y) {
   }
   const hp = Math.max(0, Math.ceil(nearest.hp));
   const max = Math.round(nearest.maxHp);
+  const captain = captainOf(nearest.captain);
   return {
-    name: `${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? " \xB7 RAID" : ""}`,
+    name: `${captain === void 0 ? "" : `${captain.name.toUpperCase()} \xB7 `}${FACTION_NAMES[nearest.faction].toUpperCase()} ${boss.name}${nearest.raiding ? " \xB7 RAID" : ""}`,
+    note: captain === void 0 || captain.fleet === nearest.faction ? "" : `On loan from the ${FACTION_NAMES[captain.fleet]}`,
     health: Math.min(hp / max, 1),
     shield: Math.min(Math.max(nearest.shield / boss.shield, 0), 1),
     text: `${String(hp)} / ${String(max)}`
@@ -5575,6 +6199,16 @@ function shotDetune(random) {
   return (random() * 2 - 1) * DETUNE_CENTS;
 }
 
+// src/soundcut.ts
+function playCut(manager, key, cut, config) {
+  const sound = manager.add(key);
+  sound.once("complete", () => {
+    sound.destroy();
+  });
+  sound.addMarker({ ...cut });
+  sound.play(cut.name, config);
+}
+
 // src/scenes/audio.ts
 var SHOT_VOLUME = 0.35;
 var REMOTE_SHOT_VOLUME = 0.5;
@@ -5585,6 +6219,7 @@ var CHARGE_DETUNE = 300;
 var EXPIRE_VOLUME = 0.3;
 var UI_VOLUME = 0.3;
 var TELEPORT_VOLUME = 0.3;
+var CAPTAIN_VOLUME = 0.45;
 var RAID_WARNING_VOLUME = 0.5;
 var RAID_WARNING_DETUNE = -1200;
 var RAID_WARNING_DELAYS = [0, 0.6];
@@ -5722,6 +6357,15 @@ var ShipAudio = class {
       this.effect(TELEPORT_SOUND, { volume: RAID_WARNING_VOLUME, detune: RAID_WARNING_DETUNE, delay });
     }
   }
+  /** A syllable of a captain's babble (#417), cut from its fleet's file. Returns whether it plays. */
+  captainSyllable(fleet, { clip: clip2, rate, delay }) {
+    const { slot } = VOICES[fleet];
+    return this.effect(CAPTAIN_VOICES[fleet], { volume: CAPTAIN_VOLUME, rate, delay }, { name: String(clip2), start: clip2 * slot, duration: slot }) !== void 0;
+  }
+  /** Stops fleet's babble (#417), for a line that took its place. */
+  stopCaptain(fleet) {
+    this.scene.sound.removeByKey(CAPTAIN_VOICES[fleet]);
+  }
   shieldSwitched() {
     this.effect(SHIELD_SOUND, { volume: UI_VOLUME });
   }
@@ -5818,15 +6462,20 @@ var ShipAudio = class {
    * focus, or the browser hasn't unlocked audio yet): a sound started then
    * would wait, and play with all the others when the sound resumes (#322).
    * Its volume is scaled by the Sound setting, and at off it doesn't play.
-   * Returns the volume it played at, or undefined when it didn't play.
+   * With cut it plays only that part of the file. Returns the volume it
+   * played at, or undefined when it didn't play.
    */
-  effect(key, config) {
+  effect(key, config, cut) {
     const sound = this.scene.sound;
     if (this.settings.sound <= 0 || sound instanceof Phaser4.Sound.WebAudioSoundManager && sound.context.state !== "running") {
       return void 0;
     }
     const volume = (config.volume ?? 1) * this.soundLevel;
-    sound.play(key, { ...config, volume });
+    if (cut === void 0) {
+      sound.play(key, { ...config, volume });
+    } else {
+      playCut(sound, key, cut, { ...config, volume });
+    }
     this.effectsPlayed++;
     this.mark(`sound ${key}`);
     return volume;
@@ -5869,11 +6518,13 @@ var TRACK_ALPHA = 0.8;
 var WIDTH_SHARE = 0.3;
 var TOP_PX = 8;
 var FONT_PX2 = 12;
+var NOTE_FONT_PX = 11;
 var HEALTH_PX = 10;
 var SHIELD_PX = 3;
-var GAP_PX = 2;
+var GAP_PX2 = 2;
 var BossBarView = class {
   name;
+  note;
   text;
   bars;
   shown;
@@ -5883,8 +6534,9 @@ var BossBarView = class {
     const style = { fontFamily: UI_FONT, fontSize: `${String(FONT_PX2)}px` };
     this.name = scene.add.text(0, 0, "", { ...style, fontFamily: HEADING_FONT, color: NAME_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
     this.text = scene.add.text(0, 0, "", { ...style, color: TEXT_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
+    this.note = scene.add.text(0, 0, "", { ...style, color: TEXT_COLOR }).setOrigin(0.5, 0).setShadow(1, 1, "#000000", 0);
     this.bars = scene.add.graphics();
-    for (const object of [this.name, this.text, this.bars]) {
+    for (const object of [this.name, this.note, this.text, this.bars]) {
       hide(object);
     }
     this.show(void 0);
@@ -5899,22 +6551,31 @@ var BossBarView = class {
     this.scale = dpr;
     const x = width / 2;
     this.name.setFontSize(FONT_PX2 * dpr).setPosition(x, TOP_PX * dpr);
-    this.bars.setPosition(Math.round(x - this.width / 2), this.name.y + this.name.height + GAP_PX * dpr);
-    this.text.setFontSize(FONT_PX2 * dpr).setPosition(x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX) * dpr);
+    this.note.setFontSize(NOTE_FONT_PX * dpr).setPosition(x, this.name.y + this.name.height);
+    this.text.setFontSize(FONT_PX2 * dpr);
+    this.placeBars();
     this.draw();
+  }
+  /** Puts the bars and the health under the name, and under the note if there is one. */
+  placeBars() {
+    const note = this.note.text === "" ? 0 : this.note.height + GAP_PX2 * this.scale;
+    this.bars.setPosition(Math.round(this.name.x - this.width / 2), this.name.y + this.name.height + note + GAP_PX2 * this.scale);
+    this.text.setPosition(this.name.x, this.bars.y + (HEALTH_PX + SHIELD_PX + 2 * GAP_PX2) * this.scale);
   }
   /** Shows bar, or hides it when undefined. */
   show(bar) {
-    const same = bar?.name === this.shown?.name && bar?.health === this.shown?.health && bar?.shield === this.shown?.shield && bar?.text === this.shown?.text;
+    const same = bar?.name === this.shown?.name && bar?.note === this.shown?.note && bar?.health === this.shown?.health && bar?.shield === this.shown?.shield && bar?.text === this.shown?.text;
     this.shown = bar;
-    for (const object of [this.name, this.text, this.bars]) {
+    for (const object of [this.name, this.note, this.text, this.bars]) {
       object.setVisible(bar !== void 0);
     }
     if (bar === void 0 || same) {
       return;
     }
     this.name.setText(bar.name);
+    this.note.setText(bar.note);
     this.text.setText(bar.text);
+    this.placeBars();
     this.draw();
   }
   draw() {
@@ -5925,7 +6586,7 @@ var BossBarView = class {
     }
     const s = this.scale;
     const health = HEALTH_PX * s;
-    const shieldY = health + GAP_PX * s;
+    const shieldY = health + GAP_PX2 * s;
     const shield = SHIELD_PX * s;
     this.bars.fillStyle(TRACK, TRACK_ALPHA).fillRect(0, 0, this.width, health).fillRect(0, shieldY, this.width, shield).fillStyle(HEALTH_FILL, 1).fillRect(0, 0, Math.round(this.width * bar.health), health).fillStyle(SHIELD_FILL, 1).fillRect(0, shieldY, Math.round(this.width * bar.shield), shield);
   }
@@ -6114,8 +6775,8 @@ function fromLoadout(loadout) {
   };
 }
 var tierOf = (tier) => Math.min(tier ?? 0, MAX_TIER);
-var fromPixels = (units) => units / WIRE_UNITS_PER_PIXEL;
-var fromAngle = (units) => units * 2 * Math.PI / WIRE_UNITS_PER_TURN;
+var fromPixels = (units2) => units2 / WIRE_UNITS_PER_PIXEL;
+var fromAngle = (units2) => units2 * 2 * Math.PI / WIRE_UNITS_PER_TURN;
 function fromSeat(seat, loadout) {
   return {
     x: fromPixels(seat.x),
@@ -6180,7 +6841,8 @@ var SnapshotReader = class {
         maxHp: info.maxHp,
         shield: status.shield,
         repairing: status.repairing,
-        leavesAt: status.leavesAt
+        leavesAt: status.leavesAt,
+        captain: info.captain
       });
     }
     this.enemies = known;
@@ -6445,6 +7107,9 @@ var Connection = class {
         break;
       case "respawnCharges":
         events.respawnCharges(message.kind.value.charges);
+        break;
+      case "captainSpoke":
+        events.captainSpoke(message.kind.value);
         break;
       default:
     }
@@ -6830,9 +7495,9 @@ var ShipView = class {
       this.layer.add([this.downLabel, this.reviveBar]);
       this.place(this.root.x, this.root.y, this.root.rotation - SPRITE_FACING);
     }
-    const fill = Math.round(Math.min(Math.max(revive, 0), 1) * REVIVE_BAR_WIDTH) / REVIVE_BAR_WIDTH;
-    if (fill !== this.revive) {
-      this.revive = fill;
+    const fill2 = Math.round(Math.min(Math.max(revive, 0), 1) * REVIVE_BAR_WIDTH) / REVIVE_BAR_WIDTH;
+    if (fill2 !== this.revive) {
+      this.revive = fill2;
       this.drawReviveBar();
     }
   }
@@ -6872,8 +7537,8 @@ var ShipView = class {
     this.reviveBar?.destroy();
   }
 };
-function drawReviveBar(bar, fill) {
-  bar.fillStyle(REVIVE_TRACK, REVIVE_TRACK_ALPHA).fillRect(-1, -1, REVIVE_BAR_WIDTH + 2, REVIVE_BAR_HEIGHT + 2).fillStyle(REVIVE_FILL, 1).fillRect(0, 0, REVIVE_BAR_WIDTH * fill, REVIVE_BAR_HEIGHT);
+function drawReviveBar(bar, fill2) {
+  bar.fillStyle(REVIVE_TRACK, REVIVE_TRACK_ALPHA).fillRect(-1, -1, REVIVE_BAR_WIDTH + 2, REVIVE_BAR_HEIGHT + 2).fillStyle(REVIVE_FILL, 1).fillRect(0, 0, REVIVE_BAR_WIDTH * fill2, REVIVE_BAR_HEIGHT);
 }
 
 // src/scenes/teleportview.ts
@@ -7108,14 +7773,14 @@ var DerelictView = class {
     if (this.label.text !== label) {
       this.label.setText(label);
     }
-    const fill = Math.round(Math.min(Math.max(rescue, 0), 1) * REVIVE_BAR_WIDTH) / REVIVE_BAR_WIDTH;
-    if (fill === this.fill) {
+    const fill2 = Math.round(Math.min(Math.max(rescue, 0), 1) * REVIVE_BAR_WIDTH) / REVIVE_BAR_WIDTH;
+    if (fill2 === this.fill) {
       return;
     }
-    this.fill = fill;
+    this.fill = fill2;
     this.bar.clear();
-    if (fill > 0) {
-      drawReviveBar(this.bar, fill);
+    if (fill2 > 0) {
+      drawReviveBar(this.bar, fill2);
     }
   }
   /** Starts teleporting away at now, in seconds: the label and bar go, and the Invincibility Shield closes in (#190). */
@@ -7575,6 +8240,9 @@ var NetPlay = class {
           if (banner !== void 0) {
             this.banners.push(banner);
           }
+        },
+        captainSpoke: (spoke) => {
+          options.onCaptain(spoke);
         },
         derelictRescued: (rescued) => {
           const name = rescued.playerId === this.playerId ? this.name : this.remotes.get(rescued.playerId)?.name ?? "a squadmate";
@@ -8621,7 +9289,7 @@ var NetPlay = class {
       enemy.lastSeen = snapshot.tick;
       enemy.repairing = state.repairing;
       if (state.maxHp > 0) {
-        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0 };
+        enemy.health = { hp: state.hp, maxHp: state.maxHp, shield: state.shield, raiding: state.leavesAt > 0, captain: state.captain };
         enemy.view.setShield(state.shield > 0);
       }
       enemy.buffer.push(snapshot.tick, { x: state.x, y: state.y, angle: state.angle, vx: state.vx, vy: state.vy });
@@ -9517,7 +10185,7 @@ var CAMERA_LERP = 0.15;
 var CANVAS_RENDERER = "canvas";
 var cssColor2 = (color) => `#${color.toString(16).padStart(6, "0")}`;
 var CROSSHAIR_EDGE = edgeCells(CROSSHAIR_CELLS);
-var PAGE_HUD = ["#hud-panel", "#hud-cards", "#hud-gauge"];
+var PAGE_HUD = ["#hud-panel", "#hud-cards", "#hud-gauge", "#captain"];
 var BLOOM_BLUR = 3;
 var BLOOM_THRESHOLD = 0.55;
 var BLOOM_BLUR_STEPS = 4;
@@ -9708,6 +10376,12 @@ var SandboxScene = class extends Phaser17.Scene {
     saveHints(saved);
   });
   hintView;
+  /** The boss captains' lines (#417): which one shows, its box on the page, and whether the player wants them. */
+  captainTalk = new CaptainTalk();
+  captainBox;
+  captainShown;
+  captainSyllables = 0;
+  taunts = loadTaunts();
   /** The slot the callout showing points at. */
   calloutSlot;
   /** Time played online, for the map's hint, and what the hints' moments remember from the last frame (#606). */
@@ -9798,6 +10472,7 @@ var SandboxScene = class extends Phaser17.Scene {
     this.hintView = new HintView(this.touchOn, this.displaySettings.pointerLock, (kind) => {
       this.hudView.show(kind);
     });
+    this.captainBox = new CaptainBox();
     this.resize();
     this.scale.on(Phaser17.Scale.Events.RESIZE, (_game, _base, _display, previousWidth, previousHeight) => {
       this.keepCrosshairInPlace(previousWidth, previousHeight);
@@ -9888,6 +10563,9 @@ var SandboxScene = class extends Phaser17.Scene {
       introScreen: false,
       hint: void 0,
       hintsShown: [],
+      captain: void 0,
+      captainLines: [],
+      captainSyllables: 0,
       bannersShown: [],
       standings: { join: 0, down: 0 },
       touch: this.touchOn,
@@ -9980,13 +10658,16 @@ var SandboxScene = class extends Phaser17.Scene {
       this.net.play(deltaMs);
     }
     this.announceMission(time);
+    this.updateCaptain();
     this.updateHints(deltaMs);
     this.hudView.cover(this.maps.open, this.screenOpen || this.squadronScreen.open || this.sim.downed);
+    this.drawCaptain();
     if (time - this.hudUpdatedAt > HUD_REFRESH_MS) {
       this.hudUpdatedAt = time;
       this.updateHud();
     }
-    if (this.hudView.takeShown()) {
+    const captainMoved = this.captainBox.takeShown();
+    if (this.hudView.takeShown() || captainMoved) {
       this.readPageHud();
       this.drawMissionArrow();
     }
@@ -10022,6 +10703,40 @@ var SandboxScene = class extends Phaser17.Scene {
       this.announcementUntil = void 0;
     }
   }
+  /** A captain talked (#417): the line waits for its turn, unless the player turned them off or this client doesn't know it. */
+  captainSpoke(spoke) {
+    const line = this.taunts ? captainLine(spoke, fromEnemyKind(spoke.kind)) : void 0;
+    if (line !== void 0) {
+      this.captainTalk.say(line, babble(line.text, line.fleet, line.pitch, Math.random), performance.now(), this.captainDistance(spoke.captain));
+    }
+  }
+  /** How far the boss of captain is from the ship. */
+  captainDistance(captain) {
+    const boss = this.net?.bosses.find((b) => b.captain === captain);
+    return boss === void 0 ? Infinity : Math.hypot(boss.x - this.sim.ship.x, boss.y - this.sim.ship.y);
+  }
+  /** Steps the captain's line and plays its babble (#417): it starts after the news and the hints, and never under a screen or a part list. */
+  updateCaptain() {
+    const news = this.announcementUntil !== void 0 || (this.net?.banners.length ?? 0) > 0 || this.newVersion || this.hintView.text !== void 0;
+    const { shown, stopped, sounds } = this.captainTalk.step(performance.now(), { covered: this.captainCovered, news });
+    this.captainShown = shown;
+    if (stopped !== void 0) {
+      this.audio.stopCaptain(stopped);
+    }
+    for (const sound of sounds) {
+      if (shown !== void 0 && this.audio.captainSyllable(shown.line.fleet, sound)) {
+        this.captainSyllables++;
+      }
+    }
+  }
+  get captainCovered() {
+    return this.screenOpen || this.squadronScreen.open || this.hudView.dropOpen !== void 0 || this.touchOn && this.portrait.matches;
+  }
+  /** Draws the captain's box (#417), after the gauge beside it showed or hid. */
+  drawCaptain() {
+    const downPanel = this.sim.downed ? canvasBox(this.downPanel).x / this.cssRatio() : void 0;
+    this.captainBox.show(this.captainShown, this.captainCovered, downPanel);
+  }
   /**
    * The one-time hints (#410): their moments, what the player did, and the
    * hint to show, never before the squadron and so its mission's news is
@@ -10031,7 +10746,7 @@ var SandboxScene = class extends Phaser17.Scene {
    */
   updateHints(deltaMs) {
     const net = this.net;
-    const blocked = net !== void 0 && (net.status !== "online" || net.squadronInfo === void 0) || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.touchOn && this.portrait.matches;
+    const blocked = net !== void 0 && (net.status !== "online" || net.squadronInfo === void 0) || this.screenOpen || this.squadronScreen.open || this.sim.downed || this.announcementUntil !== void 0 || this.newVersion || this.hudView.dropOpen !== void 0 || this.standingsHeld || this.captainShown !== void 0 || this.touchOn && this.portrait.matches;
     if (net?.status === "online") {
       this.reportHintMoments(net, blocked, deltaMs);
     } else if (net !== void 0) {
@@ -10241,6 +10956,9 @@ var SandboxScene = class extends Phaser17.Scene {
       },
       squadronScreen: this.squadronScreen,
       pickups: this.pickups,
+      onCaptain: (spoke) => {
+        this.captainSpoke(spoke);
+      },
       stutters: this.stutters
     });
     this.events.once(Phaser17.Scenes.Events.SHUTDOWN, () => this.net?.stop());
@@ -10637,9 +11355,9 @@ var SandboxScene = class extends Phaser17.Scene {
     this.maps.close();
     this.victoryScreen.show(result, this.net?.playerId);
   }
-  /** Opens the victory screen when the season is won, or for a joiner seeing a won season the first time (#156). */
+  /** Opens the victory screen when the season is won, after the last boss's last words (#417), or for a joiner seeing a won season the first time (#156). */
   openVictoryIfDue() {
-    if (this.net?.takeVictory() === true) {
+    if (!this.captainTalk.lastWords && this.net?.takeVictory() === true) {
       this.openVictory();
     }
   }
@@ -10822,7 +11540,8 @@ var SandboxScene = class extends Phaser17.Scene {
       resolution: { picked: this.displaySettings.resolution === "auto" ? void 0 : this.displaySettings.resolution, auto: this.autoLowShown() ? "low" : "full" },
       pixelPerfect: this.displaySettings.pixelPerfect,
       mouseLock: this.displaySettings.pointerLock,
-      hints: this.hints.on
+      hints: this.hints.on,
+      taunts: this.taunts
     };
   }
   /** Changes one option to its next value, an arrow's way or to where its slider is, applies it at once and remembers it (#145). */
@@ -10881,6 +11600,13 @@ var SandboxScene = class extends Phaser17.Scene {
         break;
       case "hints":
         this.hints.setOn(next.hints);
+        break;
+      case "taunts":
+        this.taunts = next.taunts;
+        saveTaunts(next.taunts);
+        if (!next.taunts) {
+          this.captainTalk.clear();
+        }
         break;
     }
     if (id === "snapRotation" || id === "effects") {
@@ -11125,6 +11851,7 @@ var SandboxScene = class extends Phaser17.Scene {
     }
     this.vignette.setDisplaySize(width, height);
     this.hintView.layout(zoom / this.cssRatio());
+    this.captainBox.layout();
     const dpr = this.dpr();
     this.hud.setFontSize(HUD_FONT_PX * dpr);
     this.versionLabel?.setFontSize(HUD_FONT_PX * dpr);
@@ -11830,6 +12557,9 @@ var SandboxScene = class extends Phaser17.Scene {
     this.debug.introScreen = this.introScreen.open;
     this.debug.hint = this.hintView.text;
     this.debug.hintsShown = [...this.hintView.history];
+    this.debug.captain = this.captainBox.current;
+    this.debug.captainLines = [...this.captainBox.history];
+    this.debug.captainSyllables = this.captainSyllables;
     this.debug.bannersShown = [...this.bannersShown];
     this.debug.standings = { join: this.standingsJoin.rows, down: this.standingsDown.rows };
     this.debug.touchButtons = this.touchButtonRects.map((b) => b.button);

@@ -546,6 +546,7 @@ func (h *Hub) hit(shooter string, enemyID uint32, shot shotHit, damage uint32) {
 	}
 	// Counted first: the finale's fall reports the season's stats.
 	h.countKill(shooter)
+	h.captainFalls(e)
 	if e.frigate != nil {
 		h.frigateDestroyed(e)
 	}
@@ -598,7 +599,11 @@ func (h *Hub) enemyViews() []*enemyView {
 			Vx:      wire.Pixels(e.vx),
 			Vy:      wire.Pixels(e.vy),
 		}
-		info := enemyInfo{kind: e.kind, faction: pbEnemyFaction(e.faction)}
+		info := enemyInfo{
+			kind:    e.kind,
+			faction: pbEnemyFaction(e.faction),
+			captain: h.captainOf(e),
+		}
 		// The ship it repairs may be gone since it was picked.
 		if _, ok := h.enemies[e.repairing]; ok {
 			status.Repairing = e.repairing

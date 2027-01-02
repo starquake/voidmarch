@@ -8,6 +8,13 @@ import (
 	"database/sql"
 )
 
+type Captain struct {
+	ID      int64
+	Post    string
+	HadTurn int64
+	Downs   int64
+}
+
 type ClearedSector struct {
 	Name      string
 	ClearedAt int64

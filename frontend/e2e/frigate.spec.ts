@@ -61,7 +61,7 @@ test('flying to the Frigate shows its health bar, and a hit lowers its shield or
     await closeIn(page, 260);
     const near = await state(page);
     if (!near.downed) {
-      expect(near.boss?.name).toBe("KLA'ED FRIGATE");
+      expect(near.boss?.name).toMatch(/^[A-Z' ]+ · KLA'ED FRIGATE$/);
       expect(near.boss?.text).toMatch(/^\d+ \/ \d+$/);
       if (await wear(page)) {
         break;

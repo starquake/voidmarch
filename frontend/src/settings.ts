@@ -450,3 +450,23 @@ export function saveHints(hints: HintsSaved, store: Store | undefined = browserS
     // Private windows can refuse storage; the hints then show again next visit.
   }
 }
+
+const TAUNTS_KEY = 'voidmarch.taunts';
+
+/** Whether the boss captains talk (#417); on when nothing is saved. */
+export function loadTaunts(store: Store | undefined = browserStorage()): boolean {
+  try {
+    return store?.getItem(TAUNTS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/** Remembers in this browser whether the boss captains talk; a denied write is ignored. */
+export function saveTaunts(on: boolean, store: Store | undefined = browserStorage()): void {
+  try {
+    store?.setItem(TAUNTS_KEY, on ? 'on' : 'off');
+  } catch {
+    // Private windows can refuse storage; the captains then talk again next visit.
+  }
+}

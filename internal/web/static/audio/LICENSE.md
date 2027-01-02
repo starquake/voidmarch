@@ -31,3 +31,7 @@ required; it is given here anyway.
 - `music/`: [5 Chiptunes (Action)](https://opengameart.org/content/5-chiptunes-action)
   by Juhani Junkala: Title Screen, Level 1 to 3 and Ending, renamed and
   re-encoded to Ogg Opus (96 kbit/s) and MP3 (112 kbit/s).
+- `captains/`: the boss captains' voices (#417), 50 short sounds per fleet in
+  one file each. They are this project's own, made by
+  `tools/captain-voices.py` from nothing but a formula, with no recording in
+  them.

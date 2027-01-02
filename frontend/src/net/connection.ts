@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 
 import {
   ClientMessageSchema,
+  type CaptainSpoke,
   type EnemyDestroyed,
   type EnemyFired,
   type RemoteShot,
@@ -99,6 +100,8 @@ export interface ConnectionEvents {
   raidEnded(ended: RaidEnded): void;
   /** This player's respawn charges changed (#433). */
   respawnCharges(charges: number): void;
+  /** A boss's captain said a line (#417). */
+  captainSpoke(spoke: CaptainSpoke): void;
 }
 
 export interface Timers {
@@ -399,6 +402,9 @@ export class Connection {
         break;
       case 'respawnCharges':
         events.respawnCharges(message.kind.value.charges);
+        break;
+      case 'captainSpoke':
+        events.captainSpoke(message.kind.value);
         break;
       default:
     }

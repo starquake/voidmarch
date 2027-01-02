@@ -72,6 +72,15 @@ func (q *Queries) ForgetUnlocks(ctx context.Context) error {
 	return err
 }
 
+const releaseCaptains = `-- name: ReleaseCaptains :exec
+UPDATE captains SET post = '', downs = 0
+`
+
+func (q *Queries) ReleaseCaptains(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, releaseCaptains)
+	return err
+}
+
 const startSeason = `-- name: StartSeason :exec
 UPDATE season SET started_at = ?, won_at = NULL WHERE id = 1
 `

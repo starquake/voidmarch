@@ -1,3 +1,4 @@
+import { CAPTAIN_FACES_KEY } from './sim/loading.ts';
 import { DAMAGE_STATES, ENGINES, SHIELDS, WEAPONS, type DamageState, type EngineId, type ShieldId, type WeaponId } from './sim/loadout.ts';
 import { PARTS, type PartId } from './sim/parts.ts';
 import { ENEMY_FACTIONS, ENEMY_KINDS, type EnemyBulletId, type EnemyFaction, type EnemyKind } from './sim/enemies.ts';
@@ -353,6 +354,9 @@ export const pickupFile = (part: PartId): string =>
 /** The Pickups Pack's strips: 15 frames of 32 px, a wipe that blinks the icon out and back. */
 const PICKUP_FRAMES = 15;
 
+/** The boss captains' faces (#417), which the page shows. */
+export const CAPTAIN_FACES_URL = `${ASSETS}/captains/faces.png`;
+
 /** Every sheet the client loads, with its frame layout from the Void packs. */
 export function sheets(): Sheet[] {
   const ship = `${ASSETS}/mainship`;
@@ -393,6 +397,8 @@ export function sheets(): Sheet[] {
     strip(keys.planet, `${env}/planet-earth-like.png`, 76, 77, 8, true, 9),
     ...PARTS.map((part) => strip(keys.pickup(part), `${ASSETS}/pickups/${pickupFile(part)}.png`, 32, PICKUP_FRAMES, 12)),
     still(keys.asteroid, `${env}/asteroid.png`, 96),
+    // Only the page shows it; here, the loading bar counts it with the rest.
+    strip(CAPTAIN_FACES_KEY, CAPTAIN_FACES_URL, 50, 12, 0, false, 3),
     ...ENEMY_FACTIONS.flatMap((faction) =>
       ENEMY_KINDS.flatMap((kind) => {
         const f = ENEMY_FILES[faction][kind];

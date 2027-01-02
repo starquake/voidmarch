@@ -57,6 +57,7 @@ func (h *Hub) startSaver() <-chan struct{} {
 		h.saveSeasonWon != nil,
 		h.saveStats != nil,
 		h.saveCharges != nil,
+		h.captains.save != nil,
 	}
 	if !slices.Contains(savers, true) {
 		close(done)

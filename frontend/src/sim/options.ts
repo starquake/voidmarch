@@ -25,12 +25,14 @@ export interface Options {
   mouseLock: boolean;
   /** The one-time hints (#410). */
   hints: boolean;
+  /** The boss captains' lines (#417). */
+  taunts: boolean;
 }
 
 export type OptionId = keyof Options;
 
 /** The options in the screen's order. */
-export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'resolution', 'pixelPerfect', 'mouseLock', 'hints'];
+export const OPTION_IDS: readonly OptionId[] = ['sound', 'music', 'controls', 'snapRotation', 'effects', 'fpsCap', 'resolution', 'pixelPerfect', 'mouseLock', 'hints', 'taunts'];
 
 /** One row of the settings screen: the option, its name and its value, as text, and a volume's percent for its slider (#438). */
 export interface OptionRow {
@@ -88,6 +90,7 @@ export function optionRows(options: Options): OptionRow[] {
     pixelPerfect: ['Pixel-perfect', onOff(options.pixelPerfect)],
     mouseLock: ['Mouse', options.mouseLock ? 'kept in the window' : 'free'],
     hints: ['Hints', onOff(options.hints)],
+    taunts: ['Boss taunts', onOff(options.taunts)],
   };
 
   return OPTION_IDS.map((id) => {

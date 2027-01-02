@@ -14,9 +14,10 @@ const OPTIONS: Options = {
   pixelPerfect: true,
   mouseLock: true,
   hints: true,
+  taunts: true,
 };
 
-test('the rows list all ten options, with their values as text', () => {
+test('the rows list all eleven options, with their values as text', () => {
   assert.deepEqual(
     optionRows(OPTIONS).map((r) => `${r.label}: ${r.value}`),
     [
@@ -30,12 +31,13 @@ test('the rows list all ten options, with their values as text', () => {
       'Pixel-perfect: on',
       'Mouse: kept in the window',
       'Hints: on',
+      'Boss taunts: on',
     ],
   );
   const changed = OPTION_IDS.reduce(changeOption, OPTIONS);
   assert.deepEqual(
     optionRows(changed).map((r) => r.value),
-    ['95%', '95%', 'ship-relative', '16 directions', 'off', 'capped at 60', 'low', 'off', 'free', 'off'],
+    ['95%', '95%', 'ship-relative', '16 directions', 'off', 'capped at 60', 'low', 'off', 'free', 'off', 'off'],
   );
 });
 
@@ -157,7 +159,7 @@ test('the volume rows carry their percent for the slider, and the others none (#
   const rows = optionRows({ ...OPTIONS, sound: 0, music: 35 });
   assert.deepEqual(
     rows.map((row) => row.volume),
-    [0, 35, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+    [0, 35, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
   );
   assert.equal(rows[0]?.value, 'off');
   assert.ok(rows.slice(2).every((row) => !('volume' in row)), 'no volume key on the other rows');

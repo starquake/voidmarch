@@ -33,6 +33,8 @@ export interface SnapshotEnemy {
   shield: number;
   repairing: number;
   leavesAt: number;
+  /** A boss's captain (#417), by number; 0 for none. */
+  captain: number;
 }
 
 /** A snapshot as the scenes use it. */
@@ -102,6 +104,7 @@ export class SnapshotReader {
         shield: status.shield,
         repairing: status.repairing,
         leavesAt: status.leavesAt,
+        captain: info.captain,
       });
     }
     this.enemies = known;

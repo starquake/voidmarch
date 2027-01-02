@@ -1508,6 +1508,97 @@ body.touch .standings-float {
   box-shadow: 0 0 0 2px #ffd070;
 }
 
+/* A boss captain talking (#417): beside the gauge, or above it where that has no room (captainbox.ts). */
+.captain {
+  --captain-color: #ff7a6a;
+  --captain-name: #ff9a8a;
+  --captain-tint: #4a1c22;
+  --face: 75px;
+  position: fixed;
+  display: flex;
+  box-sizing: border-box;
+  width: 402px;
+  max-width: calc(100vw - 24px);
+  background: rgb(5 3 10 / 88%);
+  border: 1px solid var(--captain-color);
+  font: 17px/1.3 var(--ui-font);
+  color: #fff;
+  pointer-events: none;
+}
+
+.captain[hidden] {
+  display: none;
+}
+
+.captain[data-fleet="nairan"] {
+  --captain-color: #8fe87a;
+  --captain-name: #a8f098;
+  --captain-tint: #1f3f22;
+}
+
+.captain[data-fleet="nautolan"] {
+  --captain-color: #7ab8ff;
+  --captain-name: #a0ccff;
+  --captain-tint: #1d3552;
+}
+
+.captain-face {
+  flex: none;
+  position: relative;
+  width: var(--face);
+  min-height: var(--face);
+  border-right: 1px solid var(--captain-color);
+  background: radial-gradient(circle, var(--captain-tint), #05030a 75%);
+}
+
+/* The faces are 50 px cells, 3 columns and 4 rows (tools/captain-faces.sh). */
+.captain-face::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--face);
+  height: var(--face);
+  background-image: var(--faces);
+  background-position: calc(var(--column, 0) * -1 * var(--face)) calc(var(--row, 0) * -1 * var(--face));
+  background-size: calc(3 * var(--face)) calc(4 * var(--face));
+  image-rendering: pixelated;
+}
+
+.captain-words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 6px 14px;
+}
+
+.captain-words p {
+  margin: 0;
+}
+
+.captain-who {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--captain-name);
+}
+
+/* Left of the down panel, one line has to do for the name. */
+.captain.down .captain-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.captain-line {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.captain-rest {
+  visibility: hidden;
+}
+
 /* The announcement banner (#101): over everything on the page, the screens
    and the rotate notice included, and see-through to the pointer, so it never
    blocks what is under it (#272, decision 3). The scene sets its size,
@@ -1546,6 +1637,25 @@ body.touch .standings-float {
   .hud-hint i {
     font-size: 11px;
     margin-right: 8px;
+  }
+
+  .captain {
+    --face: 50px;
+    width: 302px;
+    font-size: 13px;
+  }
+
+  .captain-words {
+    padding: 3px 10px;
+  }
+
+  .captain-who {
+    font-size: 11px;
+  }
+
+  /* No room for it beside the down panel. */
+  .captain.down .captain-title {
+    display: none;
   }
 
   .hud-callout {

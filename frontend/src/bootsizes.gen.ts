@@ -4,7 +4,7 @@ import type { FileBytes } from './sim/loading.ts';
 
 /** The game's code in bytes, by URL: main.js and every module it imports. */
 export const CODE_BYTES: Readonly<Record<string, number>> = {
-  "/static/js/main.js": 438334,
+  "/static/js/main.js": 466948,
   "/static/js/vendor/phaser.js": 1562034,
   "/static/js/vendor/protobuf.js": 27604,
   "/static/js/vendor/protobuf-ULXGU3X6.js": 82257,
@@ -56,6 +56,7 @@ export const FILE_BYTES: Readonly<Record<string, FileBytes>> = {
   "pickup-frontAndSide": 1431,
   "pickup-round": 1483,
   "pickup-invincibility": 1587,
+  "captain-faces": 5525,
   "klaed-scout-base": 674,
   "klaed-scout-engine": 655,
   "klaed-scout-weapons": 1163,
@@ -185,6 +186,9 @@ export const FILE_BYTES: Readonly<Record<string, FileBytes>> = {
   "sfx-field-zap-0": { ogg: 10976, mp3: 5116 },
   "sfx-field-zap-1": { ogg: 9586, mp3: 5168 },
   "sfx-field-zap-2": { ogg: 11340, mp3: 5246 },
+  "sfx-captain-klaed": { ogg: 35367, mp3: 60500 },
+  "sfx-captain-nairan": { ogg: 34996, mp3: 60500 },
+  "sfx-captain-nautolan": { ogg: 74955, mp3: 120548 },
   "sfx-engine-base": { ogg: 38613, mp3: 35981 },
   "sfx-engine-big-pulse": { ogg: 57259, mp3: 82884 },
   "sfx-engine-burst": { ogg: 41375, mp3: 54779 },

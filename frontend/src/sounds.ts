@@ -1,6 +1,7 @@
 import { STATIC } from './net/static.ts';
 import type { EngineId, WeaponId } from './sim/loadout.ts';
 import type { MusicPlace } from './sim/music.ts';
+import { ENEMY_FACTIONS, type EnemyFaction } from './sim/rules.gen.ts';
 
 const AUDIO = `${STATIC}audio`;
 
@@ -48,6 +49,13 @@ export const TELEPORT_SOUND = 'sfx-teleport';
 /** The force field's zaps (#127), played in random order. */
 export const FIELD_ZAP_SOUNDS = ['sfx-field-zap-0', 'sfx-field-zap-1', 'sfx-field-zap-2'];
 
+/** The captains' syllables (#417), all of a fleet's in one file. */
+export const CAPTAIN_VOICES: Readonly<Record<EnemyFaction, string>> = {
+  klaed: 'sfx-captain-klaed',
+  nairan: 'sfx-captain-nairan',
+  nautolan: 'sfx-captain-nautolan',
+};
+
 /** Each place's music track (#187), looped: Juhani Junkala's 5 Action Chiptunes. */
 export const MUSIC: Readonly<Record<MusicPlace, string>> = {
   home: 'music-title-screen',
@@ -73,6 +81,7 @@ export function effectFiles(): SoundFile[] {
     both(PART_SWITCH_SOUND, 'sfx/part-switch'),
     both(TELEPORT_SOUND, 'sfx/teleport'),
     ...[0, 1, 2].map((i) => both(`sfx-field-zap-${i}`, `sfx/field-zap-${i}`)),
+    ...ENEMY_FACTIONS.map((fleet) => both(CAPTAIN_VOICES[fleet], `captains/${fleet}`)),
     both('sfx-engine-base', 'sfx/engine-base'),
     both('sfx-engine-big-pulse', 'sfx/engine-big-pulse'),
     both('sfx-engine-burst', 'sfx/engine-burst'),
