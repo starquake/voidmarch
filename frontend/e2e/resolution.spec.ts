@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
 
-import type { DebugState } from '../src/debug.ts';
-
 import { expect, test } from './fixtures.ts';
 import { state } from './hunt.ts';
 import { pickOption } from './settings.ts';
+
+// The game's own default, off in software WebGL: a frame at full resolution costs less than half, and every step waits for frames (#672).
+test.use({ effects: 'game' });
 
 interface Placement {
   dx: number;
@@ -80,10 +81,12 @@ async function online(page: Page): Promise<void> {
 /** Clicks the open settings screen's row with label until it shows value. */
 async function pickRow(page: Page, label: string, value: string): Promise<void> {
   const row = page.locator('#settings-rows .settings-row', { hasText: label });
-  for (let i = 0; i < 3 && (await row.textContent()) !== `${label}${value}`; i++) {
+  let shown = await row.textContent();
+  for (let i = 0; i < 3 && shown !== `${label}${value}`; i++) {
     await row.click();
+    shown = await row.textContent();
   }
-  await expect(row).toHaveText(`${label}${value}`);
+  expect(shown).toBe(`${label}${value}`);
 }
 
 test.use({ viewport: { width: 960, height: 540 } });
@@ -113,6 +116,8 @@ test.describe('on a 1x screen', () => {
   test.use({ deviceScaleFactor: 1 });
 
   test('the canvas follows the window when it gets smaller (#444)', async ({ page }) => {
+    // The page builds its shaders in software as it starts: the whole test took up to 32 s on a busy machine (#672).
+    test.setTimeout(60_000);
     await page.goto('/');
     await online(page);
     await expect.poll(() => shipFromMiddle(page)).toEqual(inMiddle(960, 540));
@@ -141,36 +146,52 @@ interface Display {
   pixelPerfect: boolean;
 }
 
-/** What the camera shows once the canvas and the zoom have followed the settings in want. */
+/**
+ * What the camera shows once the canvas and the zoom have followed the
+ * settings in want, and the camera has eased after the ship, which the server
+ * may place just after the start. Each look reads everything in one call,
+ * since a call can wait for a whole frame: 2 s on a slow CI runner (#672).
+ */
 async function shownAt(page: Page, want: Display): Promise<Shown> {
+  const css = page.viewportSize() ?? { width: 0, height: 0 };
   let shown: Shown | undefined;
   await expect
     .poll(async () => {
-      const s = await state(page);
-      const canvas = await page.locator('#game canvas').evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height }));
-      const dpr = await page.evaluate(() => window.devicePixelRatio);
-      const ratio = want.low ? 1 : dpr;
-      const css = page.viewportSize() ?? { width: 0, height: 0 };
-      shown = { zoom: s.zoom, view: s.view, ship: { x: s.ship.x, y: s.ship.y }, canvas, dpr };
+      const now = await page.evaluate(() => {
+        const game = window.voidmarch;
+        const canvas = document.querySelector<HTMLCanvasElement>('#game canvas');
+        if (game === undefined || canvas === null) {
+          throw new Error('no canvas or no game state');
+        }
 
-      return (
-        s.cssPixels === want.low &&
-        s.pixelPerfect === want.pixelPerfect &&
-        canvas.width === Math.floor(css.width * ratio) &&
-        canvas.height === Math.floor(css.height * ratio) &&
-        Math.abs(s.view.width * s.zoom - canvas.width) < 1
-      );
+        return {
+          low: game.cssPixels,
+          pixelPerfect: game.pixelPerfect,
+          zoom: game.zoom,
+          view: { ...game.view },
+          ship: { x: game.ship.x, y: game.ship.y },
+          canvas: { width: canvas.width, height: canvas.height },
+          dpr: window.devicePixelRatio,
+        };
+      });
+      shown = now;
+      const { low, pixelPerfect, zoom, view, ship, canvas, dpr } = now;
+      const ratio = want.low ? 1 : dpr;
+
+      return {
+        low,
+        pixelPerfect,
+        canvasFits: canvas.width === Math.floor(css.width * ratio) && canvas.height === Math.floor(css.height * ratio),
+        zoomFits: Math.abs(view.width * zoom - canvas.width) < 1,
+        shipInMiddle: Math.hypot(view.x + view.width / 2 - ship.x, view.y + view.height / 2 - ship.y) <= 2,
+      };
     }, `the view at ${JSON.stringify(want)}`)
-    .toBe(true);
-  // The camera eases after the ship, which the server may place just after the start.
-  const offCenter = (s: DebugState): number => Math.hypot(s.view.x + s.view.width / 2 - s.ship.x, s.view.y + s.view.height / 2 - s.ship.y);
-  await expect.poll(async () => offCenter(await state(page)), 'the ship in the middle of the view').toBeLessThanOrEqual(2);
-  const s = await state(page);
+    .toEqual({ ...want, canvasFits: true, zoomFits: true, shipInMiddle: true });
   if (shown === undefined) {
     throw new Error('nothing shown');
   }
 
-  return { ...shown, zoom: s.zoom, view: s.view, ship: { x: s.ship.x, y: s.ship.y } };
+  return shown;
 }
 
 /**
@@ -264,8 +285,8 @@ test.describe('on a 1x screen between two whole zooms', () => {
   test.use({ viewport: { width: 800, height: 450 }, deviceScaleFactor: 1 });
 
   test('Pixel-perfect switches the zoom at once, and is remembered (#475)', async ({ page }) => {
-    // Two boots, each waiting for the GPU to build the shaders (#471): often 13 to 19 s each on a busy machine.
-    test.setTimeout(60_000);
+    // Two boots, each waiting for the GPU to build the shaders (#471): the whole test took up to 59 s on a busy machine (#672).
+    test.setTimeout(90_000);
     await page.goto('/');
     await online(page);
     expect((await shownAt(page, { low: false, pixelPerfect: true })).zoom).toBe(1);
