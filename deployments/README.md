@@ -249,8 +249,12 @@ the newest release, `:latest`; development and test deploy `main`'s `:edge`
 (any other branch fails). Staging is not offered: the `staging` environment
 allows only `main`, which has no release candidate to deploy. To
 deploy a release candidate again, re-run its tag's Deploy run (Actions,
-Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs). GitHub re-runs
-a run only within 30 days of it. A preview has no manual run: a
+Deploy, the run named `staging: vX.Y.Z-rc.N`, Re-run all jobs). GitHub re-runs
+a run only within 30 days of it. Each Deploy run is named after what it
+deploys: `production: vX.Y.Z`, `production: latest` (by hand),
+`development and test: main`, `preview: PR <n>`, or `nothing to deploy`. Runs
+from before #668 are named only `Deploy`, or after their PR: find a tag's by
+its time, right after the tag's CI run. A preview has no manual run: a
 push to its PR deploys it again, and so does making it a draft and ready
 again (Previews, above). A Dependabot merge deploys both this way:
 `dependabot-auto-merge.yml` runs `.github/scripts/dispatch-after-merge.sh`,
@@ -358,11 +362,12 @@ version needs its old database: deploy it only after the copy is back.
 3. Start the old version on the copy, with a deploy or by hand (step 4). The
    game stays stopped until then.
    - production: as the repository owner, re-run the old release's Deploy run
-     (Actions, Deploy, the run for that `vX.Y.Z` tag, Re-run all jobs). GitHub
-     re-runs a run only within 30 days of it. Run workflow deploys `:latest`,
+     (Actions, Deploy, the run named `production: vX.Y.Z`, Re-run all jobs).
+     GitHub re-runs a run only within 30 days of it. *Redeploy*, above, says
+     how to find an older run. Run workflow deploys `:latest`,
      the newest release, so it can't go back.
    - staging: re-run the old release candidate's Deploy run (Actions,
-     Deploy, the run for that `vX.Y.Z-rc.N` tag, Re-run all jobs), within 30
+     Deploy, the run named `staging: vX.Y.Z-rc.N`, Re-run all jobs), within 30
      days of it. Run workflow doesn't offer staging, since the `staging`
      environment allows only `main`.
    - development and test: they deploy only `main`'s `:edge`. Revert the change
